@@ -6034,6 +6034,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.11.30.2": [
+      "Big Screen Mode settings now include the App Store and Google Play download badges on the website.",
+    ],
     "2026.11.30.1": [
       "The website’s App Store badge now links to Big Screen Bible for iPhone and iPad.",
     ],
@@ -8177,6 +8180,20 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
   `;
 }
 
+function settingsStoreBadgesMarkup() {
+  if (window.Capacitor?.isNativePlatform?.()) return "";
+  return `
+    <div class="settings-store-badges" role="group" aria-label="Mobile app downloads">
+      <a href="https://play.google.com/store/apps/details?id=com.bigscreenbible.app">
+        <img src="./assets/google-play-download-badge.png" width="564" height="168" alt="Get Big Screen Bible on Google Play" />
+      </a>
+      <a href="https://apps.apple.com/us/app/big-screen-bible/id6823966917">
+        <img src="./assets/app-store-download-badge.svg" width="120" height="40" alt="Download Big Screen Bible on the App Store" />
+      </a>
+    </div>
+  `;
+}
+
 function mainSettingsRootMarkup(prefix = "") {
   const primaryVersion = state.versions[0] || "BSB";
   const versionSelectId = prefix ? `${prefix}SettingsPrimaryVersionSelect` : "settingsPrimaryVersionSelect";
@@ -8214,16 +8231,7 @@ function mainSettingsRootMarkup(prefix = "") {
       ${settingsDestinationRow("startup", "Startup & Notifications", startupSummary, "startup reminders notifications morning evening friend requests game challenges streak quiet mode verse of the day")}
       ${window.bsbOffline ? settingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this iPhone", "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
       ${settingsDestinationRow("app", "App, Help & Legal", `Version ${appVersion}`, "app updates check refresh help tour keyboard shortcuts about support contact email legal privacy terms")}
-      ${window.Capacitor?.isNativePlatform?.() ? "" : `
-        <div class="settings-store-badges" role="group" aria-label="Mobile app downloads">
-          <a href="https://play.google.com/store/apps/details?id=com.bigscreenbible.app">
-            <img src="./assets/google-play-download-badge.png" width="564" height="168" alt="Get Big Screen Bible on Google Play" />
-          </a>
-          <a href="https://apps.apple.com/us/app/big-screen-bible/id6823966917">
-            <img src="./assets/app-store-download-badge.svg" width="120" height="40" alt="Download Big Screen Bible on the App Store" />
-          </a>
-        </div>
-      `}
+      ${settingsStoreBadgesMarkup()}
     </nav>
     ${settingsDeepSearchResultsMarkup(prefix)}
   `;
@@ -27118,6 +27126,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${presentationSettingsDestinationRow("notifications", "Notifications", "Push notifications · Reminder times")}
           ${window.bsbOffline ? presentationSettingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this iPhone") : ""}
           ${presentationSettingsDestinationRow("app", "Help & App", `Version ${appVersion}`)}
+          ${settingsStoreBadgesMarkup()}
         </nav>
       </div>
     `;
