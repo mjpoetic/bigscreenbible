@@ -6034,6 +6034,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.11.30.1": [
+      "The website’s App Store badge now links to Big Screen Bible for iPhone and iPad.",
+    ],
     "2026.11.28.9": [
       "Android Reader uses the compact layout even before native insets arrive. In landscape, Scripture starts higher and the footer keeps Help and About beside the chapter controls.",
     ],
@@ -8216,10 +8219,9 @@ function mainSettingsRootMarkup(prefix = "") {
           <a href="https://play.google.com/store/apps/details?id=com.bigscreenbible.app">
             <img src="./assets/google-play-download-badge.png" width="564" height="168" alt="Get Big Screen Bible on Google Play" />
           </a>
-          <div class="settings-app-store-preview">
-            <img src="./assets/app-store-download-badge.svg" width="120" height="40" alt="App Store" />
-            <span>Coming Soon!</span>
-          </div>
+          <a href="https://apps.apple.com/us/app/big-screen-bible/id6823966917">
+            <img src="./assets/app-store-download-badge.svg" width="120" height="40" alt="Download Big Screen Bible on the App Store" />
+          </a>
         </div>
       `}
     </nav>

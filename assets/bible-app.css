@@ -5059,8 +5059,7 @@ dialog.game-challenge-confirm {
   margin: 6px auto 0;
 }
 
-.settings-store-badges a,
-.settings-app-store-preview {
+.settings-store-badges a {
   display: block;
   border-radius: 8px;
 }
@@ -5074,31 +5073,6 @@ dialog.game-challenge-confirm {
   display: block;
   width: 100%;
   height: auto;
-}
-
-.settings-app-store-preview {
-  position: relative;
-  isolation: isolate;
-}
-
-.settings-app-store-preview img {
-  opacity: 0.55;
-}
-
-.settings-app-store-preview span {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
-  rotate: -12deg;
-  padding: 2px 6px;
-  border: 1px solid #fff;
-  border-radius: 4px;
-  background: #a92331;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.25;
-  white-space: nowrap;
 }
 
 .settings-inline-result {
