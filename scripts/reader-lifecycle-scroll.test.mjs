@@ -151,6 +151,7 @@ vm.runInContext(`
   const Date = { now: () => 5000 };
   const state = { mode: "reader" };
   const document = { visibilityState: "visible", querySelector: () => ({ scrollTop: 0 }) };
+  let parallelViewportScrollState = null;
   const protectedPosition = {
     mode: "reader",
     reference: "James 1",
@@ -189,6 +190,7 @@ function lifecycleHarness() {
     const state = { mode: "reader", reference: "Hebrews 10" };
     let readerScrollRestoreGeneration = 0;
     let readerViewportRestoreTimer = 0;
+    let parallelViewportScrollState = null;
     let readerAppVisibilityRestoreTimer = 0;
     let readerAppResumeRestoreDeadline = 0;
     let readerUserScrollIntentUntil = 0;
@@ -266,6 +268,15 @@ vm.runInContext(`
   let lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
   let lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
   let readerUserScrollIntentUntil = 0;
+  let parallelViewportScrollState = null;
+  let readerViewportRestoreTimer = 0;
+  const frames = [];
+  const timers = new Map();
+  let timerId = 0;
+  const requestAnimationFrame = callback => frames.push(callback);
+  const setTimeout = callback => { timers.set(++timerId, callback); return timerId; };
+  const clearTimeout = id => timers.delete(id);
+  const updateReaderTopButton = () => {};
   const refreshLastReaderScrollAnchor = () => {
     lastReaderScrollAnchor = { ...state, verse: "1", offset: 0, scrollTop: scripture.scrollTop };
     lastReaderNonTopScrollAnchor = null;
@@ -277,6 +288,7 @@ vm.runInContext(`
   ${extractFunction("viewportAdjustedReaderAnchor")}
   ${extractFunction("captureReaderScroll")}
   ${extractFunction("restoreReaderScroll")}
+  ${extractFunction("preserveParallelViewportScroll")}
   globalThis.run = code => eval(code);
 `, rotation);
 rotation.run("handleReaderScrollPositionChange(); restoreReaderScroll(captureReaderScroll({ preferLastReaderAnchor: true }));");
@@ -287,4 +299,19 @@ rotation.run(`
   restoreReaderScroll(captureReaderScroll({ preferLastReaderAnchor: true }));
 `);
 assert.equal(rotation.run("scripture.scrollTop"), 0, "Rotating at chapter top retains the heading");
+rotation.run(`
+  lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
+  lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
+  preserveParallelViewportScroll();
+  frames.splice(0).forEach(callback => callback());
+  // The toolbar render and a later WebKit layout reset both see the new size.
+  lastReaderViewportSize = { width: window.innerWidth, height: window.innerHeight };
+  scripture.scrollTop = 0;
+  refreshLastReaderScrollAnchor();
+  handleReaderScrollPositionChange();
+  preserveParallelViewportScroll();
+  timers.forEach(callback => callback());
+`);
+assert.equal(rotation.run("scripture.scrollTop"), 268, "Late iPhone reflow restores the original verse across renders");
+assert.equal(rotation.run("parallelViewportScrollState"), null, "The saved rotation position is released after settling");
 console.log('Reader lifecycle interruption and geometry regressions passed');

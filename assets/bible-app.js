@@ -203,6 +203,7 @@ function beginScriptureSearchViewport(event) {
   // reading-position or orientation change.
   readerScrollRestoreGeneration += 1;
   clearTimeout(readerViewportRestoreTimer);
+  parallelViewportScrollState = null;
   clearTimeout(presentationResizeTimer);
 }
 
@@ -453,6 +454,7 @@ let readerAutoScrollPosition = 0;
 let presentationResizeTimer = 0;
 let lastAndroidChromeKey = "";
 let readerViewportRestoreTimer = 0;
+let parallelViewportScrollState = null;
 let readerScrollRestoreGeneration = 0;
 let readerAppVisibilityRestoreTimer = 0;
 let readerAppVisibilityScrollState = null;
@@ -2530,7 +2532,7 @@ function syncAndroidChrome(presentation, color) {
 
 function renderPreservingReaderScroll(options = {}) {
   if (state.triviaGame?.challengeId) queuePuzzleChallengeProgress();
-  const scrollState = captureReaderScroll(options);
+  const scrollState = options.scrollState || captureReaderScroll(options);
   const navigating = Boolean(state.pendingVerseFocus);
   const reference = state.reference;
   const verse = state.verse;
@@ -2539,6 +2541,7 @@ function renderPreservingReaderScroll(options = {}) {
   // A chapter arriving from the network must finish the requested navigation.
   // Delayed restores from an earlier render must not undo a newer arrival.
   const restore = () => {
+    if (options.scrollState && parallelViewportScrollState !== scrollState) return;
     if (!navigating && state.reference === reference && state.verse === verse) {
       restoreReaderScroll(scrollState);
       if (preserveAutoScroll) restoreAutoScrollAfterViewportChange();
@@ -2639,13 +2642,18 @@ function renderAfterViewportChangePreservingReaderScroll() {
     schedulePresentationViewportFit();
     return;
   }
+  const scrollState = state.mode === "parallel" ? preserveParallelViewportScroll() : null;
   // Orientation and breakpoint events arrive in a burst, sometimes before
   // Android has delivered the final viewport dimensions.
   clearTimeout(presentationResizeTimer);
   presentationResizeTimer = setTimeout(() => {
     if (document.visibilityState === "hidden") return;
     if (deferViewportRefreshForActiveInput()) return;
-    renderPreservingReaderScroll({ preferLastReaderAnchor: true, preserveFloatingControls: true });
+    if (scrollState && parallelViewportScrollState !== scrollState) {
+      renderPreservingReaderScroll({ preserveFloatingControls: true });
+      return;
+    }
+    renderPreservingReaderScroll({ scrollState, preferLastReaderAnchor: true, preserveFloatingControls: true });
   }, 120);
 }
 
@@ -6035,6 +6043,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.2.2": [
+      "Parallel Study holds your reading position through the final layout changes when rotating an iPhone.",
+    ],
     "2026.12.2.1": [
       "Parallel Study keeps your place when you rotate your phone between portrait and landscape.",
     ],
@@ -10816,13 +10827,39 @@ function bindReaderSelectionToolsButton() {
   });
 }
 
+function preserveParallelViewportScroll() {
+  if (!isMatchingReaderAnchor(parallelViewportScrollState)) {
+    parallelViewportScrollState = captureReaderScroll({ preferLastReaderAnchor: true });
+  }
+  const scrollState = parallelViewportScrollState;
+  const restore = () => {
+    if (parallelViewportScrollState !== scrollState || !isMatchingReaderAnchor(scrollState)
+      || document.visibilityState === "hidden" || state.pendingVerseFocus) return;
+    restoreReaderScroll(scrollState);
+    updateReaderTopButton();
+    if (state.autoScrollActive) restoreAutoScrollAfterViewportChange();
+  };
+  requestAnimationFrame(restore);
+  clearTimeout(readerViewportRestoreTimer);
+  // The native safe-area update and WebKit reflow can straddle the toolbar render.
+  readerViewportRestoreTimer = setTimeout(() => {
+    restore();
+    if (parallelViewportScrollState === scrollState) parallelViewportScrollState = null;
+  }, 450);
+  return scrollState;
+}
+
 function preserveReaderScrollAfterViewportChange() {
   if (scriptureSearchOwnsViewport()) return;
   if (
     document.visibilityState === "hidden"
     || !["reader", "parallel"].includes(state.mode)
   ) return;
-  if (state.mode !== "parallel" && Date.now() < readerUserScrollIntentUntil) return;
+  if (state.mode === "parallel") {
+    preserveParallelViewportScroll();
+    return;
+  }
+  if (Date.now() < readerUserScrollIntentUntil) return;
   const generation = ++readerScrollRestoreGeneration;
   const previousAnchor = preferredViewportReaderScrollAnchor();
   const scrollState = captureReaderScroll({ preferLastReaderAnchor: true });
@@ -10866,6 +10903,7 @@ function rememberReaderScrollBeforeAppSwitch() {
   persistReaderPosition(scrollState);
   readerAppVisibilityScrollState = scrollState;
   clearTimeout(readerViewportRestoreTimer);
+  parallelViewportScrollState = null;
   clearTimeout(readerAppVisibilityRestoreTimer);
   readerAppResumeRestoreDeadline = 0;
 }
@@ -10884,6 +10922,7 @@ function restoreReaderScrollAfterAppSwitch(options = {}) {
   const generation = ++readerScrollRestoreGeneration;
   readerAppVisibilityScrollState = scrollState;
   clearTimeout(readerViewportRestoreTimer);
+  parallelViewportScrollState = null;
   clearTimeout(readerAppVisibilityRestoreTimer);
   readerAppResumeRestoreDeadline = Date.now() + readerAppResumeRestoreWindowMs;
 
@@ -10921,6 +10960,7 @@ function cancelReaderAppResumeRestore() {
 }
 
 function noteReaderScrollIntent() {
+  parallelViewportScrollState = null;
   readerUserScrollIntentUntil = Date.now() + 2400;
   cancelReaderAppResumeRestore();
   cancelScrollPositionAnimation(document.querySelector(".scripture"));
@@ -10940,10 +10980,11 @@ function protectedReaderPosition() {
 
 function handleReaderScrollPositionChange() {
   if (document.visibilityState === "hidden") return;
+  if (parallelViewportScrollState && isMatchingReaderAnchor(parallelViewportScrollState)) return;
   // Parallel rows reflow from stacked to side-by-side during rotation.
   // Keep the pre-resize anchor when the browser scrolls as part of that reflow.
-  if (state.mode === "parallel" && isMatchingReaderAnchor(lastReaderScrollAnchor)
-    && lastReaderViewportSize
+  if (state.mode === "parallel" && lastReaderViewportSize
+    && isMatchingReaderAnchor(lastReaderScrollAnchor)
     && (lastReaderViewportSize.width !== window.innerWidth
       || lastReaderViewportSize.height !== window.innerHeight)) return;
   if (Date.now() < readerUserScrollIntentUntil) {
@@ -40211,7 +40252,10 @@ shortLandscapeQuery?.addEventListener("change", () => {
 window.addEventListener("scroll", updateReaderTopButton, { passive: true });
 document.addEventListener("scroll", scheduleReadingControlDimming, { passive: true, capture: true });
 window.addEventListener("resize", scheduleReadingControlDimming, { passive: true });
-window.visualViewport?.addEventListener("resize", scheduleReadingControlDimming, { passive: true });
+window.visualViewport?.addEventListener("resize", () => {
+  scheduleReadingControlDimming();
+  if (isMatchingReaderAnchor(parallelViewportScrollState)) preserveParallelViewportScroll();
+}, { passive: true });
 window.visualViewport?.addEventListener("scroll", scheduleReadingControlDimming, { passive: true });
 document.addEventListener("transitionend", scheduleReadingControlDimming, { passive: true });
 document.addEventListener("animationend", scheduleReadingControlDimming, { passive: true });

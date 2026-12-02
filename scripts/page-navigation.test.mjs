@@ -117,6 +117,8 @@ for (const mode of ["reader", "parallel"]) {
       const Date = { now: () => now };
       const performance = { now: () => now };
       let readerUserScrollIntentUntil = 0;
+      let parallelViewportScrollState = null;
+      const lastReaderViewportSize = null;
       let nextFrame = null;
       const requestAnimationFrame = (callback) => { nextFrame = callback; };
       const window = {
