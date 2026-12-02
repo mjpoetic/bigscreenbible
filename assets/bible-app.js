@@ -3599,10 +3599,16 @@ function restoreFocusPickerMotion(previous) {
 
 function focusPassageNotch() {
   if (!state.focusMode || !["reader", "parallel"].includes(state.mode)) return "";
+  const reference = activePassageLabel();
+  const version = (state.isVerseOfDayActive && state.verseOfDayItem) || window.BSBImportedReader?.isActive()
+    ? ""
+    : translationDisplayCode(state.versions[0] || "BSB");
   return `<button class="focus-passage-notch" id="focusPassageNotch" type="button" data-passage-picker hidden
-    aria-label="Choose passage, currently ${escapeHtml(activePassageLabel())}" aria-haspopup="dialog"
+    aria-label="Choose passage, currently ${escapeHtml([reference, version].filter(Boolean).join(" "))}" aria-haspopup="dialog"
     aria-expanded="${state.focusWorkspacePanel === "Verse"}">
-    ${icons.book}<span>${escapeHtml(activePassageLabel())}</span><span class="focus-passage-notch-arrow" aria-hidden="true">${icons.chevron}</span>
+    ${icons.book}<span class="focus-passage-notch-reference">${escapeHtml(reference)}</span>
+    ${version ? `<span class="focus-passage-notch-version">${escapeHtml(version)}</span>` : ""}
+    <span class="focus-passage-notch-arrow" aria-hidden="true">${icons.chevron}</span>
   </button>`;
 }
 
@@ -3635,8 +3641,9 @@ function updateFocusPassageNotch() {
   const top = Math.max(scriptureTop, headerBottom + notch.offsetHeight);
   const verse = [...scripture.querySelectorAll("[data-verse]")].find(row => row.getBoundingClientRect().bottom > top + 4)?.dataset.verse;
   const label = verse ? `${state.reference}:${verse}` : activePassageLabel();
-  notch.querySelector("span").textContent = label;
-  notch.setAttribute("aria-label", `Choose passage, currently ${label}`);
+  notch.querySelector(".focus-passage-notch-reference").textContent = label;
+  const version = notch.querySelector(".focus-passage-notch-version")?.textContent;
+  notch.setAttribute("aria-label", `Choose passage, currently ${label}${version ? ` ${version}` : ""}`);
 }
 
 function scheduleFocusPassageNotch() {
@@ -6045,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.2.4": [
+      "The Focus passage bar now shows the active Bible version abbreviation beside the verse reference.",
+    ],
     "2026.12.2.3": [
       "Parallel Study restores your verse when iPhone rotation resets scrolling before the viewport updates.",
     ],

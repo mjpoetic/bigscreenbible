@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const label = {};
-const notch = { style: { setProperty(key, value) { this[key] = value; } }, offsetHeight: 44, querySelector: () => label, setAttribute(key, value) { this[key] = value; } };
+const version = { textContent: 'NIV' };
+const notch = { style: { setProperty(key, value) { this[key] = value; } }, offsetHeight: 44, querySelector: selector => ({
+  '.focus-passage-notch-reference': label,
+  '.focus-passage-notch-version': version,
+})[selector], setAttribute(key, value) { this[key] = value; } };
 const scripture = { scrollTop: 0, getBoundingClientRect: () => ({ top: 72 }), querySelectorAll: () => [
   { dataset: { verse: '1' }, getBoundingClientRect: () => ({ bottom: 90 }) },
   { dataset: { verse: '2' }, getBoundingClientRect: () => ({ bottom: 180 }) },
@@ -16,10 +20,19 @@ notch.getBoundingClientRect = () => ({
   bottom: parseFloat(notch.style.top) + notch.offsetHeight + parseFloat(notch.style['--notch-offset']),
 });
 const context = vm.createContext({
-  state: { reference: 'John 3', focusWorkspacePanel: '' },
+  state: { reference: 'John 3', focusWorkspacePanel: '', focusMode: true, mode: 'reader', versions: ['NIV'] },
   document: { getElementById: () => notch, querySelector: s => s === '.scripture' ? scripture : { getBoundingClientRect: () => ({ bottom: 72 }) } },
+  window: {},
+  icons: {},
+  escapeHtml: value => value,
+  translationDisplayCode: code => ({ NIV: 'NIV', NASB2020: 'NASB' })[code],
   activePassageLabel: () => 'John 3:1',
 });
+vm.runInContext(source.slice(source.indexOf('function focusPassageNotch()'), source.indexOf('let focusPassageNotchFrame')), context);
+assert.match(context.focusPassageNotch(), /focus-passage-notch-version">NIV</);
+context.state.versions = ['NASB2020'];
+assert.match(context.focusPassageNotch(), /focus-passage-notch-version">NASB</);
+context.state.versions = ['NIV'];
 vm.runInContext(`let focusPassageNotchFrame = 0; ${source.slice(source.indexOf('function updateFocusPassageNotch()'), source.indexOf('function scheduleFocusPassageNotch()'))}`, context);
 context.updateFocusPassageNotch();
 assert.equal(notch.hidden, true, 'The chapter top needs no floating notch');
@@ -40,7 +53,8 @@ context.updateFocusPassageNotch();
 assert.equal(notch.hidden, false);
 assert.equal(notch.style.top, '72px');
 assert.equal(label.textContent, 'John 3:2', 'The reference follows the first unobscured verse');
-assert.equal(notch['aria-label'], 'Choose passage, currently John 3:2');
+assert.equal(version.textContent, 'NIV', 'Scrolling preserves the translation abbreviation');
+assert.equal(notch['aria-label'], 'Choose passage, currently John 3:2 NIV');
 scripture.scrollTop = 0;
 context.state.focusWorkspacePanel = 'Verse';
 context.updateFocusPassageNotch();
