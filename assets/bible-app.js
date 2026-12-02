@@ -2652,19 +2652,19 @@ function renderAfterViewportChangePreservingReaderScroll() {
 function captureReaderScroll(options = {}) {
   const scripture = document.querySelector(".scripture");
   const triviaReader = document.querySelector(".trivia-reader");
-  const readerAnchor = options.preferLastReaderAnchor
-    ? preferredViewportReaderScrollAnchor() || currentReaderScrollAnchor()
-    : currentReaderScrollAnchor();
+  const previousAnchor = options.preferLastReaderAnchor ? preferredViewportReaderScrollAnchor() : null;
   return {
     mode: state.mode,
     reference: state.reference,
     windowX: window.scrollX,
     windowY: window.scrollY,
-    scriptureTop: scripture?.scrollTop ?? null,
+    scriptureTop: state.mode === "parallel" && previousAnchor
+      ? previousAnchor.scrollTop ?? scripture?.scrollTop ?? null
+      : scripture?.scrollTop ?? null,
     scriptureLeft: scripture?.scrollLeft ?? null,
     triviaTop: triviaReader?.scrollTop ?? null,
     triviaLeft: triviaReader?.scrollLeft ?? null,
-    readerAnchor,
+    readerAnchor: previousAnchor || currentReaderScrollAnchor(),
   };
 }
 
@@ -3069,6 +3069,7 @@ function currentReaderScrollAnchor() {
     reference: state.reference,
     verse: anchor.dataset.verse,
     offset: anchorBounds.top - scriptureBounds.top,
+    scrollTop: scripture.scrollTop,
   };
 }
 
@@ -6034,6 +6035,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.2.1": [
+      "Parallel Study keeps your place when you rotate your phone between portrait and landscape.",
+    ],
     "2026.12.1.1": [
       "The updated iOS app checks connectivity before opening Offline automatically and offers Retry when the online reader fails to load.",
     ],
@@ -10818,7 +10822,7 @@ function preserveReaderScrollAfterViewportChange() {
     document.visibilityState === "hidden"
     || !["reader", "parallel"].includes(state.mode)
   ) return;
-  if (Date.now() < readerUserScrollIntentUntil) return;
+  if (state.mode !== "parallel" && Date.now() < readerUserScrollIntentUntil) return;
   const generation = ++readerScrollRestoreGeneration;
   const previousAnchor = preferredViewportReaderScrollAnchor();
   const scrollState = captureReaderScroll({ preferLastReaderAnchor: true });
@@ -10936,6 +10940,12 @@ function protectedReaderPosition() {
 
 function handleReaderScrollPositionChange() {
   if (document.visibilityState === "hidden") return;
+  // Parallel rows reflow from stacked to side-by-side during rotation.
+  // Keep the pre-resize anchor when the browser scrolls as part of that reflow.
+  if (state.mode === "parallel" && isMatchingReaderAnchor(lastReaderScrollAnchor)
+    && lastReaderViewportSize
+    && (lastReaderViewportSize.width !== window.innerWidth
+      || lastReaderViewportSize.height !== window.innerHeight)) return;
   if (Date.now() < readerUserScrollIntentUntil) {
     // Scroll events also come from page-button animations. Extend the intent
     // window without treating each animation frame as fresh manual input.
@@ -39342,7 +39352,7 @@ window.addEventListener("resize", () => {
     schedulePresentationViewportFit();
   } else {
     fitPresentationText();
-    if (isCompactScreen() || isShortLandscapeScreen() || state.mode === "trivia") {
+    if (isCompactScreen() || isShortLandscapeScreen() || ["parallel", "trivia"].includes(state.mode)) {
       preserveReaderScrollAfterViewportChange();
       updateTriviaModeScrollControls();
     }

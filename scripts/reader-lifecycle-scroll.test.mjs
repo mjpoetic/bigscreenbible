@@ -149,6 +149,7 @@ const resetContext = {};
 vm.createContext(resetContext);
 vm.runInContext(`
   const Date = { now: () => 5000 };
+  const state = { mode: "reader" };
   const document = { visibilityState: "visible", querySelector: () => ({ scrollTop: 0 }) };
   const protectedPosition = {
     mode: "reader",
@@ -248,4 +249,42 @@ assert.equal(geometry.run('scripture.scrollTop'), 0, 'Chapter top must retain it
 assert.equal(geometry.run('viewportAdjustedReaderAnchor({ offset: 220 }).offset'), 220);
 assert.equal(geometry.run('viewportAdjustedReaderAnchor({ offset: -350 }).offset'), -350);
 assert.equal(geometry.run('normalizedStoredReaderPosition({ ...state, scriptureTop: 600, readerAnchor: { verse: "1", offset: -350 } }).readerAnchor.offset'), -350, 'Tall partially visible verses keep their exact persisted offset');
+
+const rotation = vm.createContext({});
+vm.runInContext(`
+  const state = { mode: "parallel", reference: "1 Corinthians 11" };
+  const window = { innerWidth: 852, innerHeight: 393 };
+  const document = { visibilityState: "visible", querySelector: selector => selector === ".scripture" ? scripture : null };
+  const scripture = {
+    scrollTop: 0,
+    getBoundingClientRect: () => ({ top: 60 }),
+    querySelectorAll: () => [
+      { dataset: { verse: "6" }, getBoundingClientRect: () => ({ top: 360 - scripture.scrollTop }) },
+    ],
+  };
+  let lastReaderViewportSize = { width: 393, height: 852 };
+  let lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
+  let lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
+  let readerUserScrollIntentUntil = 0;
+  const refreshLastReaderScrollAnchor = () => {
+    lastReaderScrollAnchor = { ...state, verse: "1", offset: 0, scrollTop: scripture.scrollTop };
+    lastReaderNonTopScrollAnchor = null;
+  };
+  const restoreScrollPosition = (target, left, top) => { target.scrollTop = top; };
+  ${extractFunction("handleReaderScrollPositionChange")}
+  ${extractFunction("isMatchingReaderAnchor")}
+  ${extractFunction("preferredViewportReaderScrollAnchor")}
+  ${extractFunction("viewportAdjustedReaderAnchor")}
+  ${extractFunction("captureReaderScroll")}
+  ${extractFunction("restoreReaderScroll")}
+  globalThis.run = code => eval(code);
+`, rotation);
+rotation.run("handleReaderScrollPositionChange(); restoreReaderScroll(captureReaderScroll({ preferLastReaderAnchor: true }));");
+assert.equal(rotation.run("scripture.scrollTop"), 268, "Landscape restores verse 6 after reflow resets scrollTop");
+rotation.run(`
+  scripture.scrollTop = 0;
+  lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 0 };
+  restoreReaderScroll(captureReaderScroll({ preferLastReaderAnchor: true }));
+`);
+assert.equal(rotation.run("scripture.scrollTop"), 0, "Rotating at chapter top retains the heading");
 console.log('Reader lifecycle interruption and geometry regressions passed');
