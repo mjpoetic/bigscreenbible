@@ -6034,6 +6034,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.1.1": [
+      "The updated iOS app checks connectivity before opening Offline automatically and offers Retry when the online reader fails to load.",
+    ],
     "2026.11.30.2": [
       "Big Screen Mode settings now include the App Store and Google Play download badges on the website.",
     ],
@@ -7326,7 +7329,7 @@ window.addEventListener("bsb-before-offline-navigation", () => {
 });
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-offline-open]")) window.bsbOffline?.open();
+  if (event.target.closest("[data-offline-open]")) window.bsbOffline?.open("manual");
   if (event.target.closest("[data-offline-reconnect]")) window.bsbOffline?.reconnect();
 });
 

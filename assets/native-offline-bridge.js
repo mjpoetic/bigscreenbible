@@ -49,10 +49,10 @@
   window.bsbOffline = {
     manifest,
     active: location.protocol === "capacitor:",
-    open() {
+    open(reason = "load-failed") {
       window.dispatchEvent(new Event("bsb-before-offline-navigation"));
       snapshot();
-      handler.postMessage({ action: "offline" });
+      handler.postMessage({ action: "offline", reason });
     },
     reconnect() {
       window.dispatchEvent(new Event("bsb-before-offline-navigation"));
@@ -87,7 +87,7 @@
     if (window.bsbOffline.active || disconnectTimer !== undefined) return;
     disconnectTimer = window.setTimeout(() => {
       disconnectTimer = undefined;
-      if (navigator.onLine === false) window.bsbOffline.open();
+      if (navigator.onLine === false) window.bsbOffline.open("disconnect");
     }, 5000);
   });
   schedule();

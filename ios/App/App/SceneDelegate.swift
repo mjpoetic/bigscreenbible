@@ -4,6 +4,7 @@ import WebKit
 import SafariServices
 import AuthenticationServices
 import CryptoKit
+import Network
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
@@ -60,6 +61,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        (window?.rootViewController as? BSBBridgeViewController)?.recheckReaderConnection()
         deliverShareTracking()
         receiveSharedText()
         receiveAppShortcut()
@@ -279,12 +281,8 @@ class BSBBridgeViewController: CAPBridgeViewController {
         webView.evaluateJavaScript(source, completionHandler: nil)
     }
 
-    override func instanceDescriptor() -> InstanceDescriptor {
-        let descriptor = super.instanceDescriptor()
-        // Keep production on the live site; Capacitor serves this from its local
-        // asset handler when the top-level network navigation fails.
-        descriptor.errorPath = "offline.html"
-        return descriptor
+    func recheckReaderConnection() {
+        offlineStore.recheckOnActivation()
     }
 
     override func capacitorDidLoad() {
@@ -295,7 +293,9 @@ class BSBBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BSBAppleAuthPlugin())
         bridge?.registerPluginInstance(BSBHapticsPlugin())
         offlineStore.controller = self
-        offlineStore.armLaunchTimeout()
+        if bridge?.config.appStartServerURL.host == "bigscreenbible.com" {
+            offlineStore.startMonitoring()
+        }
     }
 
     override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
@@ -317,7 +317,16 @@ class BSBBridgeViewController: CAPBridgeViewController {
 private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
     weak var controller: BSBBridgeViewController?
     private weak var contentController: WKUserContentController?
+    private let monitor = NWPathMonitor()
+    private var pathStatus: NWPath.Status?
+    private var pathChangedAt = ProcessInfo.processInfo.systemUptime
     private var launchTimeout: DispatchWorkItem?
+    private var connectionCheck: DispatchWorkItem?
+    private weak var loadAlert: UIAlertController?
+    private var loadFailed = false
+    private var disconnectReported = false
+    private var openedOfflineAutomatically = false
+    private var recoveryProbe: URLSessionDataTask?
     private var template = ""
     private var manifest = "{}"
     private var snapshot: [String: String]?
@@ -358,21 +367,135 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
         content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
-    func armLaunchTimeout() {
+    func startMonitoring() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            let status = path.status
+            DispatchQueue.main.async { self?.pathDidChange(status) }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.bigscreenbible.reader-network"))
+        armLaunchTimeout()
+    }
+
+    deinit {
+        monitor.cancel()
+        recoveryProbe?.cancel()
+    }
+
+    private var isActive: Bool {
+        controller?.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive
+    }
+
+    private func pathDidChange(_ status: NWPath.Status) {
+        if pathStatus != status {
+            pathStatus = status
+            pathChangedAt = ProcessInfo.processInfo.systemUptime
+        }
+        if status == .satisfied { disconnectReported = false }
+        evaluateConnection()
+        if status == .satisfied { recoverOnlineReader() }
+    }
+
+    func recheckOnActivation() {
+        // Allow a fresh path update after a suspended app wakes up.
+        pathChangedAt = ProcessInfo.processInfo.systemUptime
+        evaluateConnection()
+        recoverOnlineReader()
+    }
+
+    private func armLaunchTimeout() {
         launchTimeout?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.openOffline() }
+        loadFailed = false
+        disconnectReported = false
+        let work = DispatchWorkItem { [weak self] in
+            self?.loadFailed = true
+            self?.evaluateConnection()
+        }
         launchTimeout = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: work)
     }
 
-    private func openOffline() {
-        launchTimeout?.cancel()
+    private func evaluateConnection() {
+        connectionCheck?.cancel()
+        guard isActive, loadFailed || disconnectReported else { return }
+        let grace = 2 - (ProcessInfo.processInfo.systemUptime - pathChangedAt)
+        if grace > 0 {
+            let work = DispatchWorkItem { [weak self] in self?.evaluateConnection() }
+            connectionCheck = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + grace, execute: work)
+            return
+        }
+        if pathStatus == .unsatisfied {
+            if let alert = loadAlert {
+                loadAlert = nil
+                alert.dismiss(animated: true) { [weak self] in self?.evaluateConnection() }
+                return
+            }
+            openOffline(automatic: true)
+        } else if loadFailed {
+            presentLoadFailure()
+        }
+    }
+
+    private func presentLoadFailure() {
+        guard let controller, controller.presentedViewController == nil, loadAlert == nil else { return }
+        let alert = UIAlertController(title: "Couldn’t load Big Screen Bible",
+                                      message: "Try loading the reader again or open the Bible saved on this iPhone.",
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak self] _ in
+            self?.loadAlert = nil
+            self?.reconnect()
+        })
+        alert.addAction(UIAlertAction(title: "Read Offline", style: .default) { [weak self] _ in
+            self?.loadAlert = nil
+            self?.openOffline(automatic: false)
+        })
+        loadAlert = alert
+        controller.present(alert, animated: true)
+    }
+
+    private func openOffline(automatic: Bool) {
         guard let webView = controller?.webView,
               let local = controller?.bridge?.config.localURL,
-              webView.url?.path != "/offline.html" else { return }
+              webView.url?.path != "/offline.html",
+              canLeaveReader() else { return }
+        launchTimeout?.cancel()
+        connectionCheck?.cancel()
+        loadFailed = false
+        disconnectReported = false
+        openedOfflineAutomatically = automatic
         webView.stopLoading()
         webView.isOpaque = true
         webView.load(URLRequest(url: local.appendingPathComponent("offline.html")))
+    }
+
+    private func reconnect() {
+        guard let webView = controller?.webView, let url = controller?.bridge?.config.appStartServerURL,
+              url.host == "bigscreenbible.com", canLeaveReader() else { return }
+        openedOfflineAutomatically = false
+        armLaunchTimeout()
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+    }
+
+    private func recoverOnlineReader() {
+        guard openedOfflineAutomatically, isActive, pathStatus != .unsatisfied, recoveryProbe == nil,
+              controller?.webView?.url?.path == "/offline.html",
+              let url = URL(string: "https://bigscreenbible.com/app-version.json") else { return }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
+            let status = (response as? HTTPURLResponse)?.statusCode
+            let version = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
+            let reachable = status == 200 && response?.url?.host == url.host && version?["version"]?.isEmpty == false
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.recoveryProbe = nil
+                guard reachable, self.isActive, self.pathStatus != .unsatisfied, self.openedOfflineAutomatically,
+                      let webView = self.controller?.webView, webView.url?.path == "/offline.html" else { return }
+                // Use the same snapshot and passage transfer as the Reconnect button.
+                webView.evaluateJavaScript("window.bsbOffline?.reconnect()")
+            }
+        }
+        recoveryProbe = task
+        task.resume()
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -405,15 +528,25 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
                 controller?.webView?.evaluateJavaScript("window.bsbOfflineStorageFailed = true", completionHandler: nil)
                 storageHealthy = false
             }
-        case "ready": launchTimeout?.cancel()
+        case "ready":
+            guard origin.protocol == "https" else { return }
+            launchTimeout?.cancel()
+            loadFailed = false
+            loadAlert?.dismiss(animated: true)
+            loadAlert = nil
         case "offline":
-            guard canLeaveReader() else { return }
-            openOffline()
+            guard origin.protocol == "https" else { return }
+            if body["reason"] as? String == "manual" {
+                openOffline(automatic: false)
+            } else if body["reason"] as? String == "disconnect" {
+                disconnectReported = true
+                evaluateConnection()
+            } else {
+                loadFailed = true
+                evaluateConnection()
+            }
         case "reconnect":
-            guard canLeaveReader() else { return }
-            guard let webView = controller?.webView, let url = URL(string: "https://bigscreenbible.com/") else { return }
-            armLaunchTimeout()
-            webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+            reconnect()
         default: break
         }
     }

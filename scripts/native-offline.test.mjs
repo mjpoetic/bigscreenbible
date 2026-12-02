@@ -66,6 +66,11 @@ assert.equal(page.run("messages.some(message => message.action === 'offline')"),
 page.run("setOnline(false); expireTimers()");
 assert.equal(page.run("messages.at(-2).action"), "snapshot");
 assert.equal(page.run("messages.at(-1).action"), "offline");
+assert.equal(page.run("messages.at(-1).reason"), "disconnect");
+page.run('window.bsbOffline.open()');
+assert.equal(page.run("messages.at(-1).reason"), "load-failed");
+page.run('window.bsbOffline.open("manual")');
+assert.equal(page.run("messages.at(-1).reason"), "manual");
 
 // Live -> offline: overwrite stale local-origin account data, including deletions.
 page = boot({ seed, initial: { lw_account_data_owner: "bob", lw_notes: "Bob notes", lw_stale: "old" } });
