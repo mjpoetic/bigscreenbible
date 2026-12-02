@@ -191,6 +191,7 @@ function lifecycleHarness() {
     let readerScrollRestoreGeneration = 0;
     let readerViewportRestoreTimer = 0;
     let parallelViewportScrollState = null;
+    let parallelTopReset = null;
     let readerAppVisibilityRestoreTimer = 0;
     let readerAppResumeRestoreDeadline = 0;
     let readerUserScrollIntentUntil = 0;
@@ -269,6 +270,9 @@ vm.runInContext(`
   let lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
   let readerUserScrollIntentUntil = 0;
   let parallelViewportScrollState = null;
+  let parallelTopReset = null;
+  const scheduleReaderPositionPersistence = () => {};
+  const protectedReaderPosition = () => null;
   let readerViewportRestoreTimer = 0;
   const frames = [];
   const timers = new Map();
@@ -314,4 +318,24 @@ rotation.run(`
 `);
 assert.equal(rotation.run("scripture.scrollTop"), 268, "Late iPhone reflow restores the original verse across renders");
 assert.equal(rotation.run("parallelViewportScrollState"), null, "The saved rotation position is released after settling");
+rotation.run(`
+  frames.length = 0;
+  timers.clear();
+  window.innerWidth = 393;
+  window.innerHeight = 852;
+  lastReaderViewportSize = { width: 393, height: 852 };
+  lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
+  lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
+  scripture.scrollTop = 0;
+  handleReaderScrollPositionChange();
+`);
+assert.equal(rotation.run("lastReaderScrollAnchor.verse"), "1", "WebKit fires the reset while the old viewport is still reported");
+assert.equal(rotation.run("scripture.scrollTop"), 0, "A top scroll alone does not trigger a restore");
+rotation.run(`
+  window.innerWidth = 852;
+  window.innerHeight = 393;
+  preserveParallelViewportScroll();
+  timers.forEach(callback => callback());
+`);
+assert.equal(rotation.run("scripture.scrollTop"), 268, "A subsequent orientation flip restores the verse before the early reset");
 console.log('Reader lifecycle interruption and geometry regressions passed');

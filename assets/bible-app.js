@@ -455,6 +455,7 @@ let presentationResizeTimer = 0;
 let lastAndroidChromeKey = "";
 let readerViewportRestoreTimer = 0;
 let parallelViewportScrollState = null;
+let parallelTopReset = null;
 let readerScrollRestoreGeneration = 0;
 let readerAppVisibilityRestoreTimer = 0;
 let readerAppVisibilityScrollState = null;
@@ -2660,7 +2661,8 @@ function renderAfterViewportChangePreservingReaderScroll() {
 function captureReaderScroll(options = {}) {
   const scripture = document.querySelector(".scripture");
   const triviaReader = document.querySelector(".trivia-reader");
-  const previousAnchor = options.preferLastReaderAnchor ? preferredViewportReaderScrollAnchor() : null;
+  const previousAnchor = options.readerAnchor
+    || (options.preferLastReaderAnchor ? preferredViewportReaderScrollAnchor() : null);
   return {
     mode: state.mode,
     reference: state.reference,
@@ -6043,6 +6045,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.2.3": [
+      "Parallel Study restores your verse when iPhone rotation resets scrolling before the viewport updates.",
+    ],
     "2026.12.2.2": [
       "Parallel Study holds your reading position through the final layout changes when rotating an iPhone.",
     ],
@@ -10828,7 +10833,12 @@ function bindReaderSelectionToolsButton() {
 }
 
 function preserveParallelViewportScroll() {
-  if (!isMatchingReaderAnchor(parallelViewportScrollState)) {
+  const portrait = window.innerHeight >= window.innerWidth;
+  if (parallelTopReset && parallelTopReset.portrait !== portrait
+    && Date.now() <= parallelTopReset.expiresAt && isMatchingReaderAnchor(parallelTopReset.anchor)) {
+    parallelViewportScrollState = captureReaderScroll({ readerAnchor: parallelTopReset.anchor });
+    parallelTopReset = null;
+  } else if (!isMatchingReaderAnchor(parallelViewportScrollState)) {
     parallelViewportScrollState = captureReaderScroll({ preferLastReaderAnchor: true });
   }
   const scrollState = parallelViewportScrollState;
@@ -10961,6 +10971,7 @@ function cancelReaderAppResumeRestore() {
 
 function noteReaderScrollIntent() {
   parallelViewportScrollState = null;
+  parallelTopReset = null;
   readerUserScrollIntentUntil = Date.now() + 2400;
   cancelReaderAppResumeRestore();
   cancelScrollPositionAnimation(document.querySelector(".scripture"));
@@ -10994,6 +11005,19 @@ function handleReaderScrollPositionChange() {
     cancelReaderAppResumeRestore();
   }
   const scripture = document.querySelector(".scripture");
+  // WebKit can report the reset scroll before it reports the new orientation.
+  // Keep that last verse briefly, and use it only if the viewport actually rotates.
+  if (state.mode === "parallel" && scripture) {
+    if (scripture.scrollTop > 8) {
+      parallelTopReset = null;
+    } else if (lastReaderScrollAnchor?.scrollTop > 40 && isMatchingReaderAnchor(lastReaderScrollAnchor)) {
+      parallelTopReset = {
+        anchor: lastReaderScrollAnchor,
+        portrait: window.innerHeight >= window.innerWidth,
+        expiresAt: Date.now() + 750,
+      };
+    }
+  }
   const protectedPosition = scripture?.scrollTop <= 8 ? protectedReaderPosition() : null;
   const unexpectedTopReset = Boolean(
     scripture
