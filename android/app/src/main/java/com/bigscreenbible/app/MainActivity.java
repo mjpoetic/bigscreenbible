@@ -284,9 +284,9 @@ public class MainActivity extends BridgeActivity {
                 float left = Math.max(taps.left, cutout.left) / density;
                 float right = Math.max(taps.right, cutout.right) / density;
                 float top = safe.top / density;
-                float bottom = keyboardPadding > 0 ? 0
-                    : Math.max(Math.max(taps.bottom, cutout.bottom), gestures.bottom) / density;
-                String key = left + ":" + top + ":" + right + ":" + bottom;
+                float tappableBottom = keyboardPadding > 0 ? 0 : Math.max(taps.bottom, cutout.bottom) / density;
+                float bottom = keyboardPadding > 0 ? 0 : Math.max(tappableBottom, gestures.bottom / density);
+                String key = left + ":" + top + ":" + right + ":" + bottom + ":" + tappableBottom;
                 getBridge().getWebView().evaluateJavascript(
                     "(()=>{const r=document.documentElement;if(r.dataset.androidInsets==='" + key + "')return;"
                     + "r.dataset.androidInsets='" + key + "';r.dataset.androidEdgeToEdge='true';"
@@ -294,6 +294,7 @@ public class MainActivity extends BridgeActivity {
                     + "r.style.setProperty('--app-safe-area-top','" + top + "px');"
                     + "r.style.setProperty('--app-safe-area-right','" + right + "px');"
                     + "r.style.setProperty('--app-safe-area-bottom','" + bottom + "px');"
+                    + "r.style.setProperty('--app-bottom-tappable-inset','" + tappableBottom + "px');"
                     + "window.dispatchEvent(new Event('bsb-insets-change'));})()", null);
             } else {
                 // Compatibility for live pages older than the inset-aware layout.

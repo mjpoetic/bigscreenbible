@@ -6052,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.3.1": [
+      "Reader mode leaves more room for Scripture above the bottom bar on phones in portrait and landscape.",
+    ],
     "2026.12.2.4": [
       "The Focus passage bar now shows the active Bible version abbreviation beside the verse reference.",
     ],
