@@ -6052,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.3.2": [
+      "Help & Tour is available in the bottom bar, freeing up space in the side toolbar.",
+    ],
     "2026.12.3.1": [
       "Reader mode leaves more room for Scripture above the bottom bar on phones in portrait and landscape.",
     ],
@@ -11093,7 +11096,6 @@ function rail() {
   }).join("")}</div>
     <div class="portrait-rail-actions">
       ${["reader", "parallel"].includes(state.mode) && readerControlsFadeInRail() ? readerControlsFadeButton() : ""}
-      <button id="railHelpButton" type="button" aria-label="Help &amp; Tour" data-tooltip="Help &amp; Tour">${icons.help}</button>
       <button id="railSettingsToggle" type="button" aria-label="Settings" data-tooltip="Settings">${icons.settings}</button>
     </div>
     <button class="rail-position-toggle rail-position-toggle-${nextSide}" type="button" data-side-toolbar-position="${nextSide}" aria-label="${sideToggleLabel}" data-tooltip="${sideToggleLabel}"${sideToggleDisabledAttrs}>${sideToggleIcon}</button>
@@ -28273,7 +28275,6 @@ function bindEvents() {
     requestAnimationFrame(() => positionSettingsPopover("header"));
   });
   document.getElementById("railSettingsToggle")?.addEventListener("click", () => document.getElementById("settingsToggle")?.click());
-  document.getElementById("railHelpButton")?.addEventListener("click", () => toggleShortcuts(true));
   document.getElementById("settingsClose")?.addEventListener("click", closeSettingsPopover);
   document.getElementById("accountQuickButton")?.addEventListener("click", () => toggleAccountMenu());
   document.getElementById("presentationAccountButton")?.addEventListener("click", () => toggleAccountMenu());
