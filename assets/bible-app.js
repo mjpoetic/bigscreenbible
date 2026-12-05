@@ -6052,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.5.2": [
+      "Strong’s spotlights the word or phrase as soon as the hold registers, before you release to open the definition.",
+    ],
     "2026.12.5.1": [
       "An up chevron shows where to change Bible versions in the Reader footer.",
       "Hold and release a tagged word to open Strong’s and spotlight the word or phrase being defined.",
@@ -37541,9 +37544,21 @@ function beginStrongMouseHold(event) {
     || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
   const word = event.currentTarget;
   const { pointerId, clientX, clientY } = event;
-  const startedAt = performance.now();
   const controller = new AbortController();
   const options = { capture: true, signal: controller.signal };
+  let active = false;
+  const timer = setTimeout(() => {
+    if (!word.isConnected || document.hidden || window.getSelection()?.toString().trim()) {
+      controller.abort();
+      return;
+    }
+    active = true;
+    word.classList.add("strong-word-holding");
+  }, 400);
+  controller.signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    word.classList.remove("strong-word-holding");
+  }, { once: true });
   const moved = (next) => Math.hypot(next.clientX - clientX, next.clientY - clientY) > 10;
   document.addEventListener("pointermove", (next) => {
     if (next.pointerId === pointerId && (moved(next) || !next.buttons)) controller.abort();
@@ -37551,13 +37566,14 @@ function beginStrongMouseHold(event) {
   document.addEventListener("pointerup", (next) => {
     if (next.pointerId !== pointerId) return;
     controller.abort();
-    if (performance.now() - startedAt < 400 || moved(next) || !word.isConnected
+    if (!active || moved(next) || !word.isConnected
       || !word.contains(next.target) || window.getSelection()?.toString().trim()) return;
     suppressReaderVerseClickUntil = Date.now() + 700;
     pauseReaderAutoScroll();
     openStrongPopup(word);
   }, options);
   document.addEventListener("pointercancel", () => controller.abort(), options);
+  document.addEventListener("visibilitychange", () => controller.abort(), options);
   window.addEventListener("blur", () => controller.abort(), options);
 }
 
@@ -37591,12 +37607,14 @@ function beginReaderVerseHold(event) {
     pauseReaderAutoScroll();
     cancelReaderChapterSwipe();
     cancelReaderTouchGesture();
-    if (!gesture.strongWord) startReaderVerseHoldSelection(gesture);
+    if (gesture.strongWord) gesture.strongWord.classList.add("strong-word-holding");
+    else startReaderVerseHoldSelection(gesture);
     playNativeHaptic();
   }, 400);
 }
 
 function startReaderVerseHoldSelection(gesture) {
+  gesture.strongWord?.classList.remove("strong-word-holding");
   gesture.selecting = true;
   state.isVerseOfDayActive = false;
   state.returnSelectionToolsOpen = true;
@@ -37611,6 +37629,7 @@ function interruptReaderVerseHold(event) {
   const gesture = readerVerseHold;
   if (!gesture?.active) return finishReaderVerseHold();
   if (gesture.wordAnchor) endReaderWordDrag(gesture, false);
+  gesture.strongWord?.classList.remove("strong-word-holding");
   gesture.active = false;
   gesture.suspended = true;
   cancelAnimationFrame(gesture.frame);
@@ -37936,6 +37955,7 @@ function finishReaderVerseHold() {
   const gesture = readerVerseHold;
   if (!gesture) return;
   readerVerseHold = null;
+  gesture.strongWord?.classList.remove("strong-word-holding");
   clearTimeout(gesture.timer);
   cancelAnimationFrame(gesture.frame);
   gesture.surface.classList.remove("verse-hold-active");

@@ -24575,17 +24575,18 @@ svg {
   color: var(--scripture-selection-ink, var(--ink));
 }
 
-.strong-word-spotlight {
+:is(.strong-word-holding, .strong-word-spotlight) {
   background-color: var(--scripture-selection-tint, color-mix(in srgb, var(--gold) 26%, transparent));
   border-radius: 0.15em;
 }
 
-#scriptureReadingRegion:has(.strong-word-spotlight) [data-passage-copy-text],
-#scriptureReadingRegion:has(.strong-word-spotlight) [data-passage-copy-text] .words-of-jesus {
+#scriptureReadingRegion:has(.strong-word-holding, .strong-word-spotlight) [data-passage-copy-text],
+#scriptureReadingRegion:has(.strong-word-holding, .strong-word-spotlight) [data-passage-copy-text] .words-of-jesus {
   color: color-mix(in srgb, var(--scripture-selection-ink, var(--ink)) 62%, var(--paper));
 }
 
-#scriptureReadingRegion [data-passage-copy-text] :is(.strong-word-spotlight, .strong-word-spotlight .words-of-jesus) {
+#scriptureReadingRegion [data-passage-copy-text] :is(.strong-word-holding, .strong-word-spotlight),
+#scriptureReadingRegion [data-passage-copy-text] :is(.strong-word-holding, .strong-word-spotlight) .words-of-jesus {
   color: var(--scripture-selection-ink, var(--ink));
 }
 

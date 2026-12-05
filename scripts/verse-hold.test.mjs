@@ -5,7 +5,10 @@ const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 
 const extract = name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 const names = ['bindReaderVerseHold', 'beginReaderVerseHold', 'startReaderVerseHoldSelection', 'interruptReaderVerseHold', 'updateReaderVerseHold', 'moveReaderVerseHold', 'hitTestReaderVerseHold', 'scrollReaderVerseHold', 'endReaderVerseHold', 'finishReaderVerseHold'];
 let timer, renders = 0, haptics = [], hit = null, lookups = [];
-const taggedWord = { isConnected: true };
+const touchClasses = new Set();
+const taggedWord = { isConnected: true, classList: {
+  add: name => touchClasses.add(name), remove: name => touchClasses.delete(name),
+} };
 const classes = () => ({ add() {}, remove() {}, toggle() {} });
 const rows = [1, 2, 3, 4, 5].map(n => ({ dataset: { verse: String(n) }, classList: classes() }));
 const surface = { isConnected: true, classList: classes(), contains: row => rows.includes(row), querySelectorAll: () => rows,
@@ -52,14 +55,22 @@ console.log('Verse hold: scroll cancellation, taps, ranges, reversal, edge scrol
 
 const release = 'endReaderVerseHold({type:"touchend", cancelable:true, preventDefault(){}, stopImmediatePropagation(){}})';
 context.state.selectedVerses = [];
-start(3, taggedWord); timer();
+start(3, taggedWord);
+assert.equal(touchClasses.size, 0, 'A touch does not spotlight before the hold registers');
+timer();
+assert.ok(touchClasses.has('strong-word-holding'), 'A touch hold spotlights before release');
+assert.equal(lookups.length, 0, 'The popup waits for release');
 assert.deepEqual(context.state.selectedVerses, [], 'Holding a tagged word waits for release or drag');
 move(103, 203); run(release);
+assert.equal(touchClasses.size, 0, 'Release clears the hold cue as the popup takes over');
 assert.deepEqual(lookups, [taggedWord], 'Holding and releasing opens the lookup despite minor finger drift');
-start(3, taggedWord); timer(); hit = rows[4]; move(100, 250); run(release);
+start(3, taggedWord); timer(); hit = rows[4]; move(100, 250);
+assert.equal(touchClasses.size, 0, 'A verse drag clears the hold cue');
+run(release);
 assert.equal(lookups.length, 1, 'A drag never opens Strong’s');
 assert.deepEqual(Array.from(context.state.selectedVerses), [3, 4, 5]);
 start(3, taggedWord); timer(); run('endReaderVerseHold({type:"touchcancel"})');
+assert.equal(touchClasses.size, 0, 'A canceled touch clears the hold cue');
 assert.equal(lookups.length, 1, 'Cancellation never opens Strong’s');
 
 // Both native platforms bind the gesture; browsers bind it when the passage has tags.
@@ -77,27 +88,37 @@ assert.equal(bindings, 5, 'Touch web binds both word drag and verse hold');
 console.log('Verse hold binding and tagged touch lookup passed.');
 
 const mouseEvents = new EventTarget();
-let mouseTime = 0;
-const mouseWord = { isConnected: true, contains: () => true };
+let mouseTimer;
+const mouseClasses = new Set();
+const mouseWord = { isConnected: true, contains: () => true, classList: {
+  add: name => mouseClasses.add(name), remove: name => mouseClasses.delete(name),
+} };
 const mouseContext = vm.createContext({
   document: mouseEvents, window: Object.assign(new EventTarget(), { getSelection: () => null }),
-  performance: { now: () => mouseTime }, AbortController, suppressReaderVerseClickUntil: 0,
+  setTimeout: fn => { mouseTimer = fn; }, clearTimeout: () => { mouseTimer = null; },
+  AbortController, suppressReaderVerseClickUntil: 0,
   pauseReaderAutoScroll() {}, openStrongPopup: (word) => lookups.push(word),
 });
 vm.runInContext(extract('beginStrongMouseHold'), mouseContext);
 const mouseDown = () => {
-  mouseTime = 0;
   mouseContext.beginStrongMouseHold({ pointerType: 'mouse', button: 0, pointerId: 1,
     currentTarget: mouseWord, clientX: 100, clientY: 200 });
 };
 const mouseEvent = (type, x = 100) => mouseEvents.dispatchEvent(Object.assign(new Event(type),
   { pointerId: 1, clientX: x, clientY: 200, buttons: 1 }));
 const priorLookups = lookups.length;
-mouseDown(); mouseTime = 200; mouseEvent('pointerup');
-mouseDown(); mouseTime = 450; mouseEvent('pointermove', 120); mouseEvent('pointerup');
-mouseDown(); mouseTime = 450; mouseEvent('pointercancel'); mouseEvent('pointerup');
+mouseDown(); mouseEvent('pointerup');
+assert.equal(mouseTimer, null, 'A quick click cancels the pending cue');
+mouseDown(); mouseTimer(); mouseEvent('pointermove', 120); mouseEvent('pointerup');
+assert.equal(mouseClasses.size, 0, 'A mouse drag clears the hold cue');
+mouseDown(); mouseTimer(); mouseEvent('pointercancel'); mouseEvent('pointerup');
+assert.equal(mouseClasses.size, 0, 'A canceled mouse hold clears the cue');
 assert.equal(lookups.length, priorLookups, 'Quick clicks, drags and cancellations do not open Strong’s');
-mouseDown(); mouseTime = 450; mouseEvent('pointerup');
+mouseDown(); mouseTimer();
+assert.ok(mouseClasses.has('strong-word-holding'), 'A mouse hold spotlights before release');
+assert.equal(lookups.length, priorLookups, 'The popup waits for mouse release');
+mouseEvent('pointerup');
+assert.equal(mouseClasses.size, 0, 'Mouse release clears the hold cue as the popup takes over');
 assert.equal(lookups.length, priorLookups + 1);
 assert.equal(lookups.at(-1), mouseWord, 'A mouse hold opens Strong’s for the pressed word');
 
