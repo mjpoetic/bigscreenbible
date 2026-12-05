@@ -183,13 +183,20 @@ context.window.BigScreenBibleHebrew = {
 context.strongEntry = (code) => dictionary[code];
 context.document = { activeElement: null, getElementById: () => currentPopup };
 context.showStudyPopup = (anchor, html) => {
+  currentPopup?.onStudyPopupClose?.();
   context.referencePreviewRequestId++;
   return currentPopup = { html, isConnected: true, contains: () => false };
 };
 context.setStudyPopupContent = (popup, html) => { popup.html = html; };
 context.positionStudyPopup = () => {};
-const anchor = { isConnected: true, dataset: { strong: "H8085", strongWord: "Hear", strongReference: "Deuteronomy 6:4", strongVersion: "BSB", strongUniqueCodes: "H8085" } };
+const spotlightClasses = new Set();
+const anchor = {
+  isConnected: true,
+  classList: { add: (value) => spotlightClasses.add(value), remove: (value) => spotlightClasses.delete(value) },
+  dataset: { strong: "H8085", strongWord: "Hear", strongReference: "Deuteronomy 6:4", strongVersion: "BSB", strongUniqueCodes: "H8085" },
+};
 context.openStrongPopup(anchor);
+assert.ok(spotlightClasses.has("strong-word-spotlight"));
 assert.doesNotMatch(currentPopup.html, /Hebrew in this verse/);
 pending(verse4);
 await new Promise((resolve) => setImmediate(resolve));
@@ -198,7 +205,8 @@ assert.match(currentPopup.html, /Deuteronomy 6:4/);
 context.openStrongPopup(anchor);
 const stale = currentPopup;
 const finishStale = pending;
-context.openStrongPopup({ isConnected: true, dataset: { strong: "G26", strongWord: "love" } });
+context.openStrongPopup({ isConnected: true, classList: { add() {}, remove() {} }, dataset: { strong: "G26", strongWord: "love" } });
+assert.equal(spotlightClasses.size, 0, "Replacing the popup clears the previous spotlight");
 const greek = currentPopup;
 finishStale(verse4);
 await new Promise((resolve) => setImmediate(resolve));
@@ -208,6 +216,8 @@ assert.doesNotMatch(greek.html, /Hebrew/);
 assert.equal(loadCalls, 2);
 context.openStrongPopup(anchor);
 const dismissed = currentPopup;
+dismissed.onStudyPopupClose();
+assert.equal(spotlightClasses.size, 0, "Dismissing the popup clears the spotlight");
 context.referencePreviewRequestId++;
 pending(verse4);
 await new Promise((resolve) => setImmediate(resolve));

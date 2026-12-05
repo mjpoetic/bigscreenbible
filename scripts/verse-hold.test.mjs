@@ -76,6 +76,31 @@ bindings = 0; run('bindReaderVerseHold(bindingSurface)');
 assert.equal(bindings, 5, 'Touch web binds both word drag and verse hold');
 console.log('Verse hold binding and tagged touch lookup passed.');
 
+const mouseEvents = new EventTarget();
+let mouseTime = 0;
+const mouseWord = { isConnected: true, contains: () => true };
+const mouseContext = vm.createContext({
+  document: mouseEvents, window: Object.assign(new EventTarget(), { getSelection: () => null }),
+  performance: { now: () => mouseTime }, AbortController, suppressReaderVerseClickUntil: 0,
+  pauseReaderAutoScroll() {}, openStrongPopup: (word) => lookups.push(word),
+});
+vm.runInContext(extract('beginStrongMouseHold'), mouseContext);
+const mouseDown = () => {
+  mouseTime = 0;
+  mouseContext.beginStrongMouseHold({ pointerType: 'mouse', button: 0, pointerId: 1,
+    currentTarget: mouseWord, clientX: 100, clientY: 200 });
+};
+const mouseEvent = (type, x = 100) => mouseEvents.dispatchEvent(Object.assign(new Event(type),
+  { pointerId: 1, clientX: x, clientY: 200, buttons: 1 }));
+const priorLookups = lookups.length;
+mouseDown(); mouseTime = 200; mouseEvent('pointerup');
+mouseDown(); mouseTime = 450; mouseEvent('pointermove', 120); mouseEvent('pointerup');
+mouseDown(); mouseTime = 450; mouseEvent('pointercancel'); mouseEvent('pointerup');
+assert.equal(lookups.length, priorLookups, 'Quick clicks, drags and cancellations do not open Strong’s');
+mouseDown(); mouseTime = 450; mouseEvent('pointerup');
+assert.equal(lookups.length, priorLookups + 1);
+assert.equal(lookups.at(-1), mouseWord, 'A mouse hold opens Strong’s for the pressed word');
+
 // A swipe starting over Scripture only starts a word range when opted in.
 const text = {};
 const caret = { node: {}, offset: 0 };

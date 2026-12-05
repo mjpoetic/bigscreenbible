@@ -1645,7 +1645,7 @@ const tutorialSteps = [
     focusTarget: "#mobileFloatingSettings, #settingsToggle",
     spotlightPadding: 5,
     title: "Explore the original words",
-    body: "Enable Strong's number lookups in Settings → Scripture display, or press Shift + S, then hold and release a tagged word on touch, or Option-click (Mac) or Alt-click on desktop. BSB, KJV, WEB, and ASV currently have word tagging; coverage varies by passage. Support for more translations is planned.",
+    body: "Enable Strong's number lookups in Settings → Scripture display, or press Shift + S, then hold and release a tagged word. Option-click (Mac) or Alt-click also works on desktop. BSB, KJV, WEB, and ASV currently have word tagging; coverage varies by passage. Support for more translations is planned.",
   },
   {
     target: ".selection-bar, .scripture [data-verse].selected, .scripture [data-verse], [data-focused-reader-verse], #verseOfDayReadInBible",
@@ -6052,6 +6052,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.5.1": [
+      "An up chevron shows where to change Bible versions in the Reader footer.",
+      "Hold and release a tagged word to open Strong’s and spotlight the word or phrase being defined.",
+    ],
     "2026.12.3.2": [
       "Help & Tour is available in the bottom bar, freeing up space in the side toolbar.",
     ],
@@ -25266,6 +25270,8 @@ function openStrongPopup(anchor) {
     ? `<div class="strong-list">${lookups.map((lookup) => strongLookupCard(lookup, word ? `${word} · ` : "", true)).join("")}</div>`
     : `<div class="ref-title">${escapeHtml(word || code)}</div><div class="ref-copy">${escapeHtml(status)}</div>`;
   const popup = showStudyPopup(anchor, content, "Strong's");
+  anchor.classList.add("strong-word-spotlight");
+  popup.onStudyPopupClose = () => anchor.classList.remove("strong-word-spotlight");
   if (!codes.some((item) => item.startsWith("H"))) return;
   const hebrew = window.BigScreenBibleHebrew;
   const reference = anchor.dataset.strongReference;
@@ -26245,8 +26251,9 @@ function bottombar() {
           <div class="fineprint">
             <div class="footer-reference">
               <div class="footer-version-control ${state.footerVersionMenuOpen ? "open" : ""}">
-                <button class="footer-version-toggle" id="footerVersionMenuToggle" type="button" aria-label="Bible version ${translationDisplayCode(footerPrimaryVersion)}" aria-haspopup="listbox" aria-expanded="${state.footerVersionMenuOpen ? "true" : "false"}" title="Change Bible version">
+                <button class="footer-version-toggle" id="footerVersionMenuToggle" type="button" aria-label="Change Bible version, ${translationDisplayCode(footerPrimaryVersion)}" aria-haspopup="listbox" aria-expanded="${state.footerVersionMenuOpen ? "true" : "false"}" title="Change Bible version">
                   <span>${translationDisplayCode(footerPrimaryVersion)}</span>
+                  <svg class="footer-version-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 7.5 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <div class="primary-version-menu footer-version-menu" role="listbox" aria-label="Bible version options">
                   ${footerVersionOptions}
@@ -27880,7 +27887,7 @@ function shortcutOverlay() {
         <details class="help-section" data-help-section="deeper" ${state.helpSectionsOpen.deeper ? "open" : ""}>
           <summary>Go deeper · study &amp; sharing tips</summary>
           <div class="help-feature-copy">
-            <p><strong>Explore Hebrew and Greek:</strong> Turn on Strong's number lookups in Settings → Scripture display, or press Shift + S. In a supported translation, hold and release a tagged word on touch, or Option-click (Mac) or Alt-click on desktop, to open its original-language entry. Words without tags will remain plain text.</p>
+            <p><strong>Explore Hebrew and Greek:</strong> Turn on Strong's number lookups in Settings → Scripture display, or press Shift + S. In a supported translation, hold and release a tagged word to open its original-language entry. Option-click (Mac) or Alt-click also works on desktop. Words without tags will remain plain text.</p>
             <p><strong>Link straight to a passage:</strong> <a href="https://bigscreenbible.com/prov3:5-6/NKJV" target="_blank" rel="noopener noreferrer">bigscreenbible.com/prov3:5-6/NKJV</a> opens only Proverbs 3:5–6 in NKJV. Choose Read full chapter for context, or use the nearby Copy, Share, and Print tools. This passage-only view is separate from Focus Mode.</p>
             <p>Use a book name or abbreviation, chapter, verse range, and optional translation: <code>/John3:16/KJV</code> or <code>/Proverbs3:5-6</code>. Unknown or unavailable translations fall back to BSB. Select verses and use Share to create a passage link without typing an address.</p>
             <p><strong>Compare translations:</strong> Open Parallel to read versions side by side. Reorder the version columns to put your preferred one first; the leftmost version becomes your Reader translation.</p>
@@ -29487,6 +29494,7 @@ function bindEvents() {
     openMobileVerseNavMenu(event.currentTarget, "verse");
   });
   document.querySelectorAll("[data-strong]").forEach((word) => {
+    word.addEventListener("pointerdown", beginStrongMouseHold);
     word.addEventListener("click", (event) => {
       if (window.getSelection()?.toString().trim()) {
         event.stopPropagation();
@@ -37527,6 +37535,31 @@ function bindReaderVerseHold(surface) {
 }
 
 const readerVerseHoldRowSelector = "[data-verse], [data-focused-reader-verse]";
+
+function beginStrongMouseHold(event) {
+  if (event.pointerType !== "mouse" || event.button !== 0
+    || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
+  const word = event.currentTarget;
+  const { pointerId, clientX, clientY } = event;
+  const startedAt = performance.now();
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
+  const moved = (next) => Math.hypot(next.clientX - clientX, next.clientY - clientY) > 10;
+  document.addEventListener("pointermove", (next) => {
+    if (next.pointerId === pointerId && (moved(next) || !next.buttons)) controller.abort();
+  }, options);
+  document.addEventListener("pointerup", (next) => {
+    if (next.pointerId !== pointerId) return;
+    controller.abort();
+    if (performance.now() - startedAt < 400 || moved(next) || !word.isConnected
+      || !word.contains(next.target) || window.getSelection()?.toString().trim()) return;
+    suppressReaderVerseClickUntil = Date.now() + 700;
+    pauseReaderAutoScroll();
+    openStrongPopup(word);
+  }, options);
+  document.addEventListener("pointercancel", () => controller.abort(), options);
+  window.addEventListener("blur", () => controller.abort(), options);
+}
 
 function beginReaderVerseHold(event) {
   if (event.touches.length !== 1) return;

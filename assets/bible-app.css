@@ -1129,6 +1129,16 @@ button {
     transform var(--motion-fast) var(--motion-ease);
 }
 
+.footer-version-chevron {
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+}
+
+.footer-version-toggle[aria-expanded="true"] .footer-version-chevron {
+  transform: rotate(180deg);
+}
+
 .footer-version-toggle:hover,
 .footer-version-toggle:focus-visible {
   color: var(--teal);
@@ -24562,6 +24572,20 @@ svg {
 #scriptureReadingRegion [data-passage-copy-text]::selection,
 #scriptureReadingRegion [data-passage-copy-text] ::selection {
   background-color: var(--scripture-selection-tint);
+  color: var(--scripture-selection-ink, var(--ink));
+}
+
+.strong-word-spotlight {
+  background-color: var(--scripture-selection-tint, color-mix(in srgb, var(--gold) 26%, transparent));
+  border-radius: 0.15em;
+}
+
+#scriptureReadingRegion:has(.strong-word-spotlight) [data-passage-copy-text],
+#scriptureReadingRegion:has(.strong-word-spotlight) [data-passage-copy-text] .words-of-jesus {
+  color: color-mix(in srgb, var(--scripture-selection-ink, var(--ink)) 62%, var(--paper));
+}
+
+#scriptureReadingRegion [data-passage-copy-text] :is(.strong-word-spotlight, .strong-word-spotlight .words-of-jesus) {
   color: var(--scripture-selection-ink, var(--ink));
 }
 
