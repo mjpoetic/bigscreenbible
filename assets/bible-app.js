@@ -6052,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.5.3": [
+      "Reduced the iOS app size by removing extra copies of bundled files.",
+    ],
     "2026.12.5.2": [
       "Strong’s spotlights the word or phrase as soon as the hold registers, before you release to open the definition.",
     ],
