@@ -6052,6 +6052,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.1": [
+      "Tidied the Focus Reading arrow-key shortcut in Help.",
+    ],
     "2026.12.5.3": [
       "Reduced the iOS app size by removing extra copies of bundled files.",
     ],
@@ -27722,7 +27725,7 @@ function shortcutOverlay() {
     ["Shift + D", "Toggle fading of floating reading controls"],
     ["Shift + Alt + D", "Open floating reading controls"],
     ["Shift + R", "Toggle Focus Reading (enters Focus Mode; two-finger double tap in Focus on touch screens)"],
-    ["↑ / ↓ in Focus Reading", "Move the reading guide one line"],
+    ["↑ / ↓", "Move the reading guide one line in Focus Reading"],
     ...(showsBrowserFullscreenControls() ? [["Shift + F", "Toggle fullscreen"]] : []),
     ["A", "Start or pause Reader / Parallel auto-scroll"],
     ["Shift + +", "Increase text size or zoom in on the coloring page"],
