@@ -23,17 +23,11 @@ function extractFunction(name) {
   throw new Error(`Could not extract ${name} from bible-app.js`);
 }
 
-const saved = new Map();
 const context = {
   state: {
     authUser: { id: "user-a" },
     socialConnectionsOpen: false,
-  },
-  socialConnectionsOpenStorageKey: "lw_social_connections_open",
-  localStorage: {
-    setItem(key, value) {
-      saved.set(key, String(value));
-    },
+    friendsFilter: "",
   },
   friendshipCollections() {
     return {
@@ -66,31 +60,41 @@ vm.createContext(context);
 vm.runInContext(`
   ${extractFunction("setSocialConnectionsOpen")}
   ${extractFunction("socialConnectionsSection")}
+  ${extractFunction("socialConnectionsPanel")}
+  ${extractFunction("friendMatchesFilter")}
   globalThis.setOpen = setSocialConnectionsOpen;
-  globalThis.renderSection = socialConnectionsSection;
+  globalThis.renderEntry = socialConnectionsSection;
+  globalThis.renderPanel = socialConnectionsPanel;
+  globalThis.matchesFriend = friendMatchesFilter;
 `, context);
 
-const collapsed = context.renderSection("quick");
-assert.match(collapsed, /class="social-connections-card has-incoming-activity"/);
-assert.match(collapsed, /aria-label="1 friend request and 2 game challenges waiting"/);
-assert.match(collapsed, />3<\/span>/);
-assert.match(collapsed, /<small>New<\/small>/);
-assert.match(collapsed, /2 connections/);
-assert.doesNotMatch(collapsed, /<span class="setting-label">Friends<\/span>/);
-assert.match(collapsed, /FRIENDS/);
-assert.match(collapsed, /CHALLENGES/);
-assert.doesNotMatch(collapsed, /data-social-connections-disclosure\s+open/);
+const entry = context.renderEntry("quick");
+assert.match(entry, /<button[^>]+data-open-social-connections/);
+assert.match(entry, /aria-label="1 friend request and 2 game challenges waiting"/);
+assert.match(entry, />3<\/span>/);
+assert.match(entry, /<small>New<\/small>/);
+assert.match(entry, /2 connections/);
+assert.doesNotMatch(entry, /FRIENDS|CHALLENGES/);
 
 context.setOpen(true);
 assert.equal(context.state.socialConnectionsOpen, true);
-assert.equal(saved.get("lw_social_connections_open"), "true");
-assert.match(context.renderSection("quick"), /data-social-connections-disclosure\s+open/);
+const panel = context.renderPanel("quick");
+assert.match(panel, /data-social-connections-panel/);
+assert.match(panel, /data-close-social-connections/);
+assert.match(panel, /FRIENDS/);
+assert.match(panel, /CHALLENGES/);
+assert.match(extractFunction("accountPanel"), /return socialConnectionsPanel\(prefix\)/);
+assert.match(extractFunction("navigateSocialConnections"), /prefers-reduced-motion: reduce/);
+assert.match(styles, /\[data-friends-list\] \{[^}]+overflow-y: auto/);
 
-assert.match(source, /data-social-connections-disclosure/);
-assert.match(source, /setSocialConnectionsOpen\(true\)/);
-assert.match(styles, /\.social-connections-card\.has-incoming-activity:not\(\[open\]\)/);
-assert.match(styles, /\.social-connections-card\[open\] \.social-connections-activity/);
-assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
+context.state.friendsFilter = "  @ALICE_ ";
+assert.equal(context.matchesFriend("Alice Jones\nalice_jones"), true);
+assert.equal(context.matchesFriend("Bob Smith\nbob_smith"), false);
+context.state.friendsFilter = "jones";
+assert.equal(context.matchesFriend("Alice Jones\nalice_j"), true);
+context.setOpen(false);
+assert.equal(context.state.friendsFilter, "");
+assert.equal(context.matchesFriend("Bob Smith\nbob_smith"), true);
 
 console.log("Social connections tests passed");
 

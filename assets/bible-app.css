@@ -3003,7 +3003,7 @@ details.social-profile-card[open] .social-profile-disclosure-icon {
   transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
-.social-connections-card.has-incoming-activity:not([open]) {
+.social-connections-card.has-incoming-activity {
   border-color: color-mix(in srgb, var(--red-letter) 35%, var(--line));
   box-shadow: inset 3px 0 color-mix(in srgb, var(--red-letter) 72%, transparent);
 }
@@ -3017,11 +3017,9 @@ details.social-profile-card[open] .social-profile-disclosure-icon {
   padding: 10px;
   border-radius: inherit;
   cursor: pointer;
-  list-style: none;
-}
-
-.social-connections-summary::-webkit-details-marker {
-  display: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
 }
 
 .social-connections-summary:hover {
@@ -3081,10 +3079,6 @@ details.social-profile-card[open] .social-profile-disclosure-icon {
   text-transform: uppercase;
 }
 
-.social-connections-card[open] .social-connections-activity {
-  display: none;
-}
-
 .social-connections-disclosure-icon {
   display: inline-flex;
   align-items: center;
@@ -3092,32 +3086,50 @@ details.social-profile-card[open] .social-profile-disclosure-icon {
   width: 24px;
   height: 24px;
   color: var(--muted);
-  transition: transform var(--motion-fast) ease;
 }
 
-.social-connections-disclosure-icon svg {
+.social-connections-disclosure-icon svg,
+.social-connections-back svg {
   width: 16px;
   height: 16px;
 }
 
-.social-connections-card[open] .social-connections-summary {
-  border-bottom: 1px solid var(--line);
-  border-radius: 8px 8px 0 0;
-}
-
-.social-connections-card[open] .social-connections-disclosure-icon {
-  transform: rotate(90deg);
-}
-
+.social-profile-panel,
 .social-connections-content {
   display: grid;
+  min-width: 0;
   gap: 10px;
-  padding: 10px;
+}
+
+.social-connections-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-bottom: 6px;
+  background: var(--panel);
+}
+
+.social-connections-panel-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.social-connections-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.social-connections-back svg {
+  transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .social-connections-card,
-  .social-connections-disclosure-icon {
+  .social-connections-card {
     transition: none;
   }
 }
@@ -3560,6 +3572,17 @@ label.social-terms-consent {
   gap: 7px;
 }
 
+[data-friends-list] {
+  max-height: min(42dvh, 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+[data-friends-list] > [hidden] {
+  display: none;
+}
+
 .friend-list-group + .friend-list-group {
   padding-top: 4px;
   border-top: 1px solid var(--line);
@@ -3994,10 +4017,16 @@ dialog.game-challenge-confirm {
   gap: 5px;
 }
 
-.friend-search-form > label {
+.friend-search-form > label,
+.friends-filter > span {
   color: var(--ink);
   font-size: 10px;
   font-weight: 850;
+}
+
+/* Keep iOS from zooming the profile panel when the filter receives focus. */
+.friends-filter.friend-search-form input {
+  font-size: 16px;
 }
 
 .friend-search-form > div {

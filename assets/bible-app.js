@@ -574,7 +574,6 @@ const tutorialStorageKey = "lw_tutorial_seen";
 const pendingTutorialPositions = new WeakMap();
 const pushPromptDismissedStorageKey = "lw_push_prompt_dismissed";
 const gameChallengePopupDismissedStorageKey = "lw_dismissed_game_challenge_popups";
-const socialConnectionsOpenStorageKey = "lw_social_connections_open";
 const settingsSectionsOpenStorageKey = "lw_settings_sections_open";
 const settingsSectionsOpenUpdatedAtStorageKey = "lw_settings_sections_open_updated_at";
 const settingsSectionKeys = ["sounds", "accessibility", "display", "reading", "sharing", "startup", "printing", "updates"];
@@ -1029,7 +1028,9 @@ const state = {
   socialProfileMessage: "",
   socialProfileBusy: false,
   socialProfileOpen: false,
-  socialConnectionsOpen: localStorage.getItem(socialConnectionsOpenStorageKey) === "true",
+  socialConnectionsOpen: false,
+  socialProfileScrollTop: 0,
+  friendsFilter: "",
   socialConsent: false,
   socialSafetyReady: false,
   socialAccessAllowed: false,
@@ -1955,9 +1956,11 @@ function captureSettingsPanelScroll() {
 function restoreSettingsPanelScroll(scrollState) {
   if (!scrollState || !state.settingsOpen) return;
   const panel = visibleSettingsPanel();
-  if (!panel) return;
+  if (!panel || Boolean(panel.querySelector("[data-social-connections-panel]")) !== scrollState.connections) return;
   panel.scrollTop = scrollState.top;
   panel.scrollLeft = scrollState.left;
+  const list = panel.querySelector("[data-friends-list]");
+  if (list && scrollState.friendsListTop != null) list.scrollTop = scrollState.friendsListTop;
 }
 
 function captureAccountPanelScroll() {
@@ -1967,6 +1970,8 @@ function captureAccountPanelScroll() {
   return {
     top: panel.scrollTop,
     left: panel.scrollLeft,
+    connections: Boolean(panel.querySelector("[data-social-connections-panel]")),
+    friendsListTop: panel.querySelector("[data-friends-list]")?.scrollTop,
   };
 }
 
@@ -2082,7 +2087,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const socialDrawerScroll = openSocialDrawer?.querySelector(".games-drawer-scroll")?.scrollTop;
   const previousPodiumRoom = document.querySelector("[data-game-podium-room]")?.dataset.gamePodiumRoom;
   const preservedSearchInput = (activeInlineSearchQuery() && activeElement?.matches("#referenceInput, #mobileFocusPassageInput"))
-    || activeElement?.id === "gameFriendSearch"
+    || activeElement?.id === "gameFriendSearch" || activeElement?.matches("[data-friends-filter]")
     ? { id: activeElement.id, start: activeElement.selectionStart, end: activeElement.selectionEnd } : null;
   scheduleNativeWidgetSync();
   const previousMemorySurface = document.querySelector(".memorize-reader");
@@ -2116,6 +2121,10 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const presentationSettingsScroll = presentationSettingsPageTransition ? 0 : openPresentationSettings?.scrollTop;
   const settingsScrollState = captureSettingsPanelScroll();
   const accountScrollState = captureAccountPanelScroll();
+  if (!state.accountOpen && state.socialConnectionsOpen) {
+    setSocialConnectionsOpen(false);
+    state.socialProfileScrollTop = 0;
+  }
   const accountFormDraft = captureAccountFormDraft();
   const settingsPanelRerender = Boolean(settingsScrollState);
   const accountPanelRerender = Boolean(accountScrollState);
@@ -4172,7 +4181,7 @@ function rememberDisclosureState(details, open = details.open) {
 
 function bindDisclosureAnimation(details) {
   const summary = details.querySelector(":scope > summary");
-  const content = details.querySelector(":scope > .settings-section-content, :scope > .shortcut-list, :scope > .help-feature-copy, :scope > .help-essentials-grid, :scope > .app-release-notes-content, :scope > .social-profile-content, :scope > .social-connections-content");
+  const content = details.querySelector(":scope > .settings-section-content, :scope > .shortcut-list, :scope > .help-feature-copy, :scope > .help-essentials-grid, :scope > .app-release-notes-content, :scope > .social-profile-content");
   if (!summary || !content) return;
 
   summary.addEventListener("click", (event) => {
@@ -6049,6 +6058,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.3": [
+      "Friends & Challenges opens in a sliding panel with a searchable friends list.",
+    ],
     "2026.12.7.2": [
       "Strong’s word lookups are on by default in supported translations.",
     ],
@@ -9848,7 +9860,7 @@ function gameChallengesCard() {
   `;
 }
 
-function friendshipPersonRow(profile, actions = "", note = "") {
+function friendshipPersonRow(profile, actions = "", note = "", filterText = null) {
   const person = profile || {
     username: "",
     displayName: "Profile unavailable",
@@ -9861,7 +9873,7 @@ function friendshipPersonRow(profile, actions = "", note = "") {
   const username = person.username ? `@${escapeHtml(person.username)}` : "Profile unavailable";
   const displayName = person.displayName ? `<strong>${escapeHtml(person.displayName)}</strong>` : "";
   return `
-    <article class="friend-person-row">
+    <article class="friend-person-row"${filterText == null ? "" : ` data-friend-filter-text="${escapeHtml(filterText)}"${friendMatchesFilter(filterText) ? "" : " hidden"}`}>
       ${socialProfileAvatarMarkup(person, "friend-person-avatar")}
       <div class="friend-person-copy">
         ${displayName}
@@ -9939,6 +9951,11 @@ function incomingFriendRequestsCard(incoming = incomingGameFriendRequests()) {
   )).join("")}</div>`;
 }
 
+function friendMatchesFilter(text) {
+  const query = state.friendsFilter.trim().replace(/^@/, "").toLowerCase();
+  return text.toLowerCase().includes(query);
+}
+
 function friendsPanelContent(prefix = "") {
   const suffix = prefix ? `${prefix}-` : "";
   const collections = friendshipCollections();
@@ -10007,18 +10024,26 @@ function friendsPanelContent(prefix = "") {
       </div>
     `;
   }
+  if (!collections.friends.length) {
+    return '<p class="friend-empty-state">No friends yet. Use Find people to send your first request.</p>';
+  }
+  let hasMatch = false;
   const friendRows = collections.friends.map((friendship) => {
     const profileId = friendshipOtherUserId(friendship);
     const profile = friendshipProfile(profileId);
+    const filterText = [profile.displayName, profile.username].join("\n");
+    hasMatch ||= friendMatchesFilter(filterText);
     return friendshipPersonRow(
       profile,
       `
         ${friendshipActionButton("challenge", "Challenge", { profileId, primary: true })}
         ${friendshipActionButton("remove", "Remove", { friendshipId: friendship.id, danger: true })}
       `,
+      "",
+      filterText,
     );
   }).join("");
-  return friendRows || '<p class="friend-empty-state">No friends yet. Use Find people to send your first request.</p>';
+  return `${friendRows}<p class="friend-empty-state" data-friends-no-matches role="status" ${hasMatch ? "hidden" : ""}>No friends match your search.</p>`;
 }
 
 function friendsCard(prefix = "") {
@@ -10030,11 +10055,11 @@ function friendsCard(prefix = "") {
           <span class="setting-label">Friends</span>
           <strong>Create your social profile first</strong>
         </div>
-        <p>Choose a username above before finding people or receiving friend requests.</p>
+        <p>Return to Social Profile and choose a username to start finding people and receiving friend requests.</p>
       </section>
     `;
   }
-  if (!state.socialSafetyReady || !state.socialConsent || !state.socialAccessAllowed) return `<section class="account-card friends-card"><strong>Community Standards</strong><p>${state.socialConsent && !state.socialAccessAllowed ? 'Social access is suspended. Contact support@bigscreenbible.com for help or an appeal.' : state.socialSafetyReady ? 'Accept the Community Standards in your profile above to use friends and games.' : 'Social safety settings are loading or unavailable. Try signing in again.'}</p></section>`;
+  if (!state.socialSafetyReady || !state.socialConsent || !state.socialAccessAllowed) return `<section class="account-card friends-card"><strong>Community Standards</strong><p>${state.socialConsent && !state.socialAccessAllowed ? 'Social access is suspended. Contact support@bigscreenbible.com for help or an appeal.' : state.socialSafetyReady ? 'Return to Social Profile to accept the Community Standards and use friends and games.' : 'Social safety settings are loading or unavailable. Try signing in again.'}</p></section>`;
   const collections = friendshipCollections();
   const requestCount = collections.incoming.length;
   const tabs = [
@@ -10064,7 +10089,14 @@ function friendsCard(prefix = "") {
       <p class="friends-status" role="status" aria-live="polite">${escapeHtml(
         state.friendshipStatus === "loading" ? "Loading friends…" : state.friendshipMessage,
       )}</p>
-      <div class="friends-panel-content">
+      ${state.friendsPanelTab === "friends" && (collections.friends.length || state.friendsFilter) ? `
+        <label class="friends-filter friend-search-form">
+          <span>Filter friends</span>
+          <input id="${prefix ? `${prefix}-` : ""}friendsFilter" type="text" data-friends-filter
+            value="${escapeHtml(state.friendsFilter)}" placeholder="Name or username"
+            autocomplete="off" autocapitalize="none" spellcheck="false" />
+        </label>` : ""}
+      <div class="friends-panel-content" ${state.friendsPanelTab === "friends" ? 'data-friends-list role="region" aria-label="Friends list" tabindex="0"' : ""}>
         ${state.friendshipStatus === "loading"
           ? '<p class="friend-empty-state">Loading your connections…</p>'
           : friendsPanelContent(prefix)}
@@ -10075,7 +10107,7 @@ function friendsCard(prefix = "") {
 
 function setSocialConnectionsOpen(open) {
   state.socialConnectionsOpen = Boolean(open);
-  localStorage.setItem(socialConnectionsOpenStorageKey, state.socialConnectionsOpen ? "true" : "false");
+  if (!open) state.friendsFilter = "";
 }
 
 function socialConnectionsSection(prefix = "") {
@@ -10097,32 +10129,58 @@ function socialConnectionsSection(prefix = "") {
     ? `${incomingLabels.join(" and ")} waiting`
     : "No new friend activity";
   return `
-    <details
-      class="social-connections-card ${incomingCount ? "has-incoming-activity" : ""}"
-      data-social-connections-disclosure
-      ${state.socialConnectionsOpen ? "open" : ""}
-    >
-      <summary class="social-connections-summary">
-        <span class="account-card-head">
-          <strong>Friends &amp; challenges</strong>
-          <small>${friendships.friends.length} ${friendships.friends.length === 1 ? "connection" : "connections"}</small>
-        </span>
-        <span class="social-connections-summary-actions">
-          ${incomingCount ? `
-            <span class="social-connections-activity" aria-label="${escapeHtml(activityLabel)}">
-              <span aria-hidden="true">${incomingCount > 9 ? "9+" : incomingCount}</span>
-              <small>New</small>
-            </span>
-          ` : ""}
-          <span class="social-connections-disclosure-icon" aria-hidden="true">${icons.chevron}</span>
-        </span>
-      </summary>
-      <div class="social-connections-content">
-        ${friendsCard(prefix)}
-        ${gameChallengesCard()}
-      </div>
-    </details>
+    <button type="button" class="social-connections-card social-connections-summary ${incomingCount ? "has-incoming-activity" : ""}"
+      id="${prefix ? `${prefix}-` : ""}openSocialConnections" data-open-social-connections data-account-prefix="${prefix}">
+      <span class="account-card-head">
+        <strong>Friends &amp; challenges</strong>
+        <small>${friendships.friends.length} ${friendships.friends.length === 1 ? "connection" : "connections"}</small>
+      </span>
+      <span class="social-connections-summary-actions">
+        ${incomingCount ? `
+          <span class="social-connections-activity" aria-label="${escapeHtml(activityLabel)}">
+            <span aria-hidden="true">${incomingCount > 9 ? "9+" : incomingCount}</span>
+            <small>New</small>
+          </span>
+        ` : ""}
+        <span class="social-connections-disclosure-icon" aria-hidden="true">${icons.chevron}</span>
+      </span>
+    </button>
   `;
+}
+
+function socialConnectionsPanel(prefix) {
+  return `
+    <section class="social-connections-content" data-social-connections-panel aria-label="Friends &amp; challenges">
+      <header class="social-connections-panel-header">
+        <button type="button" class="ghost-btn social-connections-back" data-close-social-connections
+          data-account-prefix="${prefix}">${icons.chevron}<span>Back to profile</span></button>
+        <h2>Friends &amp; challenges</h2>
+      </header>
+      ${friendsCard(prefix)}
+      ${gameChallengesCard()}
+    </section>
+  `;
+}
+
+function navigateSocialConnections(open, prefix) {
+  if (open) {
+    captureSocialProfileDraft(prefix);
+    state.socialProfileScrollTop = document.querySelector(".account-popover.open")?.scrollTop || 0;
+    state.friendsPanelTab = friendshipCollections().incoming.length ? "requests" : "friends";
+  }
+  setSocialConnectionsOpen(open);
+  renderPreservingReaderScroll();
+  const popover = document.querySelector(".account-popover.open");
+  const panel = popover?.querySelector(open ? "[data-social-connections-panel]" : "[data-social-profile-panel]");
+  if (!panel) return;
+  popover.scrollTop = open ? 0 : state.socialProfileScrollTop;
+  panel.querySelector(open ? "[data-close-social-connections]" : "[data-open-social-connections]")?.focus({ preventScroll: true });
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    panel.animate?.(
+      [{ transform: `translateX(${open ? "100%" : "-100%"})` }, { transform: "translateX(0)" }],
+      { duration: 240, easing: "ease-out" },
+    );
+  }
 }
 
 function accountSignInCard(prefix = "", options = {}) {
@@ -10216,6 +10274,9 @@ function accountPanel(prefix = "") {
         ${state.accountAddOpen ? accountSignInCard(prefix, { addingAccount: true }) : ""}
       `;
     }
+    if (state.socialConnectionsOpen && !state.passwordRecoveryMode && !state.passwordChangeOpen) {
+      return socialConnectionsPanel(prefix);
+    }
     const recoveryText = state.passwordRecoveryMode
       ? "Choose a new password to finish account recovery."
       : "Change your password whenever you need to.";
@@ -10248,35 +10309,37 @@ function accountPanel(prefix = "") {
         ${changePasswordButton}
       `;
     return `
-      <section class="account-card account-signed-in-heading">
-        <div class="account-signed-in-identity">
-          <span class="setting-label">Signed in as</span>
-          <strong>${escapeHtml(email)}</strong>
-        </div>
-        ${canShareFriendInvite() ? friendInvitePreview(state.socialProfile, { compact: true }) : ""}
-      </section>
-      ${socialProfileCard(prefix)}
-      ${streakCard(prefix)}
-      ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">Moderation</span></div><p>Review private reports. Authenticator verification is required.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open moderation dashboard</a></section>` : ""}
-      ${socialConnectionsSection(prefix)}
-      <section class="account-card account-card-signed-in">
-        <div class="account-card-head">
-          <span class="setting-label">Account sync</span>
-        </div>
-        <p>${escapeHtml(status)}</p>
-        <div class="account-actions">
-          <button class="ghost-btn compact-account-btn" id="${suffix}syncNowButton" type="button" ${state.authBusy ? "disabled" : ""}>Sync now</button>
-          <button class="ghost-btn compact-account-btn" id="${suffix}switchAccountButton" type="button" ${state.authBusy ? "disabled" : ""}>${state.accountSwitching ? "Switching…" : "Switch account"}</button>
-        </div>
-        ${sessionActions}
-        ${passwordTools}
-        <button class="ghost-btn delete-account-button" type="button" data-delete-account ${state.authBusy ? "disabled" : ""}>Delete account</button>
-        <nav class="account-legal-links" aria-label="Legal information">
-          <a href="./privacy/">Privacy Policy</a>
-          <span aria-hidden="true">·</span>
-          <a href="./terms/">Terms of Service</a>
-        </nav>
-      </section>
+      <div class="social-profile-panel" data-social-profile-panel>
+        <section class="account-card account-signed-in-heading">
+          <div class="account-signed-in-identity">
+            <span class="setting-label">Signed in as</span>
+            <strong>${escapeHtml(email)}</strong>
+          </div>
+          ${canShareFriendInvite() ? friendInvitePreview(state.socialProfile, { compact: true }) : ""}
+        </section>
+        ${socialProfileCard(prefix)}
+        ${socialConnectionsSection(prefix)}
+        ${streakCard(prefix)}
+        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">Moderation</span></div><p>Review private reports. Authenticator verification is required.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open moderation dashboard</a></section>` : ""}
+        <section class="account-card account-card-signed-in">
+          <div class="account-card-head">
+            <span class="setting-label">Account sync</span>
+          </div>
+          <p>${escapeHtml(status)}</p>
+          <div class="account-actions">
+            <button class="ghost-btn compact-account-btn" id="${suffix}syncNowButton" type="button" ${state.authBusy ? "disabled" : ""}>Sync now</button>
+            <button class="ghost-btn compact-account-btn" id="${suffix}switchAccountButton" type="button" ${state.authBusy ? "disabled" : ""}>${state.accountSwitching ? "Switching…" : "Switch account"}</button>
+          </div>
+          ${sessionActions}
+          ${passwordTools}
+          <button class="ghost-btn delete-account-button" type="button" data-delete-account ${state.authBusy ? "disabled" : ""}>Delete account</button>
+          <nav class="account-legal-links" aria-label="Legal information">
+            <a href="./privacy/">Privacy Policy</a>
+            <span aria-hidden="true">·</span>
+            <a href="./terms/">Terms of Service</a>
+          </nav>
+        </section>
+      </div>
     `;
   }
 
@@ -14402,6 +14465,8 @@ function resetFriendshipState() {
   state.friendshipMessage = "";
   state.friendshipActionBusyId = "";
   state.friendsPanelTab = "friends";
+  setSocialConnectionsOpen(false);
+  state.socialProfileScrollTop = 0;
   state.friendSearchQuery = "";
   state.friendSearchResults = [];
   state.friendSearchStatus = "idle";
@@ -16197,6 +16262,8 @@ function toggleAccountMenu(forceOpen = null) {
   if (state.accountOpen && !nextOpen) {
     animateBeforeRemoval(".account-popover.open", () => {
       state.accountOpen = false;
+      setSocialConnectionsOpen(false);
+      state.socialProfileScrollTop = 0;
       renderPreservingReaderScroll();
     }, { duration: 190 });
     return;
@@ -28587,23 +28654,25 @@ function bindEvents() {
     });
     bindDisclosureAnimation(disclosure);
   });
-  document.querySelectorAll("[data-social-connections-disclosure]").forEach((disclosure) => {
-    disclosure.addEventListener("toggle", () => {
-      setSocialConnectionsOpen(disclosure.open);
+  document.querySelectorAll("[data-open-social-connections], [data-close-social-connections]").forEach(button => {
+    button.addEventListener("click", () => {
+      navigateSocialConnections(button.hasAttribute("data-open-social-connections"), button.dataset.accountPrefix);
     });
-    const openIncomingRequests = () => {
-      if (!disclosure.open && friendshipCollections().incoming.length) {
-        state.friendsPanelTab = "requests";
-        setSocialConnectionsOpen(true);
-        renderPreservingReaderScroll();
-        return true;
-      }
-      return false;
-    };
-    disclosure.querySelector("summary")?.addEventListener("click", (event) => {
-      if (openIncomingRequests()) event.preventDefault();
+  });
+  document.querySelectorAll("[data-friends-filter]").forEach(input => {
+    input.addEventListener("input", () => {
+      state.friendsFilter = input.value;
+      const list = input.closest(".friends-card")?.querySelector("[data-friends-list]");
+      if (!list) return;
+      let hasMatch = false;
+      list.querySelectorAll("[data-friend-filter-text]").forEach(row => {
+        row.hidden = !friendMatchesFilter(row.dataset.friendFilterText);
+        hasMatch ||= !row.hidden;
+      });
+      const empty = list.querySelector("[data-friends-no-matches]");
+      if (empty) empty.hidden = hasMatch;
+      list.scrollTop = 0;
     });
-    bindDisclosureAnimation(disclosure);
   });
   document.getElementById("quick-profileUsername")?.addEventListener("blur", (event) => {
     event.currentTarget.value = normalizeProfileUsername(event.currentTarget.value);
