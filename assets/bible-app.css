@@ -30882,3 +30882,159 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   opacity: 0.55;
   cursor: default;
 }
+
+.focus-panel-handle {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .focus-swipe-horizontal { touch-action: pan-y pinch-zoom; }
+  .focus-swipe-vertical:not(:has(.footer-version-control.open)) { touch-action: pan-x pinch-zoom; }
+
+  .app-shell .focus-panel-handle {
+    display: grid;
+    position: fixed;
+    z-index: 29;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .focus-panel-handle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+  }
+
+  .focus-panel-handle svg {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    pointer-events: none;
+  }
+
+  .focus-panel-side {
+    top: 50%;
+    left: 0;
+    width: max(28px, calc(var(--app-safe-area-left, 0px) + 20px));
+    height: 80px;
+    transform: translateY(-50%);
+  }
+
+  .focus-panel-side::before {
+    right: auto;
+    width: 10px;
+    border-left: 0;
+    border-radius: 0 8px 8px 0;
+  }
+
+  .focus-panel-side svg { left: 0; }
+
+  [data-side-toolbar-position="right"] > .focus-panel-side {
+    left: auto;
+    right: 0;
+    width: max(28px, calc(var(--app-safe-area-right, 0px) + 20px));
+  }
+
+  [data-side-toolbar-position="right"] > .focus-panel-side::before {
+    right: 0;
+    left: auto;
+    border-left: 1px solid var(--line);
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
+  }
+
+  [data-side-toolbar-position="right"] > .focus-panel-side svg { left: auto; right: 0; }
+
+  .focus-panel-bottom {
+    bottom: 0;
+    left: 50%;
+    width: 108px;
+    height: max(32px, calc(var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 18px));
+    transform: translateX(-50%);
+  }
+
+  .focus-panel-bottom::before {
+    top: auto;
+    height: 10px;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .focus-panel-bottom svg { bottom: 0; }
+
+  .app-shell > .focus-panel-handle.focus-panel-dragging:not(:focus-visible) { opacity: 0; }
+
+  .app-shell .main-grid > .rail.focus-panel-preview {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--panel);
+    pointer-events: none;
+  }
+
+  .app-shell[data-side-toolbar-position="right"] .main-grid > .rail.focus-panel-preview {
+    right: 0;
+    left: auto;
+  }
+
+  .app-shell.focus-shell > .footer-region.focus-panel-preview {
+    display: block;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 28;
+    pointer-events: none;
+  }
+}
+
+html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail),
+html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail-right),
+html[data-focus-panel-swipe="bottom"]::view-transition-group(focus-footer) {
+  --focus-panel-swipe-duration: 360ms;
+  --focus-panel-swipe-ease: cubic-bezier(.2, .85, .3, 1.16);
+}
+
+html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail) {
+  --focus-swipe-x: calc(-1 * var(--focus-swipe-travel));
+  --focus-reveal-x: calc(-1 * var(--focus-swipe-remaining));
+}
+html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail-right) {
+  --focus-swipe-x: var(--focus-swipe-travel);
+  --focus-reveal-x: var(--focus-swipe-remaining);
+}
+html[data-focus-panel-swipe="bottom"]::view-transition-group(focus-footer) {
+  --focus-swipe-y: var(--focus-swipe-travel);
+  --focus-reveal-y: var(--focus-swipe-remaining);
+}
+
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-rail):only-child,
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-rail-right):only-child,
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-footer):only-child {
+  animation: focus-swipe-reveal var(--focus-panel-swipe-duration, 460ms) var(--focus-panel-swipe-ease, var(--focus-transition-ease)) both;
+}
+
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-rail):only-child,
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-rail-right):only-child,
+html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-footer):only-child {
+  animation: focus-swipe-dismiss var(--focus-panel-swipe-duration, 460ms) var(--focus-panel-swipe-ease, var(--focus-transition-ease)) both;
+}
+
+@keyframes focus-swipe-reveal {
+  from { transform: translate(var(--focus-reveal-x, var(--panel-slide-x, 0px)), var(--focus-reveal-y, var(--panel-slide-y, 0px))); }
+  to { transform: translate(0, 0); }
+}
+
+@keyframes focus-swipe-dismiss {
+  from { transform: translate(var(--focus-swipe-x, 0px), var(--focus-swipe-y, 0px)); }
+  to {
+    opacity: 0;
+    transform: translate(var(--panel-slide-x, 0px), var(--panel-slide-y, 0px));
+  }
+}
