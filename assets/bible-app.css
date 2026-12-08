@@ -16681,6 +16681,12 @@ kbd {
   opacity: 1;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .focus-mode-notice.glide {
+    transition: opacity 180ms ease-out;
+  }
+}
+
 .focus-mode-notice.spotlight::before {
   content: "";
   position: absolute;
@@ -30995,7 +31001,13 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 }
 
 /* During a panel swipe the live Reader reflows with the moving edges. */
+.app-shell.focus-panel-measuring,
+.app-shell.focus-panel-measuring > :is(.topbar, .main-grid) {
+  transition: none !important;
+}
+
 .app-shell.focus-panel-layout-drag > .main-grid {
+  top: var(--focus-drag-top);
   height: var(--focus-drag-height);
   transition: none;
 }
@@ -31015,8 +31027,11 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   min-width: 0;
 }
 
-.app-shell.focus-panel-layout-drag .scripture {
+#app .app-shell.focus-panel-layout-drag .main-grid > .reader > .scripture {
   overflow-anchor: none;
+  padding-top: var(--focus-drag-padding-top);
+  padding-left: var(--focus-drag-padding-left);
+  padding-right: var(--focus-drag-padding-right);
 }
 
 .app-shell.focus-panel-layout-drag > .footer-region:not(.collapsed) {

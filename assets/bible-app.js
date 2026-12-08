@@ -6071,6 +6071,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.9": [
+      "Focus Mode swipes glide to a stop, with Scripture spacing settling alongside the panels.",
+    ],
     "2026.12.7.8": [
       "The reading area and floating controls now follow Focus Mode swipes and settle with the panel in one motion.",
     ],
@@ -35653,7 +35656,7 @@ let pendingLibraryEnter = false;
 let focusModeNoticeTimer;
 let focusModeSpotlightTimer;
 
-function showFocusModeNotice() {
+function showFocusModeNotice({ glide = false } = {}) {
   const notice = document.getElementById("focusModeNotice");
   const label = notice?.firstElementChild;
   const header = document.getElementById("appHeader");
@@ -35662,7 +35665,9 @@ function showFocusModeNotice() {
   clearTimeout(focusModeSpotlightTimer);
   notice.style.top = `max(${header.getBoundingClientRect().bottom}px, env(safe-area-inset-top, 0px))`;
   label.textContent = state.focusMode ? "Focus Mode on" : "Focus Mode off";
-  notice.classList.add("show", "spotlight");
+  notice.classList.toggle("glide", glide);
+  notice.classList.toggle("spotlight", !glide);
+  notice.classList.add("show");
   focusModeSpotlightTimer = setTimeout(() => notice.classList.remove("spotlight"), 500);
   focusModeNoticeTimer = setTimeout(() => {
     notice.classList.remove("show");
@@ -35700,6 +35705,13 @@ function bindFocusPanelSwipes() {
   const scripture = reader.querySelector(".scripture");
   const drawer = grid.querySelector(":scope > .library-drawer");
   let activeTarget;
+  const paddingEdges = ["top", "right", "left"];
+
+  function scripturePadding() {
+    const styles = getComputedStyle(scripture);
+    return paddingEdges.map(edge => parseFloat(styles.getPropertyValue(`padding-${edge}`)));
+  }
+
 
   for (const target of targets) {
     const side = target === railPanel || target.dataset.focusHandle === "side";
@@ -35722,8 +35734,16 @@ function bindFocusPanelSwipes() {
       const rightInset = right ? Math.max(0, drag.right + drag.railWidth * space) : drag.right;
       shell.style.setProperty("--focus-drag-left", `${left}px`);
       shell.style.setProperty("--focus-drag-right", `${rightInset}px`);
-      shell.style.setProperty("--focus-drag-height", `${drag.height - drag.footerHeight * space}px`);
+      const layoutProgress = Math.max(0, Math.min(1, progress));
+      const topShift = drag.topShift * layoutProgress;
+      shell.style.setProperty("--focus-drag-top", `${topShift}px`);
+      shell.style.setProperty("--focus-drag-height", `${drag.height - drag.footerHeight * space - topShift}px`);
       shell.style.setProperty("--focus-drag-footer-progress", drag.footer ? -space : 0);
+      paddingEdges.forEach((edge, index) => {
+        const start = drag.startPadding[index];
+        shell.style.setProperty(`--focus-drag-padding-${edge}`,
+          `${start + (drag.endPadding[index] - start) * layoutProgress}px`);
+      });
       if (drag.anchor?.isConnected) {
         const drift = drag.anchor.getBoundingClientRect().top - scripture.getBoundingClientRect().top
           - drag.scrollState.readerAnchor.offset;
@@ -35752,7 +35772,7 @@ function bindFocusPanelSwipes() {
             }
           }
           shell.classList.remove("focus-panel-layout-drag");
-          for (const property of ["left", "right", "height", "rail-width", "footer-progress"]) {
+          for (const property of ["top", "left", "right", "height", "rail-width", "footer-progress", ...paddingEdges.map(edge => `padding-${edge}`)]) {
             shell.style.removeProperty(`--focus-drag-${property}`);
           }
         }
@@ -35765,16 +35785,19 @@ function bindFocusPanelSwipes() {
         return;
       }
       const destination = accepted ? drag.extent : 0;
+      const distance = Math.abs(drag.travel - destination);
+      const duration = Math.min(300, 150 + distance * 3);
       const start = performance.now();
       const settle = now => {
-        if (!shell.isConnected || now - start >= 340) {
+        if (!shell.isConnected) {
           complete();
           return;
         }
-        const time = Math.max(0, (now - start) / 340);
-        const spring = Math.exp(-6 * time) * Math.cos(9 * time);
-        updateLayout(drag, destination + (drag.travel - destination) * spring);
-        requestAnimationFrame(settle);
+        const time = Math.max(0, Math.min(1, (now - start) / duration));
+        const remaining = (1 - time) ** 3;
+        updateLayout(drag, destination + (drag.travel - destination) * remaining);
+        // Paint the exact endpoint before replacing the drag layout.
+        requestAnimationFrame(time < 1 ? settle : complete);
       };
       requestAnimationFrame(settle);
     }
@@ -35813,6 +35836,16 @@ function bindFocusPanelSwipes() {
           gesture.height = gridBounds.height;
           gesture.left = readerBounds.left - gridBounds.left;
           gesture.right = gridBounds.right - readerBounds.right;
+          gesture.startPadding = scripturePadding();
+          // Sample the destination styles without painting or triggering a second transition.
+          shell.classList.add("focus-panel-measuring");
+          shell.classList.toggle("focus-shell", !revealing);
+          grid.classList.toggle("focus-mode", !revealing);
+          gesture.endPadding = scripturePadding();
+          gesture.topShift = grid.getBoundingClientRect().top - gridBounds.top;
+          grid.classList.toggle("focus-mode", revealing);
+          shell.classList.toggle("focus-shell", revealing);
+          shell.classList.remove("focus-panel-measuring");
           gesture.scrollState = captureReaderScroll();
           const anchor = gesture.scrollState.readerAnchor;
           if (anchor && gesture.scrollState.scriptureTop > 0) {
@@ -35880,7 +35913,7 @@ function toggleFocusMode({ animate = true, scrollState } = {}) {
     applied = true;
   };
   const notifyFocusMode = () => {
-    if (applied && state.mode === currentMode && state.focusMode === enteringFocus) showFocusModeNotice();
+    if (applied && state.mode === currentMode && state.focusMode === enteringFocus) showFocusModeNotice({ glide: !animate });
   };
   if (animate && localStorage.getItem("lw_focus_mode_animation") !== "false" && modeViewTransitionAvailable()) {
     const transition = runLayoutViewTransition("reader-panels", applyFocusMode);
