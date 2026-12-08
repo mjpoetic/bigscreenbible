@@ -15,6 +15,12 @@ assert.match(
   "The side-panel verse selector should default to collapsed while preserving an explicit open preference",
 );
 
+assert.match(
+  source,
+  /function savedStrongNumbers\(\) \{\s*return localStorage\.getItem\("lw_strong_numbers"\) !== "false";\s*\}/,
+  "Strong’s lookups should default to enabled while preserving an explicit off preference",
+);
+
 assert.match(source, /authEmailCueId: ""/);
 assert.match(source, /placeholder="\$\{showEmailCue \? "Email required" : "Email"\}"/);
 assert.match(source, /state\.authEmailCueId = emailId;[\s\S]*?renderPreservingReaderScroll\(\);[\s\S]*?\.focus\(\{ preventScroll: true \}\)/);

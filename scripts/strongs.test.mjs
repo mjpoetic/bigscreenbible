@@ -195,6 +195,7 @@ Object.assign(searchContext, {
   normalizedSearchScope: (value) => value || "chapter",
   normalizedSearchChapter: (value) => value,
   clearInlineChapterSearchState() {}, render() {}, renderPreservingReaderScroll() {}, resetFocusToolSurfaces() {},
+  rememberSearch() {},
   loadStrongLexicon: () => new Promise((resolve) => { finishLexiconLoad = resolve; }),
   ensureAllSearchVersionsLoaded() { throw new Error("Strong's search must not load Bible versions"); },
   runInlineChapterSearch() { throw new Error("Strong's search must bypass chapter highlighting"); },

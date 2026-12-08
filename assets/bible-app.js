@@ -1237,10 +1237,7 @@ function savedRedLetters() {
 }
 
 function savedStrongNumbers() {
-  const saved = localStorage.getItem("lw_strong_numbers");
-  if (saved === "true") return true;
-  if (saved === "false") return false;
-  return false;
+  return localStorage.getItem("lw_strong_numbers") !== "false";
 }
 
 function savedParagraphLayout() {
@@ -1645,7 +1642,7 @@ const tutorialSteps = [
     focusTarget: "#mobileFloatingSettings, #settingsToggle",
     spotlightPadding: 5,
     title: "Explore the original words",
-    body: "Enable Strong's number lookups in Settings → Scripture display, or press Shift + S, then hold and release a tagged word. Option-click (Mac) or Alt-click also works on desktop. BSB, KJV, WEB, and ASV currently have word tagging; coverage varies by passage. Support for more translations is planned.",
+    body: "Hold and release a tagged word to open Strong’s. Option-click (Mac) or Alt-click also works on desktop. Strong’s lookups are on by default and can be toggled in Settings → Scripture display or with Shift + S. BSB, KJV, WEB, and ASV currently have word tagging; coverage varies by passage. Support for more translations is planned.",
   },
   {
     target: ".selection-bar, .scripture [data-verse].selected, .scripture [data-verse], [data-focused-reader-verse], #verseOfDayReadInBible",
@@ -6052,6 +6049,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.2": [
+      "Strong’s word lookups are on by default in supported translations.",
+    ],
     "2026.12.7.1": [
       "Tidied the Focus Reading arrow-key shortcut in Help.",
     ],
@@ -27896,7 +27896,7 @@ function shortcutOverlay() {
         <details class="help-section" data-help-section="deeper" ${state.helpSectionsOpen.deeper ? "open" : ""}>
           <summary>Go deeper · study &amp; sharing tips</summary>
           <div class="help-feature-copy">
-            <p><strong>Explore Hebrew and Greek:</strong> Turn on Strong's number lookups in Settings → Scripture display, or press Shift + S. In a supported translation, hold and release a tagged word to open its original-language entry. Option-click (Mac) or Alt-click also works on desktop. Words without tags will remain plain text.</p>
+            <p><strong>Explore Hebrew and Greek:</strong> In a supported translation, hold and release a tagged word to open its original-language entry. Option-click (Mac) or Alt-click also works on desktop. Strong’s lookups are on by default and can be toggled in Settings → Scripture display or with Shift + S. Words without tags will remain plain text.</p>
             <p><strong>Link straight to a passage:</strong> <a href="https://bigscreenbible.com/prov3:5-6/NKJV" target="_blank" rel="noopener noreferrer">bigscreenbible.com/prov3:5-6/NKJV</a> opens only Proverbs 3:5–6 in NKJV. Choose Read full chapter for context, or use the nearby Copy, Share, and Print tools. This passage-only view is separate from Focus Mode.</p>
             <p>Use a book name or abbreviation, chapter, verse range, and optional translation: <code>/John3:16/KJV</code> or <code>/Proverbs3:5-6</code>. Unknown or unavailable translations fall back to BSB. Select verses and use Share to create a passage link without typing an address.</p>
             <p><strong>Compare translations:</strong> Open Parallel to read versions side by side. Reorder the version columns to put your preferred one first; the leftmost version becomes your Reader translation.</p>
