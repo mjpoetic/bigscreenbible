@@ -6070,6 +6070,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.3": [
+      "The Social Games friend picker shows each friend’s username beneath their display name.",
+    ],
     "2026.12.8.2": [
       "Social Games has separate tabs for playing with friends and recent results, with larger friend names and a room button that stays in view.",
     ],
@@ -22435,6 +22438,8 @@ function gameChallengeSetupCard() {
       ${gameFriendSearchMarkup(`<div class="challenge-friend-picker" role="group" aria-label="Friends to invite">
         ${friends.map(({ userId, profile }) => {
           const selected = state.challengeOpponentIds.includes(userId);
+          const username = profile.username ? `@${profile.username}` : "";
+          const name = profile.displayName || username || "Friend";
           return `
             <button
               class="challenge-friend-choice ${selected ? "is-selected" : ""}"
@@ -22445,7 +22450,10 @@ function gameChallengeSetupCard() {
               ${busy ? "disabled" : ""}
             >
               ${socialProfileAvatarMarkup(profile, "challenge-friend-avatar")}
-              <span class="challenge-friend-name">${escapeHtml(profile.displayName || `@${profile.username}`)}</span>
+              <span class="challenge-friend-identity">
+                <strong class="challenge-friend-name">${escapeHtml(name)}</strong>
+                ${username && username !== name ? `<small class="challenge-friend-username">${escapeHtml(username)}</small>` : ""}
+              </span>
               <small class="challenge-friend-choice-mark" aria-hidden="true">${selected ? "✓" : ""}</small>
             </button>
           `;
