@@ -27915,7 +27915,7 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
 
 @media (max-width: 840px) and (orientation: portrait),
        (max-width: 1024px) and (max-height: 600px) and (orientation: landscape) {
-  .app-shell[data-view="reader"]:not(.focus-shell) {
+  .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .footer-region.focus-panel-preview)) {
     --reader-footer-system-inset: var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px));
     /* Allow the row into the upper part of the gesture inset. Keep clearance
        at the screen edge and honor Android navigation buttons and cutouts. */
@@ -27926,7 +27926,7 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
     );
   }
 
-  html[data-android-edge-to-edge="true"] .app-shell[data-view="reader"]:not(.focus-shell) {
+  html[data-android-edge-to-edge="true"] .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .footer-region.focus-panel-preview)) {
     --reader-footer-bottom-inset: max(
       var(--app-bottom-tappable-inset, var(--reader-footer-system-inset)),
       min(16px, var(--reader-footer-system-inset)),
@@ -27934,19 +27934,19 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
     );
   }
 
-  .app-shell[data-view="reader"]:not(.focus-shell) > .footer-region:not(.collapsed) #footerBar {
+  .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .footer-region.focus-panel-preview)) > .footer-region:not(.collapsed) #footerBar {
     padding-bottom: var(--reader-footer-bottom-inset);
   }
 }
 
 @media (max-width: 840px) and (orientation: portrait) {
-  .app-shell[data-view="reader"]:not(.focus-shell) > .footer-region:not(.collapsed) #footerBar {
+  .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .footer-region.focus-panel-preview)) > .footer-region:not(.collapsed) #footerBar {
     min-height: calc(var(--mobile-portrait-footer-height) + var(--reader-footer-bottom-inset));
   }
 }
 
 @media (max-width: 1024px) and (max-height: 600px) and (orientation: landscape) {
-  .app-shell[data-view="reader"]:not(.focus-shell) {
+  .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .footer-region.focus-panel-preview)) {
     --reader-chrome-height: calc(1px + var(--landscape-footer-row-height) + var(--reader-footer-bottom-inset));
   }
 }
@@ -30994,47 +30994,43 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   }
 }
 
-html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail),
-html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail-right),
-html[data-focus-panel-swipe="bottom"]::view-transition-group(focus-footer) {
-  --focus-panel-swipe-duration: 360ms;
-  --focus-panel-swipe-ease: cubic-bezier(.2, .85, .3, 1.16);
+/* During a panel swipe the live Reader reflows with the moving edges. */
+.app-shell.focus-panel-layout-drag > .main-grid {
+  height: var(--focus-drag-height);
+  transition: none;
 }
 
-html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail) {
-  --focus-swipe-x: calc(-1 * var(--focus-swipe-travel));
-  --focus-reveal-x: calc(-1 * var(--focus-swipe-remaining));
-}
-html[data-focus-panel-swipe="side"]::view-transition-group(focus-rail-right) {
-  --focus-swipe-x: var(--focus-swipe-travel);
-  --focus-reveal-x: var(--focus-swipe-remaining);
-}
-html[data-focus-panel-swipe="bottom"]::view-transition-group(focus-footer) {
-  --focus-swipe-y: var(--focus-swipe-travel);
-  --focus-reveal-y: var(--focus-swipe-remaining);
+.app-shell.focus-panel-layout-drag > .main-grid::before {
+  display: none;
 }
 
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-rail):only-child,
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-rail-right):only-child,
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-new(focus-footer):only-child {
-  animation: focus-swipe-reveal var(--focus-panel-swipe-duration, 460ms) var(--focus-panel-swipe-ease, var(--focus-transition-ease)) both;
+.app-shell.focus-panel-layout-drag > .main-grid > .rail {
+  width: var(--focus-drag-rail-width);
 }
 
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-rail):only-child,
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-rail-right):only-child,
-html[data-focus-panel-swipe][data-mode-transition="reader-panels"]::view-transition-old(focus-footer):only-child {
-  animation: focus-swipe-dismiss var(--focus-panel-swipe-duration, 460ms) var(--focus-panel-swipe-ease, var(--focus-transition-ease)) both;
+.app-shell.focus-panel-layout-drag > .main-grid > .reader {
+  position: absolute;
+  grid-area: auto !important;
+  inset: 0 var(--focus-drag-right) 0 var(--focus-drag-left);
+  min-width: 0;
 }
 
-@keyframes focus-swipe-reveal {
-  from { transform: translate(var(--focus-reveal-x, var(--panel-slide-x, 0px)), var(--focus-reveal-y, var(--panel-slide-y, 0px))); }
-  to { transform: translate(0, 0); }
+.app-shell.focus-panel-layout-drag .scripture {
+  overflow-anchor: none;
 }
 
-@keyframes focus-swipe-dismiss {
-  from { transform: translate(var(--focus-swipe-x, 0px), var(--focus-swipe-y, 0px)); }
-  to {
-    opacity: 0;
-    transform: translate(var(--panel-slide-x, 0px), var(--panel-slide-y, 0px));
+.app-shell.focus-panel-layout-drag > .footer-region:not(.collapsed) {
+  position: fixed;
+  inset: auto 0 0;
+}
+
+.app-shell.focus-panel-layout-drag .reader > :is(.reader-auto-scroll-button, .scroll-speed-control.beside-auto-scroll) {
+  --focus-drag-playback-travel: var(--reader-chrome-height);
+  translate: 0 calc(var(--focus-drag-playback-travel) * var(--focus-drag-footer-progress));
+}
+
+@media (max-width: 840px) and (orientation: portrait) {
+  .app-shell.focus-panel-layout-drag .reader > :is(.reader-auto-scroll-button, .scroll-speed-control.beside-auto-scroll) {
+    --focus-drag-playback-travel: var(--mobile-portrait-footer-height, 77px);
   }
 }
