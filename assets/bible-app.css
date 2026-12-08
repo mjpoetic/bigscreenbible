@@ -3649,7 +3649,7 @@ label.social-terms-consent {
   background: color-mix(in srgb, var(--panel) 94%, var(--soft));
 }
 
-[data-friends-list] .friend-person-row {
+.friend-person-list-row {
   grid-template-columns: 34px minmax(0, 1fr) auto;
   padding: 10px 2px;
   border: 0;
@@ -3658,24 +3658,24 @@ label.social-terms-consent {
   background: transparent;
 }
 
-[data-friends-list] .friend-person-row:not(:has(~ .friend-person-row:not([hidden]))) {
+.friend-person-list-row:not(:has(~ .friend-person-list-row:not([hidden]))) {
   border-bottom: 0;
 }
 
-[data-friends-list] .friend-person-copy strong {
+.friend-person-list-row .friend-person-copy strong {
   font-size: 1.0625rem;
 }
 
-[data-friends-list] .friend-person-copy span {
+.friend-person-list-row .friend-person-copy span {
   font-size: .875rem;
 }
 
-[data-friends-list] .friend-person-actions {
+.friend-person-list-row .friend-person-actions {
   grid-column: 3;
   align-items: start;
 }
 
-[data-friends-list] .friend-person-actions .friend-action-button {
+.friend-person-list-row .friend-person-actions .friend-action-button {
   min-height: 44px;
   font-size: .8125rem;
 }
@@ -3706,17 +3706,17 @@ label.social-terms-consent {
   gap: 4px;
 }
 
-[data-friends-list] .friend-person-row:has(.friend-row-menu[open]) .friend-person-actions {
+.friend-person-list-row:has(.friend-row-menu[open]) .friend-person-actions {
   grid-column: 2 / -1;
   flex-wrap: wrap;
 }
 
 @container (max-width: 285px) {
-  [data-friends-list] .friend-person-row {
+  .friend-person-list-row {
     grid-template-columns: 34px minmax(0, 1fr);
   }
 
-  [data-friends-list] .friend-person-row .friend-person-actions {
+  .friend-person-list-row .friend-person-actions {
     grid-column: 2 / -1;
   }
 }
@@ -3811,10 +3811,39 @@ label.social-terms-consent {
   text-align: center;
 }
 
-.game-challenges-card,
-.game-challenges-card .challenge-history {
+.game-challenges-card {
   display: grid;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.game-challenges-card .friend-list-group {
+  gap: 0;
+}
+
+.game-challenges-card .friend-list-heading {
+  padding-block: 6px;
+}
+
+.game-challenges-card .friend-person-list-row {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+
+.game-challenges-card .friend-person-list-row .friend-person-actions {
+  grid-column: 2 / -1;
+}
+
+.game-challenges-card .friend-person-copy small {
+  margin-top: 2px;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+
+.game-challenges-card .friend-list-heading span,
+.game-challenges-heading .friend-request-count {
+  background: color-mix(in srgb, var(--gold) 15%, var(--panel));
+  color: color-mix(in srgb, var(--gold) 66%, var(--ink));
 }
 
 .game-challenge-popup-overlay {
@@ -4069,25 +4098,67 @@ dialog.game-challenge-confirm {
 
 .game-challenges-heading {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.game-challenges-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: color-mix(in srgb, var(--gold) 72%, var(--ink));
+}
+
+.game-challenges-glyph svg,
+.challenge-history-chevron svg {
+  width: 18px;
+  height: 18px;
+}
+
+.game-challenges-heading h3 {
+  flex: 1;
+  margin: 0;
+  color: color-mix(in srgb, var(--gold) 66%, var(--ink));
+  font-size: 1rem;
+}
+
+.game-challenges-live-status {
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.challenge-history > summary {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-
-.challenge-history {
-  border-top: 1px solid var(--line);
-  padding-top: 7px;
-}
-
-.challenge-history summary {
-  color: var(--muted);
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   cursor: pointer;
-  font-size: 10px;
-  font-weight: 850;
+  font-size: .875rem;
+  font-weight: 750;
+  list-style: none;
 }
 
-.challenge-history[open] summary {
-  margin-bottom: 7px;
+.challenge-history > summary::-webkit-details-marker {
+  display: none;
+}
+
+.challenge-history-chevron {
+  display: grid;
+  color: var(--gold);
+}
+
+.challenge-history[open] > summary .challenge-history-chevron {
+  transform: rotate(90deg);
 }
 
 @media (max-width: 640px) {

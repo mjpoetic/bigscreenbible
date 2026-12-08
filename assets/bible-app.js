@@ -1958,11 +1958,9 @@ function captureSettingsPanelScroll() {
 function restoreSettingsPanelScroll(scrollState) {
   if (!scrollState || !state.settingsOpen) return;
   const panel = visibleSettingsPanel();
-  if (!panel || Boolean(panel.querySelector("[data-social-connections-panel]")) !== scrollState.connections) return;
+  if (!panel) return;
   panel.scrollTop = scrollState.top;
   panel.scrollLeft = scrollState.left;
-  const list = panel.querySelector("[data-friends-list]");
-  if (list && scrollState.friendsListTop != null) list.scrollTop = scrollState.friendsListTop;
 }
 
 function captureAccountPanelScroll() {
@@ -1974,15 +1972,20 @@ function captureAccountPanelScroll() {
     left: panel.scrollLeft,
     connections: Boolean(panel.querySelector("[data-social-connections-panel]")),
     friendsListTop: panel.querySelector("[data-friends-list]")?.scrollTop,
+    challengeHistoryOpen: panel.querySelector(".challenge-history")?.open,
   };
 }
 
 function restoreAccountPanelScroll(scrollState) {
   if (!scrollState || !state.accountOpen) return;
   const panel = document.querySelector(".account-popover.open");
-  if (!panel) return;
+  if (!panel || Boolean(panel.querySelector("[data-social-connections-panel]")) !== scrollState.connections) return;
+  const history = panel.querySelector(".challenge-history");
+  if (history && scrollState.challengeHistoryOpen != null) history.open = scrollState.challengeHistoryOpen;
   panel.scrollTop = scrollState.top;
   panel.scrollLeft = scrollState.left;
+  const list = panel.querySelector("[data-friends-list]");
+  if (list && scrollState.friendsListTop != null) list.scrollTop = scrollState.friendsListTop;
 }
 
 // Animate the occupied space too, so the passage moves with the portrait toolbar.
@@ -6060,6 +6063,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.6": [
+      "Challenges has a gold trophy header and easier-to-read rows for invitations, games, and recent results.",
+    ],
     "2026.12.7.5": [
       "Friends & Challenges has larger friend names, a simpler list, and a compact My QR button.",
     ],
@@ -9833,7 +9839,7 @@ function gameChallengeRow(challenge, kind) {
     const place = gameChallengePlayerRank(challenge, selfPlayer, acceptedPlayers);
     note = `${gameChallengeSummary(challenge)} · ${place ? `Placed #${place} of ${acceptedPlayers.length}` : `${acceptedPlayers.length} players`}`;
   }
-  return friendshipPersonRow(profile, actions, note);
+  return friendshipPersonRow(profile, actions, note, { showMore: true });
 }
 
 function gameChallengesCard() {
@@ -9846,29 +9852,31 @@ function gameChallengesCard() {
   const empty = !incomingRows && !lobbyRows && !liveRows && !completedRows;
   const liveLabel = state.gameChallengeRealtimeStatus === "subscribed" ? "Live updates on" : "Connecting live updates…";
   return `
-    <section class="account-card game-challenges-card" aria-busy="${state.gameChallengeStatus === "loading"}">
-      <div class="game-challenges-heading">
-        <div class="account-card-head">
-          <span class="setting-label">Challenges</span>
-          <strong>${collections.live.length ? `${collections.live.length} active` : liveLabel}</strong>
-        </div>
+    <section class="game-challenges-card" aria-labelledby="socialChallengesTitle" aria-busy="${state.gameChallengeStatus === "loading"}">
+      <header class="game-challenges-heading">
+        <span class="game-challenges-glyph" aria-hidden="true">${icons.trivia}</span>
+        <h3 id="socialChallengesTitle">Challenges</h3>
+        <small class="game-challenges-live-status">${collections.live.length ? `${collections.live.length} active` : liveLabel}</small>
         ${collections.incoming.length
           ? `<span class="friend-request-count" aria-label="${collections.incoming.length} incoming game ${collections.incoming.length === 1 ? "challenge" : "challenges"}">${collections.incoming.length}</span>`
           : ""}
-      </div>
+      </header>
       <p class="friends-status" role="status" aria-live="polite">${escapeHtml(
         state.gameChallengeStatus === "loading" ? "Loading challenges…" : state.gameChallengeMessage,
       )}</p>
       ${incomingRows ? `<div class="friend-list-group"><div class="friend-list-heading"><strong>Incoming</strong><span>${collections.incoming.length}</span></div>${incomingRows}</div>` : ""}
       ${lobbyRows ? `<div class="friend-list-group"><div class="friend-list-heading"><strong>Waiting rooms</strong><span>${collections.lobbies.length}</span></div>${lobbyRows}</div>` : ""}
       ${liveRows ? `<div class="friend-list-group"><div class="friend-list-heading"><strong>Ready to play</strong><span>${collections.live.length}</span></div>${liveRows}</div>` : ""}
-      ${completedRows ? `<details class="challenge-history"><summary>Recent results</summary>${completedRows}</details>` : ""}
+      ${completedRows ? `<details class="challenge-history">
+        <summary><span>Recent results</span><span class="challenge-history-chevron" aria-hidden="true">${icons.chevron}</span></summary>
+        <div class="challenge-history-rows">${completedRows}</div>
+      </details>` : ""}
       ${empty ? '<p class="friend-empty-state">Challenge a friend from the Friends list or Games setup.</p>' : ""}
     </section>
   `;
 }
 
-function friendshipPersonRow(profile, actions = "", note = "", friend = null) {
+function friendshipPersonRow(profile, actions = "", note = "", { showMore = false, friendshipId = "", filterText = null } = {}) {
   const person = profile || {
     username: "",
     displayName: "Profile unavailable",
@@ -9879,12 +9887,12 @@ function friendshipPersonRow(profile, actions = "", note = "", friend = null) {
     safetyActions = friendshipActionButton("report", "Report", { profileId: person.userId })
       + friendshipActionButton("block", "Block", { profileId: person.userId, danger: true });
   }
-  if (friend) {
+  if (showMore && (friendshipId || safetyActions)) {
     const personLabel = person.displayName || (person.username ? `@${person.username}` : "friend");
     actions += `<details class="friend-row-menu" name="friend-row-menu">
       <summary aria-label="More actions for ${escapeHtml(personLabel)}" title="More actions">${icons.more}</summary>
       <div class="friend-row-menu-actions">
-        ${friendshipActionButton("remove", "Remove", { friendshipId: friend.id, danger: true })}
+        ${friendshipId ? friendshipActionButton("remove", "Remove", { friendshipId, danger: true }) : ""}
         ${safetyActions}
       </div>
     </details>`;
@@ -9894,7 +9902,7 @@ function friendshipPersonRow(profile, actions = "", note = "", friend = null) {
   const username = person.username ? `@${escapeHtml(person.username)}` : "Profile unavailable";
   const displayName = person.displayName ? escapeHtml(person.displayName) : "";
   return `
-    <article class="friend-person-row"${friend ? ` data-friend-filter-text="${escapeHtml(friend.filterText)}"${friendMatchesFilter(friend.filterText) ? "" : " hidden"}` : ""}>
+    <article class="friend-person-row${showMore ? " friend-person-list-row" : ""}"${filterText == null ? "" : ` data-friend-filter-text="${escapeHtml(filterText)}"${friendMatchesFilter(filterText) ? "" : " hidden"}`}>
       ${socialProfileAvatarMarkup(person, "friend-person-avatar")}
       <div class="friend-person-copy">
         <strong>${displayName || username}</strong>
@@ -10058,7 +10066,7 @@ function friendsPanelContent(prefix = "") {
       profile,
       friendshipActionButton("challenge", "Challenge", { profileId, primary: true }),
       "",
-      { id: friendship.id, filterText },
+      { showMore: true, friendshipId: friendship.id, filterText },
     );
   }).join("");
   return `${friendRows}<p class="friend-empty-state" data-friends-no-matches role="status" ${hasMatch ? "hidden" : ""}>No friends match your search.</p>`;

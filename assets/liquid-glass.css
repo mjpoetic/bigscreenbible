@@ -1036,7 +1036,7 @@ html[data-control-material="glass"] .account-popover :is(
   backdrop-filter: var(--glass-blur);
 }
 html[data-control-material="glass"] .account-popover :is(
-  .friend-person-row:not([data-friend-filter-text]), .remembered-account-row, .friends-tabs, .social-username-input
+  .friend-person-row:not(.friend-person-list-row), .remembered-account-row, .friends-tabs, .social-username-input
 ) {
   border: 1px solid var(--glass-edge);
   border-radius: 18px;
@@ -1082,7 +1082,7 @@ html[data-control-material="glass"] .account-popover :is(
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html[data-control-material="glass"] .account-popover :is(
     .account-actions > button, .friend-action-button, .friend-search-button,
-    .friend-person-row:not([data-friend-filter-text]), .remembered-account-row, .friends-tabs, .social-username-input
+    .friend-person-row:not(.friend-person-list-row), .remembered-account-row, .friends-tabs, .social-username-input
   ) {
     background: var(--panel);
     border-color: var(--line);
