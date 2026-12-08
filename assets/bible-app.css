@@ -3031,7 +3031,24 @@ details.social-profile-card[open] .social-profile-disclosure-icon {
   outline-offset: -3px;
 }
 
+.social-connections-glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--teal) 11%, var(--panel));
+  color: var(--teal);
+}
+
+.social-connections-glyph svg {
+  width: 20px;
+  height: 20px;
+}
+
 .social-connections-summary .account-card-head {
+  flex: 1;
   min-width: 0;
 }
 

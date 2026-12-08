@@ -47,7 +47,7 @@ const context = {
   escapeHtml(value) {
     return String(value);
   },
-  icons: { chevron: "<svg></svg>" },
+  icons: { chevron: "<svg></svg>", people: '<svg aria-hidden="true"></svg>' },
   friendsCard() {
     return "<section>FRIENDS</section>";
   },
@@ -70,6 +70,7 @@ vm.runInContext(`
 
 const entry = context.renderEntry("quick");
 assert.match(entry, /<button[^>]+data-open-social-connections/);
+assert.match(entry, /class="social-connections-glyph"><svg aria-hidden="true">/);
 assert.match(entry, /aria-label="1 friend request and 2 game challenges waiting"/);
 assert.match(entry, />3<\/span>/);
 assert.match(entry, /<small>New<\/small>/);
