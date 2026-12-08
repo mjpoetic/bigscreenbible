@@ -1533,6 +1533,7 @@ const icons = {
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 10v7"/><path d="M12 7h.01"/></svg>',
   footnote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a3 3 0 0 1 3-3Z"/><path d="M7 9h10M7 13h7"/></svg>',
   clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  qrCode: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h3v3m-6 0v-2m6-4h.01M12 12h.01"/></svg>',
   people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.25"/><path d="M2.5 19.5v-1A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5v1M16 4.9a3.25 3.25 0 0 1 0 6.2M18 14.1a4.5 4.5 0 0 1 3.5 4.4v1"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>',
   cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M6.5 8.5h11"/></svg>',
@@ -6059,6 +6060,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.7.5": [
+      "Friends & Challenges has larger friend names, a simpler list, and a compact My QR button.",
+    ],
     "2026.12.7.4": [
       "A people icon makes Friends & Challenges easier to spot in Social Profile.",
     ],
@@ -9864,24 +9868,37 @@ function gameChallengesCard() {
   `;
 }
 
-function friendshipPersonRow(profile, actions = "", note = "", filterText = null) {
+function friendshipPersonRow(profile, actions = "", note = "", friend = null) {
   const person = profile || {
     username: "",
     displayName: "Profile unavailable",
     avatarKey: "initials",
   };
+  let safetyActions = "";
   if (person.userId && person.userId !== state.authUser?.id) {
-    actions += friendshipActionButton("report", "Report", { profileId: person.userId });
-    actions += friendshipActionButton("block", "Block", { profileId: person.userId, danger: true });
+    safetyActions = friendshipActionButton("report", "Report", { profileId: person.userId })
+      + friendshipActionButton("block", "Block", { profileId: person.userId, danger: true });
+  }
+  if (friend) {
+    const personLabel = person.displayName || (person.username ? `@${person.username}` : "friend");
+    actions += `<details class="friend-row-menu" name="friend-row-menu">
+      <summary aria-label="More actions for ${escapeHtml(personLabel)}" title="More actions">${icons.more}</summary>
+      <div class="friend-row-menu-actions">
+        ${friendshipActionButton("remove", "Remove", { friendshipId: friend.id, danger: true })}
+        ${safetyActions}
+      </div>
+    </details>`;
+  } else {
+    actions += safetyActions;
   }
   const username = person.username ? `@${escapeHtml(person.username)}` : "Profile unavailable";
-  const displayName = person.displayName ? `<strong>${escapeHtml(person.displayName)}</strong>` : "";
+  const displayName = person.displayName ? escapeHtml(person.displayName) : "";
   return `
-    <article class="friend-person-row"${filterText == null ? "" : ` data-friend-filter-text="${escapeHtml(filterText)}"${friendMatchesFilter(filterText) ? "" : " hidden"}`}>
+    <article class="friend-person-row"${friend ? ` data-friend-filter-text="${escapeHtml(friend.filterText)}"${friendMatchesFilter(friend.filterText) ? "" : " hidden"}` : ""}>
       ${socialProfileAvatarMarkup(person, "friend-person-avatar")}
       <div class="friend-person-copy">
-        ${displayName}
-        <span>${username}</span>
+        <strong>${displayName || username}</strong>
+        ${displayName && person.username ? `<span>${username}</span>` : ""}
         ${note ? `<small>${escapeHtml(note)}</small>` : ""}
       </div>
       ${actions ? `<div class="friend-person-actions">${actions}</div>` : ""}
@@ -10039,12 +10056,9 @@ function friendsPanelContent(prefix = "") {
     hasMatch ||= friendMatchesFilter(filterText);
     return friendshipPersonRow(
       profile,
-      `
-        ${friendshipActionButton("challenge", "Challenge", { profileId, primary: true })}
-        ${friendshipActionButton("remove", "Remove", { friendshipId: friendship.id, danger: true })}
-      `,
+      friendshipActionButton("challenge", "Challenge", { profileId, primary: true }),
       "",
-      filterText,
+      { id: friendship.id, filterText },
     );
   }).join("");
   return `${friendRows}<p class="friend-empty-state" data-friends-no-matches role="status" ${hasMatch ? "hidden" : ""}>No friends match your search.</p>`;
@@ -10073,22 +10087,13 @@ function friendsCard(prefix = "") {
     ["blocked", `Blocked · ${state.socialBlocks.length}`],
   ];
   return `
-    <section class="account-card friends-card" aria-busy="${state.friendshipStatus === "loading"}">
-      <div class="friends-card-heading">
-        <div class="account-card-head">
-          <span class="setting-label">Friends</span>
-          <strong>${collections.friends.length} ${collections.friends.length === 1 ? "connection" : "connections"}</strong>
-        </div>
-        ${requestCount ? `<span class="friend-request-count" aria-label="${requestCount} incoming friend ${requestCount === 1 ? "request" : "requests"}">${requestCount}</span>` : ""}
-      </div>
-      ${canShareFriendInvite()
-        ? friendInvitePreview(state.socialProfile)
-        : ""}
+    <section class="friends-card friends-browser" aria-label="Friend connections" aria-busy="${state.friendshipStatus === "loading"}">
       <div class="friends-navigation">
-        <label for="${prefix ? `${prefix}-` : ""}friendsViewToggle">View</label>
         ${settingsChoiceMarkup(`${prefix ? `${prefix}-` : ""}friendsView`, state.friendsPanelTab,
           tabs.map(([value, label]) => ({ value, label })), { ariaLabel: "Friends view" })
           .replace("<select ", "<select data-friends-view ")}
+        ${canShareFriendInvite() ? `<button type="button" class="ghost-btn friends-qr-button"
+          data-friend-action="share-invite" aria-label="My Friend QR">${icons.qrCode}<span>My QR</span></button>` : ""}
       </div>
       <p class="friends-status" role="status" aria-live="polite">${escapeHtml(
         state.friendshipStatus === "loading" ? "Loading friends…" : state.friendshipMessage,
@@ -10157,9 +10162,11 @@ function socialConnectionsPanel(prefix) {
   return `
     <section class="social-connections-content" data-social-connections-panel aria-label="Friends &amp; challenges">
       <header class="social-connections-panel-header">
-        <button type="button" class="ghost-btn social-connections-back" data-close-social-connections
-          data-account-prefix="${prefix}">${icons.chevron}<span>Back to profile</span></button>
-        <h2>Friends &amp; challenges</h2>
+        <button type="button" class="social-connections-back" data-close-social-connections
+          data-account-prefix="${prefix}" aria-label="Back to profile" title="Back to profile">${icons.chevronLeft}</button>
+        <h2>Friends &amp; Challenges</h2>
+        <button type="button" class="settings-popover-close glass-close-control" data-close-connections-account
+          aria-label="Close account">${icons.clear}</button>
       </header>
       ${friendsCard(prefix)}
       ${gameChallengesCard()}
@@ -10320,7 +10327,7 @@ function accountPanel(prefix = "") {
             <span class="setting-label">Signed in as</span>
             <strong>${escapeHtml(email)}</strong>
           </div>
-          ${canShareFriendInvite() ? friendInvitePreview(state.socialProfile, { compact: true }) : ""}
+          ${canShareFriendInvite() ? accountFriendQrButton(state.socialProfile) : ""}
         </section>
         ${socialProfileCard(prefix)}
         ${socialConnectionsSection(prefix)}
@@ -15661,16 +15668,10 @@ function canShareFriendInvite() {
     && friendInviteIdPattern.test(profile.userId));
 }
 
-function friendInvitePreview(profile, { compact = false } = {}) {
+function accountFriendQrButton(profile) {
   const qr = friendInviteQr(profile.userId);
-  if (compact) {
-    return qr ? `<button type="button" class="ghost-btn account-friend-qr" data-friend-action="share-invite"
-      aria-label="My Friend QR" title="My Friend QR"><img src="${qr}" alt="" width="36" height="36" /></button>` : "";
-  }
-  return `<button type="button" class="ghost-btn friend-invite-preview" data-friend-action="share-invite">
-    ${qr ? `<img src="${qr}" alt="" width="64" height="64" />` : ""}
-    <span><strong>My Friend QR</strong><small>${qr ? "Tap to enlarge or share" : "Share your invite link"}</small></span>
-  </button>`;
+  return qr ? `<button type="button" class="ghost-btn account-friend-qr" data-friend-action="share-invite"
+    aria-label="My Friend QR" title="My Friend QR"><img src="${qr}" alt="" width="36" height="36" /></button>` : "";
 }
 
 function friendInviteOutcome(inviteId, profile, relationship, userId) {
@@ -16011,8 +16012,13 @@ function handleFriendAction(button) {
     requestAnimationFrame(() => document.querySelector(`[data-challenge-friend="${CSS.escape(profileId)}"]`)?.focus());
     return;
   }
+  const friendMenu = button.closest(".friend-row-menu");
+  if (friendMenu) {
+    friendMenu.open = false;
+    friendMenu.querySelector("summary")?.focus({ preventScroll: true });
+  }
   if (["report", "block", "unblock"].includes(action)) {
-    const menu = button.closest(".game-result-player-menu");
+    const menu = friendMenu || button.closest(".game-result-player-menu");
     if (menu) menu.open = false;
     return openSocialSafetyDialog(action, profileId, menu?.querySelector("summary") || button);
   }
@@ -16310,7 +16316,7 @@ function toggleAccountMenu(forceOpen = null) {
     if (friendshipCollections().incoming.length) {
       const requests = document.querySelector(".friends-card");
       requests?.scrollIntoView?.({ block: "nearest" });
-      requests?.querySelector("[data-friend-action]")?.focus({ preventScroll: true });
+      requests?.querySelector('[data-friend-action="accept"]')?.focus({ preventScroll: true });
     } else if (gameChallengeCollections().incoming.length) {
       document.querySelector(".game-challenges-card")?.scrollIntoView?.({ block: "nearest" });
     } else {
@@ -28659,6 +28665,16 @@ function bindEvents() {
     });
     bindDisclosureAnimation(disclosure);
   });
+  document.querySelector("[data-close-connections-account]")?.addEventListener("click", () => toggleAccountMenu(false));
+  document.querySelectorAll(".friend-row-menu").forEach(menu => {
+    menu.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !menu.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    });
+  });
   document.querySelectorAll("[data-open-social-connections], [data-close-social-connections]").forEach(button => {
     button.addEventListener("click", () => {
       navigateSocialConnections(button.hasAttribute("data-open-social-connections"), button.dataset.accountPrefix);
@@ -36084,7 +36100,7 @@ function closeOpenPopoversOnOutsidePointerDown(event) {
   closeSettingsPopoverOnOutsidePointerDown(event);
   closePresentationSettingsOnOutsidePointerDown(event);
   closeAccountPopoverOnOutsidePointerDown(event);
-  const playerMenu = document.querySelector(".game-result-player-menu[open]");
+  const playerMenu = document.querySelector(".game-result-player-menu[open], .friend-row-menu[open]");
   if (playerMenu && !playerMenu.contains(event.target)) playerMenu.open = false;
 }
 

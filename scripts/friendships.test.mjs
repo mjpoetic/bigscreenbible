@@ -271,7 +271,7 @@ assert.equal(outcome({ status: "pending", requesterId: "recipient" }).title, "Fr
 assert.equal(outcome({ status: "pending", requesterId: inviteId }).action, "Accept");
 assert.equal(outcome(null, null).title, "This friend invite is unavailable");
 assert.equal(outcome(null, { ...inviteProfile, allowFriendRequests: false }).title, "Friend requests are turned off");
-assert.match(source, /data-friend-action="share-invite"[\s\S]*?<strong>My Friend QR<\/strong>/);
+assert.match(source, /data-friend-action="share-invite" aria-label="My Friend QR">[^\n]*<span>My QR<\/span>/);
 assert.match(source, /friendRequest[\s\S]*?data-game-challenge-popup-dismiss[^>]*>Maybe later/);
 
 let pollQr;

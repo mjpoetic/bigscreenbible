@@ -82,6 +82,8 @@ assert.equal(context.state.socialConnectionsOpen, true);
 const panel = context.renderPanel("quick");
 assert.match(panel, /data-social-connections-panel/);
 assert.match(panel, /data-close-social-connections/);
+assert.match(panel, /data-close-connections-account/);
+assert.match(extractFunction("friendshipPersonRow"), /<details class="friend-row-menu"[\s\S]*?More actions for/);
 assert.match(panel, /FRIENDS/);
 assert.match(panel, /CHALLENGES/);
 assert.match(extractFunction("accountPanel"), /return socialConnectionsPanel\(prefix\)/);
