@@ -8255,7 +8255,7 @@ select {
 .live-challenge-players > li:has(.game-result-player-menu) {
   grid-template-columns: auto 30px minmax(0, 1fr) auto auto;
 }
-.is-final .live-challenge-name { font-size: clamp(15px, 2vw, 18px); }
+.is-final .live-challenge-name { font-size: clamp(1.0625rem, 2vw, 1.125rem); }
 .is-final .live-challenge-players strong { font-size: clamp(23px, 3vw, 29px); }
 .is-final .live-challenge-players strong.live-challenge-time { min-width: 0; }
 .game-result-player-menu {
@@ -22502,36 +22502,186 @@ svg {
   backdrop-filter: none;
 }
 
-.social-game-results ul {
+.games-drawer-shell[data-games-drawer="social"] .games-social-drawer:has(.social-games-tabs) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.social-games-tabs {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.social-games-tabs button {
+  min-height: 44px;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+}
+
+.social-games-tabs button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--teal) 15%, var(--panel));
+  color: var(--ink);
+}
+
+.games-social-drawer :is(.social-games-tabs button, .challenge-friend-choice, .social-game-result):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.games-social-drawer #socialGamePanel-friends > .challenge-setup-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.social-game-invite-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.social-game-invite-copy details {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.social-game-invite-copy summary {
+  cursor: pointer;
+}
+
+.games-social-drawer .game-room-player-copy strong {
+  font-size: 1.0625rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.social-game-friend-picker .challenge-friend-picker {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.social-game-friend-picker .challenge-friend-choice {
+  grid-template-columns: 34px minmax(0, 1fr) 24px;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.social-game-friend-picker .challenge-friend-choice:is(:hover, .is-selected) {
+  background: color-mix(in srgb, var(--teal) 12%, var(--panel));
+  box-shadow: none;
+}
+
+.social-game-friend-picker .challenge-friend-avatar {
+  grid-row: auto;
+}
+
+.social-game-friend-picker .challenge-friend-name {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.social-game-friend-picker .challenge-friend-choice-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.social-game-friend-picker .is-selected .challenge-friend-choice-mark {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 18%, var(--panel));
+  color: var(--ink);
+}
+
+.games-social-drawer .games-drawer-scroll:has(#socialGamePanel-friends:not([hidden]) .social-game-friend-picker) {
+  scroll-padding-bottom: 82px;
+}
+
+.social-game-friend-picker .challenge-setup-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.social-game-friend-picker .challenge-setup-status {
+  grid-column: 1 / -1;
+}
+
+.social-game-results h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.social-game-results ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .social-game-results li {
-  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.social-game-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 6px;
-}
-
-.social-game-results li > div { display: grid; gap: 3px; }
-.social-game-results li small { color: var(--muted); }
-.social-game-results li button { flex-shrink: 0; }
-
-.social-games-section > summary {
-  cursor: pointer;
-  font-weight: 850;
-}
-.social-games-section > .challenge-setup-card {
-  margin-top: 8px;
-  padding: 4px 0 0;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 8px;
   border: 0;
   background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
 }
+
+.social-game-result:enabled:hover {
+  background: color-mix(in srgb, var(--teal) 12%, var(--panel));
+}
+
+.social-game-result > span:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.social-game-result strong {
+  font-size: 1.0625rem;
+}
+
+.social-game-result small {
+  color: var(--muted);
+}
+
+.social-game-result svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
 .trivia-panel.has-game-results > .trivia-header {
   position: sticky;
   top: 0;

@@ -1006,8 +1006,7 @@ const state = {
   triviaGame: null,
   gameReferenceReturn: null,
   gamesDrawerOpen: "",
-  gameSocialFriendsOpen: true,
-  gameSocialResultsOpen: true,
+  gameSocialTab: "friends",
   puzzleRestartPromptOpen: false,
   authConfigured: isSupabaseConfigured(),
   authClient: null,
@@ -6071,6 +6070,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.2": [
+      "Social Games has separate tabs for playing with friends and recent results, with larger friend names and a room button that stays in view.",
+    ],
     "2026.12.8.1": [
       "Double-tap or double-click empty sidebar space to enter Focus Mode. Android swipe handles are easier to reach from inside the screen edges.",
     ],
@@ -9418,8 +9420,8 @@ function gameChallengeCollections(userId = state.authUser?.id || "") {
   };
 }
 
-function gameChallengeSummary(challenge) {
-  const parts = [gameChallengeTitle(challenge.gameType)];
+function gameChallengeSummary(challenge, { includeTitle = true } = {}) {
+  const parts = includeTitle ? [gameChallengeTitle(challenge.gameType)] : [];
   if (challenge.gameType === "trivia" && challenge.category) parts.push(challenge.category);
   if (challenge.gameType !== "verse-order" && challenge.difficulty) parts.push(challenge.difficulty);
   const roundLabel = {
@@ -15062,7 +15064,7 @@ async function joinGameChallenge(challengeId, { spotlightResults = false } = {})
   state.focusMode = false;
   state.accountOpen = false;
   state.gamesDrawerOpen = challenge.status === "pending" ? "social" : "";
-  if (challenge.status === "pending") state.gameSocialFriendsOpen = true;
+  if (challenge.status === "pending") state.gameSocialTab = "friends";
   state.triviaGameType = challenge.gameType;
   state.triviaCategory = challenge.category;
   state.triviaDifficulty = challenge.difficulty;
@@ -22332,7 +22334,7 @@ function bindGameFriendSearch() {
 }
 
 function gameChallengeSelectionLabel(count) {
-  return count ? `${count + 1} players including you` : "Choose at least one friend";
+  return `${count} of 9 selected`;
 }
 
 function recentSocialGameResults(gameType) {
@@ -22341,20 +22343,29 @@ function recentSocialGameResults(gameType) {
     .filter((room) => room.gameType === gameType)
     .sort((first, second) => String(second.completedAt || second.updatedAt).localeCompare(String(first.completedAt || first.updatedAt)));
   return `
-    <details class="account-card social-games-section social-game-results" id="socialGameResults" ${state.gameSocialResultsOpen ? "open" : ""}>
-      <summary>Recent results</summary>
+    <div class="social-game-results">
+      <h3>${escapeHtml(gameChallengeTitle(gameType))}</h3>
       ${rooms.length ? `<ul>${rooms.map((room) => {
         const players = gameChallengeAcceptedPlayers(room.id);
         const rank = gameChallengePlayerRank(room, gameChallengePlayer(room.id), players);
+        const suffix = ["th", "st", "nd", "rd"][rank] || "th";
+        const placement = rank ? `${rank}${suffix} of ${players.length}` : "Placement unavailable";
         const completedAt = Date.parse(room.completedAt || room.updatedAt || "");
         const date = Number.isFinite(completedAt)
           ? new Date(completedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
         return `<li>
-          <div><strong>${escapeHtml(gameChallengeSummary(room))}</strong><small>Placed #${rank} of ${players.length}${date ? ` · ${escapeHtml(date)}` : ""}</small></div>
-          ${gameChallengeActionButton("view", "View results", room)}
+          <button class="social-game-result" type="button" data-game-challenge-action="view"
+            data-game-challenge-id="${escapeHtml(room.id)}" ${state.gameChallengeActionBusyId ? "disabled" : ""}>
+            <span>
+              <strong>${placement}</strong>
+              <span>${escapeHtml(gameChallengeSummary(room, { includeTitle: false }))}</span>
+              ${date ? `<small>${escapeHtml(date)}</small>` : ""}
+            </span>
+            <span aria-hidden="true">${icons.chevron}</span>
+          </button>
         </li>`;
-      }).join("")}</ul>` : `<p class="friend-empty-state">No multiplayer results for ${escapeHtml(gameChallengeTitle(gameType))} yet.</p>`}
-    </details>`;
+      }).join("")}</ul>` : `<p class="friend-empty-state">No multiplayer results yet.</p>`}
+    </div>`;
 }
 
 function toggleGameChallengeFriend(button) {
@@ -22370,7 +22381,7 @@ function toggleGameChallengeFriend(button) {
     : state.challengeOpponentIds.filter((selectedId) => selectedId !== userId);
   button.classList.toggle("is-selected", selected);
   button.setAttribute("aria-pressed", String(selected));
-  button.querySelector(".challenge-friend-choice-mark").textContent = selected ? "✓" : "+";
+  button.querySelector(".challenge-friend-choice-mark").textContent = selected ? "✓" : "";
   const actions = button.closest(".challenge-setup-card").querySelector(".challenge-setup-actions");
   actions.querySelector("[data-challenge-selection-count]").textContent = gameChallengeSelectionLabel(state.challengeOpponentIds.length);
   actions.querySelector("#sendGameChallenge").disabled = !state.challengeOpponentIds.length;
@@ -22411,11 +22422,15 @@ function gameChallengeSetupCard() {
   const selectedCount = state.challengeOpponentIds.length;
   const busy = Boolean(state.gameChallengeActionBusyId);
   return `
-    <section class="challenge-setup-card" aria-busy="${busy}">
-      <div>
-        <span>Play with friends</span>
-        <strong>Invite up to 9 friends to a live room</strong>
-        ${isPuzzleChallenge(state.triviaGameType) ? `<small>${state.triviaGameType === "hidden-word" ? "Same puzzles for everyone. Highest points wins; hints and mistakes reduce points." : "Same puzzle for everyone. Lowest finish time wins; the clock keeps running while you are away. Crossword letter hints are unavailable."}</small>` : ""}
+    <section class="challenge-setup-card social-game-friend-picker" aria-busy="${busy}">
+      <div class="social-game-invite-copy">
+        <p>Invite up to 9 friends.</p>
+        ${isPuzzleChallenge(state.triviaGameType) ? `<details>
+          <summary>Room rules</summary>
+          <small>${state.triviaGameType === "hidden-word"
+            ? "Everyone gets the same puzzles. Most points wins. Hints and mistakes cost points."
+            : "Everyone gets the same puzzle. Fastest finish wins, and the clock keeps running when you leave."}${state.triviaGameType === "crossword" ? " Letter hints are unavailable." : ""}</small>
+        </details>` : ""}
       </div>
       ${gameFriendSearchMarkup(`<div class="challenge-friend-picker" role="group" aria-label="Friends to invite">
         ${friends.map(({ userId, profile }) => {
@@ -22430,8 +22445,8 @@ function gameChallengeSetupCard() {
               ${busy ? "disabled" : ""}
             >
               ${socialProfileAvatarMarkup(profile, "challenge-friend-avatar")}
-              <span>${escapeHtml(profile.displayName || `@${profile.username}`)}</span>
-              <small class="challenge-friend-choice-mark" aria-hidden="true">${selected ? "✓" : "+"}</small>
+              <span class="challenge-friend-name">${escapeHtml(profile.displayName || `@${profile.username}`)}</span>
+              <small class="challenge-friend-choice-mark" aria-hidden="true">${selected ? "✓" : ""}</small>
             </button>
           `;
         }).join("")}
@@ -22441,12 +22456,12 @@ function gameChallengeSetupCard() {
         <button class="primary-btn" id="sendGameChallenge" type="button" ${busy || !selectedCount ? "disabled" : ""}>
           ${state.gameChallengeActionBusyId === "room:create" ? "Creating…" : "Create room"}
         </button>
+        ${state.gameChallengeMessage ? `
+          <p class="challenge-setup-status" role="status" aria-live="polite">
+            ${escapeHtml(state.gameChallengeMessage)}
+          </p>
+        ` : ""}
       </div>
-      ${state.gameChallengeMessage ? `
-        <p class="challenge-setup-status" role="status" aria-live="polite">
-          ${escapeHtml(state.gameChallengeMessage)}
-        </p>
-      ` : ""}
     </section>
   `;
 }
@@ -22610,7 +22625,10 @@ function setGamesDrawer(drawer = "") {
   const update = () => {
     if (state.mode !== "trivia" || state.gamesDrawerOpen !== previousDrawer) return;
     state.gamesDrawerOpen = nextDrawer;
-    if (nextDrawer === "social") state.gameFriendSearchQuery = "";
+    if (nextDrawer === "social") {
+      state.gameFriendSearchQuery = "";
+      state.gameSocialTab = "friends";
+    }
     renderPreservingReaderScroll();
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const focusTarget = nextDrawer === "options" && !isGamesResponsiveScreen()
@@ -22892,7 +22910,7 @@ function trapGamesDrawerFocus(event) {
   if (event.key !== "Tab" || event.currentTarget.getAttribute("role") !== "dialog") return;
   const focusable = Array.from(event.currentTarget.querySelectorAll(
     'button:not([disabled]), select:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-  )).filter((element) => !element.hidden && element.getClientRects().length);
+  )).filter((element) => element.tabIndex >= 0 && !element.hidden && element.getClientRects().length);
   if (!focusable.length) return;
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
@@ -23042,6 +23060,9 @@ function triviaView() {
   const socialBadgeCount = waitingForLiveChallenge ? Math.max(1, socialActivityCount) : socialActivityCount;
   const friendRequestCount = incomingGameFriendRequests().length;
   const socialSupported = true;
+  const socialResults = recentSocialGameResults(state.triviaGameType);
+  const showSocialTabs = !state.triviaGame && Boolean(socialResults);
+  const socialTab = state.triviaGame || (showSocialTabs && state.gameSocialTab === "results") ? "results" : "friends";
   const gamesUseDrawers = isGamesResponsiveScreen();
   const gameHintsAvailable = Boolean(activeGameHintContext());
   const visibleHintsLeft = state.triviaGame?.type === "crossword"
@@ -23246,18 +23267,26 @@ function triviaView() {
           <aside class="games-drawer games-social-drawer" id="gamesSocialDrawer" role="dialog" aria-modal="true" aria-labelledby="gamesSocialTitle" tabindex="-1">
             <div class="games-drawer-header">
               <div>
-                <span>Friends &amp; rooms</span>
                 <strong id="gamesSocialTitle">Social games</strong>
               </div>
               ${friendRequestCount ? `<button class="ghost-btn game-lobby-friend-requests" id="gameLobbyFriendRequests" type="button" aria-haspopup="dialog" aria-label="Social, ${friendRequestCount} pending friend requests">Social<i class="game-friend-request-dot" aria-hidden="true"></i></button>` : ""}
               <button class="games-drawer-close glass-close-control" type="button" data-games-drawer-dismiss aria-label="Close social games">${icons.clear}</button>
             </div>
+            ${showSocialTabs ? `<div class="social-games-tabs" role="tablist" aria-label="Social games">
+              ${[["friends", waitingForLiveChallenge ? "Lobby" : "Play with friends"], ["results", "Recent results"]].map(([tab, label]) => `
+                <button type="button" role="tab" id="socialGameTab-${tab}" data-social-game-tab="${tab}"
+                  aria-controls="socialGamePanel-${tab}" aria-selected="${socialTab === tab}" tabindex="${socialTab === tab ? 0 : -1}">${label}</button>
+              `).join("")}
+            </div>` : ""}
             <div class="games-drawer-scroll">
-              ${state.triviaGame ? "" : `<details class="account-card social-games-section" id="socialGameFriends" ${state.gameSocialFriendsOpen ? "open" : ""}>
-                <summary>${waitingForLiveChallenge ? "Lobby" : "Friends"}</summary>
+              ${state.triviaGame ? "" : `<div id="socialGamePanel-friends"
+                ${showSocialTabs ? 'role="tabpanel" aria-labelledby="socialGameTab-friends"' : ""}
+                ${socialTab === "friends" ? "" : "hidden"}>
                 ${gameChallengeSetupCard()}
-              </details>`}
-              ${recentSocialGameResults(state.triviaGameType)}
+              </div>`}
+              ${socialResults ? `<div id="socialGamePanel-results"
+                ${showSocialTabs ? 'role="tabpanel" aria-labelledby="socialGameTab-results" tabindex="0"' : ""}
+                ${socialTab === "results" ? "" : "hidden"}>${socialResults}</div>` : ""}
             </div>
           </aside>
         </div>` : ""}
@@ -29287,11 +29316,27 @@ function bindEvents() {
   document.getElementById("gameLobbyFriendRequests")?.addEventListener("click", (event) => {
     openGameFriendRequests(event.currentTarget);
   });
-  document.getElementById("socialGameFriends")?.addEventListener("toggle", (event) => {
-    if (event.currentTarget.isConnected) state.gameSocialFriendsOpen = event.currentTarget.open;
-  });
-  document.getElementById("socialGameResults")?.addEventListener("toggle", (event) => {
-    if (event.currentTarget.isConnected) state.gameSocialResultsOpen = event.currentTarget.open;
+  const socialTabs = [...document.querySelectorAll("[data-social-game-tab]")];
+  const selectSocialTab = (activeTab) => {
+    state.gameSocialTab = activeTab.dataset.socialGameTab;
+    socialTabs.forEach((tab) => {
+      const selected = tab === activeTab;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    });
+    document.querySelector("#gamesSocialDrawer .games-drawer-scroll").scrollTop = 0;
+    activeTab.focus();
+  };
+  socialTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectSocialTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      const nextIndex = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+      if (nextIndex === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      selectSocialTab(socialTabs[nextIndex]);
+    });
   });
   document.getElementById("gameResultsMenu")?.addEventListener("click", exitTriviaGame);
   document.getElementById("gameControlsToggle")?.addEventListener("click", () => {

@@ -167,7 +167,7 @@ assert.match(outsideTopFive, /This round/);
 
 const socialResultsContext = vm.createContext({
   state: { authUser: { id: "self" }, socialProfile: {}, socialSafetyReady: true, socialConsent: true, socialAccessAllowed: true,
-    gameSocialResultsOpen: false, gamesDrawerOpen: "social", mode: "trivia" },
+    gamesDrawerOpen: "social", mode: "trivia" },
   Date,
   accountDataOwner: () => "self",
   escapeHtml: String,
@@ -177,17 +177,18 @@ const socialResultsContext = vm.createContext({
     { id: "newer-search", gameType: "word-search", completedAt: "2026-11-27T12:00:00Z" },
   ] }),
   gameChallengeTitle: String,
-  gameChallengeSummary: (room) => room.gameType,
+  gameChallengeSummary: (_room, { includeTitle }) => includeTitle ? "word-search · 5 words" : "5 words",
   gameChallengeAcceptedPlayers: () => [{ userId: "self" }],
   gameChallengePlayerRank: () => 1,
   gameChallengePlayer: () => ({ userId: "self" }),
-  gameChallengeActionButton: (_action, _label, room) => `<button data-room="${room.id}"></button>`,
+  icons: { chevron: "" },
 });
 for (const name of ["recentSocialGameResults", "keepOpenGamesDrawerOnAuthRefresh"]) vm.runInContext(extractFunction(name), socialResultsContext);
 const wordSearchResults = socialResultsContext.recentSocialGameResults("word-search");
-assert.doesNotMatch(wordSearchResults, /crossword|id="socialGameResults" open/);
-assert.deepEqual([...wordSearchResults.matchAll(/data-room="([^"]+)"/g)].map((match) => match[1]), ["newer-search", "older-search"]);
-assert.match(socialResultsContext.recentSocialGameResults("crossword"), /data-room="crossword"/);
+assert.doesNotMatch(wordSearchResults, /crossword|View results|word-search · 5 words/);
+assert.match(wordSearchResults, /<strong>1st of 1<\/strong>[\s\S]*?<span>5 words<\/span>/);
+assert.deepEqual([...wordSearchResults.matchAll(/data-game-challenge-id="([^"]+)"/g)].map((match) => match[1]), ["newer-search", "older-search"]);
+assert.match(socialResultsContext.recentSocialGameResults("crossword"), /data-game-challenge-id="crossword"/);
 const sameSession = { user: { id: "self" } };
 assert.equal(socialResultsContext.keepOpenGamesDrawerOnAuthRefresh("SIGNED_IN", sameSession), true);
 assert.equal(socialResultsContext.keepOpenGamesDrawerOnAuthRefresh("PASSWORD_RECOVERY", sameSession), false);
@@ -613,7 +614,7 @@ assert.match(source, /function refreshLiveGameChallengeScoreboard\(/);
 assert.match(source, /data-live-game-running="true"/);
 assert.match(source, /function triviaExitControl\(/);
 assert.match(source, /data-game-challenge-action="end"/);
-assert.match(source, /Invite up to 9 friends to a live room/);
+assert.match(source, /Invite up to 9 friends/);
 assert.match(source, /data-challenge-friend=/);
 assert.match(source, /data-game-challenge-action="start-room"/);
 assert.match(source, /Start becomes available when a friend joins ready to play/);
