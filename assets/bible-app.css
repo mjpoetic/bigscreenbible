@@ -24951,11 +24951,11 @@ html[data-android-edge-to-edge="true"] .main-grid.focus-mode::before {
   display: none;
 }
 @media (max-width: 840px) and (orientation: portrait) {
-  :is(html[data-reader-platform="android"], html[data-android-edge-to-edge="true"]) .app-shell[data-view="reader"]:not(.focus-shell) {
+  :is(html[data-reader-platform="android"], html[data-android-edge-to-edge="true"]) .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .main-grid > .rail.focus-panel-preview)) {
     --rail-width: 48px;
   }
 
-  :is(html[data-reader-platform="android"], html[data-android-edge-to-edge="true"])[data-control-material="glass"] .app-shell[data-view="reader"]:not(.focus-shell) .rail-tools {
+  :is(html[data-reader-platform="android"], html[data-android-edge-to-edge="true"])[data-control-material="glass"] .app-shell[data-view="reader"]:is(:not(.focus-shell), :has(> .main-grid > .rail.focus-panel-preview)) .rail-tools {
     width: 46px;
     max-width: none;
     padding-inline: 0;
@@ -30893,10 +30893,11 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   display: none;
 }
 
-@media (any-pointer: coarse) {
-  .focus-swipe-horizontal { touch-action: pan-y pinch-zoom; }
-  .focus-swipe-vertical:not(:has(.footer-version-control.open)) { touch-action: pan-x pinch-zoom; }
+.focus-rail-double-tap:not(.focus-swipe-horizontal) { touch-action: manipulation; }
+.focus-swipe-horizontal { touch-action: pan-y pinch-zoom; }
+.focus-swipe-vertical:not(:has(.footer-version-control.open)) { touch-action: pan-x pinch-zoom; }
 
+@media (any-pointer: coarse) {
   .app-shell .focus-panel-handle {
     display: grid;
     position: fixed;
@@ -30966,6 +30967,19 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
     width: 108px;
     height: max(32px, calc(var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 18px));
     transform: translateX(-50%);
+  }
+
+  /* Keep the visible handles flush while offering a start point past Android's system edges. */
+  html[data-reader-platform="android"] .app-shell > .focus-panel-side {
+    width: max(56px, calc(var(--app-safe-area-left, 0px) + 28px));
+  }
+
+  html[data-reader-platform="android"] [data-side-toolbar-position="right"] > .focus-panel-side {
+    width: max(56px, calc(var(--app-safe-area-right, 0px) + 28px));
+  }
+
+  html[data-reader-platform="android"] .app-shell > .focus-panel-bottom {
+    height: max(54px, calc(var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 28px));
   }
 
   .focus-panel-bottom::before {

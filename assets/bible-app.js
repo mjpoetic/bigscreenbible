@@ -6071,6 +6071,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.1": [
+      "Double-tap or double-click empty sidebar space to enter Focus Mode. Android swipe handles are easier to reach from inside the screen edges.",
+    ],
     "2026.12.7.9": [
       "Focus Mode swipes glide to a stop, with Scripture spacing settling alongside the panels.",
     ],
@@ -35689,11 +35692,58 @@ function focusPanelHandles() {
   `;
 }
 
+function bindFocusRailDoubleTap(rail) {
+  const isBlank = target => target === rail || target.matches(".rail-tools, .portrait-rail-actions");
+  const point = event => ({ id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() });
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let press;
+  let lastTap;
+  let lastTouchAt = -Infinity;
+  rail.classList.add("focus-rail-double-tap");
+
+  rail.addEventListener("dblclick", event => {
+    if (!isBlank(event.target) || event.sourceCapabilities?.firesTouchEvents
+      || performance.now() - lastTouchAt <= readerDoubleTapMaxMs) return;
+    event.preventDefault();
+    toggleFocusMode();
+  });
+  rail.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    lastTouchAt = performance.now();
+    press = event.isPrimary && isBlank(event.target) ? point(event) : null;
+    if (!press) lastTap = null;
+  });
+  rail.addEventListener("pointermove", event => {
+    if (press?.id !== event.pointerId || distance(press, point(event)) <= 10) return;
+    press = lastTap = null;
+  });
+  rail.addEventListener("pointercancel", () => { press = lastTap = null; });
+  rail.addEventListener("pointerup", event => {
+    if (press?.id !== event.pointerId) return;
+    const start = press;
+    const tap = point(event);
+    press = null;
+    if (!isBlank(event.target) || distance(start, tap) > 10 || tap.time - start.time > readerDoubleTapMaxMs) {
+      lastTap = null;
+      return;
+    }
+    const previous = lastTap;
+    lastTap = tap;
+    if (previous && tap.time - previous.time <= readerDoubleTapMaxMs && distance(previous, tap) <= readerDoubleTapDistancePx) {
+      lastTap = null;
+      toggleFocusMode();
+    }
+  });
+}
+
 function bindFocusPanelSwipes() {
-  if (!focusPanelSwipeEnabled() || state.mode !== "reader" || state.sharedPassage || window.BSBImportedReader?.isActive()) return;
+  if (state.mode !== "reader" || state.sharedPassage || window.BSBImportedReader?.isActive()) return;
   const shell = document.querySelector(".app-shell");
   const grid = shell.querySelector(".main-grid");
   const railPanel = grid.querySelector(":scope > .rail");
+  if (railPanel) bindFocusRailDoubleTap(railPanel);
+  if (!focusPanelSwipeEnabled()) return;
+  const android = document.documentElement.dataset.readerPlatform === "android";
   const footer = shell.querySelector(":scope > .footer-region");
   const revealing = state.focusMode;
   const right = shell.dataset.sideToolbarPosition === "right";
@@ -35711,7 +35761,6 @@ function bindFocusPanelSwipes() {
     const styles = getComputedStyle(scripture);
     return paddingEdges.map(edge => parseFloat(styles.getPropertyValue(`padding-${edge}`)));
   }
-
 
   for (const target of targets) {
     const side = target === railPanel || target.dataset.focusHandle === "side";
@@ -35809,7 +35858,8 @@ function bindFocusPanelSwipes() {
       const { clientX: x, clientY: y } = event;
       const available = side ? (right ? window.innerWidth - x : x) : window.innerHeight - y;
       // A drag toward the edge has less room when it starts near the outside of the panel.
-      const threshold = revealing ? 44 : Math.max(16, Math.min(44, available * 0.7));
+      const maxThreshold = android ? 32 : 44;
+      const threshold = revealing ? maxThreshold : Math.max(16, Math.min(maxThreshold, available * 0.7));
       gesture = { id: event.pointerId, x, y, threshold };
     });
     target.addEventListener("pointermove", event => {
