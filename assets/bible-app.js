@@ -6071,6 +6071,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.5": [
+      "The Parallel Study header slides smoothly in mobile landscape. Swipe it up to make more room for Scripture, or swipe down on Show header to bring it back.",
+    ],
     "2026.12.8.4": [
       "Return directly to the same game’s Recent results list after viewing a multiplayer result.",
     ],
@@ -29245,14 +29248,7 @@ function bindEvents() {
   document.getElementById("tutorialBack")?.addEventListener("click", retreatTutorial);
   document.getElementById("tutorialSkip")?.addEventListener("click", finishTutorial);
   document.getElementById("focusToggle")?.addEventListener("click", toggleFocusMode);
-  document.getElementById("parallelHeaderToggle")?.addEventListener("click", () => {
-    state.parallelHeaderCollapsed = !state.parallelHeaderCollapsed;
-    state.headerVersionMenuOpen = false;
-    state.portraitNavigationOpen = false;
-    state.mobileControlsOpen = false;
-    renderPreservingReaderScroll();
-    document.getElementById("parallelHeaderToggle")?.focus({ preventScroll: true });
-  });
+  bindParallelHeader();
   document.getElementById("portraitSearchCollapseToggle")?.addEventListener("click", () => {
     state.portraitSearchCollapsed = !portraitSearchRowCollapsed();
     localStorage.setItem("lw_portrait_search_collapsed", String(state.portraitSearchCollapsed));
@@ -35821,6 +35817,108 @@ function bindFocusRailDoubleTap(rail) {
       toggleFocusMode();
     }
   });
+}
+
+function bindParallelHeader() {
+  const toggle = document.getElementById("parallelHeaderToggle");
+  if (!toggle) return;
+  const header = document.getElementById("appHeader");
+  const shell = toggle.closest(".app-shell");
+  const landscape = window.matchMedia("(orientation: landscape) and (max-width: 1024px) and (max-height: 560px)");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let gesture;
+  let suppressClick = false;
+
+  function setCollapsed(collapsed) {
+    state.parallelHeaderCollapsed = collapsed;
+    state.headerVersionMenuOpen = false;
+    header.querySelector("#headerVersionControl")?.classList.remove("open");
+    header.querySelector("#versionMenuToggle")?.setAttribute("aria-expanded", "false");
+    header.querySelector(".focus-brand-version-menu")?.remove();
+    closePortraitNavigation();
+    state.mobileControlsOpen = false;
+    shell.classList.remove("mobile-controls-open");
+
+    const action = collapsed ? "Show header" : "Hide header";
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", action);
+    toggle.firstElementChild.textContent = collapsed ? "⌄" : "⌃";
+    toggle.lastChild.textContent = ` ${action}`;
+    if (header.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+    shell.classList.toggle("parallel-header-collapsed", collapsed);
+  }
+
+  function finish(event, commit = false) {
+    if (gesture?.id !== event.pointerId) return;
+    const drag = gesture;
+    gesture = null;
+    if (!drag.active) return;
+
+    // Restore the transition before changing the destination and removing the drag offset.
+    shell.classList.remove("parallel-header-dragging");
+    if (commit && landscape.matches && drag.distance >= drag.threshold) {
+      setCollapsed(!drag.collapsed);
+    }
+    shell.style.removeProperty("--parallel-header-drag-offset");
+  }
+
+  for (const surface of [header, toggle]) {
+    surface.addEventListener("pointerdown", event => {
+      if (gesture || !event.isPrimary) return;
+      suppressClick = false;
+      if (event.pointerType !== "touch" || !landscape.matches
+        || event.target.closest("input, textarea, select, [contenteditable], [role='dialog'], [role='listbox'], .mode-tabs")) return;
+      const collapsed = state.parallelHeaderCollapsed;
+      const available = collapsed ? window.innerHeight - event.clientY : event.clientY;
+      gesture = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, collapsed,
+        threshold: Math.max(14, Math.min(36, available * 0.65)),
+      };
+    });
+    surface.addEventListener("pointermove", event => {
+      if (gesture?.id !== event.pointerId) return;
+      if (!landscape.matches) return finish(event);
+      const drag = gesture;
+      const distance = (event.clientY - drag.y) * (drag.collapsed ? 1 : -1);
+      const sideways = Math.abs(event.clientX - drag.x);
+      if (!drag.active) {
+        if (Math.max(Math.abs(distance), sideways) < 9) return;
+        if (distance < 9 || distance < sideways * 1.2) {
+          gesture = null;
+          return;
+        }
+        drag.active = true;
+        drag.height = header.offsetHeight;
+        suppressClick = true;
+        surface.setPointerCapture(event.pointerId);
+        if (!reducedMotion.matches) {
+          drag.startOffset = parseFloat(getComputedStyle(shell).getPropertyValue("--parallel-header-offset")) || 0;
+          shell.classList.add("parallel-header-dragging");
+        }
+      }
+      drag.distance = distance;
+      if (drag.startOffset === undefined) return;
+      // Follow the finger, then add resistance as the header approaches its endpoint.
+      const range = drag.collapsed ? drag.startOffset : drag.height - drag.startOffset;
+      const resistance = range / 2;
+      const travel = Math.max(0, distance);
+      const offset = travel <= resistance || !resistance ? Math.min(range, travel)
+        : range - resistance * Math.exp(-(travel - resistance) / resistance);
+      shell.style.setProperty("--parallel-header-drag-offset", `${drag.startOffset + (drag.collapsed ? -offset : offset)}px`);
+    });
+    surface.addEventListener("pointerup", event => finish(event, true));
+    surface.addEventListener("pointercancel", event => finish(event));
+    surface.addEventListener("lostpointercapture", event => {
+      if (event.target === surface) finish(event);
+    });
+    surface.addEventListener("click", event => {
+      if (!suppressClick || event.detail === 0) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+  toggle.addEventListener("click", () => setCollapsed(!state.parallelHeaderCollapsed));
 }
 
 function bindFocusPanelSwipes() {

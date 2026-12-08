@@ -26,8 +26,9 @@ assert.match(
 
 // Collapsing the grid row alone leaves the reader's explicit height unchanged.
 // Its shared header-height input must also shrink so the scroll area grows.
-const collapsedParallelRule = styles.match(/\.app-shell\.parallel-header-collapsed \{([^}]*)\}/)?.[1] || "";
-assert.match(collapsedParallelRule, /--topbar-height:\s*0px;/);
+const collapsedParallelRule = styles.match(/\[data-view="parallel"\]\.parallel-header-collapsed \{([^}]*)\}/)?.[1] || "";
+assert.match(collapsedParallelRule, /--parallel-header-offset:\s*var\(--parallel-header-drag-offset, var\(--parallel-header-full-height\)\)/);
+assert.match(styles, /--topbar-height:\s*calc\(var\(--parallel-header-full-height\) - var\(--parallel-header-offset\)\)/);
 assert.match(styles, /\.main-grid\s*\{[^}]*height:\s*calc\(100vh - var\(--topbar-height\) - var\(--reader-chrome-height\)\)/);
 assert.match(styles, /\.main-grid\.focus-mode,[^}]*height:\s*calc\(100vh - var\(--topbar-height\)\)/);
 
