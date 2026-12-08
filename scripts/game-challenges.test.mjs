@@ -189,6 +189,51 @@ assert.doesNotMatch(wordSearchResults, /crossword|View results|word-search · 5 
 assert.match(wordSearchResults, /<strong>1st of 1<\/strong>[\s\S]*?<span>5 words<\/span>/);
 assert.deepEqual([...wordSearchResults.matchAll(/data-game-challenge-id="([^"]+)"/g)].map((match) => match[1]), ["newer-search", "older-search"]);
 assert.match(socialResultsContext.recentSocialGameResults("crossword"), /data-game-challenge-id="crossword"/);
+const recentRoom = { id: "newer-search", status: "completed", gameType: "word-search" };
+const resultNavigationState = { gameChallenges: [recentRoom], gamesDrawerOpen: "social", gameSocialTab: "results" };
+const focusedTargets = [];
+const drawer = {
+  querySelectorAll: () => [
+    { dataset: { gameChallengeId: "older-search" } },
+    { dataset: { gameChallengeId: recentRoom.id }, focus: () => focusedTargets.push(recentRoom.id) },
+  ],
+  querySelector: () => null,
+};
+const resultNavigation = vm.createContext({
+  state: resultNavigationState,
+  clearGameResultsSpotlight() {},
+  stopLiveChallengeCountdown() {},
+  cleanupTriviaCelebration() {},
+  teardownGameRoomPresence() {},
+  openStartedGameChallenge: (room) => {
+    resultNavigationState.triviaGame = { challengeId: room.id, complete: true };
+  },
+  subscribeToActiveGameRoomPresence: async () => {},
+  renderPreservingReaderScroll() {},
+  requestAnimationFrame: (callback) => callback(),
+  document: { querySelector: () => drawer },
+});
+for (const name of ["handleGameChallengeAction", "joinGameChallenge", "clearActiveGameChallenge",
+  "openedFromRecentSocialResults", "returnToRecentSocialGameResults"]) {
+  vm.runInContext(extractFunction(name), resultNavigation);
+}
+const resultButton = {
+  dataset: { gameChallengeAction: "view", gameChallengeId: recentRoom.id },
+  matches: (selector) => selector === ".social-game-result",
+  closest: () => null,
+};
+await resultNavigation.handleGameChallengeAction(resultButton);
+assert.equal(resultNavigation.openedFromRecentSocialResults(), true);
+assert.equal(resultNavigationState.gamesDrawerOpen, "");
+resultNavigation.returnToRecentSocialGameResults();
+assert.equal(resultNavigationState.triviaGame, null);
+assert.equal(resultNavigationState.triviaGameType, "word-search");
+assert.equal(resultNavigationState.gamesDrawerOpen, "social");
+assert.equal(resultNavigationState.gameSocialTab, "results");
+assert.deepEqual(focusedTargets, [recentRoom.id]);
+await resultNavigation.handleGameChallengeAction({ ...resultButton, matches: () => false });
+assert.equal(resultNavigation.openedFromRecentSocialResults(), false);
+
 const sameSession = { user: { id: "self" } };
 assert.equal(socialResultsContext.keepOpenGamesDrawerOnAuthRefresh("SIGNED_IN", sameSession), true);
 assert.equal(socialResultsContext.keepOpenGamesDrawerOnAuthRefresh("PASSWORD_RECOVERY", sameSession), false);

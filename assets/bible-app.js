@@ -1007,6 +1007,7 @@ const state = {
   gameReferenceReturn: null,
   gamesDrawerOpen: "",
   gameSocialTab: "friends",
+  gameSocialResultReturnId: "",
   puzzleRestartPromptOpen: false,
   authConfigured: isSupabaseConfigured(),
   authClient: null,
@@ -6070,6 +6071,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.4": [
+      "Return directly to the same game’s Recent results list after viewing a multiplayer result.",
+    ],
     "2026.12.8.3": [
       "The Social Games friend picker shows each friend’s username beneath their display name.",
     ],
@@ -15051,9 +15055,10 @@ async function exitGameChallengeRoom(challengeId, endForEveryone = false) {
   }
 }
 
-async function joinGameChallenge(challengeId, { spotlightResults = false } = {}) {
+async function joinGameChallenge(challengeId, { spotlightResults = false, fromRecentResults = false } = {}) {
   const challenge = state.gameChallenges.find((item) => item.id === challengeId);
   if (!challenge) return;
+  state.gameSocialResultReturnId = fromRecentResults && challenge.status === "completed" ? challengeId : "";
   clearGameResultsSpotlight();
   if (spotlightResults && challenge.status === "completed") {
     gameResultsSpotlight = { challengeId, startedAt: null };
@@ -15515,7 +15520,10 @@ async function handleGameChallengeAction(button) {
   if (action === "start-room") return startGameRoom(challengeId);
   if (["join", "view", "lobby"].includes(action)) {
     if (button.closest(".game-challenge-popup")) dismissGameChallengePopup();
-    return joinGameChallenge(challengeId, { spotlightResults: action === "view" });
+    return joinGameChallenge(challengeId, {
+      spotlightResults: action === "view",
+      fromRecentResults: button.matches(".social-game-result"),
+    });
   }
 }
 
@@ -23113,7 +23121,10 @@ function triviaView() {
             ${!state.triviaGame ? '<button class="text-btn" data-memory-games>Practice memory verses →</button>' : ""}
           </div>
           <div class="trivia-header-actions">
-            ${state.triviaGame?.complete ? `<button class="ghost-btn game-results-menu-button" id="gameResultsMenu" type="button">${icons.returnBack}<span>Games menu</span></button>` : ""}
+            ${openedFromRecentSocialResults()
+              ? `<button class="ghost-btn game-results-menu-button" id="backToRecentGameResults" type="button"
+                  aria-label="Back to recent results">${icons.returnBack}<span>Recent results</span></button>`
+              : state.triviaGame?.complete ? `<button class="ghost-btn game-results-menu-button" id="gameResultsMenu" type="button">${icons.returnBack}<span>Games menu</span></button>` : ""}
             ${state.triviaGame && !state.triviaGame.complete && state.triviaGame.type !== "crossword" ? '<div class="games-play-menu" id="gamesPlayMenu"></div>' : ""}
             ${gameChallengeAwaitingResults() ? "" : `<div class="trivia-score-chip">${triviaScoreLabel()}</div>`}
             ${state.triviaGame && !state.triviaGame.complete ? `
@@ -29347,6 +29358,7 @@ function bindEvents() {
     });
   });
   document.getElementById("gameResultsMenu")?.addEventListener("click", exitTriviaGame);
+  document.getElementById("backToRecentGameResults")?.addEventListener("click", returnToRecentSocialGameResults);
   document.getElementById("gameControlsToggle")?.addEventListener("click", () => {
     setGamesDrawer(state.gamesDrawerOpen === "controls" ? "" : "controls");
   });
@@ -32170,7 +32182,29 @@ function clearActiveGameChallenge() {
   state.triviaGame = null;
   state.gamesDrawerOpen = "";
   state.puzzleRestartPromptOpen = false;
+  state.gameSocialResultReturnId = "";
   teardownGameRoomPresence();
+}
+
+function openedFromRecentSocialResults() {
+  return Boolean(state.triviaGame?.complete && state.gameSocialResultReturnId
+    && state.triviaGame.challengeId === state.gameSocialResultReturnId);
+}
+
+function returnToRecentSocialGameResults() {
+  if (!openedFromRecentSocialResults()) return;
+  const challengeId = state.gameSocialResultReturnId;
+  clearActiveGameChallenge();
+  state.gamesDrawerOpen = "social";
+  state.gameSocialTab = "results";
+  renderPreservingReaderScroll();
+  requestAnimationFrame(() => {
+    const drawer = document.querySelector('[data-games-drawer="social"].open');
+    const result = [...(drawer?.querySelectorAll(".social-game-result:enabled") || [])]
+      .find((button) => button.dataset.gameChallengeId === challengeId);
+    const resultsTab = drawer?.querySelector("#socialGameTab-results");
+    (result || resultsTab || drawer?.querySelector(".games-drawer-close"))?.focus();
+  });
 }
 
 function exitTriviaGame() {
