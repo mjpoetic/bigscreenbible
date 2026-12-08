@@ -2502,6 +2502,7 @@ function syncPresentationShell() {
     ? presentationThemeColor(state.presentationTheme)
     : themeChromeColor(state.themePreset, state.theme);
   document.documentElement.dataset.controlMaterial = localStorage.getItem("lw_control_material") === "classic" ? "classic" : "glass";
+  document.documentElement.dataset.readerToolbarColors = localStorage.getItem("lw_reader_toolbar_colors") === "off" ? "off" : "on";
   document.documentElement.dataset.theme = state.theme;
   document.body.dataset.theme = state.theme;
   document.documentElement.dataset.themePreset = state.themePreset;
@@ -6071,6 +6072,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.6": [
+      "Verse actions and the highlighter bar have colored icons. Turn them off in Settings → Appearance & Text.",
+    ],
     "2026.12.8.5": [
       "The Parallel Study header slides smoothly in mobile landscape. Swipe it up to make more room for Scripture, or swipe down on Show header to bring it back.",
     ],
@@ -8078,6 +8082,13 @@ function settingsAppearanceMarkup(prefix = "", options = {}) {
         <span>Color-code books in the verse picker</span>
       </label>
     </div>
+    <div class="setting-group" data-settings-search-item data-settings-search-text="color glyph icons verse actions highlighter toolbar">
+      <label class="setting-checkbox">
+        <input type="checkbox" id="${settingsControlId(prefix, "ReaderToolbarColors")}" data-reader-toolbar-colors-toggle ${localStorage.getItem("lw_reader_toolbar_colors") !== "off" ? "checked" : ""}>
+        <span>Color Reader toolbar icons</span>
+      </label>
+      <p class="setting-help">Applies to verse actions and the highlighter bar.</p>
+    </div>
     <div class="setting-group" data-settings-search-item data-settings-search-text="verse selection default outline classic highlight selected appearance">
       <span class="setting-label">Verse selection</span>
       <div class="theme-mode-segment control-finish-segment" role="group" aria-label="Verse selection style">
@@ -8235,6 +8246,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
     <nav class="settings-destinations settings-search-destinations" aria-label="Matching settings" data-settings-search-group data-settings-search-only hidden>
       ${result("appearance", "PickerBookColors", "Color-code books in the verse picker", "Appearance & Text", "book dropdown colors categories")}
       ${result("appearance", "ControlFinishGroup", "Control finish", "Appearance & Text", "liquid glass classic transparency navigation floating controls")}
+      ${result("appearance", "ReaderToolbarColors", "Color Reader toolbar icons", "Appearance & Text", "color glyph icons verse actions highlighter toolbar")}
       ${result("appearance", "FocusModeAnimationToggle", "Focus Mode animation", "Appearance & Text", "transition motion panels scripture reduce")}
       ${result("appearance", "SettingsSpotlightSelect", "Settings spotlight", "Appearance & Text", "window backdrop background dim blur off")}
       ${result("appearance", "VerseSpotlightStrength", "Spotlight strength", "Appearance & Text", "verse selection highlight dim blur intensity off")}
@@ -28856,6 +28868,16 @@ function bindEvents() {
         const active = choice.dataset.controlMaterial === material;
         choice.classList.toggle("active", active);
         choice.setAttribute("aria-pressed", String(active));
+      });
+    });
+  });
+  document.querySelectorAll("[data-reader-toolbar-colors-toggle]").forEach((checkbox) => {
+    checkbox.addEventListener("change", () => {
+      const value = checkbox.checked ? "on" : "off";
+      localStorage.setItem("lw_reader_toolbar_colors", value);
+      document.documentElement.dataset.readerToolbarColors = value;
+      document.querySelectorAll("[data-reader-toolbar-colors-toggle]").forEach((control) => {
+        control.checked = checkbox.checked;
       });
     });
   });
