@@ -1,12 +1,16 @@
-/* BSB_NATIVE_OFFLINE_BRIDGE: injected by iOS before any app scripts. */
+/* BSB_NATIVE_OFFLINE_BRIDGE: injected by the native app before any app scripts. */
 (() => {
   "use strict";
-  const allowedOrigin = location.origin === "https://bigscreenbible.com"
-    || (location.protocol === "capacitor:" && location.hostname === "localhost");
+  const android = window.bsbAndroidOffline;
+  const active = (location.protocol === "capacitor:" && location.hostname === "localhost")
+    || (Boolean(android) && location.origin === "https://localhost");
+  const allowedOrigin = location.origin === "https://bigscreenbible.com" || active;
   if (!allowedOrigin || window.top !== window) return;
   const seed = __BSB_OFFLINE_SEED__;
   const manifest = __BSB_OFFLINE_MANIFEST__;
-  const handler = window.webkit.messageHandlers.bsbOffline;
+  const handler = window.webkit?.messageHandlers?.bsbOffline;
+  if (!android && !handler) return;
+  const post = message => android ? android.postMessage(JSON.stringify(message)) : handler.postMessage(message);
   // Authentication tokens stay in their original WebKit origin. Only app data
   // crosses origins; account ownership and per-account snapshots travel together.
   const shared = key => key.startsWith("lw_") && !key.startsWith("lw_account_session:");
@@ -32,7 +36,7 @@
     pending = false;
     const values = {};
     for (const key of Object.keys(storage)) if (shared(key)) values[key] = storage.getItem(key);
-    handler.postMessage({ action: "snapshot", values });
+    post({ action: "snapshot", values });
   };
   const schedule = () => {
     if (pending) return;
@@ -48,18 +52,18 @@
   }
   window.bsbOffline = {
     manifest,
-    active: location.protocol === "capacitor:",
+    active,
     open(reason = "load-failed") {
       window.dispatchEvent(new Event("bsb-before-offline-navigation"));
       snapshot();
-      handler.postMessage({ action: "offline", reason });
+      post({ action: "offline", reason });
     },
     reconnect() {
       window.dispatchEvent(new Event("bsb-before-offline-navigation"));
       snapshot();
-      handler.postMessage({ action: "reconnect" });
+      post({ action: "reconnect" });
     },
-    ready() { handler.postMessage({ action: "ready" }); },
+    ready() { post({ action: "ready" }); },
   };
   // A loaded error/maintenance page is not a ready reader. Older live builds
   // participate too, without requiring a new web release to signal readiness.

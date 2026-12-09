@@ -6,8 +6,8 @@ import vm from "node:vm";
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const bridgeSource = read("assets/native-offline-bridge.js");
 const app = read("assets/bible-app.js");
-function boot({ url = "capacitor://localhost/offline.html", seed = null, initial = {} } = {}) {
-  const context = vm.createContext({ URL, Event, seed, initial, url });
+function boot({ url = "capacitor://localhost/offline.html", seed = null, initial = {}, android = false } = {}) {
+  const context = vm.createContext({ URL, Event, seed, initial, url, android });
   vm.runInContext(`
     class Storage {
       getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }
@@ -28,6 +28,12 @@ function boot({ url = "capacitor://localhost/offline.html", seed = null, initial
       setTimeout(fn, delay) { timers.set(++nextTimer, { fn, delay }); return nextTimer; },
       clearTimeout(id) { timers.delete(id); },
       dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); } };
+    if (android) {
+      delete window.webkit;
+      window.bsbAndroidOffline = {
+        postMessage(message) { messages.push(JSON.parse(message)); },
+      };
+    }
     window.top = window;
     const queueMicrotask = fn => tasks.push(fn);
     function flush() { while (tasks.length) tasks.shift()(); }
@@ -103,6 +109,27 @@ assert.equal(page.run("localStorage.getItem('lw_account_data_owner')"), "alice")
 assert.equal(page.run("messages.length"), 0, "Never overwrite the native snapshot with a partial restore");
 page = boot({ seed: { lw_notes: "__BSB_OFFLINE_MANIFEST__ $&" } });
 assert.equal(page.run("localStorage.getItem('lw_notes')"), "__BSB_OFFLINE_MANIFEST__ $&", "Restore notes literally");
+
+// Android uses an origin-scoped WebView message channel and a distinct HTTPS
+// asset origin. It must transfer the same reading state and never copy sessions.
+page = boot({ url: "https://localhost/offline.html", android: true, seed, initial: {
+  lw_stale: "old", "lw_account_session:alice": "LOCAL_SESSION",
+} });
+page.run("flush()");
+assert.equal(page.run("window.bsbOffline.active"), true);
+assert.equal(page.run("localStorage.getItem('lw_stale')"), null);
+assert.equal(page.run("localStorage.getItem('lw_account_data_owner')"), "alice");
+page.run("localStorage.removeItem('lw_notes'); window.bsbOffline.reconnect()");
+assert.equal(page.run("messages.at(-2).action"), "snapshot");
+assert.equal(page.run("messages.at(-2).values.lw_notes"), undefined);
+assert.equal(page.run("Object.keys(messages.at(-2).values).includes('lw_account_session:alice')"), false);
+assert.equal(page.run("messages.at(-1).action"), "reconnect");
+page = boot({ url: "https://bigscreenbible.com/", android: true, seed });
+assert.equal(page.run("window.bsbOffline.active"), false);
+page = boot({ url: "https://localhost:8443/offline.html", android: true, seed });
+assert.equal(page.run("window.bsbOffline"), undefined);
+page = boot({ url: "https://localhost/offline.html", seed });
+assert.equal(page.run("window.bsbOffline"), undefined);
 
 function extract(name) {
   const start = app.search(new RegExp(`(?:async )?function ${name}\\(`));

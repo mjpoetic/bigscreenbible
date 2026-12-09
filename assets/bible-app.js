@@ -6058,13 +6058,13 @@ function startupReminderSettings(prefix = "", options = {}) {
 }
 
 function isLocalNativeAppBuild() {
-  return Boolean(window.Capacitor?.isNativePlatform?.())
+  return Boolean(window.bsbOffline?.active) || (Boolean(window.Capacitor?.isNativePlatform?.())
     && (!/^https?:$/.test(window.location.protocol)
-      || ["localhost", "127.0.0.1"].includes(window.location.hostname));
+      || ["localhost", "127.0.0.1"].includes(window.location.hostname)));
 }
 
 function localNativeAppUpdateMessage() {
-  if (window.bsbOffline?.active) return "You’re reading the copy installed on this device. Return online for the latest website. Offline Bible updates arrive with an iOS app update.";
+  if (window.bsbOffline?.active) return "You’re reading the copy installed on this device. Return online for the latest website. Offline Bible updates arrive with an app update.";
   return "This local test build uses files installed on this device and cannot receive website updates. Install the live-site build once to receive future website updates without reinstalling the app.";
 }
 
@@ -6072,6 +6072,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.9": [
+      "The latest iOS and Android app builds include the publisher’s third-printing BSB for offline reading.",
+    ],
+    "2026.12.8.8": [
+      "Android now includes six complete offline Bibles. Find them under Settings → Offline Bibles, or launch the app without an internet connection.",
+    ],
     "2026.12.8.7": [
       "The Berean Standard Bible now uses the publisher’s third printing, with updated footnotes and Strong’s lookups.",
     ],
@@ -7400,12 +7406,12 @@ function offlineBibleSettings(prefix = "") {
   if (!manifest) return "";
   return `<section class="settings-page-section" id="${settingsControlId(prefix, "OfflineBibles")}">
     <h3>Offline Bibles</h3>
-    <p class="setting-help">These complete Bibles are included with the iOS app. No extra download is needed. They remain available without internet.</p>
+    <p class="setting-help">These complete Bibles are included with this app. No extra download is needed. They remain available without internet.</p>
     <ul class="offline-bible-list">${manifest.versions.map(({ code, bytes }) => `<li>
       <span><strong>${escapeHtml(translationDisplayCode(code))}</strong><small>${escapeHtml(translationLookup[code]?.name || code)}</small></span>
       <span><strong>Installed</strong><small>${(bytes / 1048576).toFixed(1)} MB</small></span>
     </li>`).join("")}</ul>
-    <p class="setting-help">Included Bibles update with the iOS app and cannot be removed separately. AMP, CEV, ESV, NASB, NIV, NIrV, NKJV and NLT require internet.</p>
+    <p class="setting-help">Included Bibles update with this app and cannot be removed separately. AMP, CEV, ESV, NASB, NIV, NIrV, NKJV and NLT require internet.</p>
     <p class="setting-help">Offline edition: ${escapeHtml(manifest.version)}. The default reading and interface fonts are included; other fonts may use a system fallback.</p>
     <button class="ghost-btn" type="button" ${window.bsbOffline.active ? "data-offline-reconnect" : "data-offline-open"}>${window.bsbOffline.active ? "Return online" : "Open offline reader"}</button>
   </section>`;
@@ -8355,7 +8361,7 @@ function mainSettingsRootMarkup(prefix = "") {
       ${settingsDestinationRow("sounds", "Sounds", `Transitions ${state.modeTransitionSounds ? "on" : "off"} · Games ${state.gameVolume}%`, "sounds ambient rain ocean white pink brown noise peaceful piano hymn lo-fi sleep timer audio volume transition game music result feedback word search")}
       ${settingsDestinationRow("sharing", "Sharing & Printing", `${selectedShareFormat} · ${selectedPrintLayout}`, "copy sharing share format printing print layout verse numbers version name")}
       ${settingsDestinationRow("startup", "Startup & Notifications", startupSummary, "startup reminders notifications morning evening friend requests game challenges streak quiet mode verse of the day")}
-      ${window.bsbOffline ? settingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this iPhone", "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
+      ${window.bsbOffline ? settingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device", "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
       ${settingsDestinationRow("app", "App, Help & Legal", `Version ${appVersion}`, "app updates check refresh help tour keyboard shortcuts about support contact email legal privacy terms")}
       ${settingsStoreBadgesMarkup()}
     </nav>
@@ -27410,7 +27416,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${presentationSettingsDestinationRow("presenting", "Presenting", `Sharing · Sound ${state.modeTransitionSounds ? "on" : "off"}`)}
           ${presentationSettingsDestinationRow("sounds", "Sounds", "Ambient sounds · Sleep timer")}
           ${presentationSettingsDestinationRow("notifications", "Notifications", "Push notifications · Reminder times")}
-          ${window.bsbOffline ? presentationSettingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this iPhone") : ""}
+          ${window.bsbOffline ? presentationSettingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device") : ""}
           ${presentationSettingsDestinationRow("app", "Help & App", `Version ${appVersion}`)}
           ${settingsStoreBadgesMarkup()}
         </nav>
@@ -40246,7 +40252,7 @@ async function initializeBibleData() {
     dataLoading = false;
     render();
     // The bundled bridge's legacy DOM check only recognizes Reader and Big Screen.
-    if (!window.bsbOffline?.active) window.bsbOffline?.ready();
+    window.bsbOffline?.ready();
     if (!updateRestoreState && startupPosition) {
       readerAppVisibilityScrollState = startupPosition;
       restoreReaderScrollAfterAppSwitch();

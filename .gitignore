@@ -3,6 +3,7 @@ sources/
 node_modules/
 www/
 android/app/src/main/assets/public/
+/android/app/src/main/res/xml/config [0-9]*.xml
 ios/App/App/public/
 
 # Local Firebase configuration and server credentials

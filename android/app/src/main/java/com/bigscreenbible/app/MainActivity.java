@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private BSBOfflineReader offlineReader;
     private boolean presentationEdgeToEdge;
     private boolean webEdgeToEdge;
     private int chromeColor = Color.rgb(17, 29, 55);
@@ -95,6 +96,9 @@ public class MainActivity extends BridgeActivity {
             shortcutHandler.postDelayed(shortcutDelivery, 300);
             return;
         }
+        // Keep inbound web links queued while the isolated offline page is in use.
+        // Reader modes and shared text can still be delivered to the local page.
+        if ("localhost".equals(host) && !sharing && action.startsWith("https://")) return;
         quickActionAttempts++;
         shortcutInFlight = true;
         String handler = sharing ? "bsbReceiveSharedText" : action.startsWith("https://") ? "bsbHandleSharedLink" : "bsbHandleQuickAction";
@@ -118,9 +122,15 @@ public class MainActivity extends BridgeActivity {
             });
     }
 
+    void readerOriginChanged() {
+        quickActionAttempts = 0;
+        deliverQuickAction();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (offlineReader != null) offlineReader.resume();
         shortcutResumed = true;
         if (pendingSharedText == null) {
             org.json.JSONArray inbox = sharedTextInbox();
@@ -132,6 +142,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onPause() {
+        if (offlineReader != null) offlineReader.pause();
         captureWidgetProgress();
         shortcutResumed = false;
         shortcutHandler.removeCallbacks(shortcutDelivery);
@@ -245,6 +256,22 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.getInsetsController(getWindow(), container).setAppearanceLightStatusBars(darkIcons);
         WindowCompat.getInsetsController(getWindow(), container).setAppearanceLightNavigationBars(darkIcons);
         ViewCompat.requestApplyInsets(container);
+    }
+
+    @Override
+    protected void load() {
+        // Register the document-start script before Capacitor loads the live site.
+        android.webkit.WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
+        BSBOfflineReader reader = new BSBOfflineReader(this, webView);
+        if (reader.install()) offlineReader = reader;
+        super.load();
+        if (offlineReader != null) offlineReader.attach(getBridge());
+    }
+
+    @Override
+    public void onDestroy() {
+        if (offlineReader != null) offlineReader.destroy();
+        super.onDestroy();
     }
 
     @Override
