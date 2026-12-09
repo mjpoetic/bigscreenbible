@@ -1,11 +1,11 @@
 window.BIGSCREEN_BIBLE_RED_LETTERS = {
   "source": "Generated from USFM words-of-Jesus markers, with explicitly configured translation-aligned derivatives.",
   "sourceFormat": "Chapter and verse keys map to character ranges in the bundled verse text.",
-  "generatedAt": "2026-06-23T08:35:59.059Z",
+  "generatedAt": "2026-12-09T02:30:26.328Z",
   "sources": {
     "WEB": "./sources/engwebp_usfm",
     "KJV": "./sources/eng-kjv_usfm",
-    "BSB": "Derived from WEB words-of-Jesus annotations and aligned to bundled BSB text.",
+    "BSB": "./sources/bsb_usfm",
     "BBE": "Derived from WEB words-of-Jesus annotations and aligned to bundled BBE text.",
     "ASV": "Derived from WEB words-of-Jesus annotations and aligned to bundled ASV text."
   },
@@ -25537,7 +25537,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "26": [
           {
             "start": 0,
-            "end": 157
+            "end": 158
           }
         ],
         "27": [
@@ -25605,7 +25605,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "3": [
           {
             "start": 0,
-            "end": 96
+            "end": 95
           }
         ],
         "4": [
@@ -25749,7 +25749,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "27": [
           {
             "start": 0,
-            "end": 123
+            "end": 121
           }
         ]
       },
@@ -25814,8 +25814,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "26": [
           {
-            "start": 0,
-            "end": 22
+            "start": 1,
+            "end": 20
           },
           {
             "start": 38,
@@ -25866,8 +25866,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "12": [
           {
-            "start": 29,
-            "end": 84
+            "start": 30,
+            "end": 83
           }
         ],
         "13": [
@@ -25905,6 +25905,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "24": [
+          {
+            "start": 0,
+            "end": 10
+          },
           {
             "start": 25,
             "end": 60
@@ -25969,7 +25973,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "9": [
           {
             "start": 0,
-            "end": 56
+            "end": 61
           }
         ],
         "10": [
@@ -26023,7 +26027,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "18": [
           {
             "start": 0,
-            "end": 103
+            "end": 102
           }
         ],
         "19": [
@@ -26351,7 +26355,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "6": [
           {
             "start": 0,
-            "end": 62
+            "end": 56
           }
         ],
         "7": [
@@ -26441,7 +26445,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "34": [
           {
             "start": 0,
-            "end": 120
+            "end": 119
           }
         ],
         "35": [
@@ -26641,7 +26645,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "23": [
           {
             "start": 0,
-            "end": 164
+            "end": 162
           }
         ],
         "24": [
@@ -26689,7 +26693,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "31": [
           {
             "start": 36,
-            "end": 114
+            "end": 123
           }
         ],
         "32": [
@@ -26779,7 +26783,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "49": [
           {
             "start": 0,
-            "end": 101
+            "end": 100
           }
         ],
         "50": [
@@ -26791,19 +26795,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "51": [
           {
             "start": 0,
-            "end": 36
+            "end": 38
           }
         ],
         "52": [
           {
             "start": 19,
             "end": 180
-          }
-        ],
-        "57": [
-          {
-            "start": 54,
-            "end": 129
           }
         ]
       },
@@ -26838,8 +26836,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "31": [
           {
-            "start": 63,
-            "end": 85
+            "start": 64,
+            "end": 83
           },
           {
             "start": 95,
@@ -26995,10 +26993,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "4": [
           {
             "start": 0,
-            "end": 108
+            "end": 103
           }
         ],
         "6": [
+          {
+            "start": 0,
+            "end": 12
+          },
           {
             "start": 30,
             "end": 84
@@ -27006,8 +27008,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "8": [
           {
-            "start": 41,
-            "end": 123
+            "start": 42,
+            "end": 122
           }
         ],
         "9": [
@@ -27157,7 +27159,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "23": [
           {
             "start": 0,
-            "end": 72
+            "end": 68
           }
         ],
         "25": [
@@ -27168,12 +27170,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 109,
             "end": 210
-          }
-        ],
-        "26": [
-          {
-            "start": 31,
-            "end": 58
           }
         ],
         "27": [
@@ -27353,7 +27349,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "32": [
           {
             "start": 0,
-            "end": 110
+            "end": 106
           }
         ],
         "33": [
@@ -27403,7 +27399,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "9": [
           {
             "start": 0,
-            "end": 122
+            "end": 121
           }
         ],
         "11": [
@@ -27436,12 +27432,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 55,
             "end": 137
-          }
-        ],
-        "18": [
-          {
-            "start": 45,
-            "end": 126
           }
         ],
         "19": [
@@ -27680,6 +27670,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "16": [
           {
+            "start": 58,
+            "end": 64
+          },
+          {
             "start": 81,
             "end": 171
           }
@@ -27712,14 +27706,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 35
           },
           {
-            "start": 51,
-            "end": 132
+            "start": 52,
+            "end": 131
           }
         ],
         "25": [
           {
             "start": 0,
-            "end": 69
+            "end": 191
           }
         ],
         "27": [
@@ -27750,16 +27744,12 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 0,
             "end": 45
-          },
-          {
-            "start": 94,
-            "end": 191
           }
         ],
         "32": [
           {
             "start": 0,
-            "end": 177
+            "end": 187
           }
         ],
         "33": [
@@ -27813,6 +27803,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "42": [
           {
             "start": 20,
+            "end": 59
+          },
+          {
+            "start": 61,
             "end": 177
           }
         ],
@@ -27917,7 +27911,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 33
+            "end": 35
           }
         ],
         "20": [
@@ -28157,7 +28151,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "27": [
           {
             "start": 0,
-            "end": 194
+            "end": 193
           }
         ],
         "28": [
@@ -28199,7 +28193,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "34": [
           {
             "start": 0,
-            "end": 187
+            "end": 186
           }
         ],
         "35": [
@@ -28349,7 +28343,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "21": [
           {
             "start": 0,
-            "end": 130
+            "end": 127
           }
         ],
         "22": [
@@ -28367,7 +28361,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "24": [
           {
             "start": 0,
-            "end": 142
+            "end": 134
           }
         ],
         "25": [
@@ -28379,7 +28373,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "26": [
           {
             "start": 0,
-            "end": 124
+            "end": 126
           }
         ],
         "27": [
@@ -28403,7 +28397,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "30": [
           {
             "start": 0,
-            "end": 195
+            "end": 194
           }
         ],
         "31": [
@@ -28457,7 +28451,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "39": [
           {
             "start": 0,
-            "end": 117
+            "end": 116
           }
         ],
         "40": [
@@ -28645,7 +28639,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 85
+            "end": 87
           }
         ],
         "20": [
@@ -28789,7 +28783,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "43": [
           {
             "start": 0,
-            "end": 135
+            "end": 140
           }
         ],
         "44": [
@@ -28920,8 +28914,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "36": [
           {
-            "start": 91,
-            "end": 133
+            "start": 83,
+            "end": 125
           }
         ],
         "38": [
@@ -28972,8 +28966,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 9
           },
           {
-            "start": 25,
-            "end": 48
+            "start": 26,
+            "end": 46
           }
         ],
         "52": [
@@ -29007,10 +29001,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "56": [
           {
             "start": 0,
-            "end": 81
+            "end": 83
           }
         ],
         "64": [
+          {
+            "start": 0,
+            "end": 28
+          },
           {
             "start": 45,
             "end": 182
@@ -29030,6 +29028,12 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 114
           }
         ],
+        "43": [
+          {
+            "start": 72,
+            "end": 94
+          }
+        ],
         "46": [
           {
             "start": 54,
@@ -29038,6 +29042,12 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 97,
             "end": 140
+          }
+        ],
+        "63": [
+          {
+            "start": 75,
+            "end": 112
           }
         ]
       },
@@ -29050,8 +29060,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "10": [
           {
-            "start": 0,
-            "end": 19
+            "start": 1,
+            "end": 17
           },
           {
             "start": 32,
@@ -29067,13 +29077,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 129
+            "end": 127
           }
         ],
         "20": [
           {
             "start": 0,
-            "end": 116
+            "end": 118
           }
         ]
       },
@@ -29153,7 +29163,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "10": [
           {
             "start": 0,
-            "end": 83
+            "end": 87
           }
         ],
         "11": [
@@ -29170,8 +29180,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "17": [
           {
-            "start": 34,
-            "end": 142
+            "start": 35,
+            "end": 140
           }
         ],
         "19": [
@@ -29403,7 +29413,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "20": [
           {
             "start": 0,
-            "end": 143
+            "end": 141
           }
         ],
         "21": [
@@ -29486,6 +29496,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "39": [
           {
+            "start": 52,
+            "end": 62
+          },
+          {
             "start": 77,
             "end": 88
           }
@@ -29512,10 +29526,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 0,
             "end": 20
-          },
-          {
-            "start": 34,
-            "end": 54
           }
         ],
         "19": [
@@ -29534,7 +29544,17 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 116
           }
         ],
+        "31": [
+          {
+            "start": 84,
+            "end": 101
+          }
+        ],
         "34": [
+          {
+            "start": 0,
+            "end": 11
+          },
           {
             "start": 24,
             "end": 96
@@ -29542,8 +29562,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "36": [
           {
-            "start": 59,
-            "end": 92
+            "start": 60,
+            "end": 90
           }
         ],
         "39": [
@@ -29599,12 +29619,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "start": 0,
             "end": 38
           }
-        ],
-        "50": [
-          {
-            "start": 69,
-            "end": 111
-          }
         ]
       },
       "Mark 7": {
@@ -29641,7 +29655,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "11": [
           {
             "start": 0,
-            "end": 107
+            "end": 142
           }
         ],
         "12": [
@@ -29681,7 +29695,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 118
+            "end": 90
           }
         ],
         "20": [
@@ -29762,6 +29776,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "15": [
           {
+            "start": 0,
+            "end": 12
+          },
+          {
             "start": 32,
             "end": 85
           }
@@ -29781,7 +29799,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 104
+            "end": 106
           }
         ],
         "20": [
@@ -29794,6 +29812,12 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 20,
             "end": 50
+          }
+        ],
+        "23": [
+          {
+            "start": 129,
+            "end": 152
           }
         ],
         "26": [
@@ -29908,8 +29932,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "25": [
           {
-            "start": 77,
-            "end": 104
+            "start": 78,
+            "end": 102
           },
           {
             "start": 114,
@@ -29948,8 +29972,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "39": [
           {
-            "start": 0,
-            "end": 18
+            "start": 1,
+            "end": 16
           },
           {
             "start": 34,
@@ -30020,8 +30044,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "5": [
           {
-            "start": 21,
-            "end": 93
+            "start": 22,
+            "end": 92
           }
         ],
         "6": [
@@ -30090,20 +30114,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "21": [
           {
-            "start": 49,
-            "end": 189
+            "start": 50,
+            "end": 187
           }
         ],
         "23": [
           {
             "start": 52,
             "end": 110
-          }
-        ],
-        "24": [
-          {
-            "start": 74,
-            "end": 128
           }
         ],
         "25": [
@@ -30166,16 +30184,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 54,
             "end": 139
-          }
-        ],
-        "39": [
-          {
-            "start": 33,
-            "end": 71
-          },
-          {
-            "start": 84,
-            "end": 142
           }
         ],
         "40": [
@@ -30246,8 +30254,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "14": [
           {
-            "start": 26,
-            "end": 68
+            "start": 27,
+            "end": 66
           }
         ],
         "17": [
@@ -30355,12 +30363,16 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "9": [
           {
             "start": 0,
-            "end": 119
+            "end": 113
           }
         ],
         "10": [
           {
             "start": 0,
+            "end": 35
+          },
+          {
+            "start": 37,
             "end": 96
           }
         ],
@@ -30415,7 +30427,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "29": [
           {
             "start": 15,
-            "end": 94
+            "end": 95
           }
         ],
         "30": [
@@ -30445,13 +30457,21 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "36": [
           {
             "start": 0,
+            "end": 52
+          },
+          {
+            "start": 54,
+            "end": 78
+          },
+          {
+            "start": 80,
             "end": 145
           }
         ],
         "37": [
           {
             "start": 0,
-            "end": 60
+            "end": 62
           }
         ],
         "38": [
@@ -30553,10 +30573,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "14": [
           {
             "start": 0,
-            "end": 78
-          },
-          {
-            "start": 107,
             "end": 161
           }
         ],
@@ -30587,7 +30603,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 123
+            "end": 120
           }
         ],
         "20": [
@@ -30605,7 +30621,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "22": [
           {
             "start": 0,
-            "end": 136
+            "end": 128
           }
         ],
         "23": [
@@ -30750,8 +30766,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "20": [
           {
-            "start": 13,
-            "end": 92
+            "start": 14,
+            "end": 91
           }
         ],
         "21": [
@@ -30930,8 +30946,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 30
           },
           {
-            "start": 41,
-            "end": 98
+            "start": 42,
+            "end": 96
           }
         ]
       },
@@ -30956,7 +30972,11 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "18": [
           {
-            "start": 0,
+            "start": 1,
+            "end": 32
+          },
+          {
+            "start": 34,
             "end": 206
           }
         ],
@@ -31026,16 +31046,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 113
           }
         ],
-        "10": [
-          {
-            "start": 62,
-            "end": 81
-          },
-          {
-            "start": 103,
-            "end": 136
-          }
-        ],
         "13": [
           {
             "start": 48,
@@ -31047,6 +31057,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "14": [
+          {
+            "start": 1,
+            "end": 19
+          },
           {
             "start": 44,
             "end": 167
@@ -31073,11 +31087,11 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "24": [
           {
             "start": 0,
-            "end": 91
+            "end": 89
           },
           {
-            "start": 118,
-            "end": 170
+            "start": 116,
+            "end": 168
           }
         ],
         "27": [
@@ -31088,8 +31102,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "31": [
           {
-            "start": 16,
-            "end": 71
+            "start": 17,
+            "end": 70
           }
         ],
         "32": [
@@ -31301,7 +31315,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "41": [
           {
             "start": 0,
-            "end": 96
+            "end": 95
           }
         ],
         "42": [
@@ -31325,13 +31339,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "45": [
           {
             "start": 0,
-            "end": 201
+            "end": 200
           }
         ],
         "46": [
           {
             "start": 0,
-            "end": 55
+            "end": 58
           }
         ],
         "47": [
@@ -31362,8 +31376,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "13": [
           {
-            "start": 61,
-            "end": 72
+            "start": 59,
+            "end": 70
           }
         ],
         "14": [
@@ -31451,7 +31465,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "40": [
           {
             "start": 24,
-            "end": 82
+            "end": 62
           }
         ],
         "41": [
@@ -31493,7 +31507,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "47": [
           {
             "start": 0,
-            "end": 134
+            "end": 130
           }
         ],
         "48": [
@@ -31531,7 +31545,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "8": [
           {
             "start": 0,
-            "end": 90
+            "end": 88
           },
           {
             "start": 126,
@@ -31541,6 +31555,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "10": [
           {
             "start": 12,
+            "end": 132
+          },
+          {
+            "start": 134,
+            "end": 165
+          },
+          {
+            "start": 167,
             "end": 208
           }
         ],
@@ -31646,8 +31668,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "50": [
           {
-            "start": 45,
-            "end": 102
+            "start": 46,
+            "end": 100
           }
         ],
         "52": [
@@ -31690,12 +31712,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 21,
             "end": 54
-          }
-        ],
-        "14": [
-          {
-            "start": 61,
-            "end": 112
           }
         ],
         "18": [
@@ -31751,7 +31767,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "27": [
           {
             "start": 0,
-            "end": 111
+            "end": 106
           }
         ],
         "41": [
@@ -31777,6 +31793,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "50": [
+          {
+            "start": 1,
+            "end": 16
+          },
           {
             "start": 34,
             "end": 78
@@ -31924,7 +31944,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "22": [
           {
-            "start": 33,
+            "start": 0,
             "end": 197
           }
         ],
@@ -31981,7 +32001,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "33": [
           {
             "start": 0,
-            "end": 85
+            "end": 83
           }
         ],
         "34": [
@@ -32046,8 +32066,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "5": [
           {
-            "start": 25,
-            "end": 125
+            "start": 26,
+            "end": 124
           }
         ],
         "6": [
@@ -32214,8 +32234,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "39": [
           {
-            "start": 27,
-            "end": 129
+            "start": 20,
+            "end": 126
           }
         ],
         "40": [
@@ -32227,19 +32247,19 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "41": [
           {
             "start": 0,
-            "end": 99
+            "end": 94
           }
         ],
         "42": [
           {
             "start": 0,
-            "end": 181
+            "end": 185
           }
         ],
         "43": [
           {
             "start": 0,
-            "end": 103
+            "end": 107
           }
         ],
         "44": [
@@ -32255,13 +32275,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           },
           {
             "start": 54,
-            "end": 158
+            "end": 162
           }
         ],
         "47": [
           {
             "start": 0,
-            "end": 86
+            "end": 90
           }
         ],
         "48": [
@@ -32643,7 +32663,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "2": [
           {
             "start": 20,
-            "end": 136
+            "end": 135
           }
         ],
         "3": [
@@ -32667,7 +32687,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "6": [
           {
             "start": 30,
-            "end": 140
+            "end": 139
           }
         ],
         "7": [
@@ -32700,8 +32720,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 17
           },
           {
-            "start": 36,
-            "end": 132
+            "start": 37,
+            "end": 131
           }
         ],
         "16": [
@@ -32993,7 +33013,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "7": [
           {
             "start": 0,
-            "end": 157
+            "end": 156
           }
         ],
         "8": [
@@ -33016,8 +33036,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "11": [
           {
-            "start": 17,
-            "end": 51
+            "start": 18,
+            "end": 50
           }
         ],
         "12": [
@@ -33169,7 +33189,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "4": [
           {
             "start": 0,
-            "end": 106
+            "end": 105
           }
         ],
         "5": [
@@ -33199,7 +33219,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "9": [
           {
             "start": 0,
-            "end": 133
+            "end": 132
           }
         ],
         "10": [
@@ -33392,8 +33412,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "17": [
           {
-            "start": 0,
-            "end": 28
+            "start": 1,
+            "end": 26
           },
           {
             "start": 42,
@@ -33426,8 +33446,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "22": [
           {
-            "start": 31,
-            "end": 136
+            "start": 32,
+            "end": 135
           }
         ],
         "23": [
@@ -33537,7 +33557,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "5": [
           {
             "start": 0,
-            "end": 132
+            "end": 130
           }
         ],
         "6": [
@@ -33549,7 +33569,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "7": [
           {
             "start": 0,
-            "end": 118
+            "end": 111
           }
         ],
         "8": [
@@ -33567,7 +33587,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "11": [
           {
             "start": 0,
-            "end": 158
+            "end": 154
           }
         ],
         "12": [
@@ -33653,7 +33673,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "30": [
           {
             "start": 0,
-            "end": 87
+            "end": 85
           }
         ],
         "31": [
@@ -33843,7 +33863,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "44": [
           {
             "start": 0,
-            "end": 184
+            "end": 182
           }
         ],
         "46": [
@@ -33921,12 +33941,16 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "16": [
           {
             "start": 0,
-            "end": 73
+            "end": 69
           }
         ],
         "17": [
           {
             "start": 44,
+            "end": 95
+          },
+          {
+            "start": 97,
             "end": 157
           }
         ],
@@ -33987,6 +34011,14 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "42": [
           {
             "start": 0,
+            "end": 45
+          },
+          {
+            "start": 47,
+            "end": 71
+          },
+          {
+            "start": 73,
             "end": 94
           }
         ],
@@ -34217,7 +34249,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "8": [
           {
             "start": 35,
-            "end": 79
+            "end": 89
           }
         ],
         "10": [
@@ -34319,13 +34351,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "30": [
           {
             "start": 0,
-            "end": 113
+            "end": 112
           }
         ],
         "31": [
           {
             "start": 0,
-            "end": 61
+            "end": 60
           }
         ],
         "32": [
@@ -34347,6 +34379,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "36": [
+          {
+            "start": 0,
+            "end": 15
+          },
           {
             "start": 30,
             "end": 150
@@ -34408,18 +34444,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 0,
             "end": 140
-          }
-        ],
-        "61": [
-          {
-            "start": 105,
-            "end": 168
-          }
-        ],
-        "67": [
-          {
-            "start": 50,
-            "end": 87
           }
         ],
         "68": [
@@ -34492,6 +34516,12 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ]
       },
       "Luke 24": {
+        "7": [
+          {
+            "start": 0,
+            "end": 115
+          }
+        ],
         "17": [
           {
             "start": 15,
@@ -34507,7 +34537,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "25": [
           {
             "start": 25,
-            "end": 112
+            "end": 105
           }
         ],
         "26": [
@@ -34580,10 +34610,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 37,
             "end": 56
-          },
-          {
-            "start": 116,
-            "end": 140
           }
         ],
         "39": [
@@ -34633,11 +34659,11 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "4": [
           {
             "start": 0,
-            "end": 34
+            "end": 39
           },
           {
-            "start": 50,
-            "end": 77
+            "start": 55,
+            "end": 82
           }
         ],
         "7": [
@@ -34808,16 +34834,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 54
           }
         ],
-        "17": [
-          {
-            "start": 0,
-            "end": 20
-          },
-          {
-            "start": 59,
-            "end": 108
-          }
-        ],
         "18": [
           {
             "start": 0,
@@ -34932,14 +34948,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "11": [
           {
-            "start": 17,
-            "end": 81
-          }
-        ],
-        "12": [
-          {
-            "start": 37,
-            "end": 65
+            "start": 52,
+            "end": 80
           }
         ],
         "14": [
@@ -35228,8 +35238,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "42": [
           {
-            "start": 109,
-            "end": 143
+            "start": 111,
+            "end": 141
           }
         ],
         "43": [
@@ -35324,8 +35334,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "61": [
           {
-            "start": 79,
-            "end": 101
+            "start": 80,
+            "end": 100
           }
         ],
         "62": [
@@ -35343,7 +35353,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "64": [
           {
             "start": 0,
-            "end": 49
+            "end": 51
           }
         ],
         "65": [
@@ -35360,8 +35370,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "70": [
           {
-            "start": 21,
-            "end": 84
+            "start": 22,
+            "end": 82
           }
         ]
       },
@@ -35390,8 +35400,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 28
           },
           {
-            "start": 44,
-            "end": 75
+            "start": 45,
+            "end": 74
           }
         ],
         "17": [
@@ -35486,8 +35496,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
       "John 8": {
         "7": [
           {
-            "start": 74,
-            "end": 149
+            "start": 75,
+            "end": 147
           }
         ],
         "10": [
@@ -35560,8 +35570,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "22": [
           {
-            "start": 26,
-            "end": 101
+            "start": 64,
+            "end": 99
           }
         ],
         "23": [
@@ -35574,12 +35584,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 0,
             "end": 120
-          }
-        ],
-        "25": [
-          {
-            "start": 27,
-            "end": 82
           }
         ],
         "26": [
@@ -35612,12 +35616,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 63
           }
         ],
-        "33": [
-          {
-            "start": 103,
-            "end": 120
-          }
-        ],
         "34": [
           {
             "start": 15,
@@ -35627,7 +35625,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "35": [
           {
             "start": 0,
-            "end": 81
+            "end": 72
           }
         ],
         "36": [
@@ -35648,16 +35646,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 108
           }
         ],
-        "39": [
-          {
-            "start": 39,
-            "end": 73
-          },
-          {
-            "start": 86,
-            "end": 121
-          }
-        ],
         "40": [
           {
             "start": 0,
@@ -35667,7 +35655,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "41": [
           {
             "start": 0,
-            "end": 38
+            "end": 40
           }
         ],
         "42": [
@@ -35728,16 +35716,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 76
           }
         ],
-        "52": [
-          {
-            "start": 107,
-            "end": 163
-          }
-        ],
         "54": [
           {
             "start": 16,
-            "end": 133
+            "end": 134
           }
         ],
         "55": [
@@ -35788,16 +35770,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 50
           }
         ],
-        "11": [
-          {
-            "start": 91,
-            "end": 113
-          }
-        ],
         "35": [
           {
-            "start": 74,
-            "end": 109
+            "start": 75,
+            "end": 107
           }
         ],
         "37": [
@@ -36161,7 +36137,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "28": [
           {
             "start": 0,
-            "end": 25
+            "end": 27
           }
         ],
         "30": [
@@ -36182,22 +36158,16 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 73
           }
         ],
-        "34": [
-          {
-            "start": 107,
-            "end": 140
-          }
-        ],
         "35": [
           {
-            "start": 22,
-            "end": 216
+            "start": 23,
+            "end": 215
           }
         ],
         "36": [
           {
             "start": 0,
-            "end": 84
+            "end": 86
           }
         ],
         "44": [
@@ -36334,12 +36304,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 82
           }
         ],
-        "27": [
-          {
-            "start": 87,
-            "end": 126
-          }
-        ],
         "31": [
           {
             "start": 37,
@@ -36382,8 +36346,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 37
           },
           {
-            "start": 53,
-            "end": 135
+            "start": 54,
+            "end": 134
           }
         ]
       },
@@ -36553,7 +36517,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "31": [
           {
             "start": 0,
-            "end": 133
+            "end": 132
           }
         ]
       },
@@ -36830,8 +36794,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "18": [
           {
-            "start": 35,
-            "end": 52
+            "start": 37,
+            "end": 53
           }
         ],
         "19": [
@@ -37146,8 +37110,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "34": [
           {
-            "start": 0,
-            "end": 34
+            "start": 1,
+            "end": 32
           },
           {
             "start": 48,
@@ -37161,6 +37125,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "37": [
+          {
+            "start": 36,
+            "end": 63
+          },
           {
             "start": 80,
             "end": 218
@@ -37217,6 +37185,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "17": [
+          {
+            "start": 1,
+            "end": 19
+          },
           {
             "start": 34,
             "end": 178
@@ -37352,8 +37324,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
       "Acts 1": {
         "4": [
           {
-            "start": 58,
-            "end": 158
+            "start": 59,
+            "end": 157
           }
         ],
         "5": [
@@ -37382,12 +37354,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 90
           }
         ],
-        "5": [
-          {
-            "start": 33,
-            "end": 72
-          }
-        ],
         "6": [
           {
             "start": 0,
@@ -37402,6 +37368,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         ],
         "11": [
           {
+            "start": 0,
+            "end": 9
+          },
+          {
             "start": 29,
             "end": 134
           }
@@ -37413,6 +37383,10 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ],
         "15": [
+          {
+            "start": 0,
+            "end": 5
+          },
           {
             "start": 21,
             "end": 141
@@ -37442,28 +37416,28 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
       "Acts 11": {
         "7": [
           {
-            "start": 42,
+            "start": 35,
             "end": 65
           }
         ],
         "9": [
           {
-            "start": 54,
+            "start": 47,
             "end": 101
           }
         ],
         "16": [
           {
             "start": 53,
-            "end": 133
+            "end": 127
           }
         ]
       },
       "Acts 18": {
         "9": [
           {
-            "start": 46,
-            "end": 100
+            "start": 47,
+            "end": 99
           }
         ],
         "10": [
@@ -37476,40 +37450,38 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
       "Acts 20": {
         "35": [
           {
-            "start": 129,
-            "end": 174
+            "start": 131,
+            "end": 176
           }
         ]
       },
       "Acts 22": {
         "7": [
           {
-            "start": 48,
+            "start": 50,
             "end": 88
-          }
-        ],
-        "8": [
-          {
-            "start": 28,
-            "end": 93
           }
         ],
         "10": [
           {
-            "start": 47,
+            "start": 40,
+            "end": 70
+          },
+          {
+            "start": 83,
             "end": 147
           }
         ],
         "18": [
           {
-            "start": 29,
+            "start": 31,
             "end": 129
           }
         ],
         "21": [
           {
-            "start": 18,
-            "end": 65
+            "start": 20,
+            "end": 67
           }
         ]
       },
@@ -37524,14 +37496,8 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
       "Acts 26": {
         "14": [
           {
-            "start": 66,
+            "start": 67,
             "end": 152
-          }
-        ],
-        "15": [
-          {
-            "start": 28,
-            "end": 87
           }
         ],
         "16": [
@@ -37575,35 +37541,17 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ]
       },
-      "1 Timothy 5": {
-        "18": [
-          {
-            "start": 87,
-            "end": 123
-          }
-        ]
-      },
       "Revelation 1": {
-        "8": [
-          {
-            "start": 0,
-            "end": 31
-          },
-          {
-            "start": 51,
-            "end": 94
-          }
-        ],
         "11": [
           {
-            "start": 8,
+            "start": 7,
             "end": 151
           }
         ],
         "17": [
           {
-            "start": 97,
-            "end": 144
+            "start": 98,
+            "end": 143
           }
         ],
         "18": [
@@ -37615,7 +37563,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 115
+            "end": 111
           }
         ],
         "20": [
@@ -37683,7 +37631,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "10": [
           {
             "start": 0,
-            "end": 226
+            "end": 228
           }
         ],
         "11": [
@@ -37701,7 +37649,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "13": [
           {
             "start": 0,
-            "end": 217
+            "end": 213
           }
         ],
         "14": [
@@ -37767,13 +37715,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "24": [
           {
             "start": 0,
-            "end": 171
+            "end": 170
           }
         ],
         "25": [
           {
             "start": 0,
-            "end": 54
+            "end": 48
           }
         ],
         "26": [
@@ -37785,7 +37733,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "27": [
           {
             "start": 0,
-            "end": 119
+            "end": 118
           }
         ],
         "28": [
@@ -37805,13 +37753,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "1": [
           {
             "start": 0,
-            "end": 207
+            "end": 131
           }
         ],
         "2": [
           {
             "start": 0,
-            "end": 123
+            "end": 122
           }
         ],
         "3": [
@@ -37847,13 +37795,13 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "8": [
           {
             "start": 0,
-            "end": 177
+            "end": 188
           }
         ],
         "9": [
           {
             "start": 0,
-            "end": 180
+            "end": 179
           }
         ],
         "10": [
@@ -37913,7 +37861,7 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
         "19": [
           {
             "start": 0,
-            "end": 71
+            "end": 70
           }
         ],
         "20": [
@@ -37943,36 +37891,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           }
         ]
       },
-      "Revelation 21": {
-        "5": [
-          {
-            "start": 39,
-            "end": 71
-          },
-          {
-            "start": 86,
-            "end": 143
-          }
-        ],
-        "6": [
-          {
-            "start": 16,
-            "end": 157
-          }
-        ],
-        "7": [
-          {
-            "start": 0,
-            "end": 92
-          }
-        ],
-        "8": [
-          {
-            "start": 0,
-            "end": 220
-          }
-        ]
-      },
       "Revelation 22": {
         "7": [
           {
@@ -37992,18 +37910,6 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
             "end": 81
           }
         ],
-        "14": [
-          {
-            "start": 0,
-            "end": 128
-          }
-        ],
-        "15": [
-          {
-            "start": 0,
-            "end": 140
-          }
-        ],
         "16": [
           {
             "start": 0,
@@ -38014,6 +37920,46 @@ window.BIGSCREEN_BIBLE_RED_LETTERS = {
           {
             "start": 39,
             "end": 63
+          }
+        ]
+      },
+      "Hebrews 10": {
+        "5": [
+          {
+            "start": 53,
+            "end": 128
+          }
+        ],
+        "6": [
+          {
+            "start": 0,
+            "end": 57
+          }
+        ],
+        "7": [
+          {
+            "start": 0,
+            "end": 100
+          }
+        ],
+        "8": [
+          {
+            "start": 30,
+            "end": 139
+          }
+        ],
+        "9": [
+          {
+            "start": 14,
+            "end": 55
+          }
+        ]
+      },
+      "Revelation 4": {
+        "1": [
+          {
+            "start": 136,
+            "end": 208
           }
         ]
       }

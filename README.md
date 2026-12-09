@@ -95,7 +95,7 @@ The bundled full-text translations live in `assets/bibles/` as JavaScript data b
 - BBE: Bible in Basic English
 - YLT: Young's Literal Translation
 
-The data bundles were generated from eBible.org USFX packages for [KJV](https://ebible.org/eng-kjv/), [BSB](https://ebible.org/engbsb/), [WEB](https://ebible.org/engwebp/), and [ASV](https://ebible.org/eng-asv/). BBE was generated from the public-domain [eng-bbe.usfx.xml](https://github.com/seven1m/open-bibles/blob/master/eng-bbe.usfx.xml) file in the seven1m/open-bibles collection.
+The data bundles were generated from eBible.org USFX packages for [KJV](https://ebible.org/eng-kjv/), [WEB](https://ebible.org/engwebp/), and [ASV](https://ebible.org/eng-asv/). BBE was generated from the public-domain [eng-bbe.usfx.xml](https://github.com/seven1m/open-bibles/blob/master/eng-bbe.usfx.xml) file in the seven1m/open-bibles collection. BSB uses the [publisher’s third-printing text and USFM](https://berean.bible/downloads.htm).
 
 YLT is imported from the [eBible.org YLT USFX package](https://ebible.org/Scriptures/engylt_usfx.zip), whose [rights notice confirms public-domain status](https://ebible.org/engylt/copyright.htm). The bundle includes all 66 books, 1,189 chapters, and 31,102 verses, preserving the source's wording, punctuation, and paragraph starts. To regenerate it, download and extract the package, then run `python3 scripts/import-ylt.py /path/to/engylt_usfx.xml`. The bundle records the source XML SHA-256 for reproducibility. This source has no Strong's tags, section headings, or red-letter annotations; YLT does not invent these metadata.
 
@@ -105,7 +105,7 @@ Paragraph layout support is data-driven. ESV paragraphing comes from the ESV pas
 
 Section heading support is data-driven too. Remote translations can return headings from their provider payloads, and bundled translations can use generated heading metadata from local USFM source markers such as `s1`, `r`, `d`, and `qa`.
 
-Red-letter support is also data-driven. KJV and WEB use their source USFM/USX `wj` annotations directly. BSB, BBE, and ASV use translation-specific character ranges aligned from WEB's editorial boundaries, with explicit overrides for structurally unusual mixed-speaker verses. API.Bible translations preserve `wj` ranges when their provider text includes them, and YouVersion translations preserve `wj` spans from the provider's HTML passage format. Translations without source annotations or configured aligned metadata remain normal text.
+Red-letter support is also data-driven. BSB, KJV, and WEB use their source USFM/USX `wj` annotations directly. BBE and ASV use translation-specific character ranges aligned from WEB's editorial boundaries, with explicit overrides for structurally unusual mixed-speaker verses. API.Bible translations preserve `wj` ranges when their provider text includes them, and YouVersion translations preserve `wj` spans from the provider's HTML passage format. Translations without source annotations or configured aligned metadata remain normal text.
 
 Licensed remote translations are provider-based:
 
@@ -117,13 +117,13 @@ Licensed remote translations are provider-based:
 - API keys remain Supabase secrets; the browser only calls the project Edge Functions.
 - Provider copyright notices and API.Bible FUMS view tracking are included in the rendered experience.
 
-BSB and WEB footnotes are generated from the same local eBible.org USFM sources used for other metadata:
+BSB footnotes use the publisher’s USFM, and WEB footnotes use eBible.org USFM:
 
 ```bash
-node scripts/build-footnote-metadata.mjs BSB=sources/engbsb_usfm WEB=sources/engwebp_usfm
+node scripts/build-footnote-metadata.mjs BSB=sources/bsb_usfm WEB=sources/engwebp_usfm
 ```
 
-The generated `assets/bibles/footnotes.js` records source hashes and contains 4,810 BSB and 1,228 WEB notes. WEB has five note-only verse positions absent from its Scripture bundle; those notes appear at the preceding included verse with their original reference retained. The importer rejects other missing verse positions rather than silently assigning notes to a different verse.
+The generated `assets/bibles/footnotes.js` records source hashes and contains 4,854 BSB and 1,228 WEB notes. WEB has five note-only verse positions absent from its Scripture bundle; those notes appear at the preceding included verse with their original reference retained. The importer rejects other missing verse positions rather than silently assigning notes to a different verse.
 
 Verse of the Day is fetched server-side from the VerseoftheDay.com / Heartlight RSS feed, cached once per Eastern calendar day in Supabase, and reduced to the item reference, verse text, and linked attribution. The bundled curated rotation remains the offline/failure fallback.
 
@@ -131,9 +131,9 @@ See `SUPABASE_SETUP.md` for secret names, deployment, caching, and API.Bible usa
 
 To generate bundled paragraph metadata:
 
-1. Download and unzip USFM or USFX source packages from the eBible detail pages, not the country/territory landing page:
+1. Download and unzip the listed USFM or USFX source packages:
    - [WEB formats](https://ebible.org/find/details.php?id=engwebp): `engwebp_usfm.zip` or `engwebp_usfx.zip`
-   - [BSB formats](https://ebible.org/find/details.php?id=engbsb): `engbsb_usfm.zip` or `engbsb_usfx.zip`
+   - [Official BSB downloads](https://berean.bible/downloads.htm): `bsb_usfm.zip`
    - [KJV formats](https://ebible.org/find/details.php?id=eng-kjv): `eng-kjv_usfm.zip` or `eng-kjv_usfx.zip`
    - [ASV formats](https://ebible.org/find/details.php?id=eng-asv): `eng-asv_usfm.zip` or `eng-asv_usfx.zip`
 2. Put the unzipped source folders or files inside a local `sources/` folder. This folder is ignored by git.
@@ -146,7 +146,7 @@ To generate bundled paragraph metadata:
 4. Run the builder with the exact paths shown on your machine:
 
    ```bash
-   node scripts/build-paragraph-metadata.mjs WEB=./sources/engwebp_usfm BSB=./sources/engbsb_usfm KJV=./sources/eng-kjv_usfm ASV=./sources/eng-asv_usfm
+   node scripts/build-paragraph-metadata.mjs WEB=./sources/engwebp_usfm BSB=./sources/bsb_usfm KJV=./sources/eng-kjv_usfm ASV=./sources/eng-asv_usfm
    ```
 
 The generated `assets/bibles/paragraphs.js` is safe to commit. The raw `sources/` files should stay local.
@@ -154,7 +154,7 @@ The generated `assets/bibles/paragraphs.js` is safe to commit. The raw `sources/
 To generate bundled section heading metadata from USFM source markers:
 
 ```bash
-node scripts/build-section-heading-metadata.mjs BSB=./sources/engbsb_usfm
+node scripts/build-section-heading-metadata.mjs BSB=./sources/bsb_usfm
 ```
 
 The generated `assets/bibles/headings.js` is safe to commit. It contains heading labels and verse attachment points, not duplicated Scripture text.
@@ -162,22 +162,19 @@ The generated `assets/bibles/headings.js` is safe to commit. It contains heading
 To regenerate bundled red-letter metadata from sources that include `wj` markers:
 
 ```bash
-node scripts/build-red-letter-metadata.mjs WEB=./sources/engwebp_usfm KJV=./sources/eng-kjv_usfm --derive=BSB:WEB,BBE:WEB,ASV:WEB
+node scripts/build-red-letter-metadata.mjs WEB=./sources/engwebp_usfm KJV=./sources/eng-kjv_usfm BSB=./sources/bsb_usfm --derive=BBE:WEB,ASV:WEB
 ```
 
 The generated `assets/bibles/red-letters.js` contains character ranges only; it does not duplicate Scripture text.
 
-To rebuild BSB Strong's mappings from the official translation tables:
+To update the BSB text and Strong’s mappings together, download `bsb.txt` and `bsb_tables.tsv` from the [official BSB downloads page](https://berean.bible/downloads.htm):
 
-1. Download `bsb_tables.tsv` from the [official BSB downloads page](https://berean.bible/downloads.htm) into the ignored `sources/` folder.
-2. Run:
+```bash
+node scripts/build-bsb-text.mjs sources/bsb.txt sources/bsb_tables.tsv
+npm run test:strongs
+```
 
-   ```bash
-   node scripts/build-bsb-strong-metadata.mjs ./sources/bsb_tables.tsv
-   npm run test:strongs
-   ```
-
-The builder replaces the older BSB USFM Strong's arrays with phrase-level mappings in `assets/bibles/BSB.js`. It combines continuation rows into multi-number phrases, aligns only exact ordered English tokens, rejects low-coverage output, and verifies known mappings for ordinary words, compound phrases, and proper names.
+The importer checks that every bundled verse has publisher text and that any extra publisher rows are blank. It records the text file’s SHA-256 and validates the Strong’s alignment before replacing the bundle. For an edition update, regenerate the BSB metadata above from the matching publisher USFM and run `node extensions/raycast/scripts/bundle-scripture.mjs` and `npm run build:mobile`.
 
 Cross references are bundled in `assets/crossrefs.js` from the [OpenBible.info Cross References](https://www.openbible.info/labs/cross-references/) dataset, credited under CC-BY.
 

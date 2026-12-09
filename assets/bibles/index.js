@@ -336,7 +336,7 @@ window.BIGSCREEN_BIBLE_INDEX={
   "versions": {
     "BSB": {
       "name": "Berean Standard Bible",
-      "source": "https://ebible.org/engbsb/",
+      "source": "https://bereanbible.com/bsb.txt",
       "chapters": 1189,
       "verses": 31086
     },

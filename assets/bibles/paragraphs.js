@@ -1,10 +1,10 @@
 window.BIGSCREEN_BIBLE_PARAGRAPHS = {
   "source": "Generated from source files that include USFM/USFX paragraph markers.",
   "sourceFormat": "Chapter keys map to verse numbers that begin paragraphs.",
-  "generatedAt": "2026-06-17T20:44:45.447Z",
+  "generatedAt": "2026-12-09T02:31:43.018Z",
   "sources": {
     "WEB": "./sources/engwebp_usfm",
-    "BSB": "./sources/engbsb_usfm",
+    "BSB": "./sources/bsb_usfm",
     "KJV": "./sources/eng-kjv_usfm",
     "ASV": "./sources/eng-asv_usfm"
   },
@@ -20976,7 +20976,7 @@ window.BIGSCREEN_BIBLE_PARAGRAPHS = {
         2,
         3,
         4,
-        6,
+        7,
         8,
         10,
         11,
@@ -25329,7 +25329,6 @@ window.BIGSCREEN_BIBLE_PARAGRAPHS = {
         11,
         12,
         13,
-        15,
         16,
         18
       ],
@@ -32874,6 +32873,7 @@ window.BIGSCREEN_BIBLE_PARAGRAPHS = {
         4,
         5,
         6,
+        7,
         10,
         11,
         12,
@@ -36023,6 +36023,7 @@ window.BIGSCREEN_BIBLE_PARAGRAPHS = {
         12,
         13,
         14,
+        16,
         19,
         21,
         22,

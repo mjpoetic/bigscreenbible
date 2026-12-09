@@ -52,7 +52,7 @@ if (!args.length || args.includes("--help")) {
   node scripts/build-section-heading-metadata.mjs VERSION=/path/to/usfm-folder
 
 Example:
-  node scripts/build-section-heading-metadata.mjs BSB=./sources/engbsb_usfm
+  node scripts/build-section-heading-metadata.mjs BSB=./sources/bsb_usfm
 
 Output:
   assets/bibles/headings.js`);
@@ -177,6 +177,7 @@ function normalizeHeadingText(value) {
   return trimmed
     .replace(/\\f\b[\s\S]*?\\f\*/g, "")
     .replace(/\\x\b[\s\S]*?\\x\*/g, "")
+    .replace(/\\ref\s+([^|\\]+)(?:\|[^\\]*)?\\ref\*/g, "$1")
     .replace(/\\w\s+([^|\\]+)(?:\|[^\\]*)?\\w\*/g, "$1")
     .replace(/\\\+?[a-z0-9]+\*?/gi, "")
     .replace(/\s+/g, " ")

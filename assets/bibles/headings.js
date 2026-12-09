@@ -1,9 +1,9 @@
 window.BIGSCREEN_BIBLE_HEADINGS = {
   "source": "Generated from source files that include USFM section heading markers.",
   "sourceFormat": "Chapter keys map to verse numbers with heading arrays attached before that verse.",
-  "generatedAt": "2026-06-24T22:35:07.088Z",
+  "generatedAt": "2026-12-09T02:31:18.832Z",
   "sources": {
-    "BSB": "./sources/engbsb_usfm"
+    "BSB": "./sources/bsb_usfm"
   },
   "versions": {
     "BSB": {
@@ -362,7 +362,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 110:1–7; Hebrews 7:1–10)",
+            "text": "(Psalm 110:1–7; Hebrews 7:1–10)",
             "level": 2
           }
         ]
@@ -2990,7 +2990,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "5": [
           {
-            "text": "Restitution for Trespasses",
+            "text": "Confession and Restitution",
             "level": 1
           },
           {
@@ -5406,7 +5406,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 113:1–9)",
+            "text": "(Psalm 113:1–9)",
             "level": 2
           }
         ],
@@ -5700,7 +5700,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 59:1–17)",
+            "text": "(Psalm 59:1–17)",
             "level": 2
           }
         ]
@@ -5742,7 +5742,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 34:1–22; Psalms 56:1–13)",
+            "text": "(Psalm 34:1–22; Psalm 56:1–13)",
             "level": 2
           }
         ]
@@ -5754,7 +5754,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 57:1–11; Psalms 142:1–7)",
+            "text": "(Psalm 57:1–11; Psalm 142:1–7)",
             "level": 2
           }
         ],
@@ -5764,7 +5764,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 52:1–9)",
+            "text": "(Psalm 52:1–9)",
             "level": 2
           }
         ]
@@ -5782,7 +5782,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 54:1–7)",
+            "text": "(Psalm 54:1–7)",
             "level": 2
           }
         ]
@@ -6090,7 +6090,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(1 Chronicles 15:29—16:3)",
+            "text": "(1 Chronicles 15:29–16:3)",
             "level": 2
           }
         ]
@@ -6124,7 +6124,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(1 Chronicles 18:1–13; Psalms 60:1–12)",
+            "text": "(1 Chronicles 18:1–13; Psalm 60:1–12)",
             "level": 2
           }
         ],
@@ -6196,7 +6196,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 51:1–19)",
+            "text": "(Psalm 51:1–19)",
             "level": 2
           }
         ],
@@ -6270,7 +6270,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 3:1–8)",
+            "text": "(Psalm 3:1–8)",
             "level": 2
           }
         ],
@@ -6280,7 +6280,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 63:1–11)",
+            "text": "(Psalm 63:1–11)",
             "level": 2
           }
         ]
@@ -6318,7 +6318,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 55:1–23)",
+            "text": "(Psalm 55:1–23)",
             "level": 2
           }
         ]
@@ -6408,7 +6408,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 18:1–50)",
+            "text": "(Psalm 18:1–50)",
             "level": 2
           }
         ]
@@ -6522,7 +6522,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 37:1–40)",
+            "text": "(Psalm 37:1–40)",
             "level": 2
           }
         ],
@@ -6562,7 +6562,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(2 Chronicles 1:1–13; Psalms 45:1–17; Psalms 72:1–20)",
+            "text": "(2 Chronicles 1:1–13; Psalm 45:1–17; Psalm 72:1–20)",
             "level": 2
           }
         ],
@@ -7376,7 +7376,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "3": [
           {
-            "text": "The Syrians Flee",
+            "text": "The Arameans Flee",
             "level": 1
           }
         ],
@@ -7730,7 +7730,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(2 Chronicles 32:1–8; Psalms 46:1–11)",
+            "text": "(2 Chronicles 32:1–8; Psalm 46:1–11)",
             "level": 2
           }
         ],
@@ -8460,11 +8460,11 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "7": [
           {
-            "text": "David’s Psalms of Thanksgiving",
+            "text": "David’s Psalm of Thanksgiving",
             "level": 1
           },
           {
-            "text": "(Psalms 105:1–15)",
+            "text": "(Psalm 105:1–15)",
             "level": 2
           }
         ],
@@ -8474,7 +8474,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 96:1–13)",
+            "text": "(Psalm 96:1–13)",
             "level": 2
           }
         ],
@@ -8514,7 +8514,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(2 Samuel 8:1–14; Psalms 60:1–12)",
+            "text": "(2 Samuel 8:1–14; Psalm 60:1–12)",
             "level": 2
           }
         ],
@@ -8790,7 +8790,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(1 Kings 3:1–15; Psalms 45:1–17; Psalms 72:1–20)",
+            "text": "(1 Kings 3:1–15; Psalm 45:1–17; Psalm 72:1–20)",
             "level": 2
           }
         ],
@@ -8958,7 +8958,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 136:1–26)",
+            "text": "(Psalm 136:1–26)",
             "level": 2
           }
         ],
@@ -9570,7 +9570,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(2 Kings 18:13–16; Psalms 46:1–11)",
+            "text": "(2 Kings 18:13–16; Psalm 46:1–11)",
             "level": 2
           }
         ],
@@ -10764,8 +10764,8 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "Psalms 1—41",
-            "level": 1
+            "text": "Psalms 1–41",
+            "level": 2
           },
           {
             "text": "The Two Paths",
@@ -10790,7 +10790,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 3": {
-        "1": [
+        "2": [
           {
             "text": "Deliver Me, O LORD!",
             "level": 1
@@ -10800,83 +10800,83 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Psalms of David, when he fled from his son Absalom.",
+            "text": "1 A Psalm of David, when he fled from his son Absalom.",
             "level": 2
           }
         ]
       },
       "Psalm 4": {
-        "1": [
+        "2": [
           {
             "text": "Answer Me When I Call!",
             "level": 1
           },
           {
-            "text": "For the choirmaster. With stringed instruments. A Psalm of David.",
+            "text": "1 For the choirmaster. With stringed instruments. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 5": {
-        "1": [
+        "2": [
           {
             "text": "Give Ear to My Words",
             "level": 1
           },
           {
-            "text": "For the choirmaster, to be accompanied by flutes. A Psalm of David.",
+            "text": "1 For the choirmaster, to be accompanied by flutes. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 6": {
-        "1": [
+        "2": [
           {
             "text": "Do Not Rebuke Me in Your Anger",
             "level": 1
           },
           {
-            "text": "(Psalms 38:1–22)",
+            "text": "(Psalm 38:1–22)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. With stringed instruments, according to Sheminith. A Psalm of David.",
+            "text": "1 For the choirmaster. With stringed instruments, according to Sheminith. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 7": {
-        "1": [
+        "2": [
           {
             "text": "I Take Refuge in You",
             "level": 1
           },
           {
-            "text": "A Shiggaion of David, which he sang to the LORD concerning the words of Cush, a Benjamite.",
+            "text": "1 A Shiggaion of David, which he sang to the LORD concerning the words of Cush, a Benjamite.",
             "level": 2
           }
         ]
       },
       "Psalm 8": {
-        "1": [
+        "2": [
           {
             "text": "How Majestic Is Your Name!",
             "level": 1
           },
           {
-            "text": "For the choirmaster. According to Gittith. A Psalm of David.",
+            "text": "1 For the choirmaster. According to Gittith. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 9": {
-        "1": [
+        "2": [
           {
             "text": "I Will Give Thanks to the LORD",
             "level": 1
           },
           {
-            "text": "For the choirmaster. To the tune of “The Death of the Son.” A Psalm of David.",
+            "text": "1 For the choirmaster. To the tune of “The Death of the Son.” A Psalm of David.",
             "level": 2
           }
         ]
@@ -10890,7 +10890,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 11": {
-        "1": [
+        "2": [
           {
             "text": "In the LORD I Take Refuge",
             "level": 1
@@ -10900,65 +10900,65 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. Of David.",
+            "text": "1 For the choirmaster. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 12": {
-        "1": [
+        "2": [
           {
             "text": "The Godly Are No More",
             "level": 1
           },
           {
-            "text": "For the choirmaster. According to Sheminith. A Psalm of David.",
+            "text": "1 For the choirmaster. According to Sheminith. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 13": {
-        "1": [
+        "2": [
           {
             "text": "How Long, O LORD?",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 14": {
-        "1": [
+        "2": [
           {
             "text": "The Fool Says There Is No God",
             "level": 1
           },
           {
-            "text": "(Psalms 53:1–6; Isaiah 59:1–17; Romans 3:9–20)",
+            "text": "(Psalm 53:1–6; Isaiah 59:1–17; Romans 3:9–20)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. Of David.",
+            "text": "1 For the choirmaster. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 15": {
-        "1": [
+        "2": [
           {
             "text": "Who May Dwell on Your Holy Mountain?",
             "level": 1
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 16": {
-        "1": [
+        "2": [
           {
             "text": "The Presence of the LORD",
             "level": 1
@@ -10968,25 +10968,25 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Miktam of David.",
+            "text": "1 A Miktam of David.",
             "level": 2
           }
         ]
       },
       "Psalm 17": {
-        "1": [
+        "2": [
           {
             "text": "Hear My Righteous Plea",
             "level": 1
           },
           {
-            "text": "A prayer of David.",
+            "text": "1 A prayer of David.",
             "level": 2
           }
         ]
       },
       "Psalm 18": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Is My Rock",
             "level": 1
@@ -10996,37 +10996,37 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. Of David the servant of the LORD, who sang this song to the LORD on the day the LORD had delivered him from the hand of all his enemies and from the hand of Saul. He said:",
+            "text": "1 For the choirmaster. Of David the servant of the LORD, who sang this song to the LORD on the day the LORD had delivered him from the hand of all his enemies and from the hand of Saul. He said:",
             "level": 2
           }
         ]
       },
       "Psalm 19": {
-        "1": [
+        "2": [
           {
             "text": "The Heavens Declare the Glory of God",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 20": {
-        "1": [
+        "2": [
           {
             "text": "The Day of Trouble",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 21": {
-        "1": [
+        "2": [
           {
             "text": "After the Battle",
             "level": 1
@@ -11036,13 +11036,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 22": {
-        "1": [
+        "2": [
           {
             "text": "The Psalm of the Cross",
             "level": 1
@@ -11052,13 +11052,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “The Doe of the Dawn.” A Psalm of David.",
+            "text": "1 For the choirmaster. To the tune of “The Doe of the Dawn.” A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 23": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Is My Shepherd",
             "level": 1
@@ -11068,97 +11068,97 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 24": {
-        "1": [
+        "2": [
           {
             "text": "The Earth Is the LORD’s",
             "level": 1
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 25": {
-        "1": [
+        "2": [
           {
             "text": "To You I Lift Up My Soul",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 26": {
-        "1": [
+        "2": [
           {
             "text": "Vindicate Me, O LORD",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 27": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Is My Salvation",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 28": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Is My Strength",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 29": {
-        "1": [
+        "2": [
           {
             "text": "Ascribe Glory to the LORD",
             "level": 1
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 30": {
-        "1": [
+        "2": [
           {
             "text": "You Turned My Mourning into Dancing",
             "level": 1
           },
           {
-            "text": "A Psalm. A song for the dedication of the temple. Of David.",
+            "text": "1 A Psalm. A song for the dedication of the temple. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 31": {
-        "1": [
+        "2": [
           {
             "text": "Into Your Hands I Commit My Spirit",
             "level": 1
@@ -11168,13 +11168,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 32": {
-        "1": [
+        "2": [
           {
             "text": "The Joy of Forgiveness",
             "level": 1
@@ -11184,7 +11184,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "Of David. A Maskil.",
+            "text": "1 Of David. A Maskil.",
             "level": 2
           }
         ]
@@ -11196,13 +11196,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 148:1–14)",
+            "text": "(Psalm 148:1–14)",
             "level": 2
           }
         ]
       },
       "Psalm 34": {
-        "1": [
+        "2": [
           {
             "text": "Taste and See That the LORD Is Good",
             "level": 1
@@ -11212,37 +11212,37 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "Of David, when he pretended to be insane before Abimelech, so that the king drove him away.",
+            "text": "1 Of David, when he pretended to be insane before Abimelech, so that the king drove him away.",
             "level": 2
           }
         ]
       },
       "Psalm 35": {
-        "1": [
+        "2": [
           {
             "text": "Contend with My Opponents, O LORD",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 36": {
-        "1": [
+        "2": [
           {
             "text": "The Transgression of the Wicked",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David, the servant of the LORD.",
+            "text": "1 For the choirmaster. A Psalm of David, the servant of the LORD.",
             "level": 2
           }
         ]
       },
       "Psalm 37": {
-        "1": [
+        "2": [
           {
             "text": "Delight Yourself in the LORD",
             "level": 1
@@ -11252,57 +11252,57 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 38": {
-        "1": [
+        "2": [
           {
             "text": "Do Not Rebuke Me in Your Anger",
             "level": 1
           },
           {
-            "text": "(Psalms 6:1–10)",
+            "text": "(Psalm 6:1–10)",
             "level": 2
           },
           {
-            "text": "A Psalm of David, for remembrance.",
+            "text": "1 A Psalm of David, for remembrance.",
             "level": 2
           }
         ]
       },
       "Psalm 39": {
-        "1": [
+        "2": [
           {
             "text": "I Will Watch My Ways",
             "level": 1
           },
           {
-            "text": "For the choirmaster. For Jeduthun. A Psalm of David.",
+            "text": "1 For the choirmaster. For Jeduthun. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 40": {
-        "1": [
+        "2": [
           {
             "text": "I Waited Patiently for the LORD",
             "level": 1
           },
           {
-            "text": "(Psalms 70:1–5; Hebrews 10:1–18)",
+            "text": "(Psalm 70:1–5; Hebrews 10:1–18)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 41": {
-        "1": [
+        "2": [
           {
             "text": "Victory over Betrayal",
             "level": 1
@@ -11312,27 +11312,27 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 42": {
-        "1": [
+        "2": [
           {
             "text": "BOOK II",
             "level": 1
           },
           {
-            "text": "Psalms 42—72",
-            "level": 1
+            "text": "Psalms 42–72",
+            "level": 2
           },
           {
             "text": "As the Deer Pants for the Water",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Maskil of the sons of Korah.",
+            "text": "1 For the choirmaster. A Maskil of the sons of Korah.",
             "level": 2
           }
         ]
@@ -11346,7 +11346,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 44": {
-        "1": [
+        "2": [
           {
             "text": "Redeem Us, O God",
             "level": 1
@@ -11356,29 +11356,29 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Maskil of the sons of Korah.",
+            "text": "1 For the choirmaster. A Maskil of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 45": {
-        "1": [
+        "2": [
           {
             "text": "My Heart Is Stirred by a Noble Theme",
             "level": 1
           },
           {
-            "text": "(1 Kings 3:1–15; 2 Chronicles 1:1–13; Psalms 72:1–20)",
+            "text": "(1 Kings 3:1–15; 2 Chronicles 1:1–13; Psalm 72:1–20)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “The Lilies.” A Maskil of the sons of Korah. A love song.",
+            "text": "1 For the choirmaster. To the tune of “The Lilies.” A Maskil of the sons of Korah. A love song.",
             "level": 2
           }
         ]
       },
       "Psalm 46": {
-        "1": [
+        "2": [
           {
             "text": "God Is Our Refuge and Strength",
             "level": 1
@@ -11388,37 +11388,37 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. Of the sons of Korah. According to Alamoth. A song.",
+            "text": "1 For the choirmaster. Of the sons of Korah. According to Alamoth. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 47": {
-        "1": [
+        "2": [
           {
             "text": "Clap Your Hands, All You Peoples",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of the sons of Korah.",
+            "text": "1 For the choirmaster. A Psalm of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 48": {
-        "1": [
+        "2": [
           {
             "text": "Broken Bondage",
             "level": 1
           },
           {
-            "text": "A song. A Psalm of the sons of Korah.",
+            "text": "1 A song. A Psalm of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 49": {
-        "1": [
+        "2": [
           {
             "text": "The Evanescence of Wealth",
             "level": 1
@@ -11428,25 +11428,25 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of the sons of Korah.",
+            "text": "1 For the choirmaster. A Psalm of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 50": {
-        "1": [
+        "2": [
           {
             "text": "The Mighty One Calls",
             "level": 1
           },
           {
-            "text": "A Psalm of Asaph.",
+            "text": "1 A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 51": {
-        "1": [
+        "2": [
           {
             "text": "Create in Me a Clean Heart, O God",
             "level": 1
@@ -11456,13 +11456,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David. When Nathan the prophet came to him after his adultery with Bathsheba.",
+            "text": "1 For the choirmaster. A Psalm of David. When Nathan the prophet came to him after his adultery with Bathsheba.",
             "level": 2
           }
         ]
       },
       "Psalm 52": {
-        "1": [
+        "2": [
           {
             "text": "Why Do You Boast of Evil?",
             "level": 1
@@ -11472,29 +11472,29 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Maskil of David. After Doeg the Edomite went to Saul and told him, “David has gone to the house of Ahimelech.”",
+            "text": "1 For the choirmaster. A Maskil of David. After Doeg the Edomite went to Saul and told him, “David has gone to the house of Ahimelech.”",
             "level": 2
           }
         ]
       },
       "Psalm 53": {
-        "1": [
+        "2": [
           {
             "text": "The Fool Says There Is No God",
             "level": 1
           },
           {
-            "text": "(Psalms 14:1–7; Isaiah 59:1–17; Romans 3:9–20)",
+            "text": "(Psalm 14:1–7; Isaiah 59:1–17; Romans 3:9–20)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. According to Mahalath. A Maskil of David.",
+            "text": "1 For the choirmaster. According to Mahalath. A Maskil of David.",
             "level": 2
           }
         ]
       },
       "Psalm 54": {
-        "1": [
+        "2": [
           {
             "text": "Save Me by Your Name",
             "level": 1
@@ -11504,13 +11504,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. With stringed instruments. A Maskil of David. When the Ziphites went to Saul and said, “Is David not hiding among us?”",
+            "text": "1 For the choirmaster. With stringed instruments. A Maskil of David. When the Ziphites went to Saul and said, “Is David not hiding among us?”",
             "level": 2
           }
         ]
       },
       "Psalm 55": {
-        "1": [
+        "2": [
           {
             "text": "Cast Your Burden upon the LORD",
             "level": 1
@@ -11520,13 +11520,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. With stringed instruments. A Maskil of David.",
+            "text": "1 For the choirmaster. With stringed instruments. A Maskil of David.",
             "level": 2
           }
         ]
       },
       "Psalm 56": {
-        "1": [
+        "2": [
           {
             "text": "Be Merciful to Me, O God",
             "level": 1
@@ -11536,41 +11536,41 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “A Dove on Distant Oaks.” A Miktam of David, when the Philistines seized him in Gath.",
+            "text": "1 For the choirmaster. To the tune of “A Dove on Distant Oaks.” A Miktam of David, when the Philistines seized him in Gath.",
             "level": 2
           }
         ]
       },
       "Psalm 57": {
-        "1": [
+        "2": [
           {
             "text": "In You My Soul Takes Refuge",
             "level": 1
           },
           {
-            "text": "(1 Samuel 22:1–5; Psalms 108:1–13; Psalms 142:1–7)",
+            "text": "(1 Samuel 22:1–5; Psalm 108:1–13; Psalm 142:1–7)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David, when he fled from Saul into the cave.",
+            "text": "1 For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David, when he fled from Saul into the cave.",
             "level": 2
           }
         ]
       },
       "Psalm 58": {
-        "1": [
+        "2": [
           {
             "text": "God Judges the Earth",
             "level": 1
           },
           {
-            "text": "For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David.",
+            "text": "1 For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David.",
             "level": 2
           }
         ]
       },
       "Psalm 59": {
-        "1": [
+        "2": [
           {
             "text": "Deliver Me from My Enemies",
             "level": 1
@@ -11580,53 +11580,53 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David, when Saul sent men to watch David’s house in order to kill him.",
+            "text": "1 For the choirmaster. To the tune of “Do Not Destroy.” A Miktam of David, when Saul sent men to watch David’s house in order to kill him.",
             "level": 2
           }
         ]
       },
       "Psalm 60": {
-        "1": [
+        "2": [
           {
             "text": "Victory with God",
             "level": 1
           },
           {
-            "text": "(2 Samuel 8:1–14; 1 Chronicles 18:1–13; Psalms 108:1–13)",
+            "text": "(2 Samuel 8:1–14; 1 Chronicles 18:1–13; Psalm 108:1–13)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. To the tune of “The Lily of the Covenant.” A Miktam of David for instruction. When he fought Aram-naharaim and Aram-zobah, and Joab returned and struck down 12,000 Edomites in the Valley of Salt.",
+            "text": "1 For the choirmaster. To the tune of “The Lily of the Covenant.” A Miktam of David for instruction. When he fought Aram-naharaim and Aram-zobah, and Joab returned and struck down 12,000 Edomites in the Valley of Salt.",
             "level": 2
           }
         ]
       },
       "Psalm 61": {
-        "1": [
+        "2": [
           {
             "text": "You Have Heard My Vows",
             "level": 1
           },
           {
-            "text": "For the choirmaster. With stringed instruments. Of David.",
+            "text": "1 For the choirmaster. With stringed instruments. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 62": {
-        "1": [
+        "2": [
           {
             "text": "Waiting on God",
             "level": 1
           },
           {
-            "text": "For the choirmaster. According to Jeduthun. A Psalm of David.",
+            "text": "1 For the choirmaster. According to Jeduthun. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 63": {
-        "1": [
+        "2": [
           {
             "text": "Thirsting for God",
             "level": 1
@@ -11636,13 +11636,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Psalm of David, when he was in the Wilderness of Judah.",
+            "text": "1 A Psalm of David, when he was in the Wilderness of Judah.",
             "level": 2
           }
         ]
       },
       "Psalm 64": {
-        "1": [
+        "2": [
           {
             "text": "The Hurtful Tongue",
             "level": 1
@@ -11652,87 +11652,87 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 65": {
-        "1": [
+        "2": [
           {
             "text": "Praise Awaits God in Zion",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David. A song.",
+            "text": "1 For the choirmaster. A Psalm of David. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 66": {
-        "1": [
+        "2": [
           {
             "text": "Make a Joyful Noise",
             "level": 1
           },
           {
-            "text": "(Psalms 100:1–5)",
+            "text": "(Psalm 100:1–5)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. A song. A Psalm.",
+            "text": "1 For the choirmaster. A song. A Psalm.",
             "level": 2
           }
         ]
       },
       "Psalm 67": {
-        "1": [
+        "2": [
           {
             "text": "May God Cause His Face to Shine upon Us",
             "level": 1
           },
           {
-            "text": "For the choirmaster. With stringed instruments. A Psalm. A song.",
+            "text": "1 For the choirmaster. With stringed instruments. A Psalm. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 68": {
-        "1": [
+        "2": [
           {
             "text": "God’s Enemies Are Scattered",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David. A song.",
+            "text": "1 For the choirmaster. A Psalm of David. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 69": {
-        "1": [
+        "2": [
           {
             "text": "The Waters Are up to My Neck",
             "level": 1
           },
           {
-            "text": "For the choirmaster. To the tune of “Lilies.” Of David.",
+            "text": "1 For the choirmaster. To the tune of “Lilies.” Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 70": {
-        "1": [
+        "2": [
           {
             "text": "Hurry, O LORD, to Help Me!",
             "level": 1
           },
           {
-            "text": "(Psalms 40:1–17; Psalms 141:1–10)",
+            "text": "(Psalm 40:1–17; Psalm 141:1–10)",
             "level": 2
           },
           {
-            "text": "For the choirmaster. Of David. To bring remembrance.",
+            "text": "1 For the choirmaster. Of David. To bring remembrance.",
             "level": 2
           }
         ]
@@ -11746,59 +11746,59 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 72": {
-        "1": [
+        "2": [
           {
             "text": "Endow the King with Your Justice",
             "level": 1
           },
           {
-            "text": "(1 Kings 3:1–15; 2 Chronicles 1:1–13; Psalms 45:1–17)",
+            "text": "(1 Kings 3:1–15; 2 Chronicles 1:1–13; Psalm 45:1–17)",
             "level": 2
           },
           {
-            "text": "Of Solomon.",
+            "text": "1 Of Solomon.",
             "level": 2
           }
         ]
       },
       "Psalm 73": {
-        "1": [
+        "2": [
           {
             "text": "BOOK III",
             "level": 1
           },
           {
-            "text": "Psalms 73—89",
-            "level": 1
+            "text": "Psalms 73–89",
+            "level": 2
           },
           {
             "text": "Surely God Is Good to Israel",
             "level": 1
           },
           {
-            "text": "A Psalm of Asaph.",
+            "text": "1 A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 74": {
-        "1": [
+        "2": [
           {
             "text": "Why Have You Rejected Us Forever?",
             "level": 1
           },
           {
-            "text": "(Psalms 79:1–13; Jeremiah 52:1–11)",
+            "text": "(Psalm 79:1–13; Jeremiah 52:1–11)",
             "level": 2
           },
           {
-            "text": "A Maskil of Asaph.",
+            "text": "1 A Maskil of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 75": {
-        "1": [
+        "2": [
           {
             "text": "God’s Righteous Judgment",
             "level": 1
@@ -11808,37 +11808,37 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster: To the tune of “Do Not Destroy.” A Psalm of Asaph. A song.",
+            "text": "1 For the choirmaster: To the tune of “Do Not Destroy.” A Psalm of Asaph. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 76": {
-        "1": [
+        "2": [
           {
             "text": "God’s Name Is Great in Israel",
             "level": 1
           },
           {
-            "text": "For the choirmaster. With stringed instruments. A Psalm of Asaph. A song.",
+            "text": "1 For the choirmaster. With stringed instruments. A Psalm of Asaph. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 77": {
-        "1": [
+        "2": [
           {
-            "text": "In the Day of Trouble I Sought the LORD",
+            "text": "In the Day of Trouble I Sought the Lord",
             "level": 1
           },
           {
-            "text": "For the choirmaster. According to Jeduthun. A Psalm of Asaph.",
+            "text": "1 For the choirmaster. According to Jeduthun. A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 78": {
-        "1": [
+        "2": [
           {
             "text": "I Will Open My Mouth in Parables",
             "level": 1
@@ -11848,77 +11848,77 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Maskil of Asaph.",
+            "text": "1 A Maskil of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 79": {
-        "1": [
+        "2": [
           {
             "text": "A Prayer for Deliverance",
             "level": 1
           },
           {
-            "text": "(Psalms 74:1–23; Jeremiah 52:1–11)",
+            "text": "(Psalm 74:1–23; Jeremiah 52:1–11)",
             "level": 2
           },
           {
-            "text": "A Psalm of Asaph.",
+            "text": "1 A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 80": {
-        "1": [
+        "2": [
           {
             "text": "Hear Us, O Shepherd of Israel",
             "level": 1
           },
           {
-            "text": "For the choirmaster. To the tune of “The Lilies of the Covenant.” A Psalm of Asaph.",
+            "text": "1 For the choirmaster. To the tune of “The Lilies of the Covenant.” A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 81": {
-        "1": [
+        "2": [
           {
             "text": "Sing for Joy to God Our Strength",
             "level": 1
           },
           {
-            "text": "For the choirmaster. According to Gittith. Of Asaph.",
+            "text": "1 For the choirmaster. According to Gittith. Of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 82": {
-        "1": [
+        "2": [
           {
             "text": "God Presides in the Divine Assembly",
             "level": 1
           },
           {
-            "text": "A Psalm of Asaph.",
+            "text": "1 A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 83": {
-        "1": [
+        "2": [
           {
             "text": "O God, Be Not Silent",
             "level": 1
           },
           {
-            "text": "A song. A Psalm of Asaph.",
+            "text": "1 A song. A Psalm of Asaph.",
             "level": 2
           }
         ]
       },
       "Psalm 84": {
-        "1": [
+        "2": [
           {
             "text": "Better Is One Day in Your Courts",
             "level": 1
@@ -11928,87 +11928,87 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "For the choirmaster. According to Gittith. A Psalm of the sons of Korah.",
+            "text": "1 For the choirmaster. According to Gittith. A Psalm of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 85": {
-        "1": [
+        "2": [
           {
             "text": "You Showed Favor to Your Land",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of the sons of Korah.",
+            "text": "1 For the choirmaster. A Psalm of the sons of Korah.",
             "level": 2
           }
         ]
       },
       "Psalm 86": {
-        "1": [
+        "2": [
           {
             "text": "Tried but Trusting",
             "level": 1
           },
           {
-            "text": "A prayer of David.",
+            "text": "1 A prayer of David.",
             "level": 2
           }
         ]
       },
       "Psalm 87": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Loves the Gates of Zion",
             "level": 1
           },
           {
-            "text": "A Psalm of the sons of Korah. A song.",
+            "text": "1 A Psalm of the sons of Korah. A song.",
             "level": 2
           }
         ]
       },
       "Psalm 88": {
-        "1": [
+        "2": [
           {
             "text": "I Cry Out before You",
             "level": 1
           },
           {
-            "text": "A song. A Psalm of the sons of Korah. For the choirmaster. According to Mahalath Leannoth. A Maskil of Heman the Ezrahite.",
+            "text": "1 A song. A Psalm of the sons of Korah. For the choirmaster. According to Mahalath Leannoth. A Maskil of Heman the Ezrahite.",
             "level": 2
           }
         ]
       },
       "Psalm 89": {
-        "1": [
+        "2": [
           {
             "text": "I Will Sing of His Love Forever",
             "level": 1
           },
           {
-            "text": "A Maskil of Ethan the Ezrahite.",
+            "text": "1 A Maskil of Ethan the Ezrahite.",
             "level": 2
           }
         ]
       },
       "Psalm 90": {
-        "1": [
+        "2": [
           {
             "text": "BOOK IV",
             "level": 1
           },
           {
-            "text": "Psalms 90—106",
-            "level": 1
+            "text": "Psalms 90–106",
+            "level": 2
           },
           {
             "text": "From Everlasting to Everlasting",
             "level": 1
           },
           {
-            "text": "A prayer of Moses the man of God.",
+            "text": "1 A prayer of Moses the man of God.",
             "level": 2
           }
         ]
@@ -12022,13 +12022,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 92": {
-        "1": [
+        "2": [
           {
             "text": "How Great Are Your Works!",
             "level": 1
           },
           {
-            "text": "A Psalm. A song for the Sabbath day.",
+            "text": "1 A Psalm. A song for the Sabbath day.",
             "level": 2
           }
         ]
@@ -12040,7 +12040,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 99:1–9)",
+            "text": "(Psalm 99:1–9)",
             "level": 2
           }
         ]
@@ -12086,17 +12086,17 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 98": {
-        "1": [
+        "2": [
           {
             "text": "Sing to the LORD a New Song",
             "level": 1
           },
           {
-            "text": "(Psalms 149:1–9; Isaiah 42:10–17)",
+            "text": "(Psalm 149:1–9; Isaiah 42:10–17)",
             "level": 2
           },
           {
-            "text": "A Psalm.",
+            "text": "1 A Psalm.",
             "level": 2
           }
         ]
@@ -12108,59 +12108,59 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 93:1–5)",
+            "text": "(Psalm 93:1–5)",
             "level": 2
           }
         ]
       },
       "Psalm 100": {
-        "1": [
+        "2": [
           {
             "text": "Make a Joyful Noise",
             "level": 1
           },
           {
-            "text": "(Psalms 66:1–20)",
+            "text": "(Psalm 66:1–20)",
             "level": 2
           },
           {
-            "text": "A Psalm of thanksgiving.",
+            "text": "1 A Psalm of thanksgiving.",
             "level": 2
           }
         ]
       },
       "Psalm 101": {
-        "1": [
+        "2": [
           {
             "text": "I Will Set No Worthless Thing before My Eyes",
             "level": 1
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 102": {
-        "1": [
+        "2": [
           {
             "text": "The Prayer of the Afflicted",
             "level": 1
           },
           {
-            "text": "A prayer of one who is afflicted, when he grows faint and pours out his lament before the LORD.",
+            "text": "1 A prayer of one who is afflicted, when he grows faint and pours out his lament before the LORD.",
             "level": 2
           }
         ]
       },
       "Psalm 103": {
-        "1": [
+        "2": [
           {
             "text": "Bless the LORD, O My Soul",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
@@ -12200,8 +12200,8 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "Psalms 107—150",
-            "level": 1
+            "text": "Psalms 107–150",
+            "level": 2
           },
           {
             "text": "Thanksgiving for Deliverance",
@@ -12214,35 +12214,35 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 108": {
-        "1": [
+        "2": [
           {
             "text": "Israel’s Kingdom Blessing",
             "level": 1
           },
           {
-            "text": "(Psalms 57:1–11; Psalms 60:1–12)",
+            "text": "(Psalm 57:1–11; Psalm 60:1–12)",
             "level": 2
           },
           {
-            "text": "A song. A Psalm of David.",
+            "text": "1 A song. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 109": {
-        "1": [
+        "2": [
           {
             "text": "The Song of the Slandered",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 110": {
-        "1": [
+        "2": [
           {
             "text": "God’s Faithful Messiah",
             "level": 1
@@ -12252,7 +12252,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
@@ -12272,7 +12272,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 128:1–6)",
+            "text": "(Psalm 128:1–6)",
             "level": 2
           }
         ]
@@ -12304,7 +12304,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 135:1–21)",
+            "text": "(Psalm 135:1–21)",
             "level": 2
           }
         ]
@@ -12340,11 +12340,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
+            "text": "א",
+            "level": 2
+          },
+          {
             "text": "Aleph",
             "level": 2
           }
         ],
         "9": [
+          {
+            "text": "ב",
+            "level": 2
+          },
           {
             "text": "Beth",
             "level": 2
@@ -12352,11 +12360,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "17": [
           {
+            "text": "ג",
+            "level": 2
+          },
+          {
             "text": "Gimel",
             "level": 2
           }
         ],
         "25": [
+          {
+            "text": "ד",
+            "level": 2
+          },
           {
             "text": "Daleth",
             "level": 2
@@ -12364,11 +12380,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "33": [
           {
+            "text": "ה",
+            "level": 2
+          },
+          {
             "text": "He",
             "level": 2
           }
         ],
         "41": [
+          {
+            "text": "ו",
+            "level": 2
+          },
           {
             "text": "Waw",
             "level": 2
@@ -12376,11 +12400,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "49": [
           {
+            "text": "ז",
+            "level": 2
+          },
+          {
             "text": "Zayin",
             "level": 2
           }
         ],
         "57": [
+          {
+            "text": "ח",
+            "level": 2
+          },
           {
             "text": "Heth",
             "level": 2
@@ -12388,11 +12420,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "65": [
           {
+            "text": "ט",
+            "level": 2
+          },
+          {
             "text": "Teth",
             "level": 2
           }
         ],
         "73": [
+          {
+            "text": "י",
+            "level": 2
+          },
           {
             "text": "Yodh",
             "level": 2
@@ -12400,11 +12440,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "81": [
           {
+            "text": "כ",
+            "level": 2
+          },
+          {
             "text": "Kaph",
             "level": 2
           }
         ],
         "89": [
+          {
+            "text": "ל",
+            "level": 2
+          },
           {
             "text": "Lamedh",
             "level": 2
@@ -12412,11 +12460,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "97": [
           {
+            "text": "מ",
+            "level": 2
+          },
+          {
             "text": "Mem",
             "level": 2
           }
         ],
         "105": [
+          {
+            "text": "נ",
+            "level": 2
+          },
           {
             "text": "Nun",
             "level": 2
@@ -12424,11 +12480,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "113": [
           {
+            "text": "ס",
+            "level": 2
+          },
+          {
             "text": "Samekh",
             "level": 2
           }
         ],
         "121": [
+          {
+            "text": "ע",
+            "level": 2
+          },
           {
             "text": "Ayin",
             "level": 2
@@ -12436,11 +12500,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "129": [
           {
+            "text": "פ",
+            "level": 2
+          },
+          {
             "text": "Pe",
             "level": 2
           }
         ],
         "137": [
+          {
+            "text": "צ",
+            "level": 2
+          },
           {
             "text": "TZADE",
             "level": 2
@@ -12448,11 +12520,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "145": [
           {
+            "text": "ק",
+            "level": 2
+          },
+          {
             "text": "KOPH",
             "level": 2
           }
         ],
         "153": [
+          {
+            "text": "ר",
+            "level": 2
+          },
           {
             "text": "Resh",
             "level": 2
@@ -12460,11 +12540,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ],
         "161": [
           {
+            "text": "ש",
+            "level": 2
+          },
+          {
             "text": "Sin and Shin",
             "level": 2
           }
         ],
         "169": [
+          {
+            "text": "ת",
+            "level": 2
+          },
           {
             "text": "Taw",
             "level": 2
@@ -12472,167 +12560,167 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 120": {
-        "1": [
+        "2": [
           {
             "text": "In My Distress I Cried to the LORD",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 121": {
-        "1": [
+        "2": [
           {
             "text": "I Lift Up My Eyes to the Hills",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 122": {
-        "1": [
+        "2": [
           {
             "text": "Pray for the Peace of Jerusalem",
             "level": 1
           },
           {
-            "text": "A song of ascents. Of David.",
+            "text": "1 A song of ascents. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 123": {
-        "1": [
+        "2": [
           {
             "text": "I Lift Up My Eyes to You",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 124": {
-        "1": [
+        "2": [
           {
             "text": "Our Help Is in the Name of the LORD",
             "level": 1
           },
           {
-            "text": "A song of ascents. Of David.",
+            "text": "1 A song of ascents. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 125": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Surrounds His People",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 126": {
-        "1": [
+        "2": [
           {
             "text": "Zion’s Captives Restored",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 127": {
-        "1": [
+        "2": [
           {
             "text": "Children Are a Heritage from the LORD",
             "level": 1
           },
           {
-            "text": "A song of ascents. Of Solomon.",
+            "text": "1 A song of ascents. Of Solomon.",
             "level": 2
           }
         ]
       },
       "Psalm 128": {
-        "1": [
+        "2": [
           {
             "text": "The Blessed Fear of the LORD",
             "level": 1
           },
           {
-            "text": "(Psalms 112:1–10)",
+            "text": "(Psalm 112:1–10)",
             "level": 2
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 129": {
-        "1": [
+        "2": [
           {
             "text": "The Cords of the Wicked",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 130": {
-        "1": [
+        "2": [
           {
             "text": "Out of the Depths",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 131": {
-        "1": [
+        "2": [
           {
             "text": "I Have Stilled My Soul",
             "level": 1
           },
           {
-            "text": "A song of ascents. Of David.",
+            "text": "1 A song of ascents. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 132": {
-        "1": [
+        "2": [
           {
             "text": "The LORD Has Chosen Zion",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
       },
       "Psalm 133": {
-        "1": [
+        "2": [
           {
             "text": "How Pleasant to Live in Harmony!",
             "level": 1
@@ -12642,19 +12730,19 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 2
           },
           {
-            "text": "A song of ascents. Of David.",
+            "text": "1 A song of ascents. Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 134": {
-        "1": [
+        "2": [
           {
             "text": "Bless the LORD, All You Servants",
             "level": 1
           },
           {
-            "text": "A song of ascents.",
+            "text": "1 A song of ascents.",
             "level": 2
           }
         ]
@@ -12666,7 +12754,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 115:1–18)",
+            "text": "(Psalm 115:1–18)",
             "level": 2
           }
         ]
@@ -12696,105 +12784,105 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Psalm 138": {
-        "1": [
+        "2": [
           {
             "text": "A Thankful Heart",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 139": {
-        "1": [
+        "2": [
           {
             "text": "You Have Searched Me and Known Me",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 140": {
-        "1": [
+        "2": [
           {
             "text": "Rescue Me from Evil Men",
             "level": 1
           },
           {
-            "text": "For the choirmaster. A Psalm of David.",
+            "text": "1 For the choirmaster. A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 141": {
-        "1": [
+        "2": [
           {
             "text": "Come Quickly to Me",
             "level": 1
           },
           {
-            "text": "(Psalms 70:1–5)",
+            "text": "(Psalm 70:1–5)",
             "level": 2
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 142": {
-        "1": [
+        "2": [
           {
             "text": "I Lift My Voice to the LORD",
             "level": 1
           },
           {
-            "text": "(1 Samuel 22:1–5; Psalms 57:1–11)",
+            "text": "(1 Samuel 22:1–5; Psalm 57:1–11)",
             "level": 2
           },
           {
-            "text": "A Maskil of David, when he was in the cave. A prayer.",
+            "text": "1 A Maskil of David, when he was in the cave. A prayer.",
             "level": 2
           }
         ]
       },
       "Psalm 143": {
-        "1": [
+        "2": [
           {
             "text": "I Stretch Out My Hands to You",
             "level": 1
           },
           {
-            "text": "A Psalm of David.",
+            "text": "1 A Psalm of David.",
             "level": 2
           }
         ]
       },
       "Psalm 144": {
-        "1": [
+        "2": [
           {
             "text": "Blessed Be the LORD, My Rock",
             "level": 1
           },
           {
-            "text": "Of David.",
+            "text": "1 Of David.",
             "level": 2
           }
         ]
       },
       "Psalm 145": {
-        "1": [
+        "2": [
           {
             "text": "I Will Exalt You, My God and King",
             "level": 1
           },
           {
-            "text": "A Psalm of praise. Of David.",
+            "text": "1 A Psalm of praise. Of David.",
             "level": 2
           }
         ]
@@ -12822,7 +12910,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 33:1–22)",
+            "text": "(Psalm 33:1–22)",
             "level": 2
           }
         ]
@@ -12834,7 +12922,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 98:1–9; Isaiah 42:10–17)",
+            "text": "(Psalm 98:1–9; Isaiah 42:10–17)",
             "level": 2
           }
         ]
@@ -13060,7 +13148,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 21:1–13)",
+            "text": "(Psalm 21:1–13)",
             "level": 2
           }
         ]
@@ -13416,7 +13504,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
       "Ecclesiastes 5": {
         "1": [
           {
-            "text": "Approaching God with Awe",
+            "text": "Approaching God with Fear",
             "level": 1
           }
         ],
@@ -13426,7 +13514,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 49:1–20)",
+            "text": "(Psalm 49:1–20)",
             "level": 2
           }
         ]
@@ -14486,7 +14574,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 98:1–9; Psalms 149:1–9)",
+            "text": "(Psalm 98:1–9; Psalm 149:1–9)",
             "level": 2
           }
         ],
@@ -14726,7 +14814,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 14:1–7; Psalms 53:1–6; Romans 3:9–20)",
+            "text": "(Psalm 14:1–7; Psalm 53:1–6; Romans 3:9–20)",
             "level": 2
           }
         ],
@@ -15732,7 +15820,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 74:1–23; Psalms 79:1–13; 2 Kings 24:18–20; 2 Chronicles 36:11–14)",
+            "text": "(Psalm 74:1–23; Psalm 79:1–13; 2 Kings 24:18–20; 2 Chronicles 36:11–14)",
             "level": 2
           }
         ],
@@ -15830,7 +15918,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 137:1–9)",
+            "text": "(Psalm 137:1–9)",
             "level": 2
           }
         ],
@@ -16358,7 +16446,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 23:1–6; John 10:1–21)",
+            "text": "(Psalm 23:1–6; John 10:1–21)",
             "level": 2
           }
         ],
@@ -17498,7 +17586,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 11:1–7)",
+            "text": "(Psalm 11:1–7)",
             "level": 2
           }
         ]
@@ -17816,10 +17904,14 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
         ]
       },
       "Zechariah 12": {
-        "1": [
+        "2": [
           {
             "text": "The Coming Deliverance of Jerusalem",
             "level": 1
+          },
+          {
+            "text": "1 This is the burden of the word of the LORD concerning Israel.",
+            "level": 2
           }
         ],
         "10": [
@@ -18078,7 +18170,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 1:1–6; Luke 6:20–23)",
+            "text": "(Psalm 1:1–6; Luke 6:20–23)",
             "level": 2
           }
         ],
@@ -18312,7 +18404,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 107:1–43; Mark 4:35–41; Luke 8:22–25)",
+            "text": "(Psalm 107:1–43; Mark 4:35–41; Luke 8:22–25)",
             "level": 2
           }
         ],
@@ -18672,7 +18764,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 78:1–72)",
+            "text": "(Psalm 78:1–72)",
             "level": 2
           }
         ],
@@ -19412,7 +19504,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Mark 15:21–32; Luke 23:26–43; John 19:16–27)",
+            "text": "(Psalm 22:1–31; Mark 15:21–32; Luke 23:26–43; John 19:16–27)",
             "level": 2
           }
         ],
@@ -19422,7 +19514,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Mark 15:33–41; Luke 23:44–49; John 19:28–30)",
+            "text": "(Psalm 22:1–31; Mark 15:33–41; Luke 23:44–49; John 19:28–30)",
             "level": 2
           }
         ],
@@ -19720,7 +19812,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 107:1–43; Matthew 8:23–27; Luke 8:22–25)",
+            "text": "(Psalm 107:1–43; Matthew 8:23–27; Luke 8:22–25)",
             "level": 2
           }
         ]
@@ -20378,7 +20470,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Matthew 27:32–44; Luke 23:26–43; John 19:16–27)",
+            "text": "(Psalm 22:1–31; Matthew 27:32–44; Luke 23:26–43; John 19:16–27)",
             "level": 2
           }
         ],
@@ -20388,7 +20480,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Matthew 27:45–56; Luke 23:44–49; John 19:28–30)",
+            "text": "(Psalm 22:1–31; Matthew 27:45–56; Luke 23:44–49; John 19:28–30)",
             "level": 2
           }
         ],
@@ -20762,7 +20854,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 1:1–6; Matthew 5:3–12)",
+            "text": "(Psalm 1:1–6; Matthew 5:3–12)",
             "level": 2
           }
         ],
@@ -20908,7 +21000,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 107:1–43; Matthew 8:23–27; Mark 4:35–41)",
+            "text": "(Psalm 107:1–43; Matthew 8:23–27; Mark 4:35–41)",
             "level": 2
           }
         ],
@@ -21860,7 +21952,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Matthew 27:32–44; Mark 15:21–32; John 19:16–27)",
+            "text": "(Psalm 22:1–31; Matthew 27:32–44; Mark 15:21–32; John 19:16–27)",
             "level": 2
           }
         ],
@@ -21870,7 +21962,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 31:1–24; Matthew 27:45–56; Mark 15:33–41; John 19:28–30)",
+            "text": "(Psalm 31:1–24; Matthew 27:45–56; Mark 15:33–41; John 19:28–30)",
             "level": 2
           }
         ],
@@ -21950,7 +22042,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 84:1–12)",
+            "text": "(Psalm 84:1–12)",
             "level": 2
           }
         ],
@@ -22228,7 +22320,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 23:1–6; Ezekiel 34:11–24)",
+            "text": "(Psalm 23:1–6; Ezekiel 34:11–24)",
             "level": 2
           }
         ],
@@ -22332,7 +22424,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 41:1–13)",
+            "text": "(Psalm 41:1–13)",
             "level": 2
           }
         ],
@@ -22538,7 +22630,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Matthew 27:32–44; Mark 15:21–32; Luke 23:26–43)",
+            "text": "(Psalm 22:1–31; Matthew 27:32–44; Mark 15:21–32; Luke 23:26–43)",
             "level": 2
           }
         ],
@@ -22548,7 +22640,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 22:1–31; Matthew 27:45–56; Mark 15:33–41; Luke 23:44–49)",
+            "text": "(Psalm 22:1–31; Matthew 27:45–56; Mark 15:33–41; Luke 23:44–49)",
             "level": 2
           }
         ],
@@ -22682,7 +22774,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 16:1–11; Joel 2:28–32)",
+            "text": "(Psalm 16:1–11; Joel 2:28–32)",
             "level": 2
           }
         ],
@@ -22740,7 +22832,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 2:1–12)",
+            "text": "(Psalm 2:1–12)",
             "level": 2
           }
         ],
@@ -23532,7 +23624,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 75:1–10)",
+            "text": "(Psalm 75:1–10)",
             "level": 2
           }
         ],
@@ -23556,7 +23648,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 14:1–7; Psalms 53:1–6; Isaiah 59:1–17)",
+            "text": "(Psalm 14:1–7; Psalm 53:1–6; Isaiah 59:1–17)",
             "level": 2
           }
         ],
@@ -23578,7 +23670,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Genesis 15:1–7; Psalms 32:1–11; Hebrews 11:8–19)",
+            "text": "(Genesis 15:1–7; Psalm 32:1–11; Hebrews 11:8–19)",
             "level": 2
           }
         ],
@@ -23706,7 +23798,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 44:1–26)",
+            "text": "(Psalm 44:1–26)",
             "level": 2
           }
         ]
@@ -23954,7 +24046,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 133:1–3; Ephesians 4:1–16)",
+            "text": "(Psalm 133:1–3; Ephesians 4:1–16)",
             "level": 2
           }
         ],
@@ -24730,7 +24822,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 133:1–3; 1 Corinthians 1:10–17)",
+            "text": "(Psalm 133:1–3; 1 Corinthians 1:10–17)",
             "level": 2
           }
         ],
@@ -24764,7 +24856,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Song 1:1–17; 1 Peter 3:1–7)",
+            "text": "(Song of Solomon 1:1–17; 1 Peter 3:1–7)",
             "level": 2
           }
         ]
@@ -25596,7 +25688,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 95:1–11)",
+            "text": "(Psalm 95:1–11)",
             "level": 2
           }
         ],
@@ -25636,7 +25728,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 110:1–7)",
+            "text": "(Psalm 110:1–7)",
             "level": 2
           }
         ],
@@ -25726,7 +25818,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 40:1–17)",
+            "text": "(Psalm 40:1–17)",
             "level": 2
           }
         ],
@@ -25758,7 +25850,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Genesis 4—9)",
+            "text": "(Genesis 4–9)",
             "level": 2
           }
         ],
@@ -25768,7 +25860,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Genesis 15—22; Romans 4:1–12)",
+            "text": "(Genesis 15–22; Romans 4:1–12)",
             "level": 2
           }
         ],
@@ -25778,7 +25870,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Genesis 27—50)",
+            "text": "(Genesis 27–50)",
             "level": 2
           }
         ],
@@ -25788,17 +25880,13 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Exodus 2—15; Acts 7:20–22)",
+            "text": "(Exodus 2–15; Acts 7:20–22)",
             "level": 2
           }
         ],
         "30": [
           {
             "text": "The Faith of Many",
-            "level": 1
-          },
-          {
-            "text": "(Joshua–Malachi)",
             "level": 1
           }
         ]
@@ -25926,7 +26014,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Psalms 64:1–10)",
+            "text": "(Psalm 64:1–10)",
             "level": 2
           }
         ],
@@ -26072,7 +26160,7 @@ window.BIGSCREEN_BIBLE_HEADINGS = {
             "level": 1
           },
           {
-            "text": "(Song 1:1–17; Ephesians 5:22–33)",
+            "text": "(Song of Solomon 1:1–17; Ephesians 5:22–33)",
             "level": 2
           }
         ],

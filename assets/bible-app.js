@@ -6072,6 +6072,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.8.7": [
+      "The Berean Standard Bible now uses the publisher’s third printing, with updated footnotes and Strong’s lookups.",
+    ],
     "2026.12.8.6": [
       "Verse actions and the highlighter bar have colored icons. Turn them off in Settings → Appearance & Text.",
     ],

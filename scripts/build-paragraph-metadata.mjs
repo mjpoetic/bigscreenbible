@@ -22,7 +22,7 @@ const bookCodeToName = {
 };
 
 const paragraphMarkers = new Set([
-  "p", "m", "mi", "nb", "cls", "li", "li1", "li2", "li3", "li4",
+  "p", "m", "mi", "nb", "cls", "lf", "li", "li1", "li2", "li3", "li4",
   "q", "q1", "q2", "q3", "q4", "qa", "qc", "qm", "qm1", "qm2", "qm3",
   "pc", "pi", "pi1", "pi2", "pi3", "pm", "pmc", "pmo", "pmr", "pr",
 ]);
@@ -33,7 +33,7 @@ if (!args.length || args.includes("--help")) {
   node scripts/build-paragraph-metadata.mjs VERSION=/path/to/usfm-folder VERSION=/path/to/file.usfx.xml
 
 Example:
-  node scripts/build-paragraph-metadata.mjs WEB=./sources/engwebp_usfm BSB=./sources/engbsb.usfx.xml
+  node scripts/build-paragraph-metadata.mjs WEB=./sources/engwebp_usfm BSB=./sources/bsb_usfm
 
 Output:
   assets/bibles/paragraphs.js`);

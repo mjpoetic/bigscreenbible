@@ -27,7 +27,7 @@ if (!args.length || args.includes("--help")) {
   node scripts/build-red-letter-metadata.mjs VERSION=/path/to/usfm-folder [--derive=VERSION:SOURCE,...]
 
 Example:
-  node scripts/build-red-letter-metadata.mjs WEB=./sources/engwebp_usfm KJV=./sources/eng-kjv_usfm --derive=BSB:WEB,BBE:WEB,ASV:WEB
+  node scripts/build-red-letter-metadata.mjs WEB=./sources/engwebp_usfm KJV=./sources/eng-kjv_usfm BSB=./sources/bsb_usfm --derive=BBE:WEB,ASV:WEB
 
 Output:
   assets/bibles/red-letters.js`);
@@ -648,10 +648,12 @@ function collectUsfmVerses(text) {
       chapter = Number(chapterMatch[1]);
       return;
     }
-    const verseMatch = rawLine.match(/\\v\s+(\d+)\s*(.*)$/);
-    if (verseMatch) {
-      flush();
-      currentVerse = { n: Number(verseMatch[1]), content: verseMatch[2] || "" };
+    const verseParts = rawLine.split(/\\v\s+(\d+)\s*/);
+    if (verseParts.length > 1) {
+      for (let index = 1; index < verseParts.length; index += 2) {
+        flush();
+        currentVerse = { n: Number(verseParts[index]), content: verseParts[index + 1] };
+      }
       return;
     }
     if (currentVerse && rawLine.trim() && !/^\\(?:s|ms|r|d|cl|mt|toc)\b/.test(rawLine.trim())) {

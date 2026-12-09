@@ -90,6 +90,15 @@ const bible = bundleContext.window.BIGSCREEN_BIBLE_BSB;
 assert.equal(bible.strongSource, "https://bereanbible.com/bsb_tables.tsv");
 assert.equal(bible.strongSourceFormat, "Official BSB Translation Tables TSV");
 
+for (const [chapter, number, text, phrase, code] of [
+  ["Genesis 2", 14, /river is the Tigris;/, "is the Tigris", "H2313"],
+  ["Matthew 8", 15, /began to serve Him\.$/, "Him", "G846"],
+]) {
+  const verse = bible.chapters[chapter].verses.find(({ n }) => n === number);
+  assert.match(verse.text, text);
+  assert.deepEqual(Array.from(verse.strong.find(([word]) => word === phrase)), [phrase, code]);
+}
+
 let taggedVerses = 0;
 let entryCount = 0;
 let multiCodeEntries = 0;

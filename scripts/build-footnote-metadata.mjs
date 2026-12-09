@@ -17,6 +17,7 @@ function readBundle(name) {
 
 function cleanNoteText(value) {
   return value
+    .replace(/\\ref\s+([^|\\]+)(?:\|[^\\]*)?\\ref\*/g, '$1')
     .replace(/\\\+?w[hg]?\s+([^|\\]+)(?:\|[^\\]*)?\\\+?w[hg]?\*/g, '$1')
     .replace(/\\\+?[a-z][a-z0-9]*\*/gi, '')
     .replace(/\\\+?[a-z][a-z0-9]*\s?/gi, '')
@@ -84,7 +85,8 @@ export function buildFootnoteMetadata(args) {
     }
     if (!count) throw new Error(`No footnotes found for ${version}`);
     versions[version] = chapters;
-    sources[version] = { url: bundle.source, format: 'eBible.org USFM', sha256: hash.digest('hex'), notes: count,
+    sources[version] = { url: version === 'BSB' ? 'https://bereanbible.com/bsb_usfm.zip' : bundle.source,
+      format: version === 'BSB' ? 'Official BSB third-printing USFM' : 'eBible.org USFM', sha256: hash.digest('hex'), notes: count,
       ...(version === 'WEB' ? { noteOnlyVerses: webNoteOnlyVerses } : {}) };
     console.log(`${version}: ${count} footnotes`);
   }
@@ -92,7 +94,7 @@ export function buildFootnoteMetadata(args) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length < 3) throw new Error('Usage: node scripts/build-footnote-metadata.mjs BSB=sources/engbsb_usfm WEB=sources/engwebp_usfm');
+  if (process.argv.length < 3) throw new Error('Usage: node scripts/build-footnote-metadata.mjs BSB=sources/bsb_usfm WEB=sources/engwebp_usfm');
   const metadata = buildFootnoteMetadata(process.argv.slice(2));
   fs.writeFileSync(path.join(root, 'assets/bibles/footnotes.js'), `window.BIGSCREEN_BIBLE_FOOTNOTES = ${JSON.stringify(metadata)};\n`);
 }
