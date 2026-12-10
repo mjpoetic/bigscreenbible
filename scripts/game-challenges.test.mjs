@@ -199,8 +199,13 @@ const drawer = {
   ],
   querySelector: () => null,
 };
+const accountScroll = { top: 480, connections: true, challengeHistoryOpen: true };
+let restoredAccountScroll;
 const resultNavigation = vm.createContext({
   state: resultNavigationState,
+  captureAccountPanelScroll: () => accountScroll,
+  restoreAccountPanelScroll: (scroll) => { restoredAccountScroll = scroll; },
+  setSocialConnectionsOpen: (open) => { resultNavigationState.socialConnectionsOpen = open; },
   clearGameResultsSpotlight() {},
   stopLiveChallengeCountdown() {},
   cleanupTriviaCelebration() {},
@@ -233,6 +238,25 @@ assert.equal(resultNavigationState.gameSocialTab, "results");
 assert.deepEqual(focusedTargets, [recentRoom.id]);
 await resultNavigation.handleGameChallengeAction({ ...resultButton, matches: () => false });
 assert.equal(resultNavigation.openedFromRecentSocialResults(), false);
+
+Object.assign(resultNavigationState, { mode: "reader", accountOpen: true, focusMode: true, friendsFilter: "Dane" });
+await resultNavigation.handleGameChallengeAction({
+  ...resultButton,
+  matches: () => false,
+  closest: (selector) => selector === "[data-social-connections-panel] .challenge-history" ? drawer : null,
+});
+assert.equal(resultNavigation.openedFromRecentSocialResults(), true);
+assert.equal(resultNavigationState.accountOpen, false);
+resultNavigation.returnToRecentSocialGameResults();
+assert.equal(resultNavigationState.mode, "reader");
+assert.equal(resultNavigationState.focusMode, true);
+assert.equal(resultNavigationState.accountOpen, true);
+assert.equal(resultNavigationState.socialConnectionsOpen, true);
+assert.equal(resultNavigationState.friendsFilter, "Dane");
+assert.equal(resultNavigationState.gamesDrawerOpen, "");
+assert.equal(drawer.open, true);
+assert.equal(restoredAccountScroll, accountScroll);
+assert.deepEqual(focusedTargets, [recentRoom.id, recentRoom.id]);
 
 const sameSession = { user: { id: "self" } };
 assert.equal(socialResultsContext.keepOpenGamesDrawerOnAuthRefresh("SIGNED_IN", sameSession), true);

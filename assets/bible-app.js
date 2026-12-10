@@ -1007,7 +1007,7 @@ const state = {
   gameReferenceReturn: null,
   gamesDrawerOpen: "",
   gameSocialTab: "friends",
-  gameSocialResultReturnId: "",
+  gameSocialResultReturn: null,
   puzzleRestartPromptOpen: false,
   authConfigured: isSupabaseConfigured(),
   authClient: null,
@@ -6074,6 +6074,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.10.3": [
+      "Return to Recent results in Friends & Challenges after viewing a multiplayer result from your profile.",
+    ],
     "2026.12.10.2": [
       "Reader keeps your place in the chapter when you rotate your phone.",
     ],
@@ -15103,10 +15106,12 @@ async function exitGameChallengeRoom(challengeId, endForEveryone = false) {
   }
 }
 
-async function joinGameChallenge(challengeId, { spotlightResults = false, fromRecentResults = false } = {}) {
+async function joinGameChallenge(challengeId, { spotlightResults = false, fromRecentResults = false, accountResults = null } = {}) {
   const challenge = state.gameChallenges.find((item) => item.id === challengeId);
   if (!challenge) return;
-  state.gameSocialResultReturnId = fromRecentResults && challenge.status === "completed" ? challengeId : "";
+  state.gameSocialResultReturn = challenge.status === "completed" && (fromRecentResults || accountResults)
+    ? { challengeId, accountResults }
+    : null;
   clearGameResultsSpotlight();
   if (spotlightResults && challenge.status === "completed") {
     gameResultsSpotlight = { challengeId, startedAt: null };
@@ -15571,6 +15576,9 @@ async function handleGameChallengeAction(button) {
     return joinGameChallenge(challengeId, {
       spotlightResults: action === "view",
       fromRecentResults: button.matches(".social-game-result"),
+      accountResults: action === "view" && button.closest("[data-social-connections-panel] .challenge-history")
+        ? { mode: state.mode, focusMode: state.focusMode, friendsFilter: state.friendsFilter, scroll: captureAccountPanelScroll() }
+        : null,
     });
   }
 }
@@ -32242,28 +32250,47 @@ function clearActiveGameChallenge() {
   state.triviaGame = null;
   state.gamesDrawerOpen = "";
   state.puzzleRestartPromptOpen = false;
-  state.gameSocialResultReturnId = "";
+  state.gameSocialResultReturn = null;
   teardownGameRoomPresence();
 }
 
 function openedFromRecentSocialResults() {
-  return Boolean(state.triviaGame?.complete && state.gameSocialResultReturnId
-    && state.triviaGame.challengeId === state.gameSocialResultReturnId);
+  return Boolean(state.triviaGame?.complete && state.gameSocialResultReturn
+    && state.triviaGame.challengeId === state.gameSocialResultReturn.challengeId);
 }
 
 function returnToRecentSocialGameResults() {
   if (!openedFromRecentSocialResults()) return;
-  const challengeId = state.gameSocialResultReturnId;
+  const { challengeId, accountResults } = state.gameSocialResultReturn;
   clearActiveGameChallenge();
-  state.gamesDrawerOpen = "social";
-  state.gameSocialTab = "results";
+  if (accountResults) {
+    state.mode = accountResults.mode;
+    state.focusMode = accountResults.focusMode;
+    state.accountOpen = true;
+    setSocialConnectionsOpen(true);
+    state.friendsFilter = accountResults.friendsFilter;
+  } else {
+    state.gamesDrawerOpen = "social";
+    state.gameSocialTab = "results";
+  }
   renderPreservingReaderScroll();
   requestAnimationFrame(() => {
-    const drawer = document.querySelector('[data-games-drawer="social"].open');
-    const result = [...(drawer?.querySelectorAll(".social-game-result:enabled") || [])]
+    const container = document.querySelector(accountResults
+      ? ".account-popover.open .challenge-history"
+      : '[data-games-drawer="social"].open');
+    if (accountResults) {
+      if (container) container.open = true;
+      restoreAccountPanelScroll(accountResults.scroll);
+    }
+    const selector = accountResults
+      ? 'button[data-game-challenge-action="view"]:enabled'
+      : ".social-game-result:enabled";
+    const result = [...(container?.querySelectorAll(selector) || [])]
       .find((button) => button.dataset.gameChallengeId === challengeId);
-    const resultsTab = drawer?.querySelector("#socialGameTab-results");
-    (result || resultsTab || drawer?.querySelector(".games-drawer-close"))?.focus();
+    const fallback = accountResults
+      ? container?.querySelector("summary") || document.querySelector(".account-popover.open [data-close-social-connections]")
+      : container?.querySelector("#socialGameTab-results") || container?.querySelector(".games-drawer-close");
+    (result || fallback)?.focus();
   });
 }
 
