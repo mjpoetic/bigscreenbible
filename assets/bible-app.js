@@ -6074,6 +6074,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.10.4": [
+      "Multiplayer standings have a larger Rematch label, a gold trophy for first place, and more room for long display names.",
+    ],
     "2026.12.10.3": [
       "Return to Recent results in Friends & Challenges after viewing a multiplayer result from your profile.",
     ],
@@ -22023,7 +22026,9 @@ function liveGameChallengeScoreboard() {
             <li data-standings-player="${escapeHtml(player.userId)}" class="${player.completedAt ? "complete" : ""} ${player.userId === state.authUser?.id ? "is-you" : ""}">
               <span class="live-challenge-rank">#${rank}</span>
               ${socialProfileAvatarMarkup(profile, "live-challenge-avatar")}
-              <span class="live-challenge-name">${escapeHtml(name)}${final && rank === 1 ? tied ? " · Tied first" : " · Winner" : ""}</span>
+              <span class="live-challenge-name">${escapeHtml(name)}${final && rank === 1
+                ? ` <span class="live-challenge-trophy" role="img" aria-label="${tied ? "Tied for first place" : "First place"}">🏆</span>`
+                : ""}</span>
               ${isTimedGameChallenge(challenge.gameType)
                 ? liveTimedPlayerResult(challenge, player)
                 : `

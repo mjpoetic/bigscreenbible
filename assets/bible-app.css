@@ -8108,6 +8108,10 @@ select {
   font-weight: 850;
   line-height: 1.2;
 }
+.game-podium-player > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .game-podium-avatar { width: 24px; height: 24px; flex: 0 0 24px; font-size: 8px; }
 .game-podium-avatar svg { width: 14px; height: 14px; }
 .game-results-podium > [data-podium-place="1"] { --podium-metal: #d5a43d; --podium-delay: 180ms; grid-column: 2; min-height: 170px; }
@@ -8255,9 +8259,25 @@ select {
 .live-challenge-players > li:has(.game-result-player-menu) {
   grid-template-columns: auto 30px minmax(0, 1fr) auto auto;
 }
-.is-final .live-challenge-name { font-size: clamp(1.0625rem, 2vw, 1.125rem); }
-.is-final .live-challenge-players strong { font-size: clamp(23px, 3vw, 29px); }
+.is-final .live-challenge-name {
+  grid-area: 1 / 3 / 2 / 5;
+  font-size: clamp(1.0625rem, 2vw, 1.125rem);
+}
+.live-challenge-trophy { font-size: .9em; }
+.is-final .live-challenge-players small {
+  grid-area: 2 / 3;
+  overflow-wrap: anywhere;
+}
+.is-final .live-challenge-players strong {
+  grid-row: 2;
+  font-size: clamp(19px, 2.5vw, 25px);
+  text-align: end;
+}
 .is-final .live-challenge-players strong.live-challenge-time { min-width: 0; }
+.live-challenge-scoreboard.is-final > .friend-action-button {
+  min-height: 44px;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
 .game-result-player-menu {
   position: relative;
   grid-area: 1 / 5 / 3;
