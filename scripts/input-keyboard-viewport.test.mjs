@@ -10,6 +10,7 @@ let renders = 0;
 const document = { activeElement: null, visibilityState: 'visible', documentElement: { dataset: {} },
   addEventListener(name, callback) { assert.equal(name, 'focusout'); blurred = callback; } };
 const context = vm.createContext({ document, state: { mode: 'reader' },
+  shouldPreserveReaderViewportScroll: () => false,
   scriptureSearchOwnsViewport: () => false,
   clearTimeout() { queued = null; }, setTimeout(callback) { queued = callback; return 1; },
   renderPreservingReaderScroll() { renders++; },

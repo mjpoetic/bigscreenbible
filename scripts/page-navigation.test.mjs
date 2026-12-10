@@ -117,8 +117,8 @@ for (const mode of ["reader", "parallel"]) {
       const Date = { now: () => now };
       const performance = { now: () => now };
       let readerUserScrollIntentUntil = 0;
-      let parallelViewportScrollState = null;
-      let parallelTopReset = null;
+      let readerViewportScrollState = null;
+      let readerTopReset = null;
       const lastReaderScrollAnchor = null;
       const lastReaderViewportSize = null;
       let nextFrame = null;
@@ -149,6 +149,7 @@ for (const mode of ["reader", "parallel"]) {
       ${extractFunction("readerPageScrollTarget")}
       ${extractFunction("scrollReaderPage")}
       ${extractFunction("noteReaderScrollIntent")}
+      ${extractFunction("readerViewportOrientationChanged")}
       ${extractFunction("handleReaderScrollPositionChange")}
       const target = windowScroll ? window : scripture;
       const top = () => scrollPosition(target).top;
@@ -182,7 +183,7 @@ for (const mode of ["reader", "parallel"]) {
   }
 }
 
-assert.match(source, /class="reader-page-controls" aria-label="Page navigation"/);
+assert.match(source, /class="reader-page-controls" aria-label="Reading controls"/);
 assert.match(source, /class="selection-bar-controls"[\s\S]*?class="selection-bar-actions"/);
 assert.match(source, /id="readerTopButton"[\s\S]*?Page up; press twice for top/);
 assert.match(source, /id="readerPageDownButton"[\s\S]*?Page down; press twice for bottom/);

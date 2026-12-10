@@ -200,6 +200,7 @@ const viewportContext = vm.createContext({
   fitPresentationText: () => { fits++; },
   positionPresentationBibleMenus() {},
   centerOpenBibleMenus() {},
+  shouldPreserveReaderViewportScroll: () => false,
   queueCustomScriptureFont() {},
   commitCustomScriptureFont: (value) => { assert.equal(value, fontInput.value); },
 });

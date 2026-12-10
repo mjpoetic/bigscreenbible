@@ -394,6 +394,7 @@ const keyboardDocument = { activeElement: null, visibilityState: 'visible' };
 const keyboardContext = vm.createContext({
   document: keyboardDocument,
   state: { mode: 'trivia' },
+  shouldPreserveReaderViewportScroll: () => false,
   scriptureSearchOwnsViewport: () => false,
   clearTimeout: () => { viewportRefresh = null; },
   setTimeout: (callback) => { viewportRefresh = callback; return 1; },

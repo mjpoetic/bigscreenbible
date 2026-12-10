@@ -150,8 +150,11 @@ vm.createContext(resetContext);
 vm.runInContext(`
   const Date = { now: () => 5000 };
   const state = { mode: "reader" };
+  const lastReaderViewportSize = null;
+  let readerTopReset = null;
+  const lastReaderScrollAnchor = null;
   const document = { visibilityState: "visible", querySelector: () => ({ scrollTop: 0 }) };
-  let parallelViewportScrollState = null;
+  let readerViewportScrollState = null;
   const protectedPosition = {
     mode: "reader",
     reference: "James 1",
@@ -166,6 +169,7 @@ vm.runInContext(`
   const restoreReaderScrollAfterAppSwitch = () => { restores += 1; };
   const refreshLastReaderScrollAnchor = () => { refreshes += 1; };
   const scheduleReaderPositionPersistence = () => { persists += 1; };
+  ${extractFunction("readerViewportOrientationChanged")}
   ${extractFunction("handleReaderScrollPositionChange")}
   handleReaderScrollPositionChange();
   globalThis.result = { restores, refreshes, persists, restoredState: readerAppVisibilityScrollState };
@@ -190,8 +194,8 @@ function lifecycleHarness() {
     const state = { mode: "reader", reference: "Hebrews 10" };
     let readerScrollRestoreGeneration = 0;
     let readerViewportRestoreTimer = 0;
-    let parallelViewportScrollState = null;
-    let parallelTopReset = null;
+    let readerViewportScrollState = null;
+    let readerTopReset = null;
     let readerAppVisibilityRestoreTimer = 0;
     let readerAppResumeRestoreDeadline = 0;
     let readerUserScrollIntentUntil = 0;
@@ -269,11 +273,19 @@ vm.runInContext(`
   let lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
   let lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
   let readerUserScrollIntentUntil = 0;
-  let parallelViewportScrollState = null;
-  let parallelTopReset = null;
+  let readerViewportScrollState = null;
+  let readerTopReset = null;
   const scheduleReaderPositionPersistence = () => {};
   const protectedReaderPosition = () => null;
   let readerViewportRestoreTimer = 0;
+  let presentationResizeTimer = 0;
+  const cancelReaderAppResumeRestore = () => {};
+  const deferViewportRefreshForActiveInput = () => false;
+  const scriptureSearchOwnsViewport = () => false;
+  const renderPreservingReaderScroll = ({ scrollState }) => {
+    scripture.scrollTop = 0;
+    restoreReaderScroll(scrollState);
+  };
   const frames = [];
   const timers = new Map();
   let timerId = 0;
@@ -286,13 +298,17 @@ vm.runInContext(`
     lastReaderNonTopScrollAnchor = null;
   };
   const restoreScrollPosition = (target, left, top) => { target.scrollTop = top; };
+  ${extractFunction("readerViewportOrientationChanged")}
   ${extractFunction("handleReaderScrollPositionChange")}
   ${extractFunction("isMatchingReaderAnchor")}
   ${extractFunction("preferredViewportReaderScrollAnchor")}
   ${extractFunction("viewportAdjustedReaderAnchor")}
   ${extractFunction("captureReaderScroll")}
   ${extractFunction("restoreReaderScroll")}
-  ${extractFunction("preserveParallelViewportScroll")}
+  ${extractFunction("shouldPreserveReaderViewportScroll")}
+  ${extractFunction("preserveReaderViewportScroll")}
+  ${extractFunction("preserveReaderScrollAfterViewportChange")}
+  ${extractFunction("renderAfterViewportChangePreservingReaderScroll")}
   globalThis.run = code => eval(code);
 `, rotation);
 rotation.run("handleReaderScrollPositionChange(); restoreReaderScroll(captureReaderScroll({ preferLastReaderAnchor: true }));");
@@ -306,18 +322,18 @@ assert.equal(rotation.run("scripture.scrollTop"), 0, "Rotating at chapter top re
 rotation.run(`
   lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
   lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
-  preserveParallelViewportScroll();
+  preserveReaderViewportScroll();
   frames.splice(0).forEach(callback => callback());
   // The toolbar render and a later WebKit layout reset both see the new size.
   lastReaderViewportSize = { width: window.innerWidth, height: window.innerHeight };
   scripture.scrollTop = 0;
   refreshLastReaderScrollAnchor();
   handleReaderScrollPositionChange();
-  preserveParallelViewportScroll();
+  preserveReaderViewportScroll();
   timers.forEach(callback => callback());
 `);
 assert.equal(rotation.run("scripture.scrollTop"), 268, "Late iPhone reflow restores the original verse across renders");
-assert.equal(rotation.run("parallelViewportScrollState"), null, "The saved rotation position is released after settling");
+assert.equal(rotation.run("readerViewportScrollState"), null, "The saved rotation position is released after settling");
 rotation.run(`
   frames.length = 0;
   timers.clear();
@@ -334,8 +350,52 @@ assert.equal(rotation.run("scripture.scrollTop"), 0, "A top scroll alone does no
 rotation.run(`
   window.innerWidth = 852;
   window.innerHeight = 393;
-  preserveParallelViewportScroll();
+  preserveReaderViewportScroll();
   timers.forEach(callback => callback());
 `);
 assert.equal(rotation.run("scripture.scrollTop"), 268, "A subsequent orientation flip restores the verse before the early reset");
-console.log('Reader lifecycle interruption and geometry regressions passed');
+for (const [width, height] of [[393, 852], [852, 393]]) {
+  rotation.run(`
+    state.mode = "reader";
+    frames.length = 0;
+    timers.clear();
+    readerViewportScrollState = null;
+    window.innerWidth = ${width};
+    window.innerHeight = ${height};
+    lastReaderViewportSize = { width: window.innerWidth, height: window.innerHeight };
+    lastReaderScrollAnchor = { ...state, verse: "6", offset: 32, scrollTop: 780 };
+    lastReaderNonTopScrollAnchor = lastReaderScrollAnchor;
+    scripture.scrollTop = 0;
+    // A reset can be delivered as part of the preceding touch scroll.
+    readerUserScrollIntentUntil = Date.now() + 2400;
+    handleReaderScrollPositionChange();
+    window.innerWidth = ${height};
+    window.innerHeight = ${width};
+    preserveReaderScrollAfterViewportChange();
+    renderAfterViewportChangePreservingReaderScroll();
+    frames.splice(0).forEach(callback => callback());
+    // Simulate another reset between the first frame and the toolbar render.
+    scripture.scrollTop = 0;
+    handleReaderScrollPositionChange();
+    [...timers.values()].reverse().forEach(callback => callback());
+  `);
+  assert.equal(rotation.run("scripture.scrollTop"), 268,
+    "Reader restores the same verse across rotation despite early and late resets");
+}
+
+rotation.run(`
+  readerViewportScrollState = null;
+  readerTopReset = null;
+  lastReaderScrollAnchor = { ...state, verse: "1", offset: 96, scrollTop: 0 };
+  lastReaderNonTopScrollAnchor = null;
+  scripture.scrollTop = 0;
+  frames.length = 0;
+  timers.clear();
+  window.innerWidth = 852;
+  window.innerHeight = 393;
+  preserveReaderScrollAfterViewportChange();
+  frames.splice(0).forEach(callback => callback());
+`);
+assert.equal(rotation.run("scripture.scrollTop"), 0, "Rotating at the start of Reader keeps the chapter heading visible");
+
+console.log("Reader lifecycle interruption and rotation regressions passed");

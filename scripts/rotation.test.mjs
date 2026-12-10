@@ -25,6 +25,8 @@ const context = {
   presentationResizeTimer: null,
   pending: new Map(), nextId: 0, renders: 0,
 };
+context.deferViewportRefreshForActiveInput = () => false;
+context.shouldPreserveReaderViewportScroll = () => false;
 context.setTimeout = callback => { const id = ++context.nextId; context.pending.set(id, callback); return id; };
 context.clearTimeout = id => context.pending.delete(id);
 context.renderPreservingReaderScroll = options => { assert.equal(options.preferLastReaderAnchor, true); context.renders++; };
