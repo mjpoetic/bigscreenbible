@@ -14,8 +14,9 @@ let idle = false;
 let arrow = false;
 let unavailable = false;
 const mist = { style: {}, setAttribute() {}, classList: { toggle() {} }, remove() {} };
-const shell = { append() {} };
-const surface = { isConnected: true, matches: selector => selector.startsWith(".focus-control-faded") ? idle : selector === ".reader-page-button, .reader-auto-scroll-button" ? arrow : selector === ".reader-page-button:not(.available)" ? unavailable : false, getBoundingClientRect: () => surfaceRect, classList: { toggle: (name, value) => { enabled = value; } } };
+let chapterFind = false;
+const shell = { append() {}, classList: { contains: () => chapterFind } };
+const surface = { isConnected: true, matches: selector => selector === ".mobile-test-control" ? arrow : selector.startsWith(".focus-control-faded") ? idle : selector === ".reader-page-button, .reader-auto-scroll-button" ? arrow : selector === ".reader-page-button:not(.available)" ? unavailable : false, getBoundingClientRect: () => surfaceRect, classList: { toggle: (name, value) => { enabled = value; } } };
 const context = vm.createContext({
   window: { innerWidth: 390, innerHeight: 844 },
   document: {
@@ -26,7 +27,7 @@ const context = vm.createContext({
   },
   requestAnimationFrame: () => 1,
 });
-vm.runInContext(code, context);
+vm.runInContext('const mobileChapterFindFloatingSelector = ".mobile-test-control";\n' + code, context);
 context.updateReadingControlDimming();
 assert.equal(enabled, false, 'A tall reading container with short text leaves empty-space controls undimmed');
 arrow = true;
@@ -35,6 +36,10 @@ assert.equal(mist.style.opacity, '1', 'A revealed arrow keeps its mist even over
 lines = [rect(16, 640, 350, 700)];
 context.updateReadingControlDimming();
 assert.equal(mist.style.opacity, '1', 'An arrow over text has the same mist strength');
+chapterFind = true;
+context.updateReadingControlDimming();
+assert.equal(mist.style.opacity, '0', 'Mobile chapter search also fades the floating control mist');
+chapterFind = false;
 unavailable = true;
 context.updateReadingControlDimming();
 assert.equal(mist.style.opacity, '0', 'Unavailable arrows have no mist');

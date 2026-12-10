@@ -2557,6 +2557,8 @@ function renderPreservingReaderScroll(options = {}) {
   const restore = () => {
     if (options.scrollState && parallelViewportScrollState !== scrollState) return;
     if (!navigating && state.reference === reference && state.verse === verse) {
+      if (options.revealChapterMatch && activeInlineSearchQuery()
+        && scrollInlineSearchHitIntoView(state.inlineSearchHitIndex, { smooth: false })) return;
       restoreReaderScroll(scrollState);
       if (preserveAutoScroll) restoreAutoScrollAfterViewportChange();
     }
@@ -2664,10 +2666,10 @@ function renderAfterViewportChangePreservingReaderScroll() {
     if (document.visibilityState === "hidden") return;
     if (deferViewportRefreshForActiveInput()) return;
     if (scrollState && parallelViewportScrollState !== scrollState) {
-      renderPreservingReaderScroll({ preserveFloatingControls: true });
+      renderPreservingReaderScroll({ preserveFloatingControls: true, revealChapterMatch: true });
       return;
     }
-    renderPreservingReaderScroll({ scrollState, preferLastReaderAnchor: true, preserveFloatingControls: true });
+    renderPreservingReaderScroll({ scrollState, preferLastReaderAnchor: true, preserveFloatingControls: true, revealChapterMatch: true });
   }, 120);
 }
 
@@ -3636,7 +3638,8 @@ function updateFocusPassageNotch() {
   notch.style.top = `${headerBottom}px`;
   // Scrub the reveal with the gesture instead of toggling at a scroll threshold.
   const distance = Math.min(1, Math.max(0, scripture.scrollTop / 120));
-  const progress = state.focusWorkspacePanel === "Verse" ? 1 : distance * distance * (3 - 2 * distance);
+  const chapterFindActive = notch.closest(".mobile-chapter-find-active");
+  const progress = chapterFindActive ? 0 : state.focusWorkspacePanel === "Verse" ? 1 : distance * distance * (3 - 2 * distance);
   notch.style.setProperty("--notch-reveal", String(progress));
   notch.style.setProperty("--notch-offset", `${(1 - progress) * -12}px`);
   notch.hidden = progress === 0;
@@ -6072,6 +6075,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.10.1": [
+      "Mobile chapter search keeps your place through rotation and Focus Mode changes. Match controls have their own row, and the Reader search panel moves aside so you can see the passage.",
+    ],
     "2026.12.8.9": [
       "The latest iOS and Android app builds include the publisher’s third-printing BSB for offline reading.",
     ],
@@ -10511,7 +10517,9 @@ function updateReadingControlDimming() {
       shell.append(mist);
       readingControlMistLayers.set(surface, mist);
     }
-    const idle = surface.matches(".focus-control-faded, .focus-control-hidden, .mobile-settings-idle, .reader-top-idle") && !surface.matches(":focus-visible");
+    const chapterFindQuiet = shell.classList.contains("mobile-chapter-find-active")
+      && surface.matches(mobileChapterFindFloatingSelector) && !surface.matches(":active, :focus-visible, :has(:focus-visible)");
+    const idle = chapterFindQuiet || surface.matches(".focus-control-faded, .focus-control-hidden, .mobile-settings-idle, .reader-top-idle") && !surface.matches(":focus-visible");
     const focusReadingOverlap = surface.matches(".focus-reading-overlap:not(:has(:focus-visible))");
     const unavailable = surface.matches(".reader-page-button:not(.available)");
     // Revealed navigation and playback arrows share the same mist strength,
@@ -12721,6 +12729,7 @@ function reader(chapterChange = null) {
         `}
       </div>
       ` : ""}
+      ${["reader", "parallel"].includes(state.mode) ? mobileChapterFindToolbar() : ""}
       <article id="scriptureReadingRegion" tabindex="-1" aria-label="${escapeHtml(activePassageLabel())} Scripture" class="scripture ${state.mode === "parallel" ? "parallel-mode" : ""} ${versionLoadingState ? "bible-version-loading" : ""} ${readerChapterTransitionClass(chapterChange)}" data-spotlight-strength="${storedSpotlightSettingValue(verseSpotlightSettings.Strength)}" data-spotlight-effect="${storedSpotlightSettingValue(verseSpotlightSettings.Effect)}">
         ${state.sharedPassage ? "" : sharedVersionReturnButton("reader")}
         ${readerContent}
@@ -29953,6 +29962,15 @@ function bindEvents() {
       moveChapterFind(-1);
     }, true);
   });
+  document.querySelector("[data-edit-chapter-find]")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (!state.focusMode) return activateWorkspace("Search");
+    state.focusReferenceOpen = true;
+    state.focusSearchResultsOpen = false;
+    resetFocusToolSurfaces();
+    renderPreservingReaderScroll();
+    document.getElementById("mobileFocusPassageInput")?.focus({ preventScroll: true });
+  });
   document.querySelectorAll("[data-chapter-find-step]").forEach((button) => {
     button.addEventListener("click", () => moveChapterFind(Number(button.dataset.chapterFindStep)));
   });
@@ -34220,8 +34238,23 @@ async function runPhraseSearch(value, options = {}) {
   }
   if (source === "scripture" && scope === "chapter" && !options.showChapterResults
     && !presentationResults && canFindInChapter(source, scope)) {
+    const closeFocusEditor = isMobileChapterFindLayout() && state.focusReferenceOpen;
+    const sameSearch = activeInlineSearchQuery() === query
+      && searchChapter === normalizedSearchChapter(state.reference);
+    if (closeFocusEditor) {
+      state.focusReferenceOpen = false;
+      state.focusSearchResultsOpen = false;
+      document.activeElement?.blur();
+      renderPreservingReaderScroll();
+      if (sameSearch) {
+        scrollInlineSearchHitIntoView(state.inlineSearchHitIndex, { smooth: false });
+        document.querySelector("[data-edit-chapter-find]")?.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (advanceInlineChapterSearch(query, searchChapter)) return;
     runInlineChapterSearch(query, searchChapter);
+    if (closeFocusEditor) document.querySelector("[data-edit-chapter-find]")?.focus({ preventScroll: true });
     return;
   }
   clearInlineChapterSearchState();
@@ -34318,6 +34351,28 @@ function canFindInChapter(source = state.searchSource, scope = state.searchScope
     && !window.BSBImportedReader?.isActive();
 }
 
+function isMobileChapterFindLayout() {
+  return isCompactScreen() || isShortLandscapeScreen();
+}
+
+const mobileChapterFindFloatingSelector = ".reader-page-button, .reader-auto-scroll-button, .reader-return-button, .reader-selection-tools-button, .scroll-speed-toggle, .focus-reading-controls, .mobile-floating-settings, .mobile-floating-passage, .mobile-floating-focus-tools";
+
+function dismissMobileChapterFindDrawer() {
+  if (!isMobileChapterFindLayout() || state.focusMode || !state.libraryOpen || state.activeRail !== "Search") return;
+  dismissLibraryAfterAction();
+  document.querySelector(".library-drawer")?.remove();
+  document.querySelector(".main-grid")?.classList.add("library-closed");
+}
+
+function mobileChapterFindToolbar() {
+  return `<div class="mobile-chapter-find-toolbar" role="group" aria-label="Current chapter search" hidden>
+    ${state.focusMode ? `<button type="button" data-passage-picker aria-label="Choose passage" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${icons.book}</button>` : ""}
+    <button type="button" data-edit-chapter-find aria-label="Edit chapter search">${icons.search}</button>
+    ${chapterFindControls()}
+    <button type="button" data-clear-search-results aria-label="Clear chapter search">${icons.clear}</button>
+  </div>`;
+}
+
 function chapterFindControls({ showClear = false } = {}) {
   return `<span class="chapter-find-controls" data-chapter-find-controls hidden>
     ${showClear ? '<button class="search-filter-chip chapter-find-clear" type="button" data-clear-search-results>Clear results</button>' : ""}
@@ -34346,7 +34401,13 @@ function updateInlineSearchProgress() {
     controls.querySelector("output").textContent = query ? progress : "";
     controls.querySelectorAll("[data-chapter-find-step]").forEach((button) => { button.disabled = count < 2; });
   });
+  const mobileActive = Boolean(query && isMobileChapterFindLayout());
+  const toolbar = document.querySelector(".mobile-chapter-find-toolbar");
+  if (toolbar) toolbar.hidden = !mobileActive;
+  document.querySelector(".app-shell")?.classList.toggle("mobile-chapter-find-active", mobileActive);
   document.querySelector(".focus-portrait-search")?.classList.toggle("chapter-find-open", canFindInChapter());
+  scheduleFocusPassageNotch();
+  scheduleReadingControlDimming();
 }
 
 function paintInlineChapterSearch({ scroll = false } = {}) {
@@ -34434,6 +34495,7 @@ function runInlineChapterSearch(query, searchChapter = state.reference) {
   state.inlineSearchQuery = query;
   state.inlineSearchChapter = searchChapter;
   state.inlineSearchHitIndex = 0;
+  dismissMobileChapterFindDrawer();
   paintInlineChapterSearch({ scroll: true });
 }
 
@@ -34445,7 +34507,9 @@ function advanceInlineChapterSearch(query, searchChapter = state.reference) {
 
 function moveChapterFind(direction) {
   const count = state.inlineSearchMatchCount;
-  if (!activeInlineSearchQuery() || !count) return;
+  if (!activeInlineSearchQuery()) return;
+  dismissMobileChapterFindDrawer();
+  if (!count) return;
   const index = (state.inlineSearchHitIndex + direction + count) % count;
   scrollInlineSearchHitIntoView(index, { smooth: false });
 }
@@ -36173,9 +36237,10 @@ function toggleFocusMode({ animate = true, scrollState } = {}) {
     resetFocusToolSurfaces();
     state.focusMode = enteringFocus;
     if (enteringFocus) state.mobileControlsOpen = false;
+    else if (activeInlineSearchQuery()) dismissMobileChapterFindDrawer();
     localStorage.setItem("lw_focus_mode", String(state.focusMode));
     scheduleCloudSync();
-    renderPreservingReaderScroll({ scrollState });
+    renderPreservingReaderScroll({ scrollState, revealChapterMatch: true });
     applied = true;
   };
   const notifyFocusMode = () => {
@@ -40940,7 +41005,7 @@ const compactWidthQuery = window.matchMedia?.("(max-width: 840px)");
 compactWidthQuery?.addEventListener("change", () => {
   if (deferViewportRefreshForActiveInput()) return;
   state.settingsOpen = false;
-  state.focusReferenceOpen = false;
+  if (!activeInlineSearchQuery()) state.focusReferenceOpen = false;
   state.focusSearchResultsOpen = false;
   resetFocusToolSurfaces();
   state.headerVersionMenuOpen = false;
@@ -40953,7 +41018,7 @@ const shortLandscapeQuery = window.matchMedia?.("(orientation: landscape) and (m
 shortLandscapeQuery?.addEventListener("change", () => {
   if (deferViewportRefreshForActiveInput()) return;
   state.settingsOpen = false;
-  state.focusReferenceOpen = false;
+  if (!activeInlineSearchQuery()) state.focusReferenceOpen = false;
   state.focusSearchResultsOpen = false;
   resetFocusToolSurfaces();
   state.headerVersionMenuOpen = false;
@@ -40992,8 +41057,11 @@ window.addEventListener("focus", () => {
 });
 focusSearchPortrait.addEventListener("change", () => {
   const moveFadeButton = !state.focusMode && state.showControlsFadeToggle && ["reader", "parallel"].includes(state.mode);
-  if (moveFadeButton) renderAfterViewportChangePreservingReaderScroll();
-  if (state.focusMode && (state.focusReferenceOpen || state.focusSearchResultsOpen)) renderPreservingReaderScroll();
+  if (state.focusMode && (state.focusReferenceOpen || state.focusSearchResultsOpen)) {
+    renderPreservingReaderScroll({ revealChapterMatch: true });
+  } else if (moveFadeButton || activeInlineSearchQuery()) {
+    renderAfterViewportChangePreservingReaderScroll();
+  }
 });
 window.addEventListener("resize", () => {
   refreshDraggedPopupPositions();

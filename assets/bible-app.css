@@ -31265,3 +31265,73 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
     --focus-drag-playback-travel: var(--mobile-portrait-footer-height, 77px);
   }
 }
+
+.mobile-chapter-find-toolbar[hidden] {
+  display: none;
+}
+
+.mobile-chapter-find-active {
+  --chapter-find-toolbar-height: 51px;
+}
+
+.mobile-chapter-find-toolbar {
+  min-block-size: var(--chapter-find-toolbar-height);
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 3px 8px;
+  color: var(--ink);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.mobile-chapter-find-toolbar > button {
+  display: grid;
+  place-items: center;
+}
+
+.mobile-chapter-find-toolbar button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.mobile-chapter-find-toolbar > button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mobile-chapter-find-toolbar > [data-passage-picker] {
+  margin-inline-end: auto;
+}
+
+#app .app-shell.mobile-chapter-find-active :is(.topbar, .mobile-focus-passage-popover, .focus-portrait-search) .chapter-find-controls {
+  display: none;
+}
+
+#app .app-shell.mobile-chapter-find-active :is(
+  .reader-page-button, .reader-auto-scroll-button, .reader-return-button,
+  .reader-selection-tools-button, .scroll-speed-toggle, .focus-reading-controls,
+  .mobile-floating-settings, .mobile-floating-passage, .mobile-floating-focus-tools
+):not(:active, :focus-visible, :has(:focus-visible)) {
+  opacity: 0.12;
+}
+
+
+#app .app-shell.mobile-chapter-find-active .reader-bookmark-marker {
+  top: var(--chapter-find-toolbar-height);
+}
+
+#app .app-shell.mobile-chapter-find-active .reader-bookmark-marker:not(:active, :focus-visible, [open] *) {
+  opacity: 0.12;
+}
+
+#app .app-shell.mobile-chapter-find-active .reader-bookmark-options {
+  top: calc(54px + var(--chapter-find-toolbar-height));
+}

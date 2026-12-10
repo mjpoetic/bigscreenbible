@@ -306,7 +306,15 @@ assert.match(styles, /#searchSection \.study-search \{[\s\S]*?position: sticky;[
 assert.match(styles, /\.library #searchSection \{[\s\S]*?overflow: visible;/);
 assert.match(styles, /#searchSection \.study-search::before \{[\s\S]*?background:/);
 
+let mobileChapterFind = false;
+let dismissedChapterDrawers = 0;
 const inlineContext = {
+  isMobileChapterFindLayout: () => mobileChapterFind,
+  dismissLibraryAfterAction() {
+    dismissedChapterDrawers += 1;
+    inlineContext.state.libraryOpen = false;
+  },
+  document: { querySelector: () => null },
   state: { inlineSearchQuery: "rest", inlineSearchHitIndex: 1, inlineSearchMatchCount: 2, reference: "Acts 14" },
   activeInlineSearchQuery: () => inlineContext.state.inlineSearchQuery,
   normalizedSearchChapter: (value) => value,
@@ -318,6 +326,7 @@ vm.runInContext(`
   ${extractFunction("chapterFindRanges")}
   ${extractFunction("advanceInlineChapterSearch")}
   ${extractFunction("moveChapterFind")}
+  ${extractFunction("dismissMobileChapterFindDrawer")}
 `, inlineContext);
 const nltVerse = "But the apostles stayed there a long time, preaching boldly about the grace of the Lord.";
 const phraseRanges = inlineContext.chapterFindRanges(nltVerse, "but the apostles");
@@ -331,6 +340,16 @@ assert.equal(inlineContext.state.inlineSearchHitIndex, 0, "Forward navigation wr
 inlineContext.moveChapterFind(-1);
 assert.equal(inlineContext.state.inlineSearchHitIndex, 1, "Backward navigation wraps to the last match");
 assert.equal(inlineContext.advanceInlineChapterSearch("rest", "Acts 15"), false);
+Object.assign(inlineContext.state, { libraryOpen: true, activeRail: "Search" });
+inlineContext.moveChapterFind(1);
+assert.equal(dismissedChapterDrawers, 0, "Desktop search keeps its panel");
+mobileChapterFind = true;
+inlineContext.moveChapterFind(1);
+assert.equal(dismissedChapterDrawers, 1, "Mobile chapter navigation moves the search panel aside");
+assert.equal(inlineContext.state.inlineSearchQuery, "rest");
+Object.assign(inlineContext.state, { libraryOpen: true, activeRail: "Bookmarks" });
+inlineContext.moveChapterFind(1);
+assert.equal(dismissedChapterDrawers, 1, "Other Reader panels retain their existing behavior");
 
 const onlineChapterContext = {
   window: {},
