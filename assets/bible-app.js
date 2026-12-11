@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.21": [
+      "Tap a verse number in Memorize to mark it as read and see a green checkmark.",
+    ],
     "2026.12.11.20": [
       "Recall shows verse numbers alongside the revealed Scripture.",
     ],
@@ -12433,6 +12436,10 @@ function recordMemoryExerciseProgress(item, practice) {
 
 function memoryVerseLabel(item, number, stage) {
   const complete = Boolean(item.verseProgress?.[number] & memoryStageBit(stage));
+  if (stage === "read") {
+    const label = complete ? `Verse ${number} read` : `Mark verse ${number} as read`;
+    return `<button type="button" class="memory-read-verse" data-memory-read-verse="${number}" aria-label="${label}" aria-disabled="${complete}"><span class="memory-read-circle" aria-hidden="true">${complete ? "✓" : number}</span>${complete ? `<span aria-hidden="true">${number}</span>` : ""}</button>`;
+  }
   return `<span class="memory-verse-label">Verse ${number}${complete
     ? ' <span class="memory-verse-check" role="img" aria-label="Complete in this mode" title="Complete in this mode">✓</span>'
     : ""}</span>`;
@@ -12441,7 +12448,7 @@ function memoryVerseLabel(item, number, stage) {
 function memoryVerseMarkup(item, practice, content) {
   const { rows, stage, words } = practice;
   const grouped = content && rows.every((row) => row.text);
-  return `<div class="memory-verse-list ${grouped ? "" : "memory-verse-list-compact"}">${rows.map((row) =>
+  return `<div class="memory-verse-list ${stage === "read" ? "memory-read-list" : ""} ${grouped ? "" : "memory-verse-list-compact"}">${rows.map((row) =>
     `<div class="memory-verse-row"><div data-memory-verse-label="${row.number}">${memoryVerseLabel(item, row.number, stage)}</div>${grouped ? content(row) : ""}</div>`
   ).join("")}</div>${content && !grouped ? content({ text: item.text, words, wordStart: 0 }) : ""}`;
 }
@@ -12655,7 +12662,7 @@ function memorizationView() {
     ${item ? `<article class="memory-card memory-practice-card"><div class="memory-heading"><h2>${escapeHtml(item.reference)}</h2><button class="ghost-btn" type="button" data-memory-library><span aria-hidden="true">${icons.chevronLeft}</span>My passages</button></div>
       <div class="memory-stages" aria-label="Practice method">${stages.map(([value, label]) => `<button class="ghost-btn ${practice.stage === value ? "active" : ""}" data-memory-stage="${value}" aria-pressed="${practice.stage === value}">${label}</button>`).join("")}</div>
       <div class="memory-practice-exercise">
-      <p class="memory-help">${practice.stage === "order" ? `Tap the ${practice.sequence.unit === "phrase" ? "phrases" : "words"} in the order they appear in Scripture.` : practice.stage === "recall" ? "Say the passage aloud or write it from memory. Reveal it when you are ready to check." : practice.stage === "read" ? "Read slowly. Notice the meaning and rhythm of the words." : "Correct words light up as you type. Close spellings are recognized when you leave a field. Use a hint when you need one. Capitalization and punctuation do not affect your results." + (item.version === "AMP" ? " You can leave out brackets. Type the words inside them when prompted." : "")}</p>
+      <p class="memory-help">${practice.stage === "order" ? `Tap the ${practice.sequence.unit === "phrase" ? "phrases" : "words"} in the order they appear in Scripture.` : practice.stage === "recall" ? "Say the passage aloud or write it from memory. Reveal it when you are ready to check." : practice.stage === "read" ? "Tap a verse number when you’ve finished reading that verse." : "Correct words light up as you type. Close spellings are recognized when you leave a field. Use a hint when you need one. Capitalization and punctuation do not affect your results." + (item.version === "AMP" ? " You can leave out brackets. Type the words inside them when prompted." : "")}</p>
       ${practice.groupCount > 1 ? `<p class="memory-group-label" data-memory-group-label tabindex="-1">${memoryPracticeRange(practice)} · ${practice.passageSize} verses in passage</p>` : ""}
       <div class="memory-exercise-body">
         ${["hide", "letters"].includes(practice.stage) && !practice.revealed
@@ -12673,7 +12680,7 @@ function memorizationView() {
       </nav>` : ""}
       <div class="memory-meta">${memoryTranslationPicker(item, practice.stage, "memoryPracticeTranslation")}</div>
       <div class="memory-actions">
-        ${practice.stage === "read" ? '<button class="ghost-btn" data-memory-mark-read>Mark as read</button>' : `<button class="ghost-btn" data-memory-reveal>${practice.revealed ? "Hide passage again" : "Reveal passage"}</button>`}
+        ${practice.stage === "read" ? '<button class="ghost-btn" data-memory-mark-read>Mark all as read</button>' : `<button class="ghost-btn" data-memory-reveal>${practice.revealed ? "Hide passage again" : "Reveal passage"}</button>`}
         <button class="ghost-btn" data-memory-review="again">Keep practicing · review tomorrow</button>
         <button class="primary-btn" data-memory-review="recalled">I recalled it · schedule review</button>
       </div>
@@ -12876,6 +12883,16 @@ function bindMemorization() {
       document.getElementById("memoryPracticeTranslationToggle")?.focus({ preventScroll: true });
     }
   }));
+  document.querySelector(".memory-read-list")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-memory-read-verse]");
+    if (!button || button.getAttribute("aria-disabled") === "true") return;
+    const number = Number(button.dataset.memoryReadVerse);
+    const item = memoryPassages().find((entry) => entry.id === state.memoryPractice?.id);
+    if (!item || !markMemoryVerses(item, "read", [number])) return;
+    const restoreFocus = document.activeElement === button;
+    refreshMemoryVerseLabels(item.id, "read");
+    if (restoreFocus) document.querySelector(`[data-memory-read-verse="${number}"]`)?.focus({ preventScroll: true });
+  });
   document.querySelector("[data-memory-mark-read]")?.addEventListener("click", () => {
     const item = memoryPassages().find((entry) => entry.id === state.memoryPractice?.id);
     if (item && markMemoryVerses(item, "read", memoryVerseNumbers(item.reference))) refreshMemoryVerseLabels(item.id, "read");
