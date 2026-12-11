@@ -12270,6 +12270,32 @@ select {
   height: 18px;
 }
 
+.search-scope-option[data-search-scope-option="ot"] .search-scope-option-icon {
+  color: var(--gold);
+}
+
+@media (forced-colors: none) {
+  [data-search-scope-option="nt"] .search-scope-option-icon {
+    color: light-dark(#a72d40, #ff9eaa);
+  }
+
+  [data-search-scope-option="book"] .search-scope-option-icon {
+    color: light-dark(#325da0, #a8c5ff);
+  }
+
+  [data-search-scope-option="chapter"] .search-scope-option-icon {
+    color: light-dark(#7145a5, #c5a4f4);
+  }
+
+  [data-search-source-option="notes"] .search-scope-option-icon {
+    color: light-dark(#786300, #ffe066);
+  }
+
+  [data-search-source-option="strongs"] .search-scope-option-icon {
+    color: light-dark(#9a5614, #ffc17a);
+  }
+}
+
 .search-scope-option-check {
   font-size: 15px;
   font-weight: 900;
@@ -12285,6 +12311,14 @@ select {
 
 .search-scope-option.search-scope-category {
   padding-inline-start: 17px;
+}
+
+.search-scope-category .search-scope-option-icon::before {
+  content: "";
+  width: 7px;
+  height: 1px;
+  border-radius: 1px;
+  background: var(--muted);
 }
 
 .search-scope-divider {

@@ -6090,6 +6090,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.26": [
+      "New Testament, Current book, Current chapter, My Notes, and Strong’s now have distinct icon colors in the search menu.",
+    ],
+    "2026.12.11.25": [
+      "Old and New Testament have distinct book-icon colors in the search menu, with small dashes marking their categories.",
+    ],
     "2026.12.11.24": [
       "Hide Words and First Letters show a large green checkmark beside each completed verse.",
     ],
@@ -32189,12 +32195,14 @@ function openSearchScopeMenu(trigger, options = {}) {
   menu.setAttribute("aria-label", "Search source");
   const chapterIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 11h6M9 15h6"/></svg>';
   const scopeIcons = { all: icons.layers, book: icons.book, chapter: chapterIcon };
+  const testamentIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C9 4 5 4 2.5 5v13C5 17 9 17 12 19c3-2 7-2 9.5-1V5C19 4 15 4 12 6zm0 0v13"/></svg>';
   const scopeOption = ({ code, label, testament }) => {
     const selected = source === "scripture" && code === scope;
     const reference = searchScopeReference(code, state.reference);
+    const icon = code === "ot" || code === "nt" ? testamentIcon : scopeIcons[code] || "";
     return `
       <button class="search-scope-option ${testament ? "search-scope-category" : ""} ${selected ? "selected" : ""}" type="button" role="option" aria-selected="${selected}" data-search-scope-option="${code}">
-        <span class="search-scope-option-icon" aria-hidden="true">${scopeIcons[code] || ""}</span>
+        <span class="search-scope-option-icon" aria-hidden="true">${icon}</span>
         <span>${escapeHtml(label)}${reference ? ` <span class="search-scope-option-reference">(${escapeHtml(reference)})</span>` : ""}</span>
         <span class="search-scope-option-check" aria-hidden="true">${selected ? "✓" : ""}</span>
       </button>
