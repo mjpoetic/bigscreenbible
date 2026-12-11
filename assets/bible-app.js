@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.10": [
+      "Choose Yellow for icons in the verse and highlighter toolbars.",
+    ],
     "2026.12.11.9": [
       "The search scope menu puts the current book and chapter references on a smaller second line.",
     ],
@@ -26661,6 +26664,7 @@ const studyToolbarColors = {
   teal: "Teal",
   green: "Green",
   amber: "Amber",
+  yellow: "Yellow",
   pink: "Pink",
   purple: "Purple",
   red: "Red",

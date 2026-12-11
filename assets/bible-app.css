@@ -11361,6 +11361,7 @@ select {
   [data-toolbar-color="teal"] { --toolbar-custom-glyph: light-dark(#08736c, #81d6ce); }
   [data-toolbar-color="green"] { --toolbar-custom-glyph: light-dark(#28714b, #86d3a7); }
   [data-toolbar-color="amber"] { --toolbar-custom-glyph: light-dark(#9a5614, #ffc17a); }
+  [data-toolbar-color="yellow"] { --toolbar-custom-glyph: light-dark(#786300, #ffe066); }
   [data-toolbar-color="pink"] { --toolbar-custom-glyph: light-dark(#a43e66, #f0a0c1); }
   [data-toolbar-color="purple"] { --toolbar-custom-glyph: light-dark(#7145a5, #c5a4f4); }
   [data-toolbar-color="red"] { --toolbar-custom-glyph: light-dark(#a72d40, #ff9eaa); }
