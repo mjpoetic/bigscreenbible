@@ -6090,6 +6090,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.24": [
+      "Hide Words and First Letters show a large green checkmark beside each completed verse.",
+    ],
     "2026.12.11.23": [
       "Save a review and see its next due date without leaving the Memorize exercise.",
     ],
@@ -12437,11 +12440,19 @@ function recordMemoryExerciseProgress(item, practice) {
   return markMemoryVerses(item, practice.stage, completed.map((row) => row.number));
 }
 
+function memoryUsesVerseCircles(stage) {
+  return ["read", "hide", "letters"].includes(stage);
+}
+
 function memoryVerseLabel(item, number, stage) {
   const complete = Boolean(item.verseProgress?.[number] & memoryStageBit(stage));
-  if (stage === "read") {
-    const label = complete ? `Verse ${number} read` : `Mark verse ${number} as read`;
-    return `<button type="button" class="memory-read-verse" data-memory-read-verse="${number}" aria-label="${label}" aria-disabled="${complete}"><span class="memory-read-circle" aria-hidden="true">${complete ? "✓" : number}</span>${complete ? `<span aria-hidden="true">${number}</span>` : ""}</button>`;
+  if (memoryUsesVerseCircles(stage)) {
+    const circle = `<span class="memory-verse-circle${complete ? " is-complete" : ""}" aria-hidden="true">${complete ? "✓" : number}</span>${complete ? `<span aria-hidden="true">${number}</span>` : ""}`;
+    if (stage === "read") {
+      const label = complete ? `Verse ${number} read` : `Mark verse ${number} as read`;
+      return `<button type="button" class="memory-numbered-verse memory-read-verse" data-memory-read-verse="${number}" aria-label="${label}" aria-disabled="${complete}">${circle}</button>`;
+    }
+    return `<span class="memory-numbered-verse" role="img" aria-label="Verse ${number}${complete ? " complete in this mode" : ""}">${circle}</span>`;
   }
   return `<span class="memory-verse-label">Verse ${number}${complete
     ? ' <span class="memory-verse-check" role="img" aria-label="Complete in this mode" title="Complete in this mode">✓</span>'
@@ -12451,7 +12462,7 @@ function memoryVerseLabel(item, number, stage) {
 function memoryVerseMarkup(item, practice, content) {
   const { rows, stage, words } = practice;
   const grouped = content && rows.every((row) => row.text);
-  return `<div class="memory-verse-list ${stage === "read" ? "memory-read-list" : ""} ${grouped ? "" : "memory-verse-list-compact"}">${rows.map((row) =>
+  return `<div class="memory-verse-list ${memoryUsesVerseCircles(stage) ? "memory-numbered-list" : ""} ${stage === "read" ? "memory-read-list" : ""} ${grouped ? "" : "memory-verse-list-compact"}">${rows.map((row) =>
     `<div class="memory-verse-row"><div data-memory-verse-label="${row.number}">${memoryVerseLabel(item, row.number, stage)}</div>${grouped ? content(row) : ""}</div>`
   ).join("")}</div>${content && !grouped ? content({ text: item.text, words, wordStart: 0 }) : ""}`;
 }

@@ -28339,22 +28339,22 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
 @media (max-width: 600px) {
   .memory-verse-row { grid-template-columns: minmax(0, 1fr); }
 }
-.memory-read-list { --memory-read-target: 44px; }
-.memory-read-list:not(.memory-verse-list-compact) .memory-verse-row {
-  --memory-read-line: calc(var(--memory-scripture-size) * var(--memory-scripture-leading));
+.memory-numbered-list { --memory-verse-circle-size: 44px; }
+.memory-numbered-list:not(.memory-verse-list-compact) .memory-verse-row {
+  --memory-verse-line: calc(var(--memory-scripture-size) * var(--memory-scripture-leading));
   grid-template-columns: 5.25rem minmax(0, 1fr);
   align-items: start;
   gap: 8px;
 }
-.memory-read-list:not(.memory-verse-list-compact) [data-memory-verse-label] {
+.memory-numbered-list:not(.memory-verse-list-compact) [data-memory-verse-label] {
   display: flex;
   align-items: center;
-  min-block-size: max(var(--memory-read-target), var(--memory-read-line));
+  min-block-size: max(var(--memory-verse-circle-size), var(--memory-verse-line));
 }
-.memory-read-list:not(.memory-verse-list-compact) .memory-scripture {
-  padding-block-start: max(0px, calc((var(--memory-read-target) - var(--memory-read-line)) / 2));
+.memory-numbered-list:not(.memory-verse-list-compact) .memory-scripture {
+  padding-block-start: max(0px, calc((var(--memory-verse-circle-size) - var(--memory-verse-line)) / 2));
 }
-.memory-read-verse {
+.memory-numbered-verse {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -28364,22 +28364,22 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   color: var(--ink);
   font: inherit;
   font-weight: 700;
-  cursor: pointer;
 }
-.memory-read-circle {
+.memory-read-verse { cursor: pointer; }
+.memory-verse-circle {
   display: grid;
   place-items: center;
-  min-inline-size: var(--memory-read-target);
-  block-size: var(--memory-read-target);
+  min-inline-size: var(--memory-verse-circle-size);
+  block-size: var(--memory-verse-circle-size);
   padding-inline: 4px;
   box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--panel);
 }
-.memory-read-verse:hover .memory-read-circle { border-color: var(--teal); }
+.memory-read-verse:hover .memory-verse-circle { border-color: var(--teal); }
 .memory-read-verse[aria-disabled="true"] { cursor: default; }
-.memory-read-verse[aria-disabled="true"] .memory-read-circle {
+.memory-verse-circle.is-complete {
   border-color: var(--memory-correct-edge);
   background: color-mix(in srgb, var(--memory-correct-edge) 12%, var(--panel));
   color: var(--memory-correct-text);
