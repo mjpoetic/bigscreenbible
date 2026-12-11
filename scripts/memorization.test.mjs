@@ -16,7 +16,7 @@ const context = {
   showToast(text, options) { notices.push(text); toastAction = options; },
   render() {}, switchMode(mode) { context.state.mode = mode; },
   bibleData: { 'John 3': chapter },
-  parsePassageReference: reference => reference.startsWith('John 3:') ? { key: 'John 3' } : null,
+  parsePassageReference: reference => /^John 3(?::|$)/.test(reference) ? { key: 'John 3', hasExplicitVerses: reference.includes(':') } : null,
   formatReferenceLabel: (key, numbers) => `${key}:${numbers.join(',')}`,
   translationDisplayCode: code => code,
   isRemoteTranslation: code => code === 'NIV',
@@ -81,10 +81,10 @@ assert.match(context.memoryOrderMarkup(orderPractice), /memory-order-confirmed.*
 context.recordMemoryExerciseProgress(context.memoryPassages()[0], orderPractice);
 assert.equal(context.memoryPassages()[0].verseProgress[16], 4);
 assert.equal(context.memoryPassages()[0].verseProgress[17], undefined);
-assert.match(context.memorizationView(), /data-memory-verse-label="16".*memory-verse-check.*✓/);
+assert.doesNotMatch(context.memorizationView(), /data-memory-verse-label/);
 assert.doesNotMatch(context.memoryVerseLabel(context.memoryPassages()[0], 16, 'recall'), /memory-verse-check/);
 assert.equal(context.placeMemoryOrderTile(orderPractice, 1), true);
-assert.match(orderPractice.feedback, /whole passage/);
+assert.equal(orderPractice.feedback, "Verses 16,17 complete");
 context.recordMemoryExerciseProgress(context.memoryPassages()[0], orderPractice);
 assert.equal(context.memoryPassages()[0].verseProgress[17], 4);
 assert.match(context.memoryOrderMarkup(orderPractice), /Practice again/);
@@ -174,6 +174,37 @@ await changeTranslation('BSB');
 assert.equal(context.state.memoryPractice.id, id);
 assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 31, 17: 31 });
 assert.equal(context.memoryPassages().length, 3);
+context.state.memoryPractice = null;
+chapter.verses = Array.from({ length: 24 }, (_, i) => ({ n: i + 1, BSB: `Word number ${i + 1}.` }));
+await context.addMemoryPassage('John 3', 'BSB', { submitButton: { isConnected: false } });
+const longId = context.state.memoryPractice.id;
+assert.equal(context.state.memoryPractice.rows.length, 24, 'Read shows the full chapter');
+context.startMemoryPractice(longId, 'order');
+practice = context.state.memoryPractice;
+assert.equal(practice.groupCount, 6);
+assert.equal(practice.words.join(' '), 'Word number 1. Word number 2. Word number 3. Word number 4.');
+for (let index = 0; index < practice.sequence.tiles.length; index++) assert.equal(context.placeMemoryOrderTile(practice, index), true);
+assert.match(practice.feedback, /complete$/);
+context.recordMemoryExerciseProgress(context.memoryPassages().find(item => item.id === longId), practice);
+assert.deepEqual({ ...context.memoryPassages().find(item => item.id === longId).verseProgress }, { 1: 4, 2: 4, 3: 4, 4: 4 });
+context.startMemoryPractice(longId, 'order', 1);
+assert.equal(context.state.memoryPractice.rows[0].number, 5);
+context.state.memoryPractice = null;
+context.startMemoryPractice(longId, 'order');
+assert.equal(context.state.memoryPractice.rows[0].number, 5, 'Resumes the group after reopening');
+context.startMemoryPractice(longId, 'letters', 2);
+practice = context.state.memoryPractice;
+assert.equal(practice.rows[0].number, 9);
+assert.equal(practice.rows[0].wordStart, 0);
+practice.rows[0].words.forEach((word, index) => { practice.answers[index] = word; });
+context.checkMemoryAnswers();
+assert.match(context.memorizationView(), /data-memory-verse-label="9".*memory-verse-check.*✓/);
+assert.doesNotMatch(context.memorizationView(), /data-memory-verse-label="(?:8|13)"/);
+context.startMemoryPractice(longId, 'hide');
+assert.equal(context.state.memoryPractice.rows[0].number, 1, 'Each mode resumes independently');
+const verboseRows = Array.from({ length: 5 }, (_, index) => ({ number: index + 1, text: 'text', words: Array(55).fill('word') }));
+assert.equal(context.memoryPracticeGroups(verboseRows, 'hide').length, 5, 'Long verses use smaller groups');
+const savedMemory = storage.get('lw_memory_passages');
 storage.set('lw_memory_passages', '{invalid');
 assert.equal(context.memoryPassages().length, 0);
 context.localStorage.setItem = () => { throw new Error('Quota'); };
@@ -192,6 +223,7 @@ assert.equal(context.memoryAnswerResult('Him', 'Him]'), true);
 assert.equal(context.memoryAnswerResult(']', 'Him]'), null);
 assert.equal(context.memoryAnswerResult('wrong', 'world'), false);
 
+storage.set('lw_memory_passages', savedMemory);
 const swipeConstants = source.match(/^const horizontalSwipe(?:MaxMs|MinPx|Dominance) = .*;$/gm).join('\n');
 vm.runInContext(swipeConstants + '\n' + source.slice(
   source.indexOf('function horizontalSwipeDirection('),

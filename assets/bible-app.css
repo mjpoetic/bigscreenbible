@@ -28326,6 +28326,7 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   font-size: .8rem;
   white-space: nowrap;
 }
+.memory-group-label { color: var(--ink); font-weight: 650; margin: 12px 0 8px; }
 .memory-verse-check { color: var(--memory-correct-text); font-weight: 800; }
 .memory-verse-list-compact { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-block-end: 12px; }
 .memory-verse-list-compact .memory-verse-row { display: block; }
