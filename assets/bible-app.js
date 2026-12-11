@@ -6091,6 +6091,14 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.14": [
+      "My passages shows mini progress bars. Tap the translation code to change versions.",
+      "Put in Order accepts repeated words with different punctuation or capitalization.",
+      "Notes and highlighter toolbar icons now default to yellow.",
+    ],
+    "2026.12.11.13": [
+      "Switch translations while memorizing a passage and see completed practice methods beside each verse.",
+    ],
     "2026.12.11.12": [
       "The Bible search menu now groups categories by testament and uses matching icons for quick scopes, My Notes, and Strong’s.",
     ],
@@ -12020,6 +12028,10 @@ function memoryPassages() {
   return captureMemoryPassages().filter((item) => !item.deleted);
 }
 
+function memoryStages() {
+  return [["read", "Read"], ["recall", "Recall"], ["order", "Put in order"], ["hide", "Hide words"], ["letters", "First letters"]];
+}
+
 function captureMemoryPassages() {
   try {
     return mergeMemoryPassages(JSON.parse(localStorage.getItem("lw_memory_passages") || "[]"));
@@ -12045,6 +12057,14 @@ function mergeMemoryPassages(...sources) {
       if (isNewer) records.set(item.id, item.deleted === true
         ? { id: item.id, savedAt, updatedAt, deleted: true }
         : { ...item, savedAt, updatedAt });
+      if (previous && savedAt === previous.savedAt && !previous.deleted && !item.deleted && previous.text === item.text
+        && (previous.verseProgress || item.verseProgress)) {
+        const verseProgress = { ...previous.verseProgress };
+        for (const [verse, mask] of Object.entries(item.verseProgress || {})) {
+          verseProgress[verse] = (verseProgress[verse] || 0) | mask;
+        }
+        records.set(item.id, { ...records.get(item.id), verseProgress });
+      }
     }
   }
   return [...records.values()];
@@ -12068,35 +12088,45 @@ function saveMemoryPassages(items) {
   return true;
 }
 
-async function addMemoryPassage(reference, version = state.versions[0] || "BSB", { submitButton, audioContext } = {}) {
-  const owner = accountDataOwner();
-  const parsed = parsePassageReference(reference);
-  if (!parsed || !bibleData[parsed.key] || !/:/.test(reference)) {
-    showToast("Choose a verse or range, such as John 3:16–17.");
-    return;
-  }
-  // Reject partially valid ranges instead of silently saving only available verses.
-  const requested = String(reference).split(":")[1].replace(/[–—]/g, "-");
-  const numbers = [];
+function memoryVerseNumbers(reference) {
+  const requested = String(reference).split(":")[1]?.replace(/[–—]/g, "-");
+  if (!requested) return [];
+  const numbers = new Set();
   for (const part of requested.split(",")) {
     const match = part.trim().match(/^(\d+)(?:-(\d+))?$/);
-    if (!match) return showToast("Enter verses from one chapter, such as Psalm 23:1–6.");
+    if (!match) return [];
     const first = Number(match[1]), last = Number(match[2] || match[1]);
-    if (first < 1 || last < first || last - first > 200) return showToast("Please check the verse range.");
-    for (let n = first; n <= last; n++) numbers.push(n);
+    if (!Number.isSafeInteger(last) || first < 1 || last < first || last - first > 200) return [];
+    for (let n = first; n <= last; n++) numbers.add(n);
+  }
+  return [...numbers].sort((a, b) => a - b);
+}
+
+async function addMemoryPassage(reference, version = state.versions[0] || "BSB", { submitButton, audioContext, switchPractice } = {}) {
+  const owner = accountDataOwner();
+  const parsed = parsePassageReference(reference);
+  const numbers = memoryVerseNumbers(reference);
+  if (!parsed || !bibleData[parsed.key] || !numbers.length) {
+    showToast("Choose verses from one chapter, such as John 3:16–17.");
+    return;
+  }
+  const label = formatReferenceLabel(parsed.key, numbers);
+  const id = `${version}:${label}`;
+  const canSwitch = () => state.mode === "memorize" && state.memoryPractice === switchPractice.previous && accountDataOwner() === owner && switchPractice.isCurrent();
+  if (switchPractice && memoryPassages().some((item) => item.id === id)) {
+    if (canSwitch()) await startMemoryPractice(id, switchPractice.stage);
+    return;
   }
   try {
     if (isRemoteTranslation(version)) await ensureRemoteBibleVersion(version, parsed.key, { rerender: false });
     else await loadBibleVersion(version);
     rebuildBibleData();
-    const verses = [...new Set(numbers)].sort((a, b) => a - b).map((n) => bibleData[parsed.key]?.verses.find((verse) => verse.n === n));
+    const verses = numbers.map((n) => bibleData[parsed.key]?.verses.find((verse) => verse.n === n));
     if (!verses.length || verses.some((verse) => !verse?.[version])) {
       showToast(`${translationDisplayCode(version)} could not be loaded for every requested verse. Try again when connected or choose an included Bible.`);
       return;
     }
-    const label = formatReferenceLabel(parsed.key, verses.map((verse) => verse.n));
-    const id = `${version}:${label}`;
-    if (accountDataOwner() !== owner) return;
+    if (accountDataOwner() !== owner || (switchPractice && !canSwitch())) return;
     const items = memoryPassages();
     const alreadySaved = items.some((item) => item.id === id);
     if (!alreadySaved) {
@@ -12112,6 +12142,10 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
           await sparkleMemorySave(submitButton);
         }
       }
+    }
+    if (switchPractice) {
+      await startMemoryPractice(id, switchPractice.stage);
+      return;
     }
     if (!submitButton) {
       const status = alreadySaved ? "already in Memorize" : "added to Memorize";
@@ -12170,9 +12204,9 @@ function memoryOrderTiles(item) {
   const isPassage = !/^\d+$/.test(item.reference.split(":").at(-1).trim());
   if (!isPassage) return { unit: "word", tiles: item.text.trim().split(/\s+/) };
 
-  // Older saved passages have the original wording but no verse boundaries.
-  const verses = Array.isArray(item.verseTexts) && item.verseTexts.length ? item.verseTexts : [item.text];
-  const tiles = verses.flatMap((verse) => {
+  const rows = memoryVerseRows(item);
+  const verses = rows.length && rows.every((row) => row.text) ? rows.map((row) => row.text) : [item.text];
+  const verseTiles = verses.map((verse) => {
     const words = verse.trim().split(/\s+/);
     const phrases = [];
     let start = 0;
@@ -12188,6 +12222,7 @@ function memoryOrderTiles(item) {
     phrases.push(words.slice(start).join(" "));
     return phrases;
   });
+  const tiles = verseTiles.flat();
   // An unpunctuated legacy passage can still supply two tiles.
   if (tiles.length === 1) {
     const words = tiles[0].split(" ");
@@ -12196,7 +12231,7 @@ function memoryOrderTiles(item) {
       return { unit: "phrase", tiles: [words.slice(0, middle).join(" "), words.slice(middle).join(" ")] };
     }
   }
-  return { unit: "phrase", tiles };
+  return { unit: "phrase", tiles, verseTileCounts: verseTiles.map((phrases) => phrases.length) };
 }
 
 function transitionMemoryView(direction, update) {
@@ -12283,9 +12318,83 @@ function memoryWordNeedsAnswer(word, index, stage) {
   return !scaffolding.has(normalized);
 }
 
-function memoryTypingMarkup(words, practice) {
+function memoryVerseRows(item) {
+  const numbers = memoryVerseNumbers(item.reference);
+  let texts = item.verseTexts?.length === numbers.length ? item.verseTexts : null;
+  if (!texts && numbers.length > 1) {
+    const chapter = bibleData[item.chapter || item.reference.split(":")[0]];
+    const loaded = numbers.map((number) => chapter?.verses.find((verse) => verse.n === number)?.[item.version]);
+    if (loaded.every(Boolean) && loaded.join(" ").replace(/\s+/g, " ").trim() === item.text.replace(/\s+/g, " ").trim()) {
+      texts = loaded;
+    }
+  }
+  let wordStart = 0;
+  return numbers.map((number, index) => {
+    const text = texts?.[index] ?? (numbers.length === 1 ? item.text : "");
+    const words = text ? text.trim().split(/\s+/) : [];
+    const row = { number, text, words, wordStart };
+    wordStart += words.length;
+    return row;
+  });
+}
+
+function markMemoryVerses(item, stage, numbers) {
+  const bit = 1 << memoryStages().findIndex(([value]) => value === stage);
+  const verseProgress = { ...item.verseProgress };
+  const remaining = numbers.filter((number) => !(verseProgress[number] & bit));
+  if (!remaining.length) return false;
+  remaining.forEach((number) => { verseProgress[number] = (verseProgress[number] || 0) | bit; });
+  return saveMemoryPassages([{ ...item, verseProgress, updatedAt: Math.max(Date.now(), item.updatedAt + 1) }]);
+}
+
+function recordMemoryExerciseProgress(item, practice) {
+  if (!item) return false;
+  const rows = memoryVerseRows(item);
+  let completed;
+  if (practice.stage === "order") {
+    const counts = practice.sequence.verseTileCounts;
+    let end = 0;
+    completed = counts?.length === rows.length
+      ? rows.filter((row, index) => { end += counts[index]; return end <= practice.chosen.length; })
+      : practice.chosen.length === practice.sequence.tiles.length ? rows : [];
+  } else {
+    const answered = (words, start) => words.every((word, index) =>
+      !memoryWordNeedsAnswer(word, start + index, practice.stage) || practice.results[start + index] === true);
+    completed = rows.every((row) => row.text)
+      ? rows.filter((row) => answered(row.words, row.wordStart))
+      : answered(item.text.trim().split(/\s+/), 0) ? rows : [];
+  }
+  return markMemoryVerses(item, practice.stage, completed.map((row) => row.number));
+}
+
+function memoryVerseMeter(item, number) {
+  const mask = item.verseProgress?.[number] || 0;
+  const stages = memoryStages();
+  const completed = stages.filter((_, index) => mask & (1 << index)).map(([, label]) => label);
+  const description = `${completed.length} of ${stages.length} methods complete${completed.length ? ` · ${completed.join(", ")}` : ""}`;
+  return `<span class="memory-verse-label"><span>Verse ${number}</span><progress max="${stages.length}" value="${completed.length}" aria-label="Verse ${number} practice progress" aria-valuetext="${escapeHtml(description)}" title="${escapeHtml(description)}"></progress><span aria-hidden="true">${completed.length}/${stages.length}</span></span>`;
+}
+
+function memoryVerseMarkup(item, content) {
+  const rows = memoryVerseRows(item);
+  const grouped = content && rows.every((row) => row.text);
+  return `<div class="memory-verse-list ${grouped ? "" : "memory-verse-list-compact"}">${rows.map((row) =>
+    `<div class="memory-verse-row"><div data-memory-meter="${row.number}">${memoryVerseMeter(item, row.number)}</div>${grouped ? content(row) : ""}</div>`
+  ).join("")}</div>${content && !grouped ? content({ text: item.text, words: item.text.trim().split(/\s+/), wordStart: 0 }) : ""}`;
+}
+
+function refreshMemoryMeters(id) {
+  const item = memoryPassages().find((entry) => entry.id === id);
+  if (!item) return;
+  document.querySelectorAll("[data-memory-meter]").forEach((meter) => {
+    meter.innerHTML = memoryVerseMeter(item, Number(meter.dataset.memoryMeter));
+  });
+}
+
+function memoryTypingMarkup(words, practice, item = memoryPassages().find((entry) => entry.id === practice.id)) {
   const lastMissingIndex = words.map((word, index) => memoryWordNeedsAnswer(word, index, practice.stage) ? index : -1).filter((index) => index >= 0).at(-1);
-  return `<form data-memory-typing><div class="memory-scripture memory-typing-passage">${words.map((word, index) => {
+  const fields = ({ words, wordStart }) => `<div class="memory-scripture memory-typing-passage">${words.map((word, offset) => {
+    const index = wordStart + offset;
     if (!memoryWordNeedsAnswer(word, index, practice.stage)) return escapeHtml(word);
     const result = practice.results?.[index];
     const resultState = result === null ? "incomplete" : result === "close" ? "close" : result ? "correct" : "retry";
@@ -12294,7 +12403,8 @@ function memoryTypingMarkup(words, practice) {
       <input type="text" data-memory-input="${index}" value="${escapeHtml(practice.answers?.[index] || "")}" aria-label="Missing word ${index + 1}${hint ? `, starts with ${escapeHtml(hint)}` : ""}" ${result === false ? 'aria-invalid="true"' : ""} ${result === undefined ? "" : `aria-describedby="memoryWordResult${index}"`} placeholder="${hint ? `${escapeHtml(hint)}…` : "…"}" style="--memory-word-width: ${Math.min(16, Math.max(6, Array.from(word).length + 1))}ch" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="${index === lastMissingIndex ? "done" : "next"}">
       ${result === undefined ? "" : `<span class="memory-word-result" id="memoryWordResult${index}">${escapeHtml(memoryResultLabel(result, word))}</span>`}
     </span>`;
-  }).join(" ")}</div><div class="memory-actions"><button class="ghost-btn" type="button" data-memory-hint>Hint for next word</button><button class="ghost-btn" type="submit" data-memory-check-typing>Review answers</button></div><p class="memory-help" data-memory-hint-text role="status"></p></form>`;
+  }).join(" ")}</div>`;
+  return `<form data-memory-typing>${memoryVerseMarkup(item, fields)}<div class="memory-actions"><button class="ghost-btn" type="button" data-memory-hint>Hint for next word</button><button class="ghost-btn" type="submit" data-memory-check-typing>Review answers</button></div><p class="memory-help" data-memory-hint-text role="status"></p></form>`;
 }
 
 function checkMemoryAnswers() {
@@ -12312,6 +12422,7 @@ function checkMemoryAnswers() {
   practice.feedback = correct === missing.length
     ? `You filled in all ${missing.length} missing words correctly!${Object.values(practice.results).includes("close") ? " Review the spelling cues for close answers." : ""}`
     : `${correct} of ${missing.length} missing words correct. Keep trying, or reveal the passage to check.`;
+  recordMemoryExerciseProgress(item, practice);
   render();
   if (missing.length && missing.every(({ index }) => practice.results[index] === true)) celebrateMemoryPractice(practice);
 }
@@ -12356,8 +12467,14 @@ function reviewMemoryPassage(id, recalled) {
   item.interval = recalled ? Math.min(30, Math.max(1, (Number(item.interval) || 0) * 2)) : 1;
   item.updatedAt = Math.max(Date.now(), item.updatedAt + 1);
   item.due = Date.now() + item.interval * 86400000;
-  if (!saveMemoryPassages([item])) return;
   const practice = state.memoryPractice;
+  if (recalled && practice?.id === id && practice.stage === "recall") {
+    item.verseProgress = { ...item.verseProgress };
+    for (const number of memoryVerseNumbers(item.reference)) {
+      item.verseProgress[number] = (item.verseProgress[number] || 0) | 2;
+    }
+  }
+  if (!saveMemoryPassages([item])) return;
   state.memoryPractice = null;
   state.memoryNotice = `${recalled ? "Well done! " : ""}Review saved. ${item.reference} is due in ${item.interval} ${item.interval === 1 ? "day" : "days"}.`;
   render();
@@ -12368,7 +12485,7 @@ function memoryOrderMarkup(practice) {
   const { tiles, unit } = practice.sequence;
   const label = unit === "phrase" ? "phrases" : "words";
   return `<div class="memory-answer" aria-label="Confirmed ${label}">${practice.chosen.length
-    ? practice.chosen.map((index) => `<span class="memory-order-confirmed">${escapeHtml(tiles[index])} <span aria-hidden="true">✓</span></span>`).join(" ")
+    ? tiles.slice(0, practice.chosen.length).map((tile) => `<span class="memory-order-confirmed">${escapeHtml(tile)} <span aria-hidden="true">✓</span></span>`).join(" ")
     : ""}</div>
     <div class="memory-word-bank ${unit === "phrase" ? "memory-phrase-bank" : ""}" role="group" aria-label="Available ${label}">${practice.order.filter((index) => !practice.chosen.includes(index)).map((index) => `<button class="ghost-btn" data-memory-tile="${index}" ${practice.retryTile === index ? 'data-memory-result="retry"' : ""}><span>${escapeHtml(tiles[index])}</span><small class="memory-order-retry">× Try again</small></button>`).join("")}</div>
     ${practice.chosen.length === tiles.length ? '<button class="ghost-btn" data-memory-restart>Practice again</button>' : ""}`;
@@ -12377,7 +12494,11 @@ function memoryOrderMarkup(practice) {
 function placeMemoryOrderTile(practice, index) {
   const { tiles, unit } = practice.sequence;
   if (!practice.order.includes(index) || practice.chosen.includes(index)) return false;
-  if (tiles[index] !== tiles[practice.chosen.length]) {
+  const expected = tiles[practice.chosen.length];
+  const selected = tiles[index];
+  const word = (tile) => tile?.normalize("NFC").replace(/^\p{P}+|\p{P}+$/gu, "").toLowerCase();
+  const matches = selected === expected || (unit === "word" && word(selected) && word(selected) === word(expected));
+  if (!matches) {
     practice.retryTile = index;
     practice.feedback = `Try a different ${unit} for this spot.`;
     return false;
@@ -12400,6 +12521,26 @@ function normalizeMemorySearch(text) {
   return text.toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 }
 
+function memoryTranslationPicker(item, stage, id) {
+  const code = translationDisplayCode(item.version);
+  const label = escapeHtml(`Change translation for ${item.reference}, ${code}`);
+  return `<span class="memory-translation-control" data-settings-choice>
+    <select class="settings-native-choice" data-settings-choice-select data-choice-menu-wide="true" id="${id}" aria-hidden="true" tabindex="-1" aria-label="${label}" data-memory-translation="${escapeHtml(item.id)}" data-memory-translation-stage="${stage}">
+      ${translations.map((translation) => `<option value="${escapeHtml(translation.code)}" data-choice-code="${escapeHtml(translationDisplayCode(translation.code))}" data-choice-label="${escapeHtml(translation.name)}" ${translation.code === item.version ? "selected" : ""}>${escapeHtml(translation.name)}</option>`).join("")}
+    </select><button class="memory-translation-link" type="button" data-settings-choice-toggle id="${id}Toggle" aria-label="${label}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}Menu">${escapeHtml(code)}</button>
+  </span>`;
+}
+
+function memoryPassageMeter(item) {
+  const stages = memoryStages();
+  const numbers = memoryVerseNumbers(item.reference);
+  const total = numbers.length * stages.length;
+  if (!total) return "";
+  const completed = numbers.reduce((count, number) => count + stages.filter((_, index) =>
+    (item.verseProgress?.[number] || 0) & (1 << index)).length, 0);
+  return `<progress class="memory-mini-progress" max="${total}" value="${completed}" aria-label="${escapeHtml(item.reference)} practice progress" aria-valuetext="${completed} of ${total} verse practice steps complete" title="${completed} of ${total} verse practice steps complete"></progress>`;
+}
+
 function memoryLibraryMarkup(items) {
   const now = Date.now();
   const sorted = [...items].sort((a, b) => (a.due || 0) - (b.due || 0));
@@ -12410,9 +12551,9 @@ function memoryLibraryMarkup(items) {
   return `<div class="memory-dashboard">
     <section class="memory-card memory-next" aria-labelledby="memoryNextTitle">
       <div class="memory-next-header"><span>${dueCount ? "Next review" : next ? "Upcoming review" : "Get started"}</span><span class="memory-count">${dueCount} due for review</span></div>
-      ${next ? `<h2 id="memoryNextTitle">${escapeHtml(next.reference)}</h2>
-        <p class="memory-meta">${escapeHtml(translationDisplayCode(next.version))} · ${dueCount ? "Ready to review" : `Due ${new Date(next.due).toLocaleDateString()}`}</p>
+      ${next ? `<h2 id="memoryNextTitle" class="memory-passage-meta">${escapeHtml(next.reference)} ${memoryPassageMeter(next)}</h2>
         <blockquote class="memory-preview-text">${escapeHtml(excerpt)}</blockquote>
+        <div class="memory-passage-meta memory-meta">${memoryTranslationPicker(next, dueCount ? "recall" : "read", "memoryNextTranslation")}<span>${dueCount ? "Ready to review" : `Due ${new Date(next.due).toLocaleDateString()}`}</span></div>
         <button class="primary-btn" ${dueCount ? `data-memory-due="${escapeHtml(next.id)}"` : `data-memory-practice="${escapeHtml(next.id)}"`}>${dueCount ? "Start review" : "Practice now"}</button>
         ${next.copyright ? `<p class="memory-meta">${escapeHtml(next.copyright)}</p>` : ""}`
         : '<h2 id="memoryNextTitle">Start with one verse</h2><p>Save a verse or passage below to start practicing.</p><a class="memory-add-link" href="#memoryReference">Add a passage</a>'}
@@ -12420,8 +12561,8 @@ function memoryLibraryMarkup(items) {
     <aside class="memory-card memory-library" aria-labelledby="memoryLibraryTitle">
       <div class="memory-heading"><h2 id="memoryLibraryTitle" tabindex="-1">My passages <small>${items.length}</small></h2>${next ? '<a class="memory-add-link" href="#memoryReference">Add a passage</a>' : ""}</div>
       ${next ? `<input class="memory-search" type="search" aria-label="Search passages by reference or Scripture text" placeholder="Search passages" autocomplete="off" value="${escapeHtml(state.memorySearch || "")}">
-      <div class="memory-passage-list" role="region" aria-label="Saved passages" tabindex="0">${sorted.map((entry) => `<details class="memory-saved">
-        <summary><span class="memory-swipe-practice" aria-hidden="true">Practice</span><span class="memory-swipe-remove" aria-hidden="true">Remove</span><span class="memory-saved-face"><span><strong>${escapeHtml(entry.reference)}</strong><small>${escapeHtml(translationDisplayCode(entry.version))} · ${!entry.due || entry.due <= now ? "Ready to review" : `Due ${new Date(entry.due).toLocaleDateString()}`}</small></span></span></summary>
+      <div class="memory-passage-list" role="region" aria-label="Saved passages" tabindex="0">${sorted.map((entry, index) => `<details class="memory-saved">
+        <summary><span class="memory-swipe-practice" aria-hidden="true">Practice</span><span class="memory-swipe-remove" aria-hidden="true">Remove</span><span class="memory-saved-face"><span><span class="memory-passage-meta"><strong>${escapeHtml(entry.reference)}</strong>${memoryPassageMeter(entry)}</span><span class="memory-passage-meta memory-meta">${memoryTranslationPicker(entry, "read", `memorySavedTranslation${index}`)}<span>${!entry.due || entry.due <= now ? "Ready to review" : `Due ${new Date(entry.due).toLocaleDateString()}`}</span></span></span></span></summary>
         <div class="memory-saved-expansion"><div class="memory-actions"><button class="primary-btn" data-memory-practice="${escapeHtml(entry.id)}">Practice</button><button class="ghost-btn" data-memory-order="${escapeHtml(entry.id)}">Put in order</button><button class="ghost-btn" data-memory-delete="${escapeHtml(entry.id)}" aria-label="Remove ${escapeHtml(entry.reference)} from memory passages">Remove</button></div></div>
       </details>`).join("")}<p class="memory-no-results" role="status" hidden>No matching passages.</p></div>` : "<p>Saved passages will appear here.</p>"}
     </aside>
@@ -12432,28 +12573,35 @@ function memorizationView() {
   const items = memoryPassages();
   const practice = state.memoryPractice;
   const item = items.find((entry) => entry.id === practice?.id);
-  const stages = [["read", "Read"], ["recall", "Recall"], ["order", "Put in order"], ["hide", "Hide words"], ["letters", "First letters"]];
+  const stages = memoryStages();
   const words = item?.text.trim().split(/\s+/) || [];
   return `<section class="reader memorize-reader" data-memory-view="${item ? escapeHtml(`${item.id}:${practice.stage}`) : "library"}" aria-labelledby="memoryTitle"><div class="memory-workspace">
     <header class="memory-heading"><h1 id="memoryTitle">Memorize Scripture</h1></header>
     <p class="memory-notice" role="status">${escapeHtml(state.memoryNotice)}</p>
-    ${item ? `<article class="memory-card memory-practice-card"><div class="memory-heading"><h2>${escapeHtml(item.reference)} <small>${escapeHtml(translationDisplayCode(item.version))}</small></h2><button class="ghost-btn" type="button" data-memory-library><span aria-hidden="true">${icons.chevronLeft}</span>My passages</button></div>
+    ${item ? `<article class="memory-card memory-practice-card"><div class="memory-heading"><h2>${escapeHtml(item.reference)}</h2><button class="ghost-btn" type="button" data-memory-library><span aria-hidden="true">${icons.chevronLeft}</span>My passages</button></div>
       <div class="memory-stages" aria-label="Practice method">${stages.map(([value, label]) => `<button class="ghost-btn ${practice.stage === value ? "active" : ""}" data-memory-stage="${value}" aria-pressed="${practice.stage === value}">${label}</button>`).join("")}</div>
       <div class="memory-practice-exercise">
       <p class="memory-help">${practice.stage === "order" ? `Tap the ${practice.sequence.unit === "phrase" ? "phrases" : "words"} in the order they appear in Scripture.` : practice.stage === "recall" ? "Say the passage aloud or write it from memory. Reveal it when you are ready to check." : practice.stage === "read" ? "Read slowly. Notice the meaning and rhythm of the words." : "Correct words light up as you type. Close spellings are recognized when you leave a field. Use a hint when you need one. Capitalization and punctuation do not affect your results." + (item.version === "AMP" ? " You can leave out brackets. Type the words inside them when prompted." : "")}</p>
       <div class="memory-exercise-body">
-        ${["hide", "letters"].includes(practice.stage) && !practice.revealed ? memoryTypingMarkup(words, practice) : practice.stage === "order" && !practice.revealed ? `<div class="memory-order-practice"><p class="memory-order-status" data-memory-feedback role="status"></p><div data-memory-sequence>${memoryOrderMarkup(practice)}</div></div>` : `<div class="memory-scripture" ${practice.stage === "recall" && !practice.revealed ? 'aria-label="Passage hidden for recall"' : ""}>${practice.revealed || practice.stage === "read" ? escapeHtml(item.text) : practice.stage === "recall" ? "Take your time. You can do this." : words.map((word, index) => escapeHtml(memoryWordHint(word, index, practice.stage))).join(" ")}</div>`}
+        ${["hide", "letters"].includes(practice.stage) && !practice.revealed
+          ? memoryTypingMarkup(words, practice, item)
+          : practice.revealed || practice.stage === "read"
+            ? memoryVerseMarkup(item, ({ text }) => `<div class="memory-scripture">${escapeHtml(text)}</div>`)
+            : `${memoryVerseMarkup(item)}${practice.stage === "order"
+              ? `<div class="memory-order-practice"><p class="memory-order-status" data-memory-feedback role="status"></p><div data-memory-sequence>${memoryOrderMarkup(practice)}</div></div>`
+              : '<div class="memory-scripture" aria-label="Passage hidden for recall">Take your time. You can do this.</div>'}`}
       </div>
       ${practice.stage === "order" && !practice.revealed ? "" : `<p data-memory-feedback role="status">${escapeHtml(practice.feedback)}</p>`}
+      <div class="memory-meta">${memoryTranslationPicker(item, practice.stage, "memoryPracticeTranslation")}</div>
       <div class="memory-actions">
-        ${practice.stage === "read" ? "" : `<button class="ghost-btn" data-memory-reveal>${practice.revealed ? "Hide passage again" : "Reveal passage"}</button>`}
+        ${practice.stage === "read" ? '<button class="ghost-btn" data-memory-mark-read>Mark as read</button>' : `<button class="ghost-btn" data-memory-reveal>${practice.revealed ? "Hide passage again" : "Reveal passage"}</button>`}
         <button class="ghost-btn" data-memory-review="again">Keep practicing · review tomorrow</button>
         <button class="primary-btn" data-memory-review="recalled">I recalled it · schedule review</button>
       </div>
       <p class="memory-help">Reviews are self-assessed. Successful recall gradually extends the review interval, up to 30 days.</p>${item.copyright ? `<p class="memory-help">${escapeHtml(item.copyright)}</p>` : ""}
       </div>
     </article>` : `${memoryLibraryMarkup(items)}<form id="memoryAddForm" class="memory-card memory-add"><h2>Add a passage</h2><p>Select verses in Reader and choose Memorize, or enter a reference here.</p><label>Passage<input id="memoryReference" value="${escapeHtml(state.memoryDraftReference || "")}" required placeholder="John 3:16–17" autocomplete="off"></label><div class="memory-translation-field"><span>Translation</span>${settingsChoiceMarkup("memoryVersion", state.versions[0], translations.map((translation) => ({ value: translation.code, code: translationDisplayCode(translation.code), label: translation.name })), { ariaLabel: "Translation", wide: true })}</div><button class="primary-btn" type="submit">Save & practice</button></form>`}
-    <p class="memory-help">Passages and progress are saved on this device, in this browser. Each passage keeps the translation you chose.</p>
+    <p class="memory-help">Each translation keeps its own practice progress and review schedule.</p>
   </div></section>`;
 }
 
@@ -12466,7 +12614,7 @@ function bindMemoryPassageSwipe(summary) {
     summary.style.removeProperty("--memory-swipe-offset");
   };
   summary.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary) return;
+    if (!event.isPrimary || event.target.closest(".memory-translation-control")) return;
     suppressClick = false;
     if (event.pointerType === "touch") gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
   });
@@ -12624,11 +12772,41 @@ function bindMemorization() {
     trigger.querySelector(".settings-choice-selected").innerHTML = settingsChoiceOptionContent({ code: translationDisplayCode(translation.code), label: translation.name }, { compact: true });
     trigger.setAttribute("aria-label", `Translation, ${translation.name}`);
   });
+  const pickers = Array.from(document.querySelectorAll("[data-memory-translation]"));
+  const setPickersDisabled = (disabled) => pickers.forEach((control) => {
+    control.disabled = disabled;
+    document.getElementById(`${control.id}Toggle`).disabled = disabled;
+  });
+  pickers.forEach((picker) => picker.addEventListener("change", async () => {
+    const item = memoryPassages().find((entry) => entry.id === picker.dataset.memoryTranslation);
+    const version = picker.value;
+    if (!item || version === item.version) return;
+    setPickersDisabled(true);
+    await addMemoryPassage(item.reference, version, {
+      switchPractice: {
+        previous: state.memoryPractice,
+        stage: picker.dataset.memoryTranslationStage,
+        isCurrent: () => picker.isConnected,
+      },
+    });
+    if (picker.isConnected) {
+      setPickersDisabled(false);
+      picker.value = item.version;
+      document.getElementById(`${picker.id}Toggle`)?.focus({ preventScroll: true });
+    } else {
+      document.getElementById("memoryPracticeTranslationToggle")?.focus({ preventScroll: true });
+    }
+  }));
+  document.querySelector("[data-memory-mark-read]")?.addEventListener("click", () => {
+    const item = memoryPassages().find((entry) => entry.id === state.memoryPractice?.id);
+    if (item && markMemoryVerses(item, "read", memoryVerseNumbers(item.reference))) refreshMemoryMeters(item.id);
+  });
   document.querySelector("[data-memory-typing]")?.addEventListener("submit", (event) => {
     event.preventDefault();
     checkMemoryAnswers();
   });
-  const practiceWords = memoryPassages().find(item => item.id === state.memoryPractice?.id)?.text.trim().split(/\s+/) || [];
+  const practiceItem = memoryPassages().find((item) => item.id === state.memoryPractice?.id);
+  const practiceWords = practiceItem?.text.trim().split(/\s+/) || [];
   const measureContext = document.createElement("canvas").getContext("2d");
   const sizeAnswer = (input) => {
     if (!measureContext) return;
@@ -12664,6 +12842,7 @@ function bindMemorization() {
     const complete = result === true && typingInputs.every((field) => practice.results[field.dataset.memoryInput] === true);
     practice.feedback = complete ? "You filled in every missing word correctly!" : "";
     document.querySelector("[data-memory-feedback]").textContent = practice.feedback;
+    if (result === true && recordMemoryExerciseProgress(memoryPassages().find((item) => item.id === practice.id), practice)) refreshMemoryMeters(practice.id);
     if (complete) celebrateMemoryPractice(practice);
     sizeAnswer(input);
   };
@@ -12738,6 +12917,8 @@ function bindMemorization() {
     const focusIndex = Array.from(sequence.querySelectorAll("[data-memory-tile]")).indexOf(button);
     const placed = placeMemoryOrderTile(practice, Number(button.dataset.memoryTile));
     if (placed) {
+      const item = memoryPassages().find((item) => item.id === practice.id);
+      if (recordMemoryExerciseProgress(item, practice)) refreshMemoryMeters(practice.id);
       sequence.innerHTML = memoryOrderMarkup(practice);
       const remaining = sequence.querySelectorAll("[data-memory-tile]");
       const next = remaining[Math.min(focusIndex, remaining.length - 1)] || sequence.querySelector("[data-memory-restart]");

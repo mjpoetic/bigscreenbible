@@ -7,6 +7,7 @@ const notices = [];
 let toastAction;
 const chapter = { verses: [{ n: 16, BSB: 'For God so loved the world.', KJV: 'For God so loved the world,' }, { n: 17, BSB: 'For God did not send His Son.' }] };
 const context = {
+  translations: [{ code: 'BSB', name: 'Berean Standard Bible' }, { code: 'KJV', name: 'King James Version' }],
   icons: { chevronLeft: '<svg></svg>' },
   accountDataOwner: () => 'guest',
   localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
@@ -48,7 +49,10 @@ assert.equal(context.memoryPassages().length, 2, 'Unavailable translation never 
 const id = context.memoryPassages()[0].id;
 context.startMemoryPractice(id, 'read');
 const readMarkup = context.memorizationView();
-assert.ok(readMarkup.includes(context.memoryPassages()[0].text));
+for (const verse of context.memoryPassages()[0].verseTexts) assert.ok(readMarkup.includes(verse));
+assert.match(readMarkup, /data-memory-translation="BSB:John 3:16,17"/);
+assert.match(readMarkup, /data-memory-meter="16".*?<progress[^>]*value="0"/);
+assert.match(readMarkup, /data-memory-meter="17".*?<progress[^>]*value="0"/);
 assert.match(readMarkup, /data-memory-library>.*My passages<\/button>/);
 assert.doesNotMatch(readMarkup, /data-memory-reveal/);
 assert.match(readMarkup, /data-memory-review="again"/);
@@ -70,8 +74,13 @@ assert.equal(orderPractice.chosen.length, 0);
 assert.match(orderPractice.feedback, /different phrase/);
 assert.equal(context.placeMemoryOrderTile(orderPractice, 0), true);
 assert.match(context.memoryOrderMarkup(orderPractice), /memory-order-confirmed.*✓/);
+context.recordMemoryExerciseProgress(context.memoryPassages()[0], orderPractice);
+assert.equal(context.memoryPassages()[0].verseProgress[16], 4);
+assert.equal(context.memoryPassages()[0].verseProgress[17], undefined);
 assert.equal(context.placeMemoryOrderTile(orderPractice, 1), true);
 assert.match(orderPractice.feedback, /whole passage/);
+context.recordMemoryExerciseProgress(context.memoryPassages()[0], orderPractice);
+assert.equal(context.memoryPassages()[0].verseProgress[17], 4);
 assert.match(context.memoryOrderMarkup(orderPractice), /Practice again/);
 assert.equal(context.placeMemoryOrderTile(orderPractice, 1), false, 'A placed tile cannot be reused');
 assert.equal(context.memoryOrderTiles({ reference: 'John 3:16–17', text: context.memoryPassages()[0].text }).tiles.length, 2, 'Older passages use punctuation for phrase boundaries');
@@ -80,6 +89,9 @@ assert.equal(context.state.memoryPractice.sequence.unit, 'word');
 assert.equal(context.state.memoryPractice.order.length, 6);
 const duplicates = { sequence: { unit: 'word', tiles: ['God', 'is', 'God'] }, order: [2, 0, 1], chosen: [] };
 assert.equal(context.placeMemoryOrderTile(duplicates, 2), true, 'Identical displayed words are interchangeable');
+const repeated = { sequence: { unit: 'word', tiles: ['That', 'if', 'that,', 'the', 'Lord', 'the.'] }, order: [2, 1, 0, 5, 4, 3], chosen: [] };
+for (const tile of repeated.order) assert.equal(context.placeMemoryOrderTile(repeated, tile), true);
+assert.match(context.memoryOrderMarkup(repeated), /That .*that, .*the\./, 'Confirmed words use the passage’s original punctuation and case');
 assert.equal(context.memoryWordHint('world,', 1, 'letters'), 'w＿＿＿＿,');
 assert.equal(context.memoryWordHint('God', 0, 'hide'), '＿＿＿');
 for (const word of ['the', 'of', 'and', 'unto', 'not', 'His']) assert.equal(context.memoryWordNeedsAnswer(word, 1, 'hide'), false);
@@ -112,6 +124,11 @@ assert.match(context.memoryTypingMarkup(context.memoryPassages()[0].text.split(/
 assert.match(context.memoryTypingMarkup(context.memoryPassages()[0].text.split(/\s+/), practice), /○ Incomplete/);
 assert.equal(practice.answers[3], 'wrong', 'Checking retains drafts for correction');
 const words = context.memoryPassages()[0].text.split(/\s+/);
+const firstVerseWords = context.memoryPassages()[0].verseTexts[0].split(/\s+/);
+firstVerseWords.forEach((word, index) => { if (context.memoryWordNeedsAnswer(word, index, 'hide')) practice.answers[index] = word; });
+context.checkMemoryAnswers();
+assert.equal(context.memoryPassages()[0].verseProgress[16], 12, 'Typing completes a verse independently');
+assert.equal(context.memoryPassages()[0].verseProgress[17], 4, 'Unanswered verses keep their previous progress');
 words.forEach((word, index) => { if (context.memoryWordNeedsAnswer(word, index, 'hide')) practice.answers[index] = word.toUpperCase(); });
 context.checkMemoryAnswers();
 assert.match(practice.feedback, /all 6 missing words correctly/);
@@ -123,6 +140,34 @@ words.forEach((word, index) => practice.answers[index] = word);
 context.checkMemoryAnswers();
 assert.match(practice.feedback, /all 13 missing words correctly/);
 assert.equal(context.memoryPassages()[0].reviews, 9, 'Checking words does not automatically award a review');
+assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 28, 17: 28 });
+context.startMemoryPractice(id, 'recall');
+context.reviewMemoryPassage(id, true);
+let current = context.memoryPassages()[0];
+context.markMemoryVerses(current, 'read', [16, 17]);
+current = context.memoryPassages()[0];
+assert.deepEqual({ ...current.verseProgress }, { 16: 31, 17: 31 });
+assert.deepEqual({ ...context.mergeMemoryPassages(
+  [{ ...current, verseProgress: { 16: 1 }, updatedAt: 100 }],
+  [{ ...current, verseProgress: { 16: 2, 17: 4 }, updatedAt: 200 }],
+)[0].verseProgress }, { 16: 3, 17: 4 }, 'Sync preserves method completions from both devices');
+const changeTranslation = (version) => context.addMemoryPassage('John 3:16-17', version, {
+  switchPractice: { previous: context.state.memoryPractice, stage: 'order', isCurrent: () => true },
+});
+context.startMemoryPractice(id, 'order');
+const originalPractice = context.state.memoryPractice;
+await changeTranslation('KJV');
+assert.equal(context.state.memoryPractice, originalPractice, 'A missing verse leaves the old exercise intact');
+assert.equal(context.memoryPassages().length, 2);
+chapter.verses[1].KJV = 'For God sent his Son.';
+await changeTranslation('KJV');
+assert.equal(context.state.memoryPractice.id, 'KJV:John 3:16,17');
+assert.equal(context.state.memoryPractice.stage, 'order');
+assert.equal(context.memoryPassages().find(item => item.id === context.state.memoryPractice.id).verseProgress, undefined);
+await changeTranslation('BSB');
+assert.equal(context.state.memoryPractice.id, id);
+assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 31, 17: 31 });
+assert.equal(context.memoryPassages().length, 3);
 storage.set('lw_memory_passages', '{invalid');
 assert.equal(context.memoryPassages().length, 0);
 context.localStorage.setItem = () => { throw new Error('Quota'); };
