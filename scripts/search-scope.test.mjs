@@ -555,3 +555,35 @@ assert.equal(progressiveSearch.state.reference, "Genesis 1");
 assert.equal(progressiveSearch.state.searchResults[0].scope, "chapter");
 assert.equal(progressiveSearch.state.searchResults[0].chapter, "John 13");
 console.log("Recent searches deduplicate, respect account boundaries, and replay the saved chapter");
+
+for (const mode of ["reader", "parallel"]) {
+  for (const inlineSearchQuery of ["", "love"]) {
+    let scrollTop = 640;
+    const clearing = vm.createContext({
+      state: {
+        mode,
+        reference: "John 3",
+        verse: 1,
+        inlineSearchQuery,
+        searchResultsQuery: inlineSearchQuery ? "" : "love",
+        searchResults: inlineSearchQuery ? [] : [{ ref: "John 3:16" }],
+      },
+      searchRequestId: 0,
+      clearInlineChapterSearchState() { clearing.state.inlineSearchQuery = ""; },
+      normalizedSearchSource: () => "scripture",
+      normalizedSearchScope: () => "all",
+      normalizedSearchChapter: reference => reference,
+      captureReaderScroll: () => ({ scriptureTop: scrollTop }),
+      render() { scrollTop = 0; },
+      restoreReaderScroll(scrollState) { scrollTop = scrollState.scriptureTop; },
+      requestAnimationFrame: callback => callback(),
+    });
+    const functions = ["clearSearchResults", "renderPreservingReaderScroll"].map(extractFunction).join("\n");
+
+    vm.runInContext(`${functions}\nclearSearchResults();`, clearing);
+
+    assert.equal(clearing.state.searchResults.length, 0);
+    assert.equal(clearing.state.inlineSearchQuery, "");
+    assert.equal(scrollTop, 640, `Clearing ${inlineSearchQuery ? "chapter" : "Scripture"} search in ${mode} preserves scroll`);
+  }
+}

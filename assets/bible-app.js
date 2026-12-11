@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.18": [
+      "Clearing search keeps your reading place in Reader and Parallel.",
+    ],
     "2026.12.11.17": [
       "Verses show a checkmark when you complete the current practice mode.",
     ],
@@ -35113,7 +35116,6 @@ function moveChapterFind(direction) {
 }
 
 function clearSearchResults() {
-  const hadInlineChapterSearch = Boolean(state.inlineSearchQuery);
   state.searchReturnAvailable = false;
   state.searchReturnScroll = null;
   state.strongSearchReturn = null;
@@ -35127,8 +35129,7 @@ function clearSearchResults() {
   state.searchResultsChapter = normalizedSearchChapter(state.reference);
   state.searchResults = [];
   state.searchPending = false;
-  if (hadInlineChapterSearch) renderPreservingReaderScroll();
-  else render();
+  renderPreservingReaderScroll();
 }
 
 async function searchScriptureTranslation(version, { query, criteria, scope, chapter }) {
