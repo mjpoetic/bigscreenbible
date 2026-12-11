@@ -28419,6 +28419,29 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   color: var(--memory-correct-text);
   font-size: 1.45rem;
 }
+.memory-recall-form { display: grid; gap: 10px; }
+.memory-recall-form label { font-weight: 650; }
+.memory-recall-form textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.memory-recall-form button { justify-self: start; }
+[data-memory-recall-result] { margin: 0; }
+[data-memory-recall-result]:empty { display: none; }
+[data-memory-hide-method][aria-pressed="true"] { outline: 2px solid var(--teal); outline-offset: 2px; }
+.memory-choice-blank.is-active {
+  border-radius: 4px;
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
 .memory-preview-text { margin: 20px 0; padding-inline-start: 16px; border-inline-start: 2px solid var(--teal); font: 1.4rem/1.5 var(--scripture-font, Georgia, serif); overflow-wrap: anywhere; }
 .memory-next > .primary-btn { margin-block: 4px 8px; padding-inline: 20px; }
 .memory-library { display: flex; flex-direction: column; min-width: 0; }
