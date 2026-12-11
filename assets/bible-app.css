@@ -12238,6 +12238,13 @@ select {
   cursor: pointer;
 }
 
+.search-scope-option-reference {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
 .search-scope-option:hover,
 .search-scope-option:focus-visible {
   background: color-mix(in srgb, var(--teal) 11%, var(--soft));
@@ -31395,4 +31402,37 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 
 #app .app-shell.mobile-chapter-find-active .reader-bookmark-options {
   top: calc(54px + var(--chapter-find-toolbar-height));
+}
+
+.cross-reference-study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.original-languages-popup {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.original-languages-verse + .original-languages-verse {
+  margin-top: 16px;
+}
+
+.original-languages-entry {
+  border-top: 1px solid var(--line);
+}
+
+.original-languages-entry summary {
+  display: list-item;
+  padding: 9px 0;
+  cursor: pointer;
+  font-size: calc(14px * var(--popup-text-scale, 1));
+}
+
+.original-languages-entry summary .strong-meta {
+  margin-inline-start: 8px;
+}
+
+.original-languages-entry .strong-card {
+  margin-bottom: 8px;
 }

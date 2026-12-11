@@ -136,7 +136,7 @@ assert.match(extractFunction("showStudyPopup"), /aria-expanded", "true"/);
 assert.match(extractFunction("showStudyPopup"), /studyPopupAnchorRect/);
 assert.match(extractFunction("closeStudyPopup"), /aria-expanded", "false"/);
 assert.match(extractFunction("positionStudyPopup"), /anchorConnected/);
-assert.match(extractFunction("positionStudyPopup"), /referencePreview \? 440 : 360/);
+assert.match(extractFunction("positionStudyPopup"), /widePopup \? 440 : 360/);
 assert.match(extractFunction("positionStudyPopup"), /--reference-preview-text-max-height/);
 assert.match(extractFunction("ensureRemoteBibleVersion"), /remoteVersionRequests\.has\(loadKey\)/);
 assert.match(extractFunction("ensureRemoteBibleVersion"), /options\.rerender !== false/);

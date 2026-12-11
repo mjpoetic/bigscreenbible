@@ -304,3 +304,38 @@ assert.match(linkedCard, /data-strong-popup-verses="H3478"/);
 assert.match(linkedCard, /aria-label="Find verses for Strong’s H3478"/);
 assert.match(linkedCard, />H3478<\/button>/);
 assert.doesNotMatch(searchContext.strongLookupCard({ code: 'G26', lemma: 'love' }, ''), /data-strong-popup-verses/);
+
+renderContext.loadedVersionData = new Map([["BSB", bible]]);
+vm.runInContext(`
+  ${extractFunction("originalLanguagesMarkup")}
+  globalThis.originalLanguages = originalLanguagesMarkup;
+`, renderContext);
+
+const originalLanguages = renderContext.originalLanguages("Genesis 1", [1, 2]);
+assert.match(originalLanguages, /Berean Standard Bible \(BSB\)/);
+assert.match(originalLanguages, /Genesis 1:1/);
+assert.match(originalLanguages, /Genesis 1:2/);
+assert.match(originalLanguages, /<summary><span>the heavens<\/span><span class="strong-meta">H8064<\/span>/);
+assert.match(renderContext.originalLanguages("Genesis 1", [99]), /No BSB word links/);
+
+for (const code of ["WEB", "ASV"]) {
+  const source = readFileSync(new URL(`../assets/bibles/${code}.js`, import.meta.url), "utf8");
+  vm.runInContext(source, bundleContext);
+  const audited = bundleContext.window[`BIGSCREEN_BIBLE_${code}`];
+  const verse = audited.chapters["Genesis 1"].verses[0];
+  assert.equal(verse.strong.find(([, id]) => id === "H8064")?.[0], "the heavens");
+  assert.equal(verse.strong.find(([, id]) => id === "H430")?.[0], "God");
+  assert.equal(verse.strong.find(([, id]) => id === "H776")?.[0], "the earth");
+  for (const { verses } of Object.values(audited.chapters)) {
+    for (const { text, strong = [] } of verses) {
+      let cursor = 0;
+      for (const [phrase, , offset] of strong) {
+        assert.ok(Number.isInteger(offset) && offset >= cursor && text.startsWith(phrase, offset));
+        cursor = offset + phrase.length;
+      }
+    }
+  }
+}
+const offsetEntries = renderContext.entriesFor({ n: 1, strong: { WEB: [["God", "H430", 8]] } }, "WEB");
+assert.match(renderContext.renderStrong("God and God", offsetEntries), /^God and <span[^>]+>God<\/span>$/);
+console.log("Original Languages and audited Strong’s text offsets passed");

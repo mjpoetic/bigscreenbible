@@ -99,7 +99,9 @@ The data bundles were generated from eBible.org USFX packages for [KJV](https://
 
 YLT is imported from the [eBible.org YLT USFX package](https://ebible.org/Scriptures/engylt_usfx.zip), whose [rights notice confirms public-domain status](https://ebible.org/engylt/copyright.htm). The bundle includes all 66 books, 1,189 chapters, and 31,102 verses, preserving the source's wording, punctuation, and paragraph starts. To regenerate it, download and extract the package, then run `python3 scripts/import-ylt.py /path/to/engylt_usfx.xml`. The bundle records the source XML SHA-256 for reproducibility. This source has no Strong's tags, section headings, or red-letter annotations; YLT does not invent these metadata.
 
-The bundled data also includes Strong's number mappings. KJV, WEB, and ASV retain the word-level tags supplied by their source packages. BSB uses phrase-level Hebrew/Greek alignments generated from the official BSB Translation Tables so multi-word renderings, multiple source words, and proper names remain connected accurately.
+The bundled data also includes Strong's number mappings. KJV retains the word-level tags supplied by its source package. BSB uses phrase-level Hebrew and Greek alignments generated from the official BSB Translation Tables. WEB and ASV use those alignments for verses with matching wording and require corroboration from KJV tags for links in verses with differing wording. Links use exact offsets in the bundled verse text and ambiguous matches are omitted. Run `node scripts/audit-strong-alignments.mjs` to regenerate the WEB and ASV links, or add `--check` to verify them.
+
+The Reader’s Original Languages panel uses the BSB alignments for the selected verse or verses in any translation. Open it from the verse actions, selection toolbar, or Cross references popup. Expand a phrase to see its Strong’s definition and find connected verses.
 
 Paragraph layout support is data-driven. ESV paragraphing comes from the ESV passage API. The bundled public-domain/open translations can also use paragraph metadata when source files with paragraph markers are available.
 

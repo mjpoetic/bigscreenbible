@@ -55,7 +55,7 @@ context.document.querySelector = () => ({ appendChild() {}, style: { setProperty
 vm.runInContext(source.slice(source.indexOf('function bindStudyPopupGotoLinks('), source.indexOf('function positionStudyPopup(')), context);
 vm.runInContext(source.slice(source.indexOf('function openStrongPopup('), source.indexOf('function openCrossReferencePopup(')), context);
 context.state.popupPinchEnabled = true;
-context.openStrongPopup({dataset:{strong:'G1401',strongWord:'a servant'},setAttribute(){},getBoundingClientRect:()=>({})});
+context.openStrongPopup({dataset:{strong:'G1401',strongWord:'a servant'},classList:{add(){},remove(){}},setAttribute(){},getBoundingClientRect:()=>({})});
 assert.match(strongPopup.innerHTML, /Servant/);
 assert.equal(typeof strongListeners.touchmove, 'function');
 const strongEvent = distance => { const e = event(distance); e.touches.forEach(t => { t.target = strongPopup; }); return e; };

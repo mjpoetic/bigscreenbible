@@ -126,7 +126,7 @@ vm.runInContext(`
   const searchScopeCodes = searchScopeDefinitions.map(({ code }) => code);
   const searchSourceCodes = ["scripture", "notes"];
   const oldTestamentBooks = ["Genesis", "Joshua", "Job", "Psalm", "Proverbs", "Ecclesiastes", "Song of Songs", "Isaiah", "Malachi"];
-  const newTestamentBooks = ["Matthew", "Mark", "Luke", "John", "Acts", "Romans", "Jude", "Revelation"];
+  const newTestamentBooks = ["Matthew", "Mark", "Luke", "John", "Acts", "Romans", "2 Thessalonians", "Jude", "Revelation"];
   const books = [...oldTestamentBooks, ...newTestamentBooks];
   const searchScopeBookGroups = {
     law: ["Genesis"],
@@ -146,6 +146,7 @@ vm.runInContext(`
   ${extractFunction("bookFromChapterKey")}
   ${extractFunction("normalizedSearchScope")}
   ${extractFunction("normalizedSearchChapter")}
+  ${extractFunction("searchScopeReference")}
   ${extractFunction("searchScopeLabel")}
   ${extractFunction("searchScopeShortLabel")}
   ${extractFunction("chapterMatchesSearchScope")}
@@ -164,6 +165,8 @@ assert.equal(context.scope.label("all"), "All Bible");
 assert.equal(context.scope.label("ot"), "Old Testament");
 assert.equal(context.scope.label("book", "Matthew 11:30"), "Current book (Matthew)");
 assert.equal(context.scope.label("chapter", "Matthew 11:30"), "Current chapter (Matthew 11)");
+assert.equal(context.scope.label("book", "2 Thessalonians 3:1"), "Current book (2 Thessalonians)");
+assert.equal(context.scope.label("chapter", "2 Thessalonians 3:1"), "Current chapter (2 Thessalonians 3)");
 assert.equal(context.scope.shortLabel("nt"), "NT");
 assert.equal(context.scope.shortLabel("epistles"), "Epi");
 assert.equal(context.scope.matches("Genesis 1", "ot"), true);
@@ -296,6 +299,8 @@ assert.match(styles, /\.search-submit-control \{/);
 assert.match(styles, /\.topbar-search-scope \{[\s\S]*?flex: 0 0 42px/);
 assert.match(styles, /\.search-scope-popover \{[\s\S]*?position: fixed/);
 assert.match(styles, /\.search-scope-option \{/);
+assert.match(extractFunction("openSearchScopeMenu"), /class="search-scope-option-reference">\(\$\{escapeHtml\(reference\)\}\)/);
+assert.match(styles, /\.search-scope-option-reference \{[^}]*display: block;[^}]*font-size: 0\.85em;/);
 assert.match(styles, /\.scripture mark\.inline-search-hit \{/);
 assert.match(styles, /\.topbar-search-clear \{/);
 assert.match(styles, /\.mobile-focus-inline-search-clear \{/);

@@ -1500,6 +1500,7 @@ const icons = {
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
   memorize: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v19l-6-4-6 4V3Z"/><path d="M12 13.5 8.8 10.4a2 2 0 0 1 3.2-2.3 2 2 0 0 1 3.2 2.3L12 13.5Z"/></svg>',
   help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2-2.9 4"/><path d="M12 17h.01"/></svg>',
+  languages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 5-12 5 12M5 12h6m4 0h7m-6 8c3-2 5-5 5-8m-6 3c1 2 3 4 6 6m-3-9v-2"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg>',
   scriptureReader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M3 9h8M3 13h5M3 17h5"/><path d="m12 12 4-3v12l-4-3h-2v-6z"/><path d="M19 12a5 5 0 0 1 0 6M21 9a9 9 0 0 1 0 12"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
@@ -6090,6 +6091,13 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.9": [
+      "The search scope menu puts the current book and chapter references on a smaller second line.",
+    ],
+    "2026.12.11.8": [
+      "Open Original Languages from a verse to look up Strong’s in any translation.",
+      "Rebuilt WEB and ASV word links using checked alignments and removed uncertain tags.",
+    ],
     "2026.12.11.7": [
       "The highlighter toolbar labels its print button Print, matching the verse toolbar.",
     ],
@@ -13583,18 +13591,20 @@ function getStrongEntries(verse, version) {
     ? verse.strong[version]
     : Array.isArray(verse.strong)
       ? verse.strong
-      : sampleStrongRefs[`${state.reference}:${verse.n}`] || [];
+      : version === "BSB" ? sampleStrongRefs[`${state.reference}:${verse.n}`] || [] : [];
   return entries.map(normalizeStrongEntry).filter(({ word, codes }) => word && codes.length);
 }
 
 function normalizeStrongEntry(entry) {
   const word = Array.isArray(entry) ? entry[0] : entry?.word;
+  const offset = Array.isArray(entry) ? entry[2] : entry?.offset;
   const codes = Array.isArray(entry)
     ? entry[1]
     : entry?.codes || entry?.code;
   return {
     word: String(word || ""),
     codes: normalizeStrongCodes(codes),
+    ...(Number.isInteger(offset) ? { offset } : {}),
   };
 }
 
@@ -13612,12 +13622,12 @@ function renderTextWithStrongNumbers(text, entries, redLetterRanges = [], versio
   let cursor = 0;
   const codeCounts = new Map();
   entries.forEach(({ codes }) => codes.forEach((code) => codeCounts.set(code, (codeCounts.get(code) || 0) + 1)));
-  entries.forEach(({ word, codes }) => {
+  entries.forEach(({ word, codes, offset }) => {
     if (!word || !codes.length) return;
     const availableCodes = codes.filter(hasStrongEntry);
     if (!availableCodes.length) return;
-    const index = text.indexOf(word, cursor);
-    if (index === -1) return;
+    const index = offset ?? text.indexOf(word, cursor);
+    if (index < cursor || !text.startsWith(word, index)) return;
     const primaryCode = availableCodes[0];
     const hebrewContext = reference && codes.some((code) => code.startsWith("H"))
       ? ` data-strong-reference="${escapeHtml(reference)}" data-strong-version="${escapeHtml(version)}" data-strong-unique-codes="${escapeHtml(codes.filter((code) => codeCounts.get(code) === 1).join(","))}"`
@@ -18382,7 +18392,7 @@ function readerView() {
       ${sectionHeadingsMarkup(verse, version)}
       <p class="verse ${verseStateClasses(verse.n)}" ${highlightStyleForVerse(verse.n)} data-verse="${verse.n}">
         <span class="verse-marker">
-          <button class="verse-num cross-ref-trigger" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${versionVerseLabel(verse, version)}</button>
+          <button class="verse-num cross-ref-trigger" data-verse-version="${escapeHtml(version)}" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${versionVerseLabel(verse, version)}</button>
           ${verseNoteIndicatorsMarkup(verse.n)}
         </span>
         <span class="verse-text">${chapterFindTextMarkup(verse, version)}${publisherFootnoteButtonMarkup(verse, version)}</span>
@@ -25569,6 +25579,63 @@ function openStrongPopup(anchor) {
   }).catch(() => { /* Keep the existing dictionary on malformed/unavailable data. */ });
 }
 
+function originalLanguagesMarkup(chapterKey, numbers) {
+  const chapter = loadedVersionData.get("BSB")?.chapters[chapterKey];
+  const verses = numbers.map((number) => {
+    const verse = chapter?.verses.find(({ n }) => n === number);
+    const entries = (verse?.strong || []).map(normalizeStrongEntry);
+    return `<section class="original-languages-verse">
+      <div class="ref-title">${escapeHtml(chapterKey)}:${number}</div>
+      ${verse ? `<p class="ref-copy">${escapeHtml(verse.text)}</p>` : ""}
+      ${entries.length ? entries.map(({ word, codes }) => `
+        <details class="original-languages-entry">
+          <summary><span>${escapeHtml(word)}</span><span class="strong-meta">${escapeHtml(codes.join(", "))}</span></summary>
+          <div data-original-languages-codes="${escapeHtml(codes.join(","))}"></div>
+        </details>`).join("") : '<p class="ref-copy">No BSB word links are available for this verse.</p>'}
+    </section>`;
+  }).join("");
+  return `<p class="source-note">English wording and Hebrew and Greek alignments from the Berean Standard Bible (BSB).</p>${verses}`;
+}
+
+async function openOriginalLanguages(anchor, numbers) {
+  const chapterKey = state.reference;
+  const label = "Original Languages";
+  const options = { className: "original-languages-popup" };
+  const popup = showStudyPopup(anchor, originalLanguagesMarkup(chapterKey, numbers), label, options);
+  popup.querySelector(".study-popup-close")?.focus({ preventScroll: true });
+  const requestId = referencePreviewRequestId;
+  const entries = popup.querySelectorAll(".original-languages-entry");
+  if (!entries.length) return;
+  const pending = loadStrongLexicon();
+  const fillDefinition = (details) => {
+    const body = details.querySelector("[data-original-languages-codes]");
+    body.innerHTML = body.dataset.originalLanguagesCodes.split(",").map((code) => {
+      const entry = strongEntry(code);
+      return entry ? strongLookupCard(entry, "", true)
+        : `<p class="ref-copy">${escapeHtml(code)} · ${strongLexiconStatus === "loading"
+          ? "Loading dictionary…" : "Dictionary entry unavailable."}</p>`;
+    }).join("");
+    bindStrongPopupVerseLinks(body);
+  };
+  entries.forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (details.open && !details.querySelector("[data-original-languages-codes]").hasChildNodes()) fillDefinition(details);
+      positionStudyPopup(anchor, popup);
+    });
+  });
+  if (strongLexiconStatus !== "loading") return;
+  await pending;
+  if (!popup.isConnected || requestId !== referencePreviewRequestId) return;
+  entries.forEach((details) => {
+    const body = details.querySelector("[data-original-languages-codes]");
+    const focusedCode = body.contains(document.activeElement) ? document.activeElement.dataset.strongPopupVerses : "";
+    body.replaceChildren();
+    if (details.open) fillDefinition(details);
+    if (focusedCode) body.querySelector(`[data-strong-popup-verses="${focusedCode}"]`)?.focus({ preventScroll: true });
+  });
+  positionStudyPopup(anchor, popup);
+}
+
 function openCrossReferencePopup(anchor) {
   const verseNumber = Number(anchor.dataset.crossRefVerse || anchor.dataset.crossRefHold);
   const reference = `${state.reference}:${verseNumber}`;
@@ -25578,6 +25645,7 @@ function openCrossReferencePopup(anchor) {
   if (!state.sharedPassage) state.isVerseOfDayActive = false;
   const popup = showStudyPopup(anchor, crossReferencePopupMarkup(reference, refs), "Cross references");
   popup.dataset.crossRefVerse = String(verseNumber);
+  popup.crossReferenceVersion = anchor.dataset.verseVersion || state.versions[0];
   bindCrossReferencePreviewLinks(popup);
   const requestId = referencePreviewRequestId;
   pending?.then(() => {
@@ -25669,7 +25737,10 @@ function suppressCrossReferenceContextMenu(event) {
 function crossReferencePopupMarkup(reference, refs = crossReferenceItems(reference)) {
   return `
     <div class="ref-title">${escapeHtml(reference)} cross references</div>
-    <button class="reference-preview-back study-insights-link" type="button" data-study-insights>Study Insights</button>
+    <div class="cross-reference-study-actions">
+      <button class="reference-preview-back study-insights-link" type="button" data-original-languages>Original Languages</button>
+      <button class="reference-preview-back study-insights-link" type="button" data-study-insights>Study Insights</button>
+    </div>
     <div class="popup-ref-list">
       ${refs.length
         ? refs.map((ref) => `<button class="ref-item" type="button" data-popup-preview="${escapeHtml(ref.label)}" data-popup-navigation="${escapeHtml(ref.goto)}" aria-label="Preview ${escapeHtml(ref.label)}" aria-haspopup="dialog"><div class="ref-title">${escapeHtml(ref.label)}</div><div class="ref-copy">${escapeHtml(ref.preview)}</div></button>`).join("")
@@ -25680,6 +25751,10 @@ function crossReferencePopupMarkup(reference, refs = crossReferenceItems(referen
 }
 
 function bindCrossReferencePreviewLinks(popup) {
+  popup.querySelector("[data-original-languages]")?.addEventListener("click", () => {
+    const numbers = expandedVersionVerseNumbers(state.reference, [Number(popup.dataset.crossRefVerse)], popup.crossReferenceVersion);
+    openOriginalLanguages(popup.studyPopupAnchor, numbers);
+  });
   const insights = popup.querySelector("[data-study-insights]");
   insights?.addEventListener("click", () => openStudyInsights(popup));
   popup.querySelectorAll("[data-popup-preview]").forEach((button) => {
@@ -25932,6 +26007,7 @@ function openVerseActionMenu(anchor) {
   actions.innerHTML = `
     <button type="button" data-menu-select aria-label="Select ${state.reference}:${verseNumber}">${icons.plus}</button>
     <button type="button" data-menu-copy aria-label="Copy ${state.reference}:${verseNumber}">${icons.copy}</button>
+    <button type="button" data-menu-original-languages aria-label="Original Languages">${icons.languages}</button>
     <button type="button" data-menu-cross-ref data-cross-ref-verse="${verseNumber}" aria-label="Cross references for ${state.reference}:${verseNumber}">${icons.layers}</button>
     <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.note : icons.noteAdd}</button>
     ${window.Capacitor?.isNativePlatform?.() ? `<button type="button" data-menu-widget aria-label="My favorite passage" data-tooltip="My favorite passage">${icons.book}</button>` : ""}
@@ -25963,6 +26039,11 @@ function openVerseActionMenu(anchor) {
     event.stopPropagation();
     copySpecificVerses([verseNumber]);
     closeVerseActionMenu();
+  });
+  menu.querySelector("[data-menu-original-languages]")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    closeVerseActionMenu(true);
+    openOriginalLanguages(anchor, expandedVersionVerseNumbers(state.reference, [verseNumber], state.versions[0]));
   });
   menu.querySelector("[data-menu-cross-ref]")?.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -26076,6 +26157,10 @@ function setStudyPopupContent(popup, content, label, options = {}) {
   });
   bindPopupTextGestures(popup);
   bindStudyPopupGotoLinks(popup);
+  bindStrongPopupVerseLinks(popup);
+}
+
+function bindStrongPopupVerseLinks(popup) {
   popup.querySelectorAll("[data-strong-popup-verses]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.preventDefault();
@@ -26122,7 +26207,8 @@ function positionStudyPopup(anchor, popup) {
   if (anchorConnected) popup.studyPopupAnchorRect = rect;
   const gap = 10;
   const referencePreview = popup.classList.contains("reference-preview-popup");
-  const maxWidth = Math.min(referencePreview ? 440 : 360, window.innerWidth - 24);
+  const widePopup = referencePreview || popup.classList.contains("original-languages-popup");
+  const maxWidth = Math.min(widePopup ? 440 : 360, window.innerWidth - 24);
   popup.style.maxWidth = `${maxWidth}px`;
   popup.style.removeProperty("--reference-preview-text-max-height");
   let popupRect = popup.getBoundingClientRect();
@@ -26602,6 +26688,7 @@ function normalizeStudyToolbarLayout(value) {
 const studyToolbarSharedButtons = {
   copy: ["data-menu-copy", "copySelection"],
   references: ["data-menu-cross-ref", "crossRefSelection"],
+  languages: ["data-menu-original-languages", "originalLanguagesSelection"],
   note: ["data-menu-note", "noteSelection"],
   bookmark: ["data-menu-bookmark", "data-menu-bookmark"],
   widget: ["data-menu-widget", "data-menu-widget"],
@@ -27275,6 +27362,7 @@ function selectionBar() {
                 <div class="selection-bar-actions">
                   <button class="text-btn selection-action ${hasNote ? "has-note" : ""}" id="noteSelection" data-note-reference="${escapeHtml(label)}" aria-label="${hasNote ? "Edit" : "Add"} note for ${escapeHtml(label)}" data-tooltip="${hasNote ? "Edit note" : "Add note"}"><span class="selection-action-icon">${hasNote ? icons.note : icons.noteAdd}</span><span class="selection-action-label">${hasNote ? "Edit note" : "Add note"}</span></button>
                   <button class="text-btn selection-action" id="crossRefSelection" data-cross-ref-verse="${crossRefVerse}" aria-label="Show cross references for ${escapeHtml(crossRefLabel)}" data-tooltip="Cross references"><span class="selection-action-icon">${icons.layers}</span><span class="selection-action-label">Cross references</span></button>
+                  <button class="text-btn selection-action" id="originalLanguagesSelection" aria-label="Original Languages" data-tooltip="Original Languages"><span class="selection-action-icon">${icons.languages}</span><span class="selection-action-label">Original Languages</span></button>
                   <button class="text-btn selection-action" id="memorizeSelection" data-default-hidden="true" aria-label="Memorize selected passage" data-tooltip="Memorize"><span class="selection-action-icon">${icons.memorize}</span><span class="selection-action-label">Memorize</span></button>
                   <button class="text-btn selection-action" id="copySelection" aria-label="Copy passage" data-tooltip="Copy passage"><span class="selection-action-icon">${icons.copy}</span><span class="selection-action-label">Copy passage</span></button>
                   <button class="text-btn selection-action" id="shareSelection" aria-label="Share passage" data-tooltip="Share"><span class="selection-action-icon">${icons.share}</span><span class="selection-action-label">Share</span></button>
@@ -29997,6 +30085,10 @@ function bindEvents() {
       openStrongPopup(word);
     });
   });
+  document.getElementById("originalLanguagesSelection")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openOriginalLanguages(event.currentTarget, expandedVersionVerseNumbers(state.reference, selectedVerseNumbers(), state.versions[0]));
+  });
   document.querySelectorAll("[data-cross-ref-verse]:not(.verse-num)").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -31696,15 +31788,17 @@ function normalizedSearchChapter(value) {
   return parsed?.key || String(value || "").trim();
 }
 
-function searchScopeLabel(scope, currentChapter = "") {
-  const definition = searchScopeDefinitions.find(({ code }) => code === normalizedSearchScope(scope));
+function searchScopeReference(code, currentChapter) {
+  if (code !== "book" && code !== "chapter") return "";
   const chapter = normalizedSearchChapter(currentChapter);
-  if (definition?.code === "book") {
-    const book = bookFromChapterKey(chapter);
-    return book ? `${definition.label} (${book})` : definition.label;
-  }
-  if (definition?.code === "chapter") return chapter ? `${definition.label} (${chapter})` : definition.label;
-  return definition?.label || "All Bible";
+  return code === "book" ? bookFromChapterKey(chapter) : chapter;
+}
+
+function searchScopeLabel(scope, currentChapter = "") {
+  const code = normalizedSearchScope(scope);
+  const label = searchScopeDefinitions.find((definition) => definition.code === code)?.label || "All Bible";
+  const reference = searchScopeReference(code, currentChapter);
+  return reference ? `${label} (${reference})` : label;
 }
 
 function searchScopeShortLabel(scope) {
@@ -31750,12 +31844,13 @@ function openSearchScopeMenu(trigger, options = {}) {
   menu.id = "searchScopePopover";
   menu.setAttribute("role", "listbox");
   menu.setAttribute("aria-label", "Search source");
-  menu.innerHTML = searchScopeDefinitions.map(({ code }) => {
+  menu.innerHTML = searchScopeDefinitions.map(({ code, label }) => {
     const selected = source === "scripture" && code === scope;
+    const reference = searchScopeReference(code, state.reference);
     return `
       <button class="search-scope-option ${selected ? "selected" : ""}" type="button" role="option" aria-selected="${selected ? "true" : "false"}" data-search-scope-option="${code}">
         <span class="search-scope-option-check" aria-hidden="true">${selected ? "✓" : ""}</span>
-        <span>${escapeHtml(searchScopeLabel(code, state.reference))}</span>
+        <span>${escapeHtml(label)}${reference ? ` <span class="search-scope-option-reference">(${escapeHtml(reference)})</span>` : ""}</span>
       </button>
     `;
   }).join("") + (notesAvailable ? `
@@ -41100,7 +41195,7 @@ function loadStrongLexicon() {
       });
       strongLexiconStatus = results.every((result) => result.status === "fulfilled")
         ? "ready" : Object.keys(strongLexicon).length ? "partial" : "unavailable";
-      render();
+      if (!document.querySelector(".original-languages-popup")) render();
       return strongLexicon;
     });
   return strongLexiconPromise;
