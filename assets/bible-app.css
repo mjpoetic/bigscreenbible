@@ -12222,7 +12222,7 @@ select {
 
 .search-scope-option {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 7px;
   width: 100%;
@@ -12258,12 +12258,33 @@ select {
   color: var(--teal);
 }
 
+.search-scope-option-icon,
 .search-scope-option-check {
   display: inline-grid;
   place-items: center;
   color: var(--teal);
+}
+
+.search-scope-option-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.search-scope-option-check {
   font-size: 15px;
   font-weight: 900;
+}
+
+.search-scope-group {
+  display: grid;
+  gap: inherit;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.search-scope-option.search-scope-category {
+  padding-inline-start: 17px;
 }
 
 .search-scope-divider {
@@ -12284,10 +12305,6 @@ select {
   height: 1px;
   flex: 1;
   background: var(--line);
-}
-
-.search-source-option {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gold) 76%, transparent);
 }
 
 .note-search-result {

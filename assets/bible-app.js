@@ -28,16 +28,16 @@ const searchScopeDefinitions = [
   { code: "book", label: "Current book", shortLabel: "Bk" },
   { code: "chapter", label: "Current chapter", shortLabel: "Ch" },
   { code: "ot", label: "Old Testament", shortLabel: "OT" },
+  { code: "law", label: "Law", shortLabel: "Law", testament: "ot" },
+  { code: "history", label: "History", shortLabel: "His", testament: "ot" },
+  { code: "psalms", label: "Psalms", shortLabel: "Psa", testament: "ot" },
+  { code: "wisdom", label: "Wisdom", shortLabel: "Wis", testament: "ot" },
+  { code: "prophets", label: "Prophets", shortLabel: "Pro", testament: "ot" },
   { code: "nt", label: "New Testament", shortLabel: "NT" },
-  { code: "law", label: "Law", shortLabel: "Law" },
-  { code: "history", label: "History", shortLabel: "His" },
-  { code: "psalms", label: "Psalms", shortLabel: "Psa" },
-  { code: "wisdom", label: "Wisdom", shortLabel: "Wis" },
-  { code: "prophets", label: "Prophets", shortLabel: "Pro" },
-  { code: "gospels", label: "Gospels", shortLabel: "Gos" },
-  { code: "acts", label: "Acts", shortLabel: "Act" },
-  { code: "epistles", label: "Epistles", shortLabel: "Epi" },
-  { code: "revelation", label: "Revelation", shortLabel: "Rev" },
+  { code: "gospels", label: "Gospels", shortLabel: "Gos", testament: "nt" },
+  { code: "acts", label: "Acts", shortLabel: "Act", testament: "nt" },
+  { code: "epistles", label: "Epistles", shortLabel: "Epi", testament: "nt" },
+  { code: "revelation", label: "Revelation", shortLabel: "Rev", testament: "nt" },
 ];
 const searchScopeCodes = searchScopeDefinitions.map(({ code }) => code);
 const searchSourceCodes = ["scripture", "notes", "strongs"];
@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.12": [
+      "The Bible search menu now groups categories by testament and uses matching icons for quick scopes, My Notes, and Strong’s.",
+    ],
     "2026.12.11.11": [
       "The Memorize toolbar button saves your passage and offers to start practice while you stay in the reader.",
     ],
@@ -31862,28 +31865,43 @@ function openSearchScopeMenu(trigger, options = {}) {
   menu.id = "searchScopePopover";
   menu.setAttribute("role", "listbox");
   menu.setAttribute("aria-label", "Search source");
-  menu.innerHTML = searchScopeDefinitions.map(({ code, label }) => {
+  const chapterIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 11h6M9 15h6"/></svg>';
+  const scopeIcons = { all: icons.layers, book: icons.book, chapter: chapterIcon };
+  const scopeOption = ({ code, label, testament }) => {
     const selected = source === "scripture" && code === scope;
     const reference = searchScopeReference(code, state.reference);
     return `
-      <button class="search-scope-option ${selected ? "selected" : ""}" type="button" role="option" aria-selected="${selected ? "true" : "false"}" data-search-scope-option="${code}">
-        <span class="search-scope-option-check" aria-hidden="true">${selected ? "✓" : ""}</span>
+      <button class="search-scope-option ${testament ? "search-scope-category" : ""} ${selected ? "selected" : ""}" type="button" role="option" aria-selected="${selected}" data-search-scope-option="${code}">
+        <span class="search-scope-option-icon" aria-hidden="true">${scopeIcons[code] || ""}</span>
         <span>${escapeHtml(label)}${reference ? ` <span class="search-scope-option-reference">(${escapeHtml(reference)})</span>` : ""}</span>
+        <span class="search-scope-option-check" aria-hidden="true">${selected ? "✓" : ""}</span>
       </button>
     `;
-  }).join("") + (notesAvailable ? `
-    <div class="search-scope-divider" role="separator"><span>Personal</span></div>
-    <button class="search-scope-option search-source-option ${source === "notes" ? "selected" : ""}" type="button" role="option" aria-selected="${source === "notes" ? "true" : "false"}" data-search-source-option="notes">
-      <span class="search-scope-option-check" aria-hidden="true">${source === "notes" ? "✓" : icons.note}</span>
-      <span>My Notes</span>
-    </button>
-  ` : "") + `
-    <div class="search-scope-divider" role="separator"><span>Reference</span></div>
-    <button class="search-scope-option search-source-option ${source === "strongs" ? "selected" : ""}" type="button" role="option" aria-selected="${source === "strongs"}" data-search-source-option="strongs">
-      <span class="search-scope-option-check" aria-hidden="true">${source === "strongs" ? "✓" : icons.book}</span>
-      <span>Strong's</span>
-    </button>
-  `;
+  };
+  const testamentGroup = (code) => {
+    const testament = searchScopeDefinitions.find((definition) => definition.code === code);
+    const categories = searchScopeDefinitions.filter((definition) => definition.testament === code);
+    return `<div class="search-scope-group" role="group" aria-label="${escapeHtml(testament.label)}">
+      ${scopeOption(testament)}
+      ${categories.map(scopeOption).join("")}
+    </div>`;
+  };
+  const sourceGroup = (code, heading, label, icon) => {
+    const selected = source === code;
+    return `<div class="search-scope-group" role="group" aria-label="${heading}">
+      <div class="search-scope-divider" aria-hidden="true">${heading}</div>
+      <button class="search-scope-option ${selected ? "selected" : ""}" type="button" role="option" aria-selected="${selected}" data-search-source-option="${code}">
+        <span class="search-scope-option-icon" aria-hidden="true">${icon}</span>
+        <span>${label}</span>
+        <span class="search-scope-option-check" aria-hidden="true">${selected ? "✓" : ""}</span>
+      </button>
+    </div>`;
+  };
+  menu.innerHTML = searchScopeDefinitions.filter(({ code }) => Object.hasOwn(scopeIcons, code)).map(scopeOption).join("")
+    + testamentGroup("ot")
+    + testamentGroup("nt")
+    + (notesAvailable ? sourceGroup("notes", "Personal", "My Notes", icons.note) : "")
+    + sourceGroup("strongs", "Reference", "Strong's", icons.book);
   document.body.appendChild(menu);
   activeSearchScopeMenu = { menu, trigger };
   trigger.setAttribute("aria-expanded", "true");

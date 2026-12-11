@@ -784,7 +784,6 @@ html[data-control-material="glass"] .search-scope-popover .search-scope-option:f
 html[data-control-material="glass"] .search-scope-divider { margin: 10px 12px 2px; }
 html[data-control-material="glass"] .search-scope-divider::before,
 html[data-control-material="glass"] .search-scope-divider::after { display: none; }
-.search-scope-option-check svg { width: 18px; height: 18px; }
 
 /* Welcome and guided tour cards float above the interface as one glass layer. */
 html[data-control-material="glass"] :is(.tutorial-welcome-card, .tutorial-card) {

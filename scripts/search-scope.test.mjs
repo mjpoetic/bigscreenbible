@@ -260,8 +260,17 @@ assert.match(source, /id="mobileFocusSearchScope" type="button" data-search-scop
 assert.match(source, /class="topbar-search-scope-code" data-search-scope-short/);
 assert.match(source, /class="mobile-focus-search-scope-code" data-search-scope-short/);
 assert.match(source, /data-search-scope-option="\$\{code\}"/);
-assert.ok(source.indexOf('{ code: "nt"') > source.indexOf('{ code: "ot"'));
-assert.ok(source.indexOf('{ code: "nt"') < source.indexOf('{ code: "law"'));
+const scopeDefinitions = vm.runInNewContext(source.match(/const searchScopeDefinitions = (\[[\s\S]*?\]);/)[1]);
+const testamentCategories = (testament) => Array.from(
+  scopeDefinitions.filter((scope) => scope.testament === testament),
+  (scope) => scope.code,
+);
+assert.deepEqual(testamentCategories("ot"), ["law", "history", "psalms", "wisdom", "prophets"]);
+assert.deepEqual(testamentCategories("nt"), ["gospels", "acts", "epistles", "revelation"]);
+const openScopeMenu = extractFunction("openSearchScopeMenu");
+assert.match(openScopeMenu, /role="group" aria-label="\$\{escapeHtml\(testament\.label\)\}"/);
+assert.match(openScopeMenu, /\$\{scopeOption\(testament\)\}[\s\S]*?\$\{categories\.map\(scopeOption\)/);
+assert.match(openScopeMenu, /testamentGroup\("ot"\)[\s\S]*?testamentGroup\("nt"\)/);
 assert.match(source, /law: books\.slice\(0, books\.indexOf\("Joshua"\)\)/);
 assert.match(source, /history: books\.slice\(books\.indexOf\("Joshua"\), books\.indexOf\("Job"\)\)/);
 assert.match(source, /prophets: books\.slice\(books\.indexOf\("Isaiah"\), books\.indexOf\("Matthew"\)\)/);
