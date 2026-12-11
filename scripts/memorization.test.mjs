@@ -73,9 +73,9 @@ for (const stage of ['recall', 'order', 'hide', 'letters']) {
 context.startMemoryPractice(id, 'recall');
 assert.match(context.memorizationView(), /<textarea[^>]*data-memory-transcript/);
 assert.doesNotMatch(context.memorizationView(), /For God so loved the world/);
-assert.match(context.memoryRecallFeedback('For God so loved the world!', ['For', 'God', 'so', 'loved', 'the', 'world.'], 'BSB'), /matches the BSB/);
-assert.match(context.memoryRecallFeedback('For God so loved the earth', ['For God so loved the world'], 'KJV'), /difference is at word 6.*KJV/);
-assert.match(context.memoryRecallFeedback('For God', ['For God so loved'], 'BSB'), /ends before word 3/);
+assert.equal(context.memoryRecallFeedback('For God so loved the world!', ['For', 'God', 'so', 'loved', 'the', 'world.'], 'BSB').matched, true);
+assert.match(context.memoryRecallFeedback('For God so loved the earth', ['For God so loved the world'], 'KJV').message, /difference is at word 6.*KJV/);
+assert.match(context.memoryRecallFeedback('For God', ['For God so loved'], 'BSB').message, /ends before word 3/);
 assert.doesNotMatch(context.memorizationView(), /data-memory-verse-label/);
 context.state.memoryPractice.revealed = true;
 assert.match(context.memorizationView(), /data-memory-verse-label="16".*For God so loved the world/);

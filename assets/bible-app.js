@@ -6090,6 +6090,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.28": [
+      "Recall celebrates a matching recitation with the same confetti as the other practice modes.",
+    ],
     "2026.12.11.27": [
       "Dictate or type an editable transcript in Recall and check it against your selected Bible.",
       "Hide Words can now use a small bank of words to tap instead of typing.",
@@ -12560,14 +12563,14 @@ function memoryRecallFeedback(transcript, words, version) {
     ([word]) => word.replace(/['’]/g, ""));
   const actual = tokenize(transcript);
   const expected = tokenize(words.join(" "));
-  if (!actual.length) return "Enter your recitation to check it.";
+  if (!actual.length) return { matched: false, message: "Enter your recitation to check it." };
   const firstDifference = expected.findIndex((word, index) => word !== actual[index]);
   const detail = firstDifference === -1
     ? actual.length === expected.length ? "" : `There are extra words after word ${expected.length}.`
     : firstDifference >= actual.length ? `The transcript ends before word ${firstDifference + 1}.`
     : `The first difference is at word ${firstDifference + 1}.`;
-  return detail ? `${detail} Edit your transcript or reveal the ${version} passage to compare.`
-    : `Your transcript matches the ${version} passage.`;
+  return detail ? { matched: false, message: `${detail} Edit your transcript or reveal the ${version} passage to compare.` }
+    : { matched: true, message: "Well done! You recalled the passage." };
 }
 
 function memoryRecallMarkup(practice) {
@@ -13099,8 +13102,10 @@ function bindMemorization() {
       practice.transcript = transcript.value;
       const item = memoryPassages().find((entry) => entry.id === practice.id);
       if (!item) return;
-      practice.recallResult = memoryRecallFeedback(transcript.value, practice.words, translationDisplayCode(item.version));
-      result.textContent = practice.recallResult;
+      const { matched, message } = memoryRecallFeedback(transcript.value, practice.words, translationDisplayCode(item.version));
+      practice.recallResult = message;
+      result.textContent = message;
+      if (matched) celebrateMemoryPractice(practice);
     });
   }
   document.querySelectorAll("[data-memory-hide-method]").forEach((button) => button.addEventListener("click", () => {
