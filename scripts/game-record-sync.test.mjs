@@ -57,13 +57,14 @@ function device() {
     mergeWordSearchRecentPassages: () => [], mergeHistory: () => [], mergeStreaks: () => ({}),
   });
   vm.runInContext(coloringSource,ctx);
+  vm.runInContext(source.match(/const studyToolbarColors = \{[^]*?\n\};/)[0], ctx);
   for (const name of ['gameRecordStorageKeys','compareGamePoints','mergeGameRecords',
     'captureGameRecords','applyGameRecords','captureCloudSnapshot','normalizeCloudRow',
     'captureMemoryPassages','mergeMemoryPassages','applyMemoryPassages','applySyncedMemoryPassages',
     'memoryPassages','syncMemoryOnOpen',
     'latestReadingPosition','localAccountReadingPosition','rememberCloudReadingPosition','maybeOfferReadingResume','refreshCloudReadingPosition','saveAccountReadingPosition','canTrackAccountReading',
-    'normalizedVersionsUpdatedAt','normalizeStudyToolbarLayout','readStudyToolbarLayout','captureStudyToolbarLayouts',
-    'mergeStudyToolbarLayouts','applyStudyToolbarLayouts','saveStudyToolbarLayout','refreshStudyToolbarLayouts',
+    'normalizedVersionsUpdatedAt','normalizeStudyToolbarColor','normalizeStudyToolbarLayout','normalizeStudyToolbarPreference','readStudyToolbarLayout','captureStudyToolbarLayouts',
+    'mergeStudyToolbarLayouts','applyStudyToolbarLayouts','saveStudyToolbarLayout','studyToolbarPalette','saveStudyToolbarPalette','refreshStudyToolbarLayouts',
     'mergeAnnotationDates','normalizedScriptureFontWeights','mergeScriptureFontWeights','mergeCloudSnapshots','uniqueList','blankLocalSnapshot','upsertCloudSnapshot']) vm.runInContext(extract(name), ctx);
   ctx.state.bookmarks = []; ctx.state.notes = {}; ctx.state.highlights = {}; ctx.state.history = [];
   return ctx;
@@ -188,14 +189,16 @@ mac.localStorage.setItem('lw_toolbar_verse', JSON.stringify([{ id: 'copy', visib
 await mac.upsertCloudSnapshot();
 await phone.refreshStudyToolbarLayouts();
 assert.deepEqual(clone(phone.readStudyToolbarLayout('verse').controls), [{ id: 'copy', visible: false }]);
-mac.saveStudyToolbarLayout('verse', [{ id: 'note', visible: true }, { id: 'copy', visible: false }]);
-phone.saveStudyToolbarLayout('selection', [{ id: 'widget', visible: true }, { id: 'note', visible: false }]);
+mac.saveStudyToolbarLayout('verse', [{ id: 'note', visible: true, color: 'purple' }, { id: 'copy', visible: false }]);
+phone.saveStudyToolbarLayout('selection', [{ id: 'widget', visible: true, color: 'green' }, { id: 'note', visible: false }]);
 await Promise.all([mac.upsertCloudSnapshot(), phone.upsertCloudSnapshot()]);
 assert.deepEqual(row.settings.studyToolbarLayouts.verse.controls.map(item => item.id), ['note', 'copy']);
 assert.equal(row.settings.studyToolbarLayouts.selection.controls[0].visible, true);
+await phone.refreshStudyToolbarLayouts();
+assert.equal(phone.readStudyToolbarLayout('verse').controls[0].color, 'purple');
 await mac.upsertCloudSnapshot();
 mac.saveStudyToolbarLayout('selection', [{ id: 'note', visible: true }]);
-assert.equal(mac.readStudyToolbarLayout('selection').controls[0].id, 'widget');
+assert.deepEqual(clone(mac.readStudyToolbarLayout('selection').controls[0]), { id: 'widget', visible: true, color: 'green' });
 await mac.upsertCloudSnapshot();
 mac.saveStudyToolbarLayout('verse', [], true);
 await mac.upsertCloudSnapshot();
@@ -205,6 +208,23 @@ assert.deepEqual(clone(mac.blankLocalSnapshot().settings.studyToolbarLayouts), {
 phone.applyStudyToolbarLayouts(undefined);
 assert.equal(phone.readStudyToolbarLayout('verse'), null);
 console.log('Toolbar layouts sync independently, including legacy settings, platform-specific controls, and resets.');
+
+mac.saveStudyToolbarLayout('verse', [{ id: 'data-menu-note', visible: false, color: 'blue' }]);
+const palette = mac.studyToolbarPalette();
+assert.equal(palette.linked, true);
+assert.equal(palette.colors.selection.note, 'blue', 'Existing toolbar colors carry into the linked palette');
+palette.linked = false;
+palette.colors.selection.note = 'red';
+mac.saveStudyToolbarPalette(palette);
+await mac.upsertCloudSnapshot();
+await phone.refreshStudyToolbarLayouts();
+assert.equal(phone.studyToolbarPalette().linked, false);
+assert.equal(phone.studyToolbarPalette().colors.verse.note, 'blue');
+assert.equal(phone.studyToolbarPalette().colors.selection.note, 'red');
+assert.equal(phone.readStudyToolbarLayout('verse').controls[0].visible, false);
+phone.applyStudyToolbarLayouts(undefined);
+assert.equal(phone.localStorage.getItem('lw_toolbar_palette'), undefined);
+console.log('Toolbar color linking and separate palettes sync without changing button visibility.');
 
 const beforeSwitch = clone(row);
 mac.authenticatedSupabaseSession = async () => { mac.state.authUser = {id: 'b'}; return {user: {id: 'b'}}; };

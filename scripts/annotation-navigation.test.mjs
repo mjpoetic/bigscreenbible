@@ -6,8 +6,11 @@ const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 
 const extract = name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 let restores = 0;
 class Element {
-  constructor(navigation = false) { this.navigation = navigation; }
-  closest(selector) { return this.navigation && selector === '[data-goto]' ? this : null; }
+  constructor(navigation = false, customizer = false) { this.navigation = navigation; this.customizer = customizer; }
+  closest(selector) {
+    if (this.navigation && selector === '[data-goto]') return this;
+    return this.customizer && selector.includes('.toolbar-customizer') ? this : null;
+  }
 }
 const state = { selectedVerses: [24, 25, 26], pendingVerseFocus: true };
 const context = vm.createContext({ state, Element,
@@ -19,6 +22,10 @@ vm.runInContext('dismissSelectionBarOnOutsideClick(event)', context);
 assert.deepEqual(state.selectedVerses, [24, 25, 26], 'Bubbling annotation navigation keeps the selected range');
 assert.equal(restores, 0, 'Navigation must not restore the previous scroll position before arrival');
 assert.equal(state.pendingVerseFocus, true);
+context.event = { target: new Element(false, true) };
+vm.runInContext('dismissSelectionBarOnOutsideClick(event)', context);
+assert.deepEqual(state.selectedVerses, [24, 25, 26], 'Customizer clicks preserve the highlighter selection');
+assert.equal(restores, 0, 'Customizer clicks do not rerender while the color menu opens');
 context.event = { target: new Element() };
 vm.runInContext('dismissSelectionBarOnOutsideClick(event)', context);
 assert.equal(state.selectedVerses.length, 0, 'Ordinary outside clicks still dismiss selection');

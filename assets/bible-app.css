@@ -11357,7 +11357,15 @@ select {
 }
 
 @media (forced-colors: none) {
-  html[data-reader-toolbar-colors="on"] :is(.verse-action-menu, .selection-bar) {
+  [data-toolbar-color="blue"] { --toolbar-custom-glyph: light-dark(#325da0, #a8c5ff); }
+  [data-toolbar-color="teal"] { --toolbar-custom-glyph: light-dark(#08736c, #81d6ce); }
+  [data-toolbar-color="green"] { --toolbar-custom-glyph: light-dark(#28714b, #86d3a7); }
+  [data-toolbar-color="amber"] { --toolbar-custom-glyph: light-dark(#9a5614, #ffc17a); }
+  [data-toolbar-color="pink"] { --toolbar-custom-glyph: light-dark(#a43e66, #f0a0c1); }
+  [data-toolbar-color="purple"] { --toolbar-custom-glyph: light-dark(#7145a5, #c5a4f4); }
+  [data-toolbar-color="red"] { --toolbar-custom-glyph: light-dark(#a72d40, #ff9eaa); }
+
+  :is(.verse-action-menu, .selection-bar) {
     & :is([data-menu-cross-ref], #crossRefSelection) { --toolbar-glyph: light-dark(#176e8e, #78cce9); }
     & :is([data-menu-note], #noteSelection, [data-menu-highlight]) { --toolbar-glyph: light-dark(#9a5614, #ffc17a); }
     & :is([data-menu-memorize], #memorizeSelection, .highlight-remove) { --toolbar-glyph: light-dark(#a43e66, #f0a0c1); }
@@ -11365,11 +11373,10 @@ select {
     & :is([data-menu-copy], #copySelection, [data-menu-link], #copySelectionLink) { --toolbar-glyph: light-dark(#325da0, #a8c5ff); }
     & :is([data-menu-share], #shareSelection, [data-menu-select]) { --toolbar-glyph: light-dark(#08736c, #81d6ce); }
     & :is([data-menu-print], #printSelection, [data-customize-toolbar]) { --toolbar-glyph: light-dark(#7145a5, #c5a4f4); }
+  }
 
-    & button svg,
-    & button[data-customize-toolbar] {
-      color: var(--toolbar-glyph, inherit);
-    }
+  html[data-reader-toolbar-colors="on"] :is(.verse-action-menu, .selection-bar) :is(button svg, button[data-customize-toolbar]) {
+    color: var(--toolbar-custom-glyph, var(--toolbar-glyph, inherit));
   }
 }
 
@@ -29755,6 +29762,9 @@ html #app .trivia-shell :is(.games-hint-action, .games-menu-control, #triviaHint
 .toolbar-customizer::backdrop { background: #0005; }
 .toolbar-customizer h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .toolbar-customizer p { font-size: .9rem; }
+.toolbar-customizer-options { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.toolbar-customizer-checkbox { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: .85rem; }
+.toolbar-customizer-checkbox input { margin: 0; accent-color: var(--teal); }
 .toolbar-customizer-row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .toolbar-customizer-row label { flex: 1; }
 .toolbar-customizer-row > button, .toolbar-customizer-footer > button { min-width: 36px; min-height: 36px; }
@@ -29784,10 +29794,41 @@ html #app .trivia-shell :is(.games-hint-action, .games-menu-control, #triviaHint
 }
 .toolbar-customizer-row label { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .toolbar-customizer-row input { flex: 0 0 auto; accent-color: var(--teal); }
-.toolbar-customizer-glyph { display: inline-flex; flex: 0 0 20px; color: var(--muted); }
+.toolbar-customizer-glyph { display: inline-flex; flex: 0 0 20px; color: var(--toolbar-custom-glyph, var(--toolbar-glyph, var(--muted))); }
 .toolbar-customizer-glyph svg { width: 20px; height: 20px; }
 .toolbar-customizer-row > button, .toolbar-customizer-footer > button { border: 1px solid var(--line); border-radius: 12px; color: inherit; background: var(--panel); }
-.toolbar-customizer button:disabled { opacity: .35; }
+.toolbar-color-picker {
+  flex: 0 0 max(104px, 34%);
+  min-width: 0;
+}
+.toolbar-color-picker .settings-choice-toggle {
+  min-height: 36px;
+  padding-inline: 6px;
+  gap: 4px;
+  font-size: .85rem;
+}
+.toolbar-color-option { min-width: 0; gap: 6px; }
+.toolbar-customizer-row label .settings-choice-option-label {
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.toolbar-color-option .toolbar-customizer-glyph { flex-basis: 16px; }
+.toolbar-color-option .toolbar-customizer-glyph svg { width: 16px; height: 16px; }
+.toolbar-customizer > .settings-choice-menu {
+  inset: auto;
+  margin: 0;
+  background: var(--panel);
+}
+.toolbar-customizer > .settings-choice-menu-contained { position: absolute; }
+.toolbar-customizer button:disabled { opacity: .55; cursor: default; }
+.toolbar-color-picker .settings-choice-toggle:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  background: var(--panel);
+  box-shadow: none;
+}
+html[data-reader-toolbar-colors="off"] .toolbar-customizer-glyph { color: var(--muted); }
 .toolbar-customizer button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .toolbar-customizer-footer button { padding: 8px 12px; }
 

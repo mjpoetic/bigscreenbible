@@ -4485,7 +4485,7 @@ function settingsChoiceMarkup(id, selectedValue, choices, config = {}) {
         <button type="button" class="passage-combobox-arrow" data-passage-arrow aria-label="Show all ${config.ariaLabel.toLowerCase()} choices" tabindex="-1"><span class="settings-choice-chevron" aria-hidden="true"></span></button>
       </div>` : `
       <button class="settings-choice-toggle" id="${id}Toggle" type="button" ${config.disabled ? 'disabled aria-disabled="true"' : ""} data-settings-choice-toggle aria-label="${escapeHtml(config.ariaLabel || config.label || "Choose an option")}, ${escapeHtml(selectedChoice?.nativeLabel || selectedChoice?.label || "")}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${menuId}">
-        <span class="settings-choice-selected">${settingsChoiceOptionContent(selectedChoice || { label: "" }, { compact: true })}</span>
+        <span class="settings-choice-selected">${(config.optionContent || settingsChoiceOptionContent)(selectedChoice || { label: "" }, { compact: true })}</span>
         <span class="settings-choice-chevron" aria-hidden="true"></span>
       </button>
       `}
@@ -4647,28 +4647,34 @@ function closeSettingsChoiceMenuOnScroll(event) {
 function positionSettingsChoiceMenu(trigger, menu, wide = false, keepPlacement = false) {
   const viewportPadding = 8;
   const bounds = trigger.getBoundingClientRect();
+  // Without popover support, keep the menu inside the dialog's scrollport.
+  const dialog = menu.classList.contains("settings-choice-menu-contained") ? menu.parentElement : null;
+  const dialogBounds = dialog?.getBoundingClientRect();
+  const originX = dialog ? dialogBounds.left + dialog.clientLeft : 0;
+  const originY = dialog ? dialogBounds.top + dialog.clientTop : 0;
+  const minLeft = originX + viewportPadding;
+  const minTop = originY + viewportPadding;
+  const maxRight = (dialog ? originX + dialog.clientWidth : window.innerWidth) - viewportPadding;
+  const maxBottom = (dialog ? originY + dialog.clientHeight : window.innerHeight) - viewportPadding;
   const preferredWidth = wide ? Math.max(bounds.width, 310)
-    : trigger.closest(".focus-reading-controls") ? Math.max(bounds.width, 144)
+    : trigger.closest(".focus-reading-controls, .toolbar-color-picker") ? Math.max(bounds.width, 144)
       : Math.max(bounds.width, 112);
-  const width = Math.min(preferredWidth, window.innerWidth - (viewportPadding * 2));
+  const width = Math.min(preferredWidth, maxRight - minLeft);
   menu.style.width = `${width}px`;
-  menu.style.maxHeight = `${Math.max(120, window.innerHeight - (viewportPadding * 2))}px`;
+  menu.style.maxHeight = `${Math.max(0, maxBottom - minTop)}px`;
   const measuredHeight = menu.getBoundingClientRect().height;
-  const spaceBelow = window.innerHeight - bounds.bottom - 8 - viewportPadding;
-  const spaceAbove = bounds.top - 8 - viewportPadding;
+  const spaceBelow = maxBottom - bounds.bottom - 8;
+  const spaceAbove = bounds.top - minTop - 8;
   const openAbove = keepPlacement ? menu.classList.contains("opens-above")
     : spaceBelow < Math.min(measuredHeight, 180) && spaceAbove > spaceBelow;
-  const availableHeight = Math.max(120, openAbove ? spaceAbove : spaceBelow);
+  const availableHeight = Math.max(dialog ? 0 : 120, openAbove ? spaceAbove : spaceBelow);
   menu.style.maxHeight = `${availableHeight}px`;
-  const left = Math.min(
-    Math.max(viewportPadding, bounds.left),
-    window.innerWidth - width - viewportPadding,
-  );
+  const left = Math.min(Math.max(minLeft, bounds.left), maxRight - width);
   const top = openAbove
-    ? Math.max(viewportPadding, bounds.top - Math.min(measuredHeight, availableHeight) - 8)
-    : Math.min(window.innerHeight - viewportPadding, bounds.bottom + 8);
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
+    ? Math.max(minTop, bounds.top - Math.min(measuredHeight, availableHeight) - 8)
+    : Math.min(maxBottom, bounds.bottom + 8);
+  menu.style.left = `${left - originX + (dialog?.scrollLeft || 0)}px`;
+  menu.style.top = `${top - originY + (dialog?.scrollTop || 0)}px`;
   menu.classList.toggle("opens-above", openAbove);
 }
 
@@ -4729,7 +4735,7 @@ function centerOpenBibleMenus() {
     .forEach(centerSelectedMenuOption);
 }
 
-function openSettingsChoiceMenu(trigger) {
+function openSettingsChoiceMenu(trigger, optionContent) {
   const root = trigger.closest("[data-settings-choice]");
   const select = root?.querySelector("[data-settings-choice-select]");
   if (!select || select.disabled || trigger.disabled) return;
@@ -4739,6 +4745,7 @@ function openSettingsChoiceMenu(trigger) {
   }
   closeSettingsChoiceMenu();
   if (trigger.closest(".focus-reading-controls") && state.autoScrollActive) pauseReaderAutoScroll();
+  const dialog = trigger.closest("dialog[open]");
   const menu = document.createElement("div");
   menu.className = "settings-choice-menu";
   if (trigger.closest(".trivia-reader.is-setup") && trigger.matches(".trivia-setup-controls .settings-choice-toggle, .games-drawer-scroll > .game-option-field .settings-choice-toggle")) {
@@ -4767,13 +4774,22 @@ function openSettingsChoiceMenu(trigger) {
     return `
       ${heading}
       <button ${choice.group ? `aria-label="${escapeHtml(`${choice.group}: ${choice.label}`)}"` : ""} class="settings-choice-option ${selected ? "active" : ""}" type="button" role="option" aria-selected="${selected ? "true" : "false"}" data-settings-choice-value="${escapeHtml(option.value)}" ${option.disabled ? "disabled" : ""}>
-        ${settingsChoiceOptionContent(choice)}
+        ${(optionContent || settingsChoiceOptionContent)(choice)}
         <span class="settings-choice-check" aria-hidden="true">${selected ? "✓" : ""}</span>
       </button>
     `;
   }).join("");
   menu.style.setProperty("--custom-scripture-font", customScriptureFontStack(Boolean(trigger.closest("#presentation"))));
-  document.body.appendChild(menu);
+  (dialog || document.body).appendChild(menu);
+  if (dialog) {
+    // Escape the dialog's glass filter and overflow while keeping the list in its focus scope.
+    if (typeof menu.showPopover === "function") {
+      menu.setAttribute("popover", "manual");
+      menu.showPopover();
+    } else {
+      menu.classList.add("settings-choice-menu-contained");
+    }
+  }
   trigger.setAttribute("aria-expanded", "true");
   positionSettingsChoiceMenu(trigger, menu, select.dataset.choiceMenuWide === "true");
 
@@ -4786,7 +4802,7 @@ function openSettingsChoiceMenu(trigger) {
   optionButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const nextValue = button.dataset.settingsChoiceValue;
-      closeSettingsChoiceMenu({ restoreFocus: select.id === "triviaDifficultySelect" });
+      closeSettingsChoiceMenu({ restoreFocus: Boolean(dialog) || select.id === "triviaDifficultySelect" });
       if (select.value === nextValue) return;
       select.value = nextValue;
       select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -4801,7 +4817,7 @@ function openSettingsChoiceMenu(trigger) {
       return;
     }
     if (event.key === "Tab") {
-      closeSettingsChoiceMenu();
+      closeSettingsChoiceMenu({ restoreFocus: Boolean(dialog) });
       return;
     }
     if (event.key === "Enter" || event.key === " ") {
@@ -6074,6 +6090,27 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.7": [
+      "The highlighter toolbar labels its print button Print, matching the verse toolbar.",
+    ],
+    "2026.12.11.6": [
+      "Toolbar customization menus place Colorize and Link toolbar colors side by side.",
+    ],
+    "2026.12.11.5": [
+      "Turn toolbar icon colors on or off from either toolbar customization menu. Color pickers are disabled while colors are off.",
+    ],
+    "2026.12.11.4": [
+      "Matching buttons share colors across the verse and highlighter toolbars. Turn off linking in either toolbar menu to choose colors separately.",
+    ],
+    "2026.12.11.3": [
+      "Fixed color dropdowns in the verse toolbar and highlighter toolbar customization menus.",
+    ],
+    "2026.12.11.2": [
+      "Toolbar color choices show the button icon beside each color name.",
+    ],
+    "2026.12.11.1": [
+      "Choose a color for each button in the verse and highlighter toolbar customization menus.",
+    ],
     "2026.12.10.4": [
       "Multiplayer standings have a larger Rematch label, a gold trophy for first place, and more room for long display names.",
     ],
@@ -26533,6 +26570,20 @@ function toggleStudyBookmark(ref) {
   scheduleCloudSync();
 }
 
+const studyToolbarColors = {
+  blue: "Blue",
+  teal: "Teal",
+  green: "Green",
+  amber: "Amber",
+  pink: "Pink",
+  purple: "Purple",
+  red: "Red",
+};
+
+function normalizeStudyToolbarColor(value) {
+  return typeof value === "string" && Object.hasOwn(studyToolbarColors, value) ? value : "";
+}
+
 function normalizeStudyToolbarLayout(value) {
   // Older installs stored the controls directly as an array.
   const controls = Array.isArray(value) ? value : value?.controls;
@@ -26540,14 +26591,44 @@ function normalizeStudyToolbarLayout(value) {
   const seen = new Set();
   return {
     controls: controls.filter(item => typeof item?.id === "string" && item.id && !seen.has(item.id) && seen.add(item.id))
-      .map(item => ({ id: item.id, visible: item.visible !== false })),
+      .map(item => {
+        const color = normalizeStudyToolbarColor(item.color);
+        return { id: item.id, visible: item.visible !== false, ...(color ? { color } : {}) };
+      }),
     updatedAt: normalizedVersionsUpdatedAt(value?.updatedAt),
+  };
+}
+
+const studyToolbarSharedButtons = {
+  copy: ["data-menu-copy", "copySelection"],
+  references: ["data-menu-cross-ref", "crossRefSelection"],
+  note: ["data-menu-note", "noteSelection"],
+  bookmark: ["data-menu-bookmark", "data-menu-bookmark"],
+  widget: ["data-menu-widget", "data-menu-widget"],
+  memorize: ["data-menu-memorize", "memorizeSelection"],
+  share: ["data-menu-share", "shareSelection"],
+  link: ["data-menu-link", "copySelectionLink"],
+  print: ["data-menu-print", "printSelection"],
+};
+
+function normalizeStudyToolbarPreference(kind, value) {
+  if (kind !== "palette") return normalizeStudyToolbarLayout(value);
+  if (typeof value?.linked !== "boolean") return null;
+  return {
+    linked: value.linked,
+    colors: Object.fromEntries(["verse", "selection"].map(toolbar => [
+      toolbar,
+      Object.fromEntries(Object.keys(studyToolbarSharedButtons).map(action => [
+        action, normalizeStudyToolbarColor(value.colors?.[toolbar]?.[action]),
+      ])),
+    ])),
+    updatedAt: normalizedVersionsUpdatedAt(value.updatedAt),
   };
 }
 
 function readStudyToolbarLayout(kind) {
   try {
-    return normalizeStudyToolbarLayout(JSON.parse(localStorage.getItem(`lw_toolbar_${kind}`)));
+    return normalizeStudyToolbarPreference(kind, JSON.parse(localStorage.getItem(`lw_toolbar_${kind}`)));
   } catch {
     return null;
   }
@@ -26557,20 +26638,21 @@ function captureStudyToolbarLayouts() {
   return {
     verse: readStudyToolbarLayout("verse"),
     selection: readStudyToolbarLayout("selection"),
+    palette: readStudyToolbarLayout("palette"),
   };
 }
 
 function mergeStudyToolbarLayouts(cloud, local) {
-  return Object.fromEntries(["verse", "selection"].map(kind => {
-    const remote = normalizeStudyToolbarLayout(cloud?.[kind]);
-    const device = normalizeStudyToolbarLayout(local?.[kind]);
+  return Object.fromEntries(["verse", "selection", "palette"].map(kind => {
+    const remote = normalizeStudyToolbarPreference(kind, cloud?.[kind]);
+    const device = normalizeStudyToolbarPreference(kind, local?.[kind]);
     return [kind, !remote || (device && device.updatedAt > remote.updatedAt) ? device : remote];
   }));
 }
 
 function applyStudyToolbarLayouts(layouts) {
-  for (const kind of ["verse", "selection"]) {
-    const layout = normalizeStudyToolbarLayout(layouts?.[kind]);
+  for (const kind of ["verse", "selection", "palette"]) {
+    const layout = normalizeStudyToolbarPreference(kind, layouts?.[kind]);
     if (layout) localStorage.setItem(`lw_toolbar_${kind}`, JSON.stringify(layout));
     else if (localStorage.getItem(`lw_toolbar_${kind}`) != null) localStorage.removeItem(`lw_toolbar_${kind}`);
   }
@@ -26615,6 +26697,58 @@ function saveStudyToolbarLayout(kind, layout, reset = false) {
   const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString();
   localStorage.setItem(`lw_toolbar_${kind}`, JSON.stringify({ controls, updatedAt }));
   scheduleCloudSync();
+}
+
+function studyToolbarPalette() {
+  const saved = readStudyToolbarLayout("palette");
+  if (saved) return saved;
+  const verse = readStudyToolbarLayout("verse");
+  const selection = readStudyToolbarLayout("selection");
+  const shared = Object.fromEntries(Object.entries(studyToolbarSharedButtons).map(([action, [verseId, selectionId]]) => {
+    const verseColor = verse?.controls.find(item => item.id === verseId)?.color;
+    const selectionColor = selection?.controls.find(item => item.id === selectionId)?.color;
+    const color = selection?.updatedAt > verse?.updatedAt ? selectionColor || verseColor : verseColor || selectionColor;
+    return [action, color || ""];
+  }));
+  return { linked: true, colors: { verse: { ...shared }, selection: { ...shared } } };
+}
+
+function saveStudyToolbarPalette(palette) {
+  const previousTime = Date.parse(palette.updatedAt || "");
+  palette.updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString();
+  localStorage.setItem("lw_toolbar_palette", JSON.stringify(palette));
+  scheduleCloudSync();
+}
+
+function syncStudyToolbarColors(palette) {
+  document.querySelectorAll("button[data-shared-toolbar-color]").forEach(button => {
+    const kind = button.closest(".verse-action-menu") ? "verse" : "selection";
+    const color = palette.colors[kind][button.dataset.sharedToolbarColor];
+    if (color) button.dataset.toolbarColor = color;
+    else delete button.dataset.toolbarColor;
+  });
+}
+
+function setReaderToolbarColors(enabled) {
+  const value = enabled ? "on" : "off";
+  localStorage.setItem("lw_reader_toolbar_colors", value);
+  document.documentElement.dataset.readerToolbarColors = value;
+  document.querySelectorAll("[data-reader-toolbar-colors-toggle], [data-customizer-toolbar-colors]").forEach(control => {
+    control.checked = enabled;
+  });
+  document.querySelectorAll(".toolbar-color-picker :is(select, button)").forEach(control => {
+    control.disabled = !enabled;
+    if (enabled) control.removeAttribute("aria-disabled");
+    else control.setAttribute("aria-disabled", "true");
+  });
+}
+
+function studyToolbarColorOptionContent(entry, choice) {
+  const color = normalizeStudyToolbarColor(choice.value);
+  return `<span class="settings-choice-option-content toolbar-color-option">
+    <span class="toolbar-customizer-glyph" data-toolbar-color="${color}" style="--toolbar-glyph: ${escapeHtml(entry.defaultColor)}" aria-hidden="true">${entry.glyph}</span>
+    <span class="settings-choice-option-label">${escapeHtml(choice.label)}</span>
+  </span>`;
 }
 
 function configureStudyToolbar(container, kind) {
@@ -26664,7 +26798,16 @@ function configureStudyToolbar(container, kind) {
       "data-menu-widget": "My favorite passage",
     }[[...button.attributes].find(attribute => attribute.name.startsWith("data-menu-"))?.name] || button.dataset.tooltip) : button.dataset.tooltip || button.getAttribute("aria-label"),
     glyph: button.querySelector("svg")?.outerHTML || "",
+    defaultColor: getComputedStyle(button).getPropertyValue("--toolbar-glyph").trim(),
   })).filter(entry => entry.id);
+  const otherKind = kind === "verse" ? "selection" : "verse";
+  const sharedActions = new Map(Object.entries(studyToolbarSharedButtons)
+    .map(([action, ids]) => [ids[kind === "verse" ? 0 : 1], action]));
+  entries.forEach(({ id, button }) => {
+    if (sharedActions.has(id)) button.dataset.sharedToolbarColor = sharedActions.get(id);
+  });
+  let palette = studyToolbarPalette();
+  const colorFor = item => sharedActions.has(item.id) ? palette.colors[kind][sharedActions.get(item.id)] : item.color;
   const hidden = entries.filter(entry => entry.button.dataset.defaultHidden === "true").map(entry => entry.id);
   let layout = studyToolbarLayout(kind, entries.map(entry => entry.id), hidden);
   const customize = document.createElement("button");
@@ -26680,6 +26823,9 @@ function configureStudyToolbar(container, kind) {
     layout.forEach(item => {
       const entry = entries.find(entry => entry.id === item.id);
       const button = entry.button;
+      const color = colorFor(item);
+      if (color) button.dataset.toolbarColor = color;
+      else delete button.dataset.toolbarColor;
       const wasHidden = button.hidden;
       button.getAnimations().forEach(animation => animation.cancel());
       if (animate && !reducedMotion && item.visible !== !wasHidden) {
@@ -26700,6 +26846,7 @@ function configureStudyToolbar(container, kind) {
   apply();
   customize.addEventListener("click", event => {
     event.stopPropagation();
+    palette = studyToolbarPalette();
     layout = studyToolbarLayout(kind, entries.map(entry => entry.id), hidden);
     apply();
     const dialog = document.createElement("dialog");
@@ -26711,7 +26858,9 @@ function configureStudyToolbar(container, kind) {
       const original = element.getAttribute("style");
       const computed = getComputedStyle(element);
       const properties = ["background", "border", "border-radius", "box-shadow", "backdrop-filter", "-webkit-backdrop-filter", "color", "font", "padding", "gap", "align-items", "justify-content", "flex-direction", "flex-wrap", "min-height", "flex-shrink"];
-      const values = properties.map(property => [property, computed.getPropertyValue(property)]);
+      // Let the glyph pick up color changes while the toolbar is in the preview.
+      const values = properties.filter(property => property !== "color" || !element.matches("button svg, [data-customize-toolbar]"))
+        .map(property => [property, computed.getPropertyValue(property)]);
       return { element, original, values };
     });
     appearance.forEach(({ element, values }) => values.forEach(([property, value]) => element.style.setProperty(property, value)));
@@ -26733,11 +26882,41 @@ function configureStudyToolbar(container, kind) {
     previewObserver.observe(toolbar);
     const editor = document.createElement("div");
     dialog.append(preview, editor);
+    const colorChoices = [{ value: "", label: "Default" }, ...Object.entries(studyToolbarColors)
+      .map(([value, label]) => ({ value, label }))];
+    const colorEntry = (control) => entries.find(entry => entry.id === control.closest("[data-row]").dataset.row);
+    const closeColorMenu = () => {
+      if (dialog.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    };
     const draw = () => {
-      editor.innerHTML = `<h2>${kind === "verse" ? "Verse toolbar" : "Highlighter toolbar"}</h2><p>Drag the handles to reorder controls. ${state.authUser ? "Changes sync across your signed-in devices." : "Sign in to sync changes across devices."}</p><div class="toolbar-customizer-rows">${layout.map((item, index) => {
+      closeColorMenu();
+      const colorsEnabled = document.documentElement.dataset.readerToolbarColors !== "off";
+      editor.innerHTML = `
+        <h2>${kind === "verse" ? "Verse toolbar" : "Highlighter toolbar"}</h2>
+        <p>Drag the handles to reorder controls.</p>
+        <div class="toolbar-customizer-options">
+          <label class="toolbar-customizer-checkbox" title="Color Reader toolbar icons">
+            <input type="checkbox" data-customizer-toolbar-colors ${colorsEnabled ? "checked" : ""}> Colorize
+          </label>
+          <label class="toolbar-customizer-checkbox" title="Link colors between toolbars">
+            <input type="checkbox" data-link-toolbar-colors ${palette.linked ? "checked" : ""}> Link toolbar colors
+          </label>
+        </div>
+        <div class="toolbar-customizer-rows">${layout.map((item, index) => {
         const entry = entries.find(entry => entry.id === item.id);
         const label = escapeHtml(entry.label);
-        return `<div class="toolbar-customizer-row" data-row="${item.id}"><label><input type="checkbox" data-control="${index}" ${item.visible ? "checked" : ""}><span class="toolbar-customizer-glyph" aria-hidden="true">${entry.glyph}</span><span>${label}</span></label><button type="button" class="toolbar-drag-handle" data-drag="${item.id}" aria-label="Reorder ${label}. Use arrow keys to move." title="Drag to reorder">⠿</button></div>`;
+        const colorLabel = `Color for ${entry.label}`;
+        const color = colorFor(item);
+        const rowGlyph = studyToolbarColorOptionContent(entry, { value: color, label: entry.label });
+        return `<div class="toolbar-customizer-row" data-row="${item.id}">
+          <label><input type="checkbox" data-control="${index}" ${item.visible ? "checked" : ""}>${rowGlyph}</label>
+          <div class="toolbar-color-picker">${settingsChoiceMarkup(`toolbarColor-${item.id}`, color, colorChoices, {
+            label: colorLabel,
+            disabled: !colorsEnabled,
+            optionContent: (choice) => studyToolbarColorOptionContent(entry, choice),
+          })}</div>
+          <button type="button" class="toolbar-drag-handle" data-drag="${item.id}" aria-label="Reorder ${label}. Use arrow keys to move." title="Drag to reorder">⠿</button>
+        </div>`;
       }).join("")}</div><div class="toolbar-customizer-footer"><button type="button" data-reset>Restore defaults</button><button type="button" data-done>Done</button></div>`;
     };
     const save = (reset = false) => {
@@ -26745,9 +26924,59 @@ function configureStudyToolbar(container, kind) {
       catch { showToast("Toolbar changes could not be saved on this device"); }
       apply(true);
     };
+    const savePalette = () => {
+      try { saveStudyToolbarPalette(palette); }
+      catch { showToast("Toolbar changes could not be saved on this device"); }
+      syncStudyToolbarColors(palette);
+    };
+    const openColorMenu = (event) => {
+      const trigger = event.target.closest(".toolbar-color-picker [data-settings-choice-toggle]");
+      if (!trigger) return;
+      event.preventDefault();
+      const entry = colorEntry(trigger);
+      openSettingsChoiceMenu(trigger, (choice) => studyToolbarColorOptionContent(entry, choice));
+    };
+    editor.addEventListener("click", openColorMenu);
+    editor.addEventListener("keydown", (event) => {
+      if (["ArrowDown", "ArrowUp"].includes(event.key)) openColorMenu(event);
+    });
     dialog.addEventListener("change", event => {
-      if (!event.target.matches("[data-control]")) return;
-      layout[Number(event.target.dataset.control)].visible = event.target.checked;
+      const control = event.target;
+      if (control.matches("[data-customizer-toolbar-colors]")) {
+        closeColorMenu();
+        setReaderToolbarColors(control.checked);
+        return;
+      }
+      if (control.matches("[data-link-toolbar-colors]")) {
+        palette.linked = control.checked;
+        if (palette.linked) palette.colors[otherKind] = { ...palette.colors[kind] };
+        savePalette();
+        return;
+      }
+      if (control.matches(".toolbar-color-picker [data-settings-choice-select]")) {
+        const row = control.closest("[data-row]");
+        const item = layout.find(item => item.id === row.dataset.row);
+        const color = normalizeStudyToolbarColor(control.value);
+        const action = sharedActions.get(item.id);
+        if (action) {
+          palette.colors[kind][action] = color;
+          if (palette.linked) palette.colors[otherKind][action] = color;
+          savePalette();
+        } else {
+          if (color) item.color = color;
+          else delete item.color;
+          save();
+        }
+        row.querySelector("label .toolbar-customizer-glyph").dataset.toolbarColor = color;
+        const entry = colorEntry(control);
+        const choice = settingsChoiceFromOption(control.selectedOptions[0]);
+        const trigger = row.querySelector("[data-settings-choice-toggle]");
+        trigger.querySelector(".settings-choice-selected").innerHTML = studyToolbarColorOptionContent(entry, choice);
+        trigger.setAttribute("aria-label", `Color for ${entry.label}, ${choice.label}`);
+        return;
+      } else if (control.matches("[data-control]")) {
+        layout[Number(control.dataset.control)].visible = control.checked;
+      } else return;
       save();
     });
     let drag = null;
@@ -26810,11 +27039,16 @@ function configureStudyToolbar(container, kind) {
     dialog.addEventListener("click", event => {
       if (event.target.closest("[data-reset]")) {
         layout = entries.map(entry => ({ id: entry.id, visible: !hidden.includes(entry.id) }));
+        const defaults = Object.fromEntries(Object.keys(studyToolbarSharedButtons).map(action => [action, ""]));
+        palette.colors[kind] = defaults;
+        if (palette.linked) palette.colors[otherKind] = { ...defaults };
+        savePalette();
         save(true); draw();
       }
       if (event.target.closest("[data-done]") || event.target === dialog) dialog.close();
     });
     dialog.addEventListener("close", () => {
+      closeColorMenu();
       previewObserver.disconnect();
       appearance.forEach(({ element, original }) => {
         if (original === null) element.removeAttribute("style");
@@ -27046,7 +27280,7 @@ function selectionBar() {
                   <button class="text-btn selection-action" id="shareSelection" aria-label="Share passage" data-tooltip="Share"><span class="selection-action-icon">${icons.share}</span><span class="selection-action-label">Share</span></button>
                   <button class="text-btn selection-action" id="copySelectionLink" aria-label="Copy passage link" data-tooltip="Copy link"><span class="selection-action-icon">${icons.link}</span><span class="selection-action-label">Copy link</span></button>
 
-                  <button class="text-btn selection-action" id="printSelection" aria-label="Print passage · ${activePrintLayoutName()} layout" data-tooltip="Print · ${activePrintLayoutName()}"><span class="selection-action-icon">${icons.print}</span><span class="selection-action-label">Print</span></button>
+                  <button class="text-btn selection-action" id="printSelection" aria-label="Print" data-tooltip="Print"><span class="selection-action-icon">${icons.print}</span><span class="selection-action-label">Print</span></button>
 
                 </div>
               </div>
@@ -27837,10 +28071,6 @@ function printVersionLabel(version = state.versions[0]) {
   return state.printFullVersionName
     ? translationLookup[version]?.name || translationDisplayCode(version)
     : translationDisplayCode(version);
-}
-
-function activePrintLayoutName() {
-  return printLayouts.find((layout) => layout.code === state.printLayout)?.name || printLayouts[0].name;
 }
 
 function printVerseNumberMarkup(verseNumber) {
@@ -28918,14 +29148,7 @@ function bindEvents() {
     });
   });
   document.querySelectorAll("[data-reader-toolbar-colors-toggle]").forEach((checkbox) => {
-    checkbox.addEventListener("change", () => {
-      const value = checkbox.checked ? "on" : "off";
-      localStorage.setItem("lw_reader_toolbar_colors", value);
-      document.documentElement.dataset.readerToolbarColors = value;
-      document.querySelectorAll("[data-reader-toolbar-colors-toggle]").forEach((control) => {
-        control.checked = checkbox.checked;
-      });
-    });
+    checkbox.addEventListener("change", () => setReaderToolbarColors(checkbox.checked));
   });
   document.querySelectorAll("[data-verse-selection-choice]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -39913,7 +40136,7 @@ function dismissSelectionBarOnOutsideClick(event) {
   // Navigation may have just selected a range and queued its arrival scroll.
   // Let that click finish without rerendering and restoring the old position.
   if (target.closest("[data-goto]")) return;
-  if (target.closest(".selection-bar, .reader-selection-tools-button, [data-selection-action], .study-popup, .scripture-word-handle, .cross-ref-popup, .strong-popup, .note-composer, .portrait-navigation, .mobile-focus-workspace, .settings-choice-menu, [data-passage-picker]")) return;
+  if (target.closest(".selection-bar, .reader-selection-tools-button, [data-selection-action], .study-popup, .scripture-word-handle, .cross-ref-popup, .strong-popup, .note-composer, .portrait-navigation, .mobile-focus-workspace, .settings-choice-menu, .toolbar-customizer, [data-passage-picker]")) return;
   state.selectedVerses = [];
   renderPreservingReaderScroll();
 }

@@ -66,7 +66,7 @@ const narrowTrigger = {
 const narrowMenu = {
   style: {},
   getBoundingClientRect: () => ({ height: 300 }),
-  classList: { toggle() {} },
+  classList: { contains: () => false, toggle() {} },
 };
 context.positionSettingsChoiceMenu(narrowTrigger, narrowMenu);
 assert.equal(narrowMenu.style.width, '112px', 'Narrow verse dropdowns reserve space for visible numbers');
@@ -100,6 +100,23 @@ assert.equal(bookMenu.style.top, '194px', 'Filtered results stay anchored above 
 context.window.innerWidth = 280;
 context.positionSettingsChoiceMenu(bookTrigger, bookMenu, true);
 assert.equal(bookMenu.style.width, '264px', 'The wide book menu still fits a narrow viewport');
+
+const dialogMenu = {
+  style: {},
+  classList: { contains: name => name === 'settings-choice-menu-contained', toggle() {} },
+  getBoundingClientRect: () => ({ height: 360 }),
+  parentElement: {
+    getBoundingClientRect: () => ({ left: 50, top: 35 }),
+    clientWidth: 250, clientHeight: 320, clientLeft: 1, clientTop: 1, scrollLeft: 0, scrollTop: 80,
+  },
+};
+const colorTrigger = {
+  getBoundingClientRect: () => ({ width: 105, left: 190, top: 245, bottom: 281 }),
+  closest: () => true,
+};
+context.positionSettingsChoiceMenu(colorTrigger, dialogMenu);
+assert.deepEqual(dialogMenu.style, { width: '144px', maxHeight: '193px', left: '98px', top: '88px' },
+  'Fallback dropdown opens above the trigger within the scrolled dialog');
 
 vm.runInContext(extract('passageChoiceMatches'), context);
 const choices = ['Job', 'Joel', 'John', 'Jonah', 'Jeremiah', '1 John', '2 John', '3 John', '1 Chronicles', '2 Chronicles', '1 Corinthians', '2 Corinthians'].map(label => ({ label, value: label }));
