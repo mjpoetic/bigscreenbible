@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.11": [
+      "The Memorize toolbar button saves your passage and offers to start practice while you stay in the reader.",
+    ],
     "2026.12.11.10": [
       "Choose Yellow for icons in the verse and highlighter toolbars.",
     ],
@@ -12092,7 +12095,8 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
     const id = `${version}:${label}`;
     if (accountDataOwner() !== owner) return;
     const items = memoryPassages();
-    if (!items.some((item) => item.id === id)) {
+    const alreadySaved = items.some((item) => item.id === id);
+    if (!alreadySaved) {
       const payload = remoteVersionData.get(remoteVersionLoadKey(version, parsed.key));
       const verseTexts = verses.map((verse) => verse[version]);
       const previous = captureMemoryPassages().find((item) => item.id === id);
@@ -12106,7 +12110,17 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
         }
       }
     }
-    if (submitButton && (state.mode !== "memorize" || state.memoryPractice || accountDataOwner() !== owner)) return;
+    if (!submitButton) {
+      const status = alreadySaved ? "already in Memorize" : "added to Memorize";
+      showToast(`${label} ${status}. Start memorizing?`, {
+        actionLabel: "Start Memorizing",
+        action: () => {
+          if (accountDataOwner() === owner) return startMemoryPractice(id);
+        },
+      });
+      return;
+    }
+    if (state.mode !== "memorize" || state.memoryPractice || accountDataOwner() !== owner) return;
     await startMemoryPractice(id);
   } catch {
     showToast("This passage could not be saved. Please try again.");
@@ -40417,31 +40431,39 @@ function formatReferenceLabel(chapterKey, verseNumbers = selectedVerseNumbers())
   return `${chapterKey}:${suffix}`;
 }
 
-function showToast(message, { pending = false, undo } = {}) {
+function showToast(message, { pending = false, undo, action, actionLabel } = {}) {
   const toast = document.getElementById("toast");
   if (!toast) return;
   clearTimeout(statusToastTimer);
   toast.textContent = message;
-  let undoButton;
-  if (undo) {
-    undoButton = document.createElement("button");
-    undoButton.type = "button";
-    undoButton.className = "status-toast-undo";
-    undoButton.textContent = "Undo";
-    undoButton.addEventListener("click", undo, { once: true });
-    toast.append(" ", undoButton);
-  }
-  toast.classList.add("show");
-  toast.classList.toggle("status-toast-pending", pending);
-  toast.closest(".app-shell")?.classList.add("toast-visible");
-  if (pending && !undoButton) return;
-  statusToastTimer = setTimeout(() => {
+  let button;
+  const dismiss = () => {
+    clearTimeout(statusToastTimer);
     toast.classList.remove("show");
-    undoButton?.remove();
+    button?.remove();
     toast.closest(".app-shell")?.classList.remove("toast-visible");
     statusToastTimer = setTimeout(() => { toast.textContent = ""; }, 320);
-  }, undoButton ? 8000 : 2800);
-  return undoButton;
+  };
+  if (undo || action) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.className = action ? "status-toast-action" : "status-toast-undo";
+    button.textContent = action ? actionLabel : "Undo";
+    button.addEventListener("click", () => {
+      if (action) {
+        dismiss();
+        action();
+      } else undo();
+    }, { once: true });
+    toast.append(" ", button);
+  }
+  toast.classList.add("show");
+  toast.classList.toggle("status-toast-actionable", Boolean(action));
+  toast.classList.toggle("status-toast-pending", pending);
+  toast.closest(".app-shell")?.classList.add("toast-visible");
+  if (pending && !button) return;
+  statusToastTimer = setTimeout(dismiss, action ? 5000 : undo ? 8000 : 2800);
+  return button;
 }
 
 let presentationStageObserver;

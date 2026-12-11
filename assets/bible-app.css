@@ -17099,7 +17099,12 @@ kbd {
   transform: translateY(-8px);
 }
 
-.status-toast.show .status-toast-undo {
+.status-toast-actionable {
+  background: rgb(12 14 13 / 92%);
+}
+
+.status-toast.show .status-toast-undo,
+.status-toast.show .status-toast-action {
   min-height: 44px;
   padding: 0 8px;
   border: 0;
@@ -17110,6 +17115,11 @@ kbd {
   text-decoration: underline;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.status-toast.show .status-toast-action {
+  display: block;
+  margin: 2px auto 0;
 }
 
 .app-update-notice {

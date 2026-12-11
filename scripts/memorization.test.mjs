@@ -4,13 +4,16 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const storage = new Map();
 const notices = [];
+let toastAction;
 const chapter = { verses: [{ n: 16, BSB: 'For God so loved the world.', KJV: 'For God so loved the world,' }, { n: 17, BSB: 'For God did not send His Son.' }] };
 const context = {
   icons: { chevronLeft: '<svg></svg>' },
   accountDataOwner: () => 'guest',
   localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-  state: { versions: ['BSB'], mode: 'memorize', memoryPractice: null },
-  escapeHtml: value => String(value), showToast: text => notices.push(text), render() {}, switchMode() {},
+  state: { versions: ['BSB'], mode: 'reader', memoryPractice: null },
+  escapeHtml: value => String(value),
+  showToast(text, options) { notices.push(text); toastAction = options; },
+  render() {}, switchMode(mode) { context.state.mode = mode; },
   bibleData: { 'John 3': chapter },
   parsePassageReference: reference => reference.startsWith('John 3:') ? { key: 'John 3' } : null,
   formatReferenceLabel: (key, numbers) => `${key}:${numbers.join(',')}`,
@@ -24,10 +27,20 @@ vm.runInContext(source.slice(source.indexOf('function memoryPassages()'), source
 await context.addMemoryPassage('John 3:16-17');
 assert.equal(context.memoryPassages().length, 1);
 assert.equal(context.memoryPassages()[0].text, 'For God so loved the world. For God did not send His Son.');
+assert.equal(context.state.mode, 'reader');
+assert.equal(context.state.memoryPractice, null);
+assert.match(notices.at(-1), /added to Memorize/);
+assert.equal(toastAction.actionLabel, 'Start Memorizing');
 await context.addMemoryPassage('John 3:16-17');
 assert.equal(context.memoryPassages().length, 1, 'Repeated additions retain one progress record');
-await context.addMemoryPassage('John 3:16', 'KJV');
+assert.match(notices.at(-1), /already in Memorize/);
+await toastAction.action();
+assert.equal(context.state.mode, 'memorize');
+assert.equal(context.state.memoryPractice.id, context.memoryPassages()[0].id);
+context.state.memoryPractice = null;
+await context.addMemoryPassage('John 3:16', 'KJV', { submitButton: { isConnected: false } });
 assert.equal(context.memoryPassages().length, 2, 'Translations have independent records');
+assert.equal(context.state.memoryPractice.id, 'KJV:John 3:16', 'Save & practice still starts immediately');
 await context.addMemoryPassage('John 3:16-18');
 assert.equal(context.memoryPassages().length, 2, 'Missing verses never save a partial passage');
 await context.addMemoryPassage('John 3:16', 'NIV');
