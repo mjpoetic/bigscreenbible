@@ -6091,6 +6091,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.20": [
+      "Recall shows verse numbers alongside the revealed Scripture.",
+    ],
     "2026.12.11.19": [
       "Save an entire chapter in Memorize and work through longer exercises a few verses at a time.",
     ],
@@ -12661,7 +12664,7 @@ function memorizationView() {
             ? memoryVerseMarkup(item, practice, ({ text }) => `<div class="memory-scripture">${escapeHtml(text)}</div>`)
             : practice.stage === "order"
               ? `<div class="memory-order-practice"><p class="memory-order-status" data-memory-feedback role="status"></p><div data-memory-sequence>${memoryOrderMarkup(practice)}</div></div>`
-              : `${memoryVerseMarkup(item, practice)}<div class="memory-scripture" aria-label="Passage hidden for recall">Take your time. You can do this.</div>`}
+              : '<div class="memory-scripture" aria-label="Passage hidden for recall">Take your time. You can do this.</div>'}
       </div>
       ${practice.stage === "order" && !practice.revealed ? "" : `<p data-memory-feedback role="status">${escapeHtml(practice.feedback)}</p>`}
       ${practice.groupCount > 1 ? `<nav class="memory-actions" aria-label="Practice verse groups">

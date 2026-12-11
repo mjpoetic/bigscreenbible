@@ -67,6 +67,11 @@ for (const stage of ['recall', 'order', 'hide', 'letters']) {
   context.state.memoryPractice.revealed = true;
   assert.match(context.memorizationView(), /data-memory-reveal>Hide passage again/);
 }
+context.startMemoryPractice(id, 'recall');
+assert.match(context.memorizationView(), /Passage hidden for recall/);
+assert.doesNotMatch(context.memorizationView(), /data-memory-verse-label/);
+context.state.memoryPractice.revealed = true;
+assert.match(context.memorizationView(), /data-memory-verse-label="16".*For God so loved the world/);
 context.startMemoryPractice(id, 'order');
 const orderPractice = context.state.memoryPractice;
 assert.equal(orderPractice.sequence.unit, 'phrase');
