@@ -781,7 +781,6 @@ function normalizeStartupMode(value, legacyBigScreen) {
 
 const state = {
   memoryPractice: null,
-  memoryNotice: "",
   memorySearch: "",
   mode: "reader",
   reference: "John 3",
@@ -6091,6 +6090,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.23": [
+      "Save a review and see its next due date without leaving the Memorize exercise.",
+    ],
+    "2026.12.11.22": [
+      "Verse numbers and read checkmarks align with the first line of Scripture in Memorize.",
+    ],
     "2026.12.11.21": [
       "Tap a verse number in Memorize to mark it as read and see a green checkmark.",
     ],
@@ -8871,7 +8876,6 @@ function setAccountDataOwner(owner = guestDataOwner) {
     document.getElementById("readingResumeDialog")?.close("account-change");
     state.cloudReadingPosition = null;
     state.memoryPractice = null;
-    state.memoryNotice = "";
     state.memorySearch = "";
   }
   localStorage.setItem(accountDataOwnerStorageKey, normalizedOwner);
@@ -12331,8 +12335,7 @@ function startMemoryPractice(id, stage = "read", requestedGroup) {
     if (different > 0) [order[0], order[different]] = [order[different], order[0]];
   }
   return transitionMemoryView(state.mode === "memorize" ? direction : "", () => {
-    state.memoryNotice = "";
-    state.memoryPractice = { id, stage, groupIndex, groupCount: groups.length, passageSize: allRows.length, rows, words, revealed: false, sequence, order, chosen: [], answers: {}, results: {}, feedback: "" };
+    state.memoryPractice = { id, stage, groupIndex, groupCount: groups.length, passageSize: allRows.length, rows, words, review: previous?.id === id ? previous.review : null, revealed: false, sequence, order, chosen: [], answers: {}, results: {}, feedback: "" };
     if (state.mode !== "memorize") switchMode("memorize", { immediate: true });
     else render();
   });
@@ -12529,26 +12532,52 @@ function celebrateMemoryPractice(practice) {
   setTimeout(() => burst.remove(), 2800);
 }
 
+function memoryReviewMessage(review) {
+  if (!review) return "";
+  const due = new Date(review.due).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return review.interval === 1 ? `Review saved · due tomorrow (${due})`
+    : `Review saved · next review in ${review.interval} days (${due})`;
+}
+
 function reviewMemoryPassage(id, recalled) {
-  const items = memoryPassages();
-  const item = items.find((entry) => entry.id === id);
-  if (!item) return;
-  item.reviews = (Number(item.reviews) || 0) + 1;
-  item.interval = recalled ? Math.min(30, Math.max(1, (Number(item.interval) || 0) * 2)) : 1;
-  item.updatedAt = Math.max(Date.now(), item.updatedAt + 1);
-  item.due = Date.now() + item.interval * 86400000;
   const practice = state.memoryPractice;
-  if (recalled && practice?.id === id && practice.stage === "recall") {
-    item.verseProgress = { ...item.verseProgress };
-    for (const number of memoryVerseNumbers(item.reference)) {
-      item.verseProgress[number] = (item.verseProgress[number] || 0) | memoryStageBit(practice.stage);
-    }
+  if (practice?.id !== id) return;
+  const item = memoryPassages().find((entry) => entry.id === id);
+  if (!item) return;
+  const previous = practice.review;
+  const outcomeChanged = !previous || previous.recalled !== recalled;
+  const recallBit = memoryStageBit("recall");
+  const newlyRecalled = recalled && practice.stage === "recall"
+    ? memoryVerseNumbers(item.reference).filter((number) => !(item.verseProgress?.[number] & recallBit))
+    : [];
+  if (!outcomeChanged && !newlyRecalled.length) return;
+
+  const baseInterval = previous?.baseInterval ?? (Number(item.interval) || 0);
+  const reviewedAt = previous?.reviewedAt ?? Date.now();
+  if (outcomeChanged) {
+    item.interval = recalled ? Math.min(30, Math.max(1, baseInterval * 2)) : 1;
+    item.due = reviewedAt + item.interval * 86400000;
+    if (!previous) item.reviews = (Number(item.reviews) || 0) + 1;
   }
+  if (newlyRecalled.length) {
+    item.verseProgress = { ...item.verseProgress };
+    for (const number of newlyRecalled) item.verseProgress[number] = (item.verseProgress[number] || 0) | recallBit;
+  }
+  item.updatedAt = Math.max(Date.now(), item.updatedAt + 1);
   if (!saveMemoryPassages([item])) return;
-  state.memoryPractice = null;
-  state.memoryNotice = `${recalled ? "Well done! " : ""}Review saved. ${item.reference} is due in ${item.interval} ${item.interval === 1 ? "day" : "days"}.`;
-  render();
-  if (recalled) celebrateMemoryPractice(practice);
+
+  if (outcomeChanged) {
+    practice.review = {
+      recalled, interval: item.interval, due: item.due,
+      baseInterval, reviewedAt,
+    };
+  }
+  if (typeof document !== "undefined") {
+    const status = document.querySelector("[data-memory-review-status]");
+    if (status) status.textContent = memoryReviewMessage(practice.review);
+    if (newlyRecalled.length) refreshMemoryVerseLabels(id, practice.stage);
+  }
+  if (recalled && outcomeChanged) celebrateMemoryPractice(practice);
 }
 
 function memoryOrderMarkup(practice) {
@@ -12658,7 +12687,6 @@ function memorizationView() {
   const words = practice?.words || [];
   return `<section class="reader memorize-reader" data-memory-view="${item ? escapeHtml(`${item.id}:${practice.stage}:${practice.groupIndex}`) : "library"}" aria-labelledby="memoryTitle"><div class="memory-workspace">
     <header class="memory-heading"><h1 id="memoryTitle">Memorize Scripture</h1></header>
-    <p class="memory-notice" role="status">${escapeHtml(state.memoryNotice)}</p>
     ${item ? `<article class="memory-card memory-practice-card"><div class="memory-heading"><h2>${escapeHtml(item.reference)}</h2><button class="ghost-btn" type="button" data-memory-library><span aria-hidden="true">${icons.chevronLeft}</span>My passages</button></div>
       <div class="memory-stages" aria-label="Practice method">${stages.map(([value, label]) => `<button class="ghost-btn ${practice.stage === value ? "active" : ""}" data-memory-stage="${value}" aria-pressed="${practice.stage === value}">${label}</button>`).join("")}</div>
       <div class="memory-practice-exercise">
@@ -12684,6 +12712,7 @@ function memorizationView() {
         <button class="ghost-btn" data-memory-review="again">Keep practicing · review tomorrow</button>
         <button class="primary-btn" data-memory-review="recalled">I recalled it · schedule review</button>
       </div>
+      <p class="memory-review-status" data-memory-review-status role="status">${escapeHtml(memoryReviewMessage(practice.review))}</p>
       <p class="memory-help">Reviews are self-assessed. Successful recall gradually extends the review interval, up to 30 days.</p>${item.copyright ? `<p class="memory-help">${escapeHtml(item.copyright)}</p>` : ""}
       </div>
     </article>` : `${memoryLibraryMarkup(items)}<form id="memoryAddForm" class="memory-card memory-add"><h2>Add a passage</h2><p>Select verses in Reader and choose Memorize, or enter a reference here.</p><label>Passage<input id="memoryReference" value="${escapeHtml(state.memoryDraftReference || "")}" required placeholder="John 3 or John 3:16–17" autocomplete="off"></label><div class="memory-translation-field"><span>Translation</span>${settingsChoiceMarkup("memoryVersion", state.versions[0], translations.map((translation) => ({ value: translation.code, code: translationDisplayCode(translation.code), label: translation.name })), { ariaLabel: "Translation", wide: true })}</div><button class="primary-btn" type="submit">Save & practice</button></form>`}

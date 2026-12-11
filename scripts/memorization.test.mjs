@@ -114,12 +114,29 @@ for (const word of ['eternal', 'life', 'love', 'faith', 'God', 'shepherd', 'stre
   assert.equal(context.memoryWordNeedsAnswer(word, 1, 'hide'), true);
 }
 assert.equal(context.memoryWordHint('God', 1, 'hide'), '＿＿＿');
-for (let i = 0; i < 8; i++) context.reviewMemoryPassage(id, true);
+for (let i = 0; i < 8; i++) {
+  context.state.memoryPractice = null;
+  context.startMemoryPractice(id, 'read');
+  context.reviewMemoryPassage(id, true);
+}
 assert.equal(context.memoryPassages()[0].interval, 30);
 assert.ok(context.memoryPassages()[0].due > Date.now());
+context.state.memoryPractice = null;
+context.startMemoryPractice(id, 'read');
+const reviewing = context.state.memoryPractice;
 context.reviewMemoryPassage(id, false);
 assert.equal(context.memoryPassages()[0].interval, 1);
-assert.equal(context.state.memoryPractice, null);
+assert.equal(context.state.memoryPractice, reviewing);
+assert.match(context.memorizationView(), /Review saved · due tomorrow/);
+const tomorrow = context.memoryPassages()[0].due;
+context.reviewMemoryPassage(id, false);
+assert.equal(context.memoryPassages()[0].due, tomorrow);
+context.reviewMemoryPassage(id, true);
+assert.equal(context.memoryPassages()[0].interval, 30, 'Changing the outcome uses the original interval');
+const successfulDue = context.memoryPassages()[0].due;
+context.reviewMemoryPassage(id, true);
+assert.equal(context.memoryPassages()[0].due, successfulDue);
+assert.equal(context.memoryPassages()[0].reviews, 9);
 context.startMemoryPractice(id, 'hide');
 let practice = context.state.memoryPractice;
 assert.equal(context.memoryWordNeedsAnswer('God', 1, 'hide'), true);
@@ -157,6 +174,8 @@ assert.equal(context.memoryPassages()[0].reviews, 9, 'Checking words does not au
 assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 29, 17: 28 });
 context.startMemoryPractice(id, 'recall');
 context.reviewMemoryPassage(id, true);
+assert.match(context.memorizationView(), /Review saved · next review in 30 days/);
+assert.equal(context.memoryPassages()[0].reviews, 9, 'Changing modes does not start a second review');
 let current = context.memoryPassages()[0];
 context.markMemoryVerses(current, 'read', [16, 17]);
 current = context.memoryPassages()[0];
