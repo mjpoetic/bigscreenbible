@@ -28275,10 +28275,45 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   cursor: pointer;
 }
 .memory-mini-progress { width: 3.5rem; height: .6rem; accent-color: var(--teal); }
+.memory-passage-progress {
+  --memory-progress-fill: var(--teal);
+  --memory-progress-track: color-mix(in srgb, var(--muted) 46%, var(--panel));
+  --memory-progress-center: var(--memory-card-fill, var(--panel));
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 2.65rem;
+  block-size: 2.65rem;
+  padding: .24rem;
+  border-radius: 50%;
+  background: conic-gradient(var(--memory-progress-fill) var(--memory-progress), var(--memory-progress-track) 0);
+  color: var(--ink);
+  font-size: .68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.memory-passage-progress > span {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--memory-progress-center);
+}
+@media (forced-colors: active) {
+  .memory-passage-progress {
+    forced-color-adjust: none;
+    --memory-progress-fill: Highlight;
+    --memory-progress-track: GrayText;
+    --memory-progress-center: Canvas;
+    color: CanvasText;
+  }
+}
 .memory-verse-list { display: grid; gap: 12px; }
 .memory-verse-row {
   display: grid;
-  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  grid-template-columns: 5rem minmax(0, 1fr);
   align-items: baseline;
   gap: 8px 16px;
 }
@@ -28291,7 +28326,7 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   font-size: .8rem;
   white-space: nowrap;
 }
-.memory-verse-label progress { width: 3rem; height: .65rem; accent-color: var(--teal); }
+.memory-verse-check { color: var(--memory-correct-text); font-weight: 800; }
 .memory-verse-list-compact { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-block-end: 12px; }
 .memory-verse-list-compact .memory-verse-row { display: block; }
 @media (max-width: 600px) {
