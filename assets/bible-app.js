@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.7": [
+      "Focus Reading shows one verse at a time when translations are stacked in portrait. Rotate back to landscape to resume your chosen verse count.",
+    ],
     "2026.12.12.6": [
       "Focus Reading in Parallel Study now keeps the same verses clear in every translation, whether side by side or stacked on a phone.",
     ],
@@ -11841,7 +11844,8 @@ function focusReadingByVerse() {
 function focusReadingWindowRect() {
   const first = focusReadingRects[focusReadingIndex];
   if (!first) return null;
-  const last = focusReadingRects[Math.min(focusReadingIndex + state.focusReadingLines - 1, focusReadingRects.length - 1)];
+  const count = first.byVerse && focusSearchPortrait.matches ? 1 : state.focusReadingLines;
+  const last = focusReadingRects[Math.min(focusReadingIndex + count - 1, focusReadingRects.length - 1)];
   return { top: first.top, bottom: last.bottom, left: first.left, right: first.right };
 }
 
@@ -11942,12 +11946,13 @@ function animateFocusReadingWindow(surface, target, scrollTop, automatic) {
 
 function focusReadingControls() {
   if (!state.focusMode || !state.focusReading) return "";
-  const unit = focusReadingByVerse() ? "verse" : "line";
+  const byVerse = focusReadingByVerse();
+  const unit = byVerse ? "verse" : "line";
   return `<div class="focus-reading-controls" role="group" aria-label="Focus Reading">
     <button type="button" data-focus-reading-step="-1" aria-label="Previous reading ${unit}">${icons.arrowUp}</button>
     <button type="button" data-focus-reading-step="1" aria-label="Next reading ${unit}">${icons.arrowDown}</button>
     ${settingsChoiceMarkup("focusReadingStyle", state.focusReadingStyle, [{ value: "dim", label: "Dim" }, { value: "blur", label: "Blur" }], { ariaLabel: "Surrounding text" })}
-    ${settingsChoiceMarkup("focusReadingLines", state.focusReadingLines, [1,2,3].map(n => ({ value: String(n), label: `${n} ${unit}${n === 1 ? "" : "s"}` })), { ariaLabel: `Visible ${unit}s` })}
+    ${byVerse && focusSearchPortrait.matches ? "" : settingsChoiceMarkup("focusReadingLines", state.focusReadingLines, [1,2,3].map(n => ({ value: String(n), label: `${n} ${unit}${n === 1 ? "" : "s"}` })), { ariaLabel: `Visible ${unit}s` })}
     ${readerAutoScrollSpeedControl(true)}
     <button type="button" data-focus-reading-toggle aria-label="Turn off Focus Reading" data-tooltip="Turn off · Shift+R">×</button>
     <span class="sr-only" id="focusReadingStatus" role="status"></span>
@@ -42223,7 +42228,7 @@ focusSearchPortrait.addEventListener("change", () => {
   const moveFadeButton = !state.focusMode && state.showControlsFadeToggle && ["reader", "parallel"].includes(state.mode);
   if (state.focusMode && (state.focusReferenceOpen || state.focusSearchResultsOpen)) {
     renderPreservingReaderScroll({ revealChapterMatch: true });
-  } else if (moveFadeButton || activeInlineSearchQuery()) {
+  } else if (moveFadeButton || activeInlineSearchQuery() || (state.focusMode && state.focusReading && focusReadingByVerse())) {
     renderAfterViewportChangePreservingReaderScroll();
   }
 });

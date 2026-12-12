@@ -17,7 +17,7 @@ const texts = [text(10,[rect(80),rect(80),rect(110)],'1'),text(10,[rect(150)],'2
 const surface = {scrollTop:0,scrollHeight:1000,isConnected:true,matches:()=>false,querySelector:()=>null,clientHeight:200,getBoundingClientRect:()=>({top:50,left:0,width:600,height:200}),querySelectorAll:()=>texts};
 let renders = 0;
 const context = vm.createContext({state:{focusMode:true,focusReading:true,focusReadingLines:2,focusReadingStyle:'dim',mode:'parallel',reference:'John 3',versions:['BSB']},
- activeVersions:()=>context.state.versions,
+ focusSearchPortrait:{matches:false}, activeVersions:()=>context.state.versions,
  document:{querySelector:s=>s==='.scripture'?surface:null,getElementById:id=>id==='focusReadingGuide'?guide:status,createTreeWalker:t=>({currentNode:t,done:false,nextNode(){if(this.done)return false;this.done=true;return true;}}),createRange:()=>({selectNodeContents(t){this.text=t;},getClientRects(){return this.text.lines;}})},
  window:{matchMedia:()=>({matches:true})},requestAnimationFrame:()=>0,cancelAnimationFrame:()=>{},activeAutoScrollSpeed:()=>({pixelsPerSecond:10}),pauseReaderAutoScroll:()=>{context.state.autoScrollActive=false;},showToast:()=>{},NodeFilter:{SHOW_TEXT:4},cancelFocusReadingTap:()=>{},localStorage:{setItem(){}},renderPreservingReaderScroll:()=>renders++});
 vm.runInContext(code,context);
@@ -203,10 +203,15 @@ context.moveFocusReading(-1);
 
 // The active verse survives reflow from three columns to two stacked copies.
 context.state.versions = ['BSB', 'AMP'];
-context.state.focusReadingLines = 1;
+context.focusSearchPortrait.matches = true;
 parallelLayout(360, 420, [[40, 274], [292, 452], [470, 666]]);
 context.measureFocusReading();
 assertVerseWindow(2, 292, 452);
+assert.equal(context.state.focusReadingLines, 2, 'Portrait preserves the saved count');
+context.focusSearchPortrait.matches = false;
+context.measureFocusReading();
+assertVerseWindow(2, 292, 666);
+context.focusSearchPortrait.matches = true;
 surface.scrollTop = 0;
 vm.runInContext('focusReadingManualScroll = true;', context);
 context.paintFocusReading();
@@ -230,6 +235,8 @@ assertVerseWindow(3, 470, 666);
 context.advanceFocusReadingAutoScroll(60000, surface);
 assert.equal(context.state.autoScrollActive, false, 'Playback ends after the final verse without replaying another translation');
 surface.scrollTop = 0;
+context.focusSearchPortrait.matches = false;
+context.state.focusReadingLines = 1;
 parallelLayout(820, 360, [[40, 148], [148, 212], [212, 292]]);
 context.measureFocusReading();
 assertVerseWindow(3, 212, 292);
