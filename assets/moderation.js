@@ -16,7 +16,7 @@
   function date(value) { return value ? new Date(value).toLocaleString() : '—'; }
   function notice(text) { $('notice').textContent=text; }
   function lock(value) { busy=value; document.querySelectorAll('button:not([role="tab"])').forEach(b=>b.disabled=value); if(!value) { $('accounts-previous').disabled=accountPage===0; $('accounts-next').disabled=!accountHasNext; $('previous').disabled=page===0; $('next').disabled=(page+1)*25>=total; document.querySelectorAll('[data-protected]').forEach(b=>b.disabled=true); } }
-  function clear() { activeTab='reports'; accountsLoaded=false; syncTabs(); $('verified').hidden=true; $('account-detail').hidden=true; document.querySelector('.account-panel').classList.remove('viewing-account'); document.querySelector('.columns').classList.remove('reviewing'); document.querySelector('.security-panel').open=false; accountPage=0; accountHasNext=false; $('account-search').value=''; $('account-results').replaceChildren(); $('account-detail').replaceChildren(); $('accounts-page').textContent=''; mfaFactor=null; $('mfa').hidden=true; $('mfa').replaceChildren(); authorized=false; generation++; selected=null; lastOpen=null; drafts.clear(); $('workspace').hidden=true; $('access').hidden=false; $('queue').replaceChildren(); $('detail').replaceChildren(node('h2','Select a report'),node('p','Review the profile snapshot, details, and action history before taking action.')); $('summary').replaceChildren(); $('account').textContent=''; $('alerts-status').textContent=''; }
+  function clear() { $('dashboard-title').hidden=true; activeTab='reports'; accountsLoaded=false; syncTabs(); $('verified').hidden=true; $('account-detail').hidden=true; document.querySelector('.account-panel').classList.remove('viewing-account'); document.querySelector('.columns').classList.remove('reviewing'); document.querySelector('.security-panel').open=false; accountPage=0; accountHasNext=false; $('account-search').value=''; $('account-results').replaceChildren(); $('account-detail').replaceChildren(); $('accounts-page').textContent=''; mfaFactor=null; $('mfa').hidden=true; $('mfa').replaceChildren(); authorized=false; generation++; selected=null; lastOpen=null; drafts.clear(); $('workspace').hidden=true; $('access').hidden=false; $('queue').replaceChildren(); $('detail').replaceChildren(node('h2','Select a report'),node('p','Review the profile snapshot, details, and action history before taking action.')); $('summary').replaceChildren(); $('account').textContent=''; $('alerts-status').textContent=''; }
   async function api(payload) {
     const {data,error}=await client.auth.getSession();
     if(error || !data.session) { clear(); throw new Error('Sign in through Big Screen Bible, then return here.'); }
@@ -167,7 +167,7 @@
     const {data,error}=await client.auth.mfa.listFactors();
     if(error) throw new Error('Authenticator information could not load. Refresh to retry.');
     if(gen!==generation) return;
-    const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Verify moderator access'),node('p','Your authenticator code is required before you can see or act on private reports.'));
+    const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Verify moderator access'),node('p','Enter your authenticator code to open the Admin Dashboard.'));
     const factors=(data.totp || []).filter(f=>f.status==='verified');
     if(factors.length) {
       const label=node('label','Authenticator'); const select=node('select'); select.id='mfa-factor';
@@ -197,7 +197,7 @@
     const {data,error}=await client.auth.mfa.enroll({factorType:'totp',issuer:'Big Screen Bible',friendlyName:`Moderator authenticator ${new Date().toISOString()}`});
     if(error) throw new Error('Authenticator setup could not start. Refresh to retry or use an existing authenticator.');
     if(gen!==generation) return;
-    authorized=false; $('workspace').hidden=true; $('access').hidden=true; const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Set up your authenticator'),node('p','Scan this QR code in your authenticator app. Keep the setup key private; do not send it to support or paste it into chat.'));
+    $('verified').hidden=true; authorized=false; $('workspace').hidden=true; $('access').hidden=true; const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Set up your authenticator'),node('p','Scan this QR code in your authenticator app. Keep the setup key private; do not send it to support or paste it into chat.'));
     mfaFactor=data.id; const qr=node('img'); qr.className='mfa-qr'; qr.alt='Authenticator setup QR code'; qr.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(data.totp.qr_code)}`; panel.append(qr,node('p','If scanning is unavailable, enter this setup key in your authenticator:'));
     panel.append(node('code',data.totp.secret,'mfa-secret')); addCodeForm(panel,true);
     const cancel=node('button','Cancel this setup'); cancel.type='button'; cancel.addEventListener('click',()=>run(async()=>{
@@ -208,7 +208,18 @@
     clear(); notice(''); const gen=generation; const {data}=await client.auth.getSession();
     if(gen!==generation) return;
     if(!data.session) { $('access-message').textContent='Sign in through Big Screen Bible, then return here.'; return; }
-    const access=await api({action:'access'}); if(gen!==generation) return; if(access.mfa_required) { currentUser=data.session.user.id; await showMfa(); return; } currentUser=data.session.user.id; authorized=true; $('verified').hidden=false; $('access').hidden=true; $('workspace').hidden=false; $('account').textContent=data.session.user.email || 'Moderator'; await queue();
+    currentUser=data.session.user.id;
+    const access=await api({action:'access'});
+    if(gen!==generation) return;
+    if(access.allowed!==true) { $('access-message').textContent='Moderator access required.'; return; }
+    if(access.mfa_required!==false) { await showMfa(); return; }
+    authorized=true;
+    $('dashboard-title').hidden=false;
+    $('verified').hidden=false;
+    $('access').hidden=true;
+    $('workspace').hidden=false;
+    $('account').textContent=data.session.user.email || 'Moderator';
+    await queue();
   }
   $('add-authenticator').addEventListener('click',()=>run(async()=>{const access=await api({action:'access'}); if(access.mfa_required) { clear(); await showMfa(); return; } await enrollAuthenticator();}));
   $('lock-moderation').addEventListener('click',()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'}); if(error) throw new Error('Sign out could not finish. Try again.'); await start();}));

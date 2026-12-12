@@ -1,5 +1,27 @@
-<!doctype html><html><head><meta charset="utf-8"><base href="../"><title>Coloring input regression checks</title><style>body{font:16px system-ui}#fixture{position:absolute;left:0;top:200px;width:600px} .coloring-sheet{position:relative;width:600px!important;height:600px}.coloring-sheet>svg{width:600px;height:600px}#coloringPixels{position:absolute;inset:0;width:600px;height:600px}.coloring-art-lines{display:none}.coloring-pages{display:none}.coloring-canvas{width:300px;height:300px;overflow:auto}#fixture{visibility:hidden}</style></head><body><h1>Coloring input regression checks</h1><pre id="results">Running…</pre><div id="fixture"></div><script>const priorColoringData=localStorage.getItem("bsb_coloring_v1");localStorage.removeItem("bsb_coloring_v1");</script><script src="assets/coloring-book.js"></script><script>
-(async()=>{
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><base href="../"><title>Coloring input regression checks</title><style>body{font:16px system-ui}#fixture{position:absolute;left:0;top:200px;width:600px} .coloring-sheet{position:relative;width:600px!important;height:600px}.coloring-sheet>svg{width:600px;height:600px}#coloringPixels{position:absolute;inset:0;width:600px;height:600px}.coloring-art-lines{display:none}.coloring-pages{display:none}.coloring-canvas{width:300px;height:300px;overflow:auto}#fixture{visibility:hidden}</style>
+<script src="./assets/admin-preview-access.js?v=2026.12.11.39"></script>
+</head>
+<body>
+<main id="diagnostics" hidden>
+<a href="./moderation/#site-tools">← Admin Dashboard</a>
+<h1>Coloring input regression checks</h1>
+<pre id="results">Running…</pre>
+<div id="fixture"></div>
+</main>
+<noscript>Enable JavaScript to verify moderator access.</noscript>
+<script>
+window.openAdminPreview(() => {
+ document.getElementById('diagnostics').hidden = false;
+ const script = document.createElement('script');
+ script.src = './assets/coloring-book.js?v=2026.12.11.39';
+ script.dataset.isolatedStorage = 'true';
+ script.onload = runChecks;
+ script.onerror = () => { document.getElementById('results').textContent = 'Coloring tools could not load.'; };
+ document.head.append(script);
+});
+
+async function runChecks() {
+ try {
  const results=[], fixture=document.getElementById('fixture');
  const check=(condition,name)=>{results.push((condition?'PASS: ':'FAIL: ')+name);if(!condition)throw Error(name);};
  const mount=()=>{fixture.innerHTML=BSBColoring.view();BSBColoring.bind({close(){},reader(){},read(){}});};
@@ -182,7 +204,7 @@
  check(brushed.has(sail)&&brushed.has(regionAt(215,100))&&[...brushed].every(id=>crossedSail.has(id)),'Protected brush crosses sail panels without leaking into untouched regions');
  openGalleryPage('jesus-children');
  await wait();
- check(document.querySelector('.coloring-reference').textContent.includes('Mark 10:13-16')&&localStorage.getItem('bsb_coloring_v1').includes('jesus-calms-storm'),'Switching pages retains separate Storm progress');
+ check(document.querySelector('.coloring-reference').textContent.includes('Mark 10:13-16')&&JSON.stringify(BSBColoring.captureProgress()).includes('jesus-calms-storm'),'Switching pages retains separate Storm progress');
  openGalleryPage('jesus-calms-storm');
  await wait();
  canvas=document.getElementById('coloringPixels');ctx=canvas.getContext('2d');
@@ -230,5 +252,10 @@
  check(alphaCount()>0,'Ctrl Z and Ctrl Y undo and redo the stroke');
 
  document.getElementById('results').textContent=results.join('\n');
-})().catch(e=>{document.getElementById('results').textContent+='\nFAIL: '+e.stack;}).finally(()=>{if(priorColoringData===null)localStorage.removeItem('bsb_coloring_v1');else localStorage.setItem('bsb_coloring_v1',priorColoringData);});
-</script></body></html>
+ } catch (error) {
+  document.getElementById('results').textContent += '\nFAIL: ' + error.stack;
+ }
+}
+</script>
+</body>
+</html>

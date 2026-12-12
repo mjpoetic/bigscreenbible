@@ -1,16 +1,11 @@
-# Game music auditions
+# Big Screen Bible Sound Library
 
-These are pre-production music-direction prototypes for Big Screen Bible Games.
+Open Sound Library from the Admin Dashboard after signing in as a moderator and verifying your authenticator. The library plays the production game soundtracks, result cues, and ambient audio from `assets/audio`. The effects are standalone Web Audio previews using the corresponding site cues as reference.
 
-- `Still Waters` explores mellow 16-bit lo-fi music for untimed puzzle play.
-- `Final Run` explores a dramatic 8/16-bit countdown direction for Reference Rush.
-- Both tracks are sample-free and are rendered from deterministic oscillators and noise by `scripts/generate-game-music-auditions.mjs`.
-- The encoded files are audition assets only. They are not copied into the production web or mobile bundle.
+Run `npm run audio:auditions` to regenerate the Victory Fanfare audition. The generator requires `ffmpeg` with the `libmp3lame` encoder. The cue is synthesized without third-party recordings.
 
-Regenerate the audio with:
+- **To God Be the Glory** uses the opening of [W. Howard Doane’s public-domain tune](https://hymnary.org/tune/to_god_be_the_glory_doane).
+- **Doxology** uses the opening of [Old Hundredth](https://hymnary.org/tune/old_hundredth_bourgeois).
+- **Victory Fanfare** is an original gospel-style cue. [Victory in Jesus](https://hymnary.org/hymn/CCLI2024/93) carries a renewed copyright.
 
-```sh
-npm run audio:auditions
-```
-
-The generator requires `ffmpeg` with the `libmp3lame` encoder.
+The two hymns are part of the game celebration rotation. The library previews the same files the game plays.

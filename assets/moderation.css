@@ -147,3 +147,18 @@ html[data-control-material="glass"] :is(button,.button,input,select,textarea) { 
 .provider-label { min-width:0; overflow-wrap:anywhere; }
 .person-copy .provider-badges-compact { display:flex; margin-top:8px; }
 .provider-badges-compact .provider-badge { font-size:12px; font-weight:500; }
+
+.admin-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 16px;
+}
+.admin-tool-grid > div {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.admin-tool-grid h3 { margin-top: 0; }
+.moderation-heading { margin: 28px 0 12px; }
+.admin-diagnostics { margin: 16px 0 0; }

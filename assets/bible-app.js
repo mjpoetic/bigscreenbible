@@ -558,8 +558,10 @@ const gameMusicTracks = Object.freeze({
 const gameOutcomeSounds = Object.freeze({
   heaven: { key: "heaven", src: "./assets/audio/game-music/heaven-complete.mp3", volume: 0.13 },
   perfect: { key: "perfect", src: "./assets/audio/game-music/joyful-complete.mp3", volume: 0.105 },
+  glory: { key: "glory", src: "./assets/audio/game-music/to-god-be-the-glory.mp3?v=stereo-mix", volume: 0.111 },
+  doxology: { key: "doxology", src: "./assets/audio/game-music/doxology.mp3?v=stereo-mix", volume: 0.113 },
   complete: { key: "complete", src: "./assets/audio/game-music/level-complete.mp3", volume: 0.13 },
-  low: { key: "low", src: "./assets/audio/game-music/whomp-whomp.mp3", volume: 0.14 },
+  low: { key: "low", src: "./assets/audio/game-music/sad-trombone.mp3?v=brass-warble", volume: 0.164 },
 });
 const crosswordKeyboardVisibleStorageKey = "lw_crossword_keyboard_visible";
 const hiddenWordKeyboardVisibleStorageKey = "lw_hidden_word_keyboard_visible";
@@ -6090,6 +6092,33 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.39": [
+      "The Admin Dashboard includes isolated coloring input checks alongside the sound and typography previews.",
+    ],
+    "2026.12.11.38": [
+      "The low-score cue uses a real trombone recording with a wah and pitch wobble on its last note.",
+    ],
+    "2026.12.11.37": [
+      "Moderators can open the Admin Dashboard to preview sounds and typography and manage community reports and accounts.",
+    ],
+    "2026.12.11.36": [
+      "The sad trombone cue now has a retro chip-synth sound that matches the Games soundtrack.",
+    ],
+    "2026.12.11.35": [
+      "A sad trombone now plays on low-score results in Games.",
+    ],
+    "2026.12.11.34": [
+      "To God Be the Glory and Doxology have new stereo mixes with a clearer lead and wider accompaniment.",
+    ],
+    "2026.12.11.33": [
+      "The melodies in To God Be the Glory and Doxology are clearer over the fireworks, and Doxology follows the rhythmic setting of Old Hundredth.",
+    ],
+    "2026.12.11.32": [
+      "To God Be the Glory and Doxology join the end-game celebration rotation with fireworks mixed into both tracks.",
+    ],
+    "2026.12.11.31": [
+      "The Sound Library previews site audio and three new celebration cues.",
+    ],
     "2026.12.11.30": [
       "Memorize mode buttons show completed modes and how many verses remain in each unfinished mode.",
     ],
@@ -10518,7 +10547,7 @@ function accountPanel(prefix = "") {
         ${socialProfileCard(prefix)}
         ${socialConnectionsSection(prefix)}
         ${streakCard(prefix)}
-        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">Moderation</span></div><p>Review private reports. Authenticator verification is required.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open moderation dashboard</a></section>` : ""}
+        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">Administration</span></div><p>Preview site audio and typography, review reports, and manage accounts. Authenticator verification is required.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open Admin Dashboard</a></section>` : ""}
         <section class="account-card account-card-signed-in">
           <div class="account-card-head">
             <span class="setting-label">Account sync</span>
@@ -22145,18 +22174,18 @@ function gameOutcomeSoundKey(game) {
   return "complete";
 }
 
-let lastPerfectCelebration = "";
+const gameCelebrationKeys = ["perfect", "heaven", "glory", "doxology"];
+let nextGameCelebrationIndex = 0;
 
 function playGameOutcomeSound(key, mode = "trivia") {
-  if (mode === "trivia" && key === "perfect") {
-    key = lastPerfectCelebration === "perfect" ? "heaven" : "perfect";
-  }
+  const rotateCelebration = mode === "trivia" && key === "perfect";
+  if (rotateCelebration) key = gameCelebrationKeys[nextGameCelebrationIndex];
   const sound = gameOutcomeSounds[key];
   if (!sound || !state.gameMusicEnabled || state.mode !== mode || document.hidden || window.bsbAmbient?.active()) return;
   const audio = primeGameMusicAudio();
   if (!audio) return;
   stopGameMusicLoop({ reset: true });
-  if (mode === "trivia" && (key === "perfect" || key === "heaven")) lastPerfectCelebration = key;
+  if (rotateCelebration) nextGameCelebrationIndex = (nextGameCelebrationIndex + 1) % gameCelebrationKeys.length;
   cancelGameMusicFade();
   audio.pause();
   audio.loop = false;
@@ -25233,7 +25262,7 @@ function showBestTimeCelebration(game, best, { chooseReplay = false } = {}) {
   dialog.addEventListener("cancel", (event) => event.preventDefault());
   dialog.addEventListener("keydown", (event) => event.stopPropagation());
   dialog.showModal();
-  if (!chooseReplay) playGameOutcomeSound(outcome.sound);
+  if (!chooseReplay) playGameOutcomeSound(recordArtwork ? "perfect" : outcome.sound);
   dialog.querySelector("button")?.focus({ preventScroll: true });
   bestTimeCelebrationCleanup = () => {
     dialog.close();

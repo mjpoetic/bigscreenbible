@@ -23,8 +23,10 @@ const tracks = [
 const outcomeSounds = [
   ["joyful-complete.mp3", "perfect"],
   ["heaven-complete.mp3", "heaven"],
+  ["to-god-be-the-glory.mp3", "glory"],
+  ["doxology.mp3", "doxology"],
   ["level-complete.mp3", "complete"],
-  ["whomp-whomp.mp3", "low"],
+  ["sad-trombone.mp3", "low"],
 ];
 
 const manifestStart = appSource.indexOf("const gameMusicTracks");
@@ -40,7 +42,7 @@ const outcomeManifestSource = appSource.slice(outcomeManifestStart, outcomeManif
 assert.doesNotMatch(outcomeManifestSource, /https?:\/\//, "Game outcome sounds must use bundled local assets");
 assert.match(outcomeManifestSource, /perfect: \{[^}]*volume: 0\.105 \}/, "The perfect cue must be loudness-matched to the game soundtracks");
 assert.match(outcomeManifestSource, /complete: \{[^}]*volume: 0\.13 \}/, "The level-complete cue must be loudness-matched to the game soundtracks");
-assert.match(outcomeManifestSource, /low: \{[^}]*volume: 0\.14 \}/, "The low-result cue must be loudness-matched to the game soundtracks");
+assert.match(outcomeManifestSource, /low: \{[^}]*volume: 0\.164 \}/, "The low-result cue must be loudness-matched to the game soundtracks");
 
 for (const [fileName, trackName] of tracks) {
   const assetPath = path.join(rootDir, "assets", "audio", "game-music", fileName);
@@ -53,11 +55,16 @@ for (const [fileName, trackName] of tracks) {
 
 for (const [fileName, outcomeKey] of outcomeSounds) {
   const assetPath = path.join(rootDir, "assets", "audio", "game-music", fileName);
-  assert.ok(existsSync(assetPath), `${fileName} must be generated`);
+  assert.ok(existsSync(assetPath), `${fileName} must be bundled`);
   assert.ok(statSync(assetPath).size > 35_000, `${fileName} must contain a complete encoded outcome cue`);
   assert.match(outcomeManifestSource, new RegExp(fileName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${fileName} must be mapped`);
   assert.match(outcomeManifestSource, new RegExp(`\\b${outcomeKey}\\b`), `${fileName} must map to the ${outcomeKey} outcome`);
-  assert.match(generatorSource, new RegExp(fileName.replace(/\.(mp3|wav)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${fileName} must be reproducible`);
+  if (outcomeKey === "low") {
+    const credits = readFileSync(path.join(rootDir, "assets", "audio", "game-music", "SOURCES.md"), "utf8");
+    assert.match(credits, /sad-trombone\.mp3.*kirbydx.*CC0/, "The edited trombone cue must credit its CC0 source");
+  } else {
+    assert.match(generatorSource, new RegExp(fileName.replace(/\.(mp3|wav)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${fileName} must be reproducible`);
+  }
 }
 
 assert.match(appSource, /game\.type === "reference-rush" && game\.timed\s*\? "reference-rush-timed"/, "Timed Reference Rush must select Final Run");
@@ -89,10 +96,46 @@ const confettiLaunchSource = appSource.slice(
   appSource.indexOf("async function launchTriviaConfetti"),
   appSource.indexOf("function cleanupTriviaCelebration"),
 );
-assert.match(appSource, /playGameOutcomeSound\(outcome\.sound\)/, "Every popup plays its outcome cue immediately");
+assert.match(appSource, /playGameOutcomeSound\(recordArtwork \? "perfect" : outcome\.sound\)/, "Fireworks records play a celebration cue immediately");
 assert.match(pendingCelebrationSource, /showBestTimeCelebration\(game, best\)/, "Completion audio starts with the results popup");
 assert.match(confettiLaunchSource, /playGameOutcomeSound\(soundKey\);\s*confetti\(\{ particleCount: 70/, "Perfect-score audio must start beside the first visible confetti burst");
 assert.match(confettiLaunchSource, /catch \{[\s\S]*playGameOutcomeSound\(soundKey\)[\s\S]*revealTriviaMotionSuccess/, "The perfect-score cue must survive a blocked confetti import");
+
+const rotationSource = appSource.slice(
+  appSource.indexOf("const gameCelebrationKeys"),
+  appSource.indexOf("function stopGameOutcomeSound"),
+);
+const playedCues = [];
+const playbackState = { mode: "trivia", gameMusicEnabled: true };
+const playOutcome = Function("state", "playedCues", `
+  const document = { hidden: false };
+  const window = {};
+  const audio = { pause() {}, load() {}, play() { playedCues.push(this.src.split("?")[0].split("/").pop()); } };
+  const primeGameMusicAudio = () => audio;
+  const stopGameMusicLoop = () => {};
+  const cancelGameMusicFade = () => {};
+  const setGameMusicOutputVolume = () => {};
+  const soundVolumeScalar = () => 1;
+  let gameMusicTrackKey = "";
+  ${outcomeManifestSource}
+  ${rotationSource}
+  return playGameOutcomeSound;
+`)(playbackState, playedCues);
+playOutcome("perfect");
+playOutcome("complete");
+playOutcome("low");
+playOutcome("perfect");
+playbackState.gameMusicEnabled = false;
+playOutcome("perfect");
+playbackState.gameMusicEnabled = true;
+playbackState.mode = "memorize";
+playOutcome("perfect", "memorize");
+playbackState.mode = "trivia";
+for (let i = 0; i < 3; i += 1) playOutcome("perfect");
+assert.deepEqual(playedCues, [
+  "joyful-complete.mp3", "level-complete.mp3", "sad-trombone.mp3", "heaven-complete.mp3",
+  "joyful-complete.mp3", "to-god-be-the-glory.mp3", "doxology.mp3", "joyful-complete.mp3",
+]);
 
 const outcomeSelectorSource = appSource.match(/function gameOutcomeSoundKey\(game\) \{[\s\S]*?\n\}/)?.[0];
 assert.ok(outcomeSelectorSource, "Outcome selector must remain testable");

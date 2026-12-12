@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const versionPath = path.join(rootDir, "app-version.json");
-const htmlFiles = ["404.html", "index.html", "about.html", "privacy/index.html", "terms/index.html"];
+const htmlFiles = ["404.html", "index.html", "about.html", "privacy/index.html", "terms/index.html", "moderation/index.html", "prototypes/game-music/index.html", "scripts/coloring-browser-tests.html"];
 const releaseManagedFiles = [
   ...htmlFiles,
   "assets/bible-app.css",

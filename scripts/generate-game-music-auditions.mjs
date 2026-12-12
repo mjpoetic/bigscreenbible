@@ -28,6 +28,10 @@ function clamp(value, minimum = -1, maximum = 1) {
 
 function waveform(type, phase, pulseWidth = 0.5) {
   const sine = Math.sin(phase);
+  if (type === "brass") {
+    return (sine + 0.48 * Math.sin(2 * phase) + 0.30 * Math.sin(3 * phase)
+      + 0.14 * Math.sin(4 * phase) + 0.08 * Math.sin(5 * phase)) / 1.5;
+  }
   if (type === "triangle") return (2 / Math.PI) * Math.asin(sine);
   if (type === "square") return sine >= 0 ? 1 : -1;
   if (type === "pulse") return (phase % (Math.PI * 2)) / (Math.PI * 2) < pulseWidth ? 1 : -1;
@@ -672,21 +676,6 @@ function createLevelComplete() {
   return synth;
 }
 
-function createWhompWhomp() {
-  const synth = new LoopSynth({ bpm: 100, beats: 6, seed: 0xb00b0 });
-  synth.addSweep({ beat: 0.2, beats: 1.35, startNote: 55, endNote: 48, type: "saw", amplitude: 0.13, pan: -0.18, attack: 0.015, release: 0.24 });
-  synth.addSweep({ beat: 2, beats: 1.65, startNote: 52, endNote: 43, type: "saw", amplitude: 0.15, pan: 0.18, attack: 0.015, release: 0.34 });
-  synth.addTone({ beat: 0.2, beats: 1.35, note: 43, type: "triangle", amplitude: 0.075, pan: -0.16, release: 0.25 });
-  synth.addTone({ beat: 2, beats: 1.65, note: 36, type: "triangle", amplitude: 0.085, pan: 0.16, release: 0.36 });
-  synth.addKick(0.2, 0.18, -0.08);
-  synth.addKick(2, 0.2, 0.08);
-  synth.addHat(4.1, 0.04, -0.35, true);
-  synth.addHat(4.45, 0.032, 0.35, true);
-  synth.addCircularDelay(0.17, 0.075, 0.22);
-  synth.master({ peak: 0.76, bitDepth: 13, sampleHold: 1 });
-  return synth;
-}
-
 function createStillWaters() {
   const synth = new LoopSynth({ bpm: 90, beats: 48, seed: 0x16b17 });
   const chords = [
@@ -829,8 +818,141 @@ function createFinalRun() {
   return synth;
 }
 
-function encodeTrack(name, synth) {
-  const looping = !["joyful-complete", "heaven-complete", "level-complete", "whomp-whomp"].includes(name);
+// Short, sample-free arrangements for comparison in the sound library.
+function createCelebrationAudition({ bpm, melody, chords, type, seed, drums = false }) {
+  const phraseBeats = melody.reduce((sum, [, length]) => sum + length, 0);
+  const synth = new LoopSynth({ bpm, beats: phraseBeats + 1.5, seed });
+  let beat = 0;
+  for (const [note, length] of melody) {
+    synth.addTone({
+      beat, beats: length * 0.94, note, type, amplitude: 0.17,
+      attack: 0.008, release: 0.12, octaveLayer: drums ? 0.12 : 0.04,
+    });
+    beat += length;
+  }
+
+  chords.forEach(([start, ...notes], index) => {
+    const end = chords[index + 1]?.[0] ?? phraseBeats;
+    addChord(synth, start, notes, {
+      beats: (end - start) * 0.9, amplitude: 0.12, type: "triangle",
+      attack: 0.025, release: 0.21, width: 0.95,
+    });
+    if (drums) {
+      synth.addKick(start, 0.23);
+      if (end - start >= 2) synth.addSnare(start + 1, 0.14);
+    }
+  });
+  synth.master({ peak: 0.75 });
+  return synth;
+}
+
+function createHymnCelebration({ bpm, seed, bars, pickup, harmony }) {
+  const melody = bars.flat();
+  const phraseBeats = melody.reduce((sum, [, length]) => sum + length, 0);
+  const synth = new LoopSynth({ bpm, beats: phraseBeats + 1.75, seed });
+  let beat = 0;
+  melody.forEach(([note, length], index) => {
+    const last = index === melody.length - 1;
+    const held = last ? length + .35 : length * .94;
+    // Keep the octave-up chip lead audible in mono. The lower brass and
+    // short answering pulse are separate voices on either side of it.
+    synth.addTone({ beat, beats: held, note: note + 12,
+      type: "square", amplitude: .112, attack: .004, release: last ? .2 : .06,
+      pan: index % 2 ? .08 : -.08, octaveLayer: .12 });
+    synth.addTone({ beat, beats: held * .94, note,
+      type: "brass", amplitude: .074, attack: .016, release: .12,
+      pan: -.43, vibratoDepth: .0024, vibratoRate: 5.2 });
+    synth.addTone({ beat: beat + .035, beats: Math.min(held * .8, 1.4), note,
+      type: "pulse", pulseWidth: .32, amplitude: .052, attack: .009,
+      release: .11, sustain: .42, pan: .48 });
+    beat += length;
+  });
+
+  harmony.forEach(([start, bass, ...notes], index) => {
+    const length = (harmony[index + 1]?.[0] ?? phraseBeats + .35) - start;
+    addChord(synth, start, notes, { beats: length * .93, amplitude: .119,
+      type: "pulse", attack: .018, release: .16, width: 1.45, sustain: .65 });
+    for (let step = 0; step < length; step += 1) {
+      synth.addTone({ beat: start + step, beats: Math.min(.66, length - step),
+        note: bass + (step % 2 ? 12 : 0), type: "triangle", amplitude: .064,
+        attack: .009, release: .1 });
+    }
+  });
+
+  let downbeat = pickup;
+  let chordIndex = 0;
+  for (const bar of pickup ? bars.slice(1) : bars) {
+    const length = bar.reduce((sum, [, beats]) => sum + beats, 0);
+    synth.addKick(downbeat, .22);
+    if (length >= 2) synth.addSnare(downbeat + 1, .125, -.13);
+    if (length > 3) synth.addKick(downbeat + 2.5, .17);
+    if (length > 4) synth.addSnare(downbeat + 3.5, .12, .13);
+    for (let step = 0; step < length * 2; step += 1) {
+      const at = downbeat + step * .5;
+      while (harmony[chordIndex + 1]?.[0] <= at) chordIndex += 1;
+      const chord = harmony[chordIndex];
+      // Pan successive arp notes, leaving the melody in focus and the wider
+      // arrangement audible even after the fireworks finish.
+      synth.addTone({ beat: at, beats: Math.min(.32, length - step * .5),
+        note: chord[2 + step % (chord.length - 2)] + 12, type: "pulse",
+        pulseWidth: step % 2 ? .31 : .43, amplitude: .037, attack: .006,
+        release: .06, pan: step % 2 ? .63 : -.63 });
+      synth.addHat(at, step % 2 ? .038 : .023, step % 2 ? .35 : -.35);
+    }
+    downbeat += length;
+  }
+
+  // Keep the rocket and crackle behind the instruments.
+  [0.14, 0.77, 1.42, 2.06, 2.72].forEach((seconds, index) =>
+    synth.addFirework(seconds / synth.beatSeconds, .12, index % 2 ? .58 : -.58));
+  synth.addCircularDelay(synth.beatSeconds * .5, .09, .28);
+  // Leave headroom and keep raw previews close to the reference cues.
+  synth.master({ peak: .72, bitDepth: 16 });
+  return synth;
+}
+
+const hymnCelebrations = {
+  // Doane, opening phrase transposed from A-flat to C. Quarter-note pickup,
+  // half note and two eighths, then the two complete bars and held cadence.
+  "to-god-be-the-glory": {
+    bpm: 144, seed: 1875, pickup: 1,
+    bars: [[[67, 1]], [[67, 2], [69, .5], [71, .5]], [[72, 1], [67, 1], [72, 1]],
+      [[74, 1], [67, 1], [74, 1]], [[76, 2.5]]],
+    harmony: [[0, 48, 55, 60, 64], [4, 48, 55, 60, 64], [7, 43, 55, 59, 62],
+      [10, 48, 55, 60, 64]],
+  },
+  // Old Hundredth, transposed from the Open Hymnal's rhythmic setting.
+  // Each line starts with a long note and ends with two long notes and a
+  // three-beat hold. Keep the two lines on their original 6 + 7 beat grid.
+  doxology: {
+    bpm: 200, seed: 1551, pickup: 0,
+    bars: [
+      [[72, 2], [72, 1], [71, 1], [69, 1], [67, 1]],
+      [[72, 2], [74, 2], [76, 3]],
+      [[76, 2], [76, 1], [76, 1], [74, 1], [72, 1]],
+      [[77, 2], [76, 2], [74, 3]],
+    ],
+    harmony: [
+      [0, 48, 55, 60, 64], [3, 43, 55, 59, 62], [4, 45, 57, 60, 64],
+      [5, 43, 55, 59, 62], [6, 48, 55, 60, 64], [8, 43, 55, 59, 62],
+      [10, 48, 55, 60, 64], [16, 43, 55, 59, 62], [18, 48, 55, 60, 64],
+      [19, 41, 53, 60, 69], [21, 48, 55, 60, 64], [23, 43, 55, 59, 62],
+    ],
+  },
+};
+
+const celebrationAuditions = {
+  "victory-fanfare": {
+    bpm: 170, seed: 2601, type: "square", drums: true,
+    melody: [[67,.5], [70,.5], [72,1], [76,.5], [74,.5], [72,1], [69,.5], [72,.5],
+      [77,1], [76,.75], [77,.25], [79,1], [82,.5], [81,.5], [79,1],
+      [76,.75], [74,.25], [72,2]],
+    chords: [[0,48,55,58,64], [4,53,60,65,69], [8,55,62,65,71],
+      [11,48,55,60,64]],
+  },
+};
+
+function encodeTrack(name, synth, { looping = true, bitrate = "128k" } = {}) {
   if (looping) {
     synth.crossfadeLoop();
   }
@@ -841,16 +963,23 @@ function encodeTrack(name, synth) {
 
   const result = spawnSync("ffmpeg", [
     "-y", "-hide_banner", "-loglevel", "error", "-i", wavPath,
-    "-codec:a", "libmp3lame", "-b:a", "128k", "-write_xing", "1", mp3Path,
+    "-codec:a", "libmp3lame", "-b:a", bitrate, "-write_xing", "1", mp3Path,
   ], { encoding: "utf8" });
   if (result.status !== 0) throw new Error(result.stderr || `ffmpeg failed for ${name}`);
   if (!looping) unlinkSync(wavPath);
   return { name, duration: synth.duration, mp3Path };
 }
 
+function encodeHymnCelebrations() {
+  return Object.entries(hymnCelebrations).map(([name, arrangement]) =>
+    encodeTrack(name, createHymnCelebration(arrangement), { looping: false, bitrate: "192k" }));
+}
+
 mkdirSync(outputDir, { recursive: true });
 const tracks = process.argv.includes("--heaven-only")
-  ? [encodeTrack("heaven-complete", createHeavenComplete())]
+  ? [encodeTrack("heaven-complete", createHeavenComplete(), { looping: false })]
+  : productionMode && process.argv.includes("--hymns-only")
+  ? encodeHymnCelebrations()
   : productionMode
   ? [
       encodeTrack("word-garden", createWordGarden()),
@@ -862,15 +991,13 @@ const tracks = process.argv.includes("--heaven-only")
       encodeTrack("reference-rush-final-run", createFinalRun()),
       encodeTrack("canon-run", createCanonRun()),
       encodeTrack("hidden-voice", createHiddenVoice()),
-      encodeTrack("joyful-complete", createJoyfulComplete()),
-      encodeTrack("heaven-complete", createHeavenComplete()),
-      encodeTrack("level-complete", createLevelComplete()),
-      encodeTrack("whomp-whomp", createWhompWhomp()),
+      encodeTrack("joyful-complete", createJoyfulComplete(), { looping: false }),
+      encodeTrack("heaven-complete", createHeavenComplete(), { looping: false }),
+      ...encodeHymnCelebrations(),
+      encodeTrack("level-complete", createLevelComplete(), { looping: false }),
     ]
-  : [
-      encodeTrack("still-waters-16bit", createStillWaters()),
-      encodeTrack("reference-rush-final-run", createFinalRun()),
-    ];
+  : Object.entries(celebrationAuditions).map(([name, arrangement]) =>
+      encodeTrack(name, createCelebrationAudition(arrangement), { looping: false }));
 
 for (const track of tracks) {
   console.log(`${track.name}: ${track.duration.toFixed(2)} seconds`);

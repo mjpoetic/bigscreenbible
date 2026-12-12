@@ -2,6 +2,15 @@
 (() => {
   "use strict";
   const KEY = "bsb_coloring_v1";
+  const diagnostics = globalThis.document?.currentScript?.dataset?.isolatedStorage === "true";
+  const testProgress = diagnostics ? new Map() : null;
+  const progressStorage = testProgress ? {
+    getItem: (key) => testProgress.get(key) ?? null,
+    setItem: (key, value) => testProgress.set(key, value),
+  } : {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  };
   const colorNames = ["Red","Rose","Orange","Yellow","Green","Teal","Sky blue","Blue","Purple","Pink","Brown","Slate","Black","White"];
   const palette = ["#e53935", "#e85d75", "#f28c45", "#f4cc4c", "#86bc66", "#329d8f", "#58b8d8", "#527bd1", "#9167b1", "#df91b6", "#ab7959", "#586174", "#111111", "#ffffff"];
   const skinTones = ["#f6dfd0","#edc7ad","#dfb18f","#ce9873","#bb815d","#a86c4b","#925536","#77432c","#5e3525","#4f2e22","#40271e","#2c1a14"];
@@ -110,7 +119,7 @@
   let viewportObserver, zoomAudio;
   let saved = {};
   let savePending = false;
-  try { const value = JSON.parse(localStorage.getItem(KEY) || "{}"); if (value && typeof value === "object" && !Array.isArray(value)) saved = value; } catch {}
+  try { const value = JSON.parse(progressStorage.getItem(KEY) || "{}"); if (value && typeof value === "object" && !Array.isArray(value)) saved = value; } catch {}
   let selected = null, color = palette[0], zoom = 1, history = [], redoHistory = [], callbacks;
   const pageHistories=new Map();
   let progressOwner;
@@ -325,7 +334,7 @@
   }
   function persist() {
     try {
-      localStorage.setItem(KEY,JSON.stringify(saved));
+      progressStorage.setItem(KEY,JSON.stringify(saved));
       setSavePending(false);
       return true;
     } catch {
@@ -879,7 +888,7 @@
     let portraitPanel="";
     let fadeTimer;
     const fadeKey="lw_coloring_controls_fade";
-    fadeToggle.checked=localStorage.getItem(fadeKey)!=="false";
+    fadeToggle.checked=progressStorage.getItem(fadeKey)!=="false";
     function updatePortraitTools(){
       const activeTool=erasing?"eraser":tool;
       const label={brush:"Brush",eraser:"Eraser",fill:"Fill",pan:"Move"}[activeTool];
@@ -916,7 +925,7 @@
     toolsToggle.onclick=()=>setPortraitPanel(portraitPanel==="tools"?"":"tools");
     colorsToggle.onclick=()=>setPortraitPanel(portraitPanel==="colors"?"":"colors");
     fadeToggle.onchange=()=>{
-      localStorage.setItem(fadeKey,String(fadeToggle.checked));
+      progressStorage.setItem(fadeKey,String(fadeToggle.checked));
       wakePortraitControls();
     };
     more.addEventListener("toggle",()=>{
