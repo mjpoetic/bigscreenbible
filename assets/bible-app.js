@@ -3642,7 +3642,7 @@ function updateFocusPassageNotch() {
   // Scrub the reveal with the gesture instead of toggling at a scroll threshold.
   const distance = Math.min(1, Math.max(0, scripture.scrollTop / 120));
   const chapterFindActive = notch.closest(".mobile-chapter-find-active");
-  const progress = chapterFindActive ? 0 : (state.keepVersePickerVisible || state.focusWorkspacePanel === "Verse") ? 1 : distance * distance * (3 - 2 * distance);
+  const progress = chapterFindActive ? 0 : state.focusWorkspacePanel === "Verse" ? 1 : distance * distance * (3 - 2 * distance);
   notch.style.setProperty("--notch-reveal", String(progress));
   notch.style.setProperty("--notch-offset", `${(1 - progress) * -12}px`);
   notch.hidden = progress === 0;
@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.3": [
+      "The Focus verse picker fades out as you scroll back to the top of a chapter, even when set to stay visible while idle.",
+    ],
     "2026.12.12.2": [
       "Keep the verse picker visible in Focus mode while other controls fade or hide. Turn it on in Reading & navigation.",
     ],
@@ -13657,7 +13660,6 @@ function setQuickReadingControlsSettings(settings, options) {
   }
   scheduleCloudSync();
   updateReaderControlsFadePopover();
-  if ("keepVersePickerVisible" in settings) scheduleFocusPassageNotch();
   revealMobileSettingsButton(undefined, options);
 }
 

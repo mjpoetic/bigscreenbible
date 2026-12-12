@@ -37,22 +37,21 @@ vm.runInContext(`let focusPassageNotchFrame = 0; ${source.slice(source.indexOf('
 context.updateFocusPassageNotch();
 assert.equal(notch.hidden, true, 'The chapter top needs no floating notch');
 assert.equal(notch.inert, true, 'An invisible notch cannot receive focus or taps');
-context.state.keepVersePickerVisible = true;
-context.updateFocusPassageNotch();
-assert.equal(notch.hidden, false);
-assert.equal(notch.inert, false);
-assert.equal(notch.style['--notch-reveal'], '1');
-context.state.keepVersePickerVisible = false;
-for (const [scroll, expected] of [[30, 0.15625], [60, 0.5], [90, 0.84375], [120, 1], [60, 0.5], [0, 0]]) {
-  scripture.scrollTop = scroll;
-  context.updateFocusPassageNotch();
-  assert.equal(Number(notch.style['--notch-reveal']), expected, 'Reveal tracks scroll in both directions');
-  assert.equal(scripture.style['--focus-notch-clearance'],
-    expected ? `${notch.getBoundingClientRect().bottom - 72}px` : undefined,
-    'Sticky highlighter clearance follows the moving notch and resets when hidden');
-  assert.equal(scripture.style['--focus-notch-bottom'],
-    expected ? `${notch.getBoundingClientRect().bottom}px` : undefined,
-    'Fixed highlighter clearance uses viewport coordinates and resets when hidden');
+for (const keepVisible of [true, false]) {
+  context.state.keepVersePickerVisible = keepVisible;
+  for (const [scroll, expected] of [[30, 0.15625], [60, 0.5], [90, 0.84375], [120, 1], [60, 0.5], [0, 0]]) {
+    scripture.scrollTop = scroll;
+    context.updateFocusPassageNotch();
+    assert.equal(Number(notch.style['--notch-reveal']), expected, 'Reveal tracks scroll in both directions');
+    assert.equal(scripture.style['--focus-notch-clearance'],
+      expected ? `${notch.getBoundingClientRect().bottom - 72}px` : undefined,
+      'Sticky highlighter clearance follows the moving notch and resets when hidden');
+    assert.equal(scripture.style['--focus-notch-bottom'],
+      expected ? `${notch.getBoundingClientRect().bottom}px` : undefined,
+      'Fixed highlighter clearance uses viewport coordinates and resets when hidden');
+  }
+  assert.equal(notch.hidden, true, 'Scrolling back to the chapter top hides the picker');
+  assert.equal(notch.inert, true, 'The hidden picker cannot intercept taps');
 }
 scripture.scrollTop = 100;
 context.updateFocusPassageNotch();
