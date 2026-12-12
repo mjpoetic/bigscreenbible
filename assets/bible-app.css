@@ -26901,6 +26901,29 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
   bottom: calc(84px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
+/* A full verse can fill the screen. Keep the controls outside its reading area. */
+.reader.focus-reading-verses > .scripture {
+  margin-bottom: calc(76px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+}
+@media (max-width: 840px) and (orientation: landscape) {
+  .reader.focus-reading-verses :is(.parallel-head, .parallel-row) {
+    min-width: 0;
+    grid-template-columns: 42px repeat(var(--version-count), minmax(0, 1fr));
+  }
+}
+@media (min-width: 540px) {
+  #app .reader.focus-reading-verses > .reader-auto-scroll-button {
+    left: calc(50% + 216px);
+    bottom: calc(15px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+  #app .reader.focus-reading-verses > .scripture-reader-launcher { left: calc(50% - 216px); }
+}
+@media (max-width: 539px) {
+  .reader.focus-reading-verses > .scripture {
+    margin-bottom: calc(144px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+}
+
 /* Focus Reading keeps its reading/playback controls and removes side chrome. */
 #app .app-shell:has(.reader.focus-reading-active) :is(
   .reader-page-controls, .reader-return-button, .reader-selection-tools-button, .reader-bookmark-marker,

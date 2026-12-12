@@ -6,28 +6,34 @@ const code = source.slice(source.indexOf('let focusReadingAutoElapsed = 0'), sou
 const status = { textContent: '' };
 const guide = { style: {}, children: Array.from({length:4},()=>({style:{}})) };
 const rect = (top,left=10,right=290) => ({top,bottom:top+20,left,right,width:right-left,height:20});
-const text = (left, lines) => ({ closest:()=>({dataset:{version:left===310?'AMP':'BSB'},getBoundingClientRect:()=>({left,right:left+280})}), getBoundingClientRect:()=>({left,right:left+280}), lines, textContent:'Scripture',parentElement:{closest:()=>null} });
-// Nested inline markup produces duplicate rectangles; a parallel column has independent lines.
-const texts = [text(10,[rect(80),rect(80),rect(110)]),text(310,[rect(80,310,590),rect(110,310,590)]),text(10,[rect(150)])];
+const text = (left, lines, verse) => ({
+  closest: selector => selector === '[data-verse]' ? { dataset: { verse } }
+    : { dataset: { version: 'BSB' }, getBoundingClientRect: () => ({ left, right: left + 280 }) },
+  getBoundingClientRect: () => ({ left, right: left + 280 }),
+  lines, textContent: 'Scripture', parentElement: { closest: () => null },
+});
+// With just one translation, Parallel Study still follows individual lines.
+const texts = [text(10,[rect(80),rect(80),rect(110)],'1'),text(10,[rect(150)],'2')];
 const surface = {scrollTop:0,scrollHeight:1000,isConnected:true,matches:()=>false,querySelector:()=>null,clientHeight:200,getBoundingClientRect:()=>({top:50,left:0,width:600,height:200}),querySelectorAll:()=>texts};
 let renders = 0;
-const context = vm.createContext({state:{focusMode:true,focusReading:true,focusReadingLines:2,focusReadingStyle:'dim',mode:'parallel',reference:'John 3'},
+const context = vm.createContext({state:{focusMode:true,focusReading:true,focusReadingLines:2,focusReadingStyle:'dim',mode:'parallel',reference:'John 3',versions:['BSB']},
+ activeVersions:()=>context.state.versions,
  document:{querySelector:s=>s==='.scripture'?surface:null,getElementById:id=>id==='focusReadingGuide'?guide:status,createTreeWalker:t=>({currentNode:t,done:false,nextNode(){if(this.done)return false;this.done=true;return true;}}),createRange:()=>({selectNodeContents(t){this.text=t;},getClientRects(){return this.text.lines;}})},
  window:{matchMedia:()=>({matches:true})},requestAnimationFrame:()=>0,cancelAnimationFrame:()=>{},activeAutoScrollSpeed:()=>({pixelsPerSecond:10}),pauseReaderAutoScroll:()=>{context.state.autoScrollActive=false;},showToast:()=>{},NodeFilter:{SHOW_TEXT:4},cancelFocusReadingTap:()=>{},localStorage:{setItem(){}},renderPreservingReaderScroll:()=>renders++});
 vm.runInContext(code,context);
 context.measureFocusReading();
-assert.equal(status.textContent,'Reading line 1 of 5','Deduplicates inline rects and orders by column');
+assert.equal(status.textContent,'Reading line 1 of 3','Deduplicates inline rects in a single translation');
 assert.equal(guide.children[0].style.height,'27px');
 assert.equal(guide.children[1].style.top,'83px','Two rendered lines stay clear');
 context.moveFocusReading(1);
-assert.equal(status.textContent,'Reading line 2 of 5');
+assert.equal(status.textContent,'Reading line 2 of 3');
 context.moveFocusReading(-100);
-assert.equal(status.textContent,'Reading line 1 of 5','Previous clamps at first line');
+assert.equal(status.textContent,'Reading line 1 of 3','Previous clamps at first line');
 context.moveFocusReading(100);
-assert.equal(status.textContent,'Reading line 5 of 5','Next clamps at last line');
+assert.equal(status.textContent,'Reading line 3 of 3','Next clamps at last line');
 context.state.focusReadingLines=3;
 context.moveFocusReading(-2);
-assert.equal(guide.children[1].style.top,'123px','Window stops at column boundary');
+assert.equal(guide.children[1].style.top,'123px','Three lines span the verse break');
 surface.scrollTop=100;
 context.moveFocusReading(-100);
 assert.equal(surface.scrollTop,0,'Active line is scrolled back into view');
@@ -40,7 +46,7 @@ assert.equal(context.state.focusMode,true,'Shortcut can enter Focus Mode');
 context.state.mode='big';
 context.toggleFocusReading();
 assert.equal(renders,2,'Other modes do not toggle reading guide');
-console.log('Focus Reading: line grouping, columns, windows, boundaries, scroll, and toggle passed.');
+console.log('Focus Reading: single translation, line grouping, windows, boundaries, scroll, and toggle passed.');
 let toggles=0,steps=[];
 const shortcutState={mode:'reader',focusMode:true,focusReading:true};
 const shortcuts=vm.createContext({state:shortcutState, document:{getElementById:()=>null},
@@ -145,62 +151,109 @@ for (const scroll of [100, 110, 120, 150]) {
 const manualTop = surface.scrollTop;
 context.manualFocusReadingWindowRect(surface);
 assert.equal(surface.scrollTop, manualTop, 'Manual tracking never fights the user scroll position');
-context.state.mode = 'parallel'; surface.scrollTop = 0; surface.querySelectorAll = () => texts;
-context.state.focusReadingLines = 2;
-context.measureFocusReading(); context.moveFocusReading(-100);
-const columnRect = context.manualFocusReadingWindowRect(surface);
-assert.equal(columnRect.left, 10, 'Manual scrolling stays in the current side-by-side translation');
-assert.equal(columnRect.top, 30, 'At the top, the guide starts on the first line in the active column');
-assert.equal(columnRect.bottom, 80, 'The guide exposes the full two-line window at the top');
-assert.equal(surface.scrollTop, 0, 'The guide leaves the reader at the native top limit');
-console.log('Focus Reading manual ruler: stationary center, free scrolling, and parallel column ownership passed.');
 surface.scrollTop = 100;
 vm.runInContext('focusReadingManualScroll = true;', context);
 context.paintFocusReading();
 assert.equal((parseFloat(guide.children[0].style.height) + parseFloat(guide.children[1].style.top)) / 2, surface.clientHeight / 2, 'Painted masks leave the manual window at viewport center');
 vm.runInContext('focusReadingManualScroll = false;', context);
+console.log('Focus Reading manual ruler: stationary center and free scrolling passed.');
 
-// The last line can sit below the center even at the native scroll limit.
-surface.scrollTop = 800;
-vm.runInContext(`
-  focusReadingRects = [
-    { top: 890, bottom: 910, left: 10, right: 290, columnKey: "BSB" },
-    { top: 950, bottom: 970, left: 10, right: 290, columnKey: "BSB" },
-    { top: 975, bottom: 995, left: 310, right: 590, columnKey: "AMP" },
-  ];
-  focusReadingIndex = 0;
-`, context);
-const endRect = context.manualFocusReadingWindowRect(surface);
-assert.equal(endRect.top, 950, 'The guide reveals the final line in the active column');
-assert.equal(endRect.bottom, 970);
-assert.equal(surface.scrollTop, 800, 'The guide leaves the reader at the native scroll limit');
-
-const parallelText = (version, left, tops) => ({
-  ...text(left, tops.map(top => rect(top, left, left + 280))),
-  closest: () => ({ dataset: { version }, getBoundingClientRect: () => ({ left, right: left + 280 }) }),
-});
-vm.runInContext('focusReadingManualScroll = false;', context);
-context.state.mode = 'parallel'; context.state.reference = 'John 3'; context.state.focusReadingLines = 3;
-surface.scrollTop = 0;
-const stackedTexts = [parallelText('BSB', 10, [80, 110]), parallelText('AMP', 10, [140, 170]), parallelText('BSB', 10, [200]), parallelText('AMP', 10, [230])];
-surface.querySelectorAll = () => stackedTexts;
-context.measureFocusReading(); context.moveFocusReading(-100);
-const visited = [];
-for (let i = 0; i < 6; i++) {
-  visited.push(context.focusReadingWindowRect().top);
-  if (i === 0) assert.equal(context.focusReadingWindowRect().bottom, 80, 'Multi-line window stops before the next stacked translation');
-  if (i < 5) context.moveFocusReading(1, { automatic: true });
+// The verse number and all its translations share a row. A longer translation
+// makes a wide row taller, and stacking translations increases its height again.
+const readerSurface = { ...surface };
+function parallelLayout(width, height, rows) {
+  const clip = { top: 50, left: 24, width, height };
+  surface.clientHeight = height;
+  surface.scrollHeight = Math.max(height, rows.at(-1)[1] + 20);
+  surface.getBoundingClientRect = () => clip;
+  const verseRows = rows.map(([top, bottom], index) => ({
+    dataset: { verse: String(index + 1) },
+    getBoundingClientRect: () => ({
+      top: clip.top + top - surface.scrollTop, bottom: clip.top + bottom - surface.scrollTop,
+      left: clip.left + 10, right: clip.left + width - 10, width: width - 20, height: bottom - top,
+    }),
+  }));
+  surface.querySelectorAll = selector => selector === '.parallel-row[data-verse]' ? verseRows : [];
 }
-assert.deepEqual(visited, [30, 60, 90, 120, 150, 180], 'Stacked playback reads each translation within a verse before advancing to the next verse');
-context.state.autoScrollActive = true; context.advanceFocusReadingAutoScroll(2000);
-assert.equal(context.state.autoScrollActive, false, 'Stacked playback ends after the last translation');
+function assertVerseWindow(verse, top, bottom) {
+  assert.equal(status.textContent, `Reading verse ${verse} of 3`);
+  const area = context.focusReadingWindowRect();
+  assert.deepEqual([area.left, area.right, area.top, area.bottom], [10, surface.getBoundingClientRect().width - 10, top, bottom]);
+}
+context.state.mode = 'parallel';
+context.state.reference = 'Psalm 119';
+context.state.versions = ['BSB', 'AMP', 'KJV'];
+context.state.focusReadingLines = 1;
 surface.scrollTop = 0;
-surface.querySelectorAll = () => [parallelText('BSB', 10, [80, 110, 200]), parallelText('AMP', 310, [80, 110, 200])];
-context.measureFocusReading(); context.moveFocusReading(-100);
-const columnTops = [];
-for (let i = 0; i < 6; i++) { columnTops.push(context.focusReadingWindowRect().top); if (i < 5) context.moveFocusReading(1); }
-assert.deepEqual(columnTops, [30, 60, 150, 30, 60, 150], 'After reflow to side-by-side, playback retains column order');
-console.log('Parallel Focus Reading: stacked visual order, translation boundaries, final stop, and side-by-side reflow passed.');
+parallelLayout(1200, 360, [[40, 148], [148, 212], [212, 292]]);
+context.measureFocusReading();
+assertVerseWindow(1, 40, 148);
+assert.equal(guide.children[2].style.width, '6px', 'The verse number is visible');
+assert.equal(guide.children[3].style.left, '1194px', 'The rightmost translation is visible');
+assert.equal(guide.children[1].style.top, '151px', 'The longest translation stays fully visible');
+context.state.focusReadingLines = 3;
+context.moveFocusReading(0);
+assertVerseWindow(1, 40, 292);
+context.state.focusReadingLines = 2;
+context.moveFocusReading(1);
+assertVerseWindow(2, 148, 292);
+context.moveFocusReading(1);
+assertVerseWindow(3, 212, 292);
+context.moveFocusReading(-1);
+
+// The active verse survives reflow from three columns to two stacked copies.
+context.state.versions = ['BSB', 'AMP'];
+context.state.focusReadingLines = 1;
+parallelLayout(360, 420, [[40, 274], [292, 452], [470, 666]]);
+context.measureFocusReading();
+assertVerseWindow(2, 292, 452);
+surface.scrollTop = 0;
+vm.runInContext('focusReadingManualScroll = true;', context);
+context.paintFocusReading();
+assertVerseWindow(1, 40, 274);
+assert.equal(guide.children[1].style.top, '277px', 'The guide includes the second stacked translation at the top');
+assert.equal(surface.scrollTop, 0);
+surface.scrollTop = surface.scrollHeight - surface.clientHeight;
+context.paintFocusReading();
+assertVerseWindow(3, 470, 666);
+assert.equal(guide.children[0].style.height, '201px', 'The final stacked verse starts at its first translation');
+assert.equal(guide.children[1].style.top, '403px', 'The final stacked verse includes its last translation');
+assert.equal(surface.scrollTop, 266, 'The guide leaves the reader at the native scroll limit');
+vm.runInContext('focusReadingManualScroll = false;', context);
+
+context.moveFocusReading(-100);
+context.state.autoScrollActive = true;
+context.advanceFocusReadingAutoScroll(60000, surface);
+assertVerseWindow(2, 292, 452);
+context.advanceFocusReadingAutoScroll(60000, surface);
+assertVerseWindow(3, 470, 666);
+context.advanceFocusReadingAutoScroll(60000, surface);
+assert.equal(context.state.autoScrollActive, false, 'Playback ends after the final verse without replaying another translation');
+surface.scrollTop = 0;
+parallelLayout(820, 360, [[40, 148], [148, 212], [212, 292]]);
+context.measureFocusReading();
+assertVerseWindow(3, 212, 292);
+
+// On rotation, a short wide row can become much taller than the phone.
+context.moveFocusReading(-1);
+parallelLayout(320, 400, [[40, 140], [158, 918], [936, 1000]]);
+context.restoreFocusReadingAfterViewportChange(surface);
+assertVerseWindow(2, 158, 918);
+assert.equal(surface.scrollTop, 118, 'A tall stacked verse opens below the passage picker');
+context.state.autoScrollActive = true;
+context.advanceFocusReadingAutoScroll(38000, surface);
+assert.equal(surface.scrollTop, 318, 'Playback pans through the verse while keeping both versions in focus');
+context.advanceFocusReadingAutoScroll(30000, surface);
+assert.equal(surface.scrollTop + surface.clientHeight, 918, 'Playback leaves time to read the last lines');
+assertVerseWindow(2, 158, 918);
+context.advanceFocusReadingAutoScroll(8000, surface);
+assertVerseWindow(3, 936, 1000);
+context.state.autoScrollActive = false;
+surface.scrollTop = 509;
+const nearEnd = context.manualFocusReadingWindowRect(surface);
+assert.equal(nearEnd.top, 158, 'A point near the bottom of a tall verse still belongs to that verse');
+Object.assign(surface, readerSurface);
+console.log('Parallel Focus Reading: synchronized rows, stacked translations, reflow, scrolling and playback passed.');
 
 function verseFragment(verse, lines) {
   return { ...text(30, lines), closest: selector => {
@@ -261,8 +314,8 @@ context.document.querySelector = selector => selector === '.scripture' ? surface
 surface.scrollTop = 800;
 vm.runInContext(`
   focusReadingRects = [
-    { top: 890, bottom: 910, left: 10, right: 590, columnKey: "reader" },
-    { top: 950, bottom: 970, left: 10, right: 590, columnKey: "reader" },
+    { top: 890, bottom: 910, left: 10, right: 590 },
+    { top: 950, bottom: 970, left: 10, right: 590 },
   ];
   focusReadingIndex = 0;
   focusReadingManualScroll = true;

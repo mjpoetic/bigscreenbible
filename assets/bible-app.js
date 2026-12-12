@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.6": [
+      "Focus Reading in Parallel Study now keeps the same verses clear in every translation, whether side by side or stacked on a phone.",
+    ],
     "2026.12.12.5": [
       "Settings search now shows the floating reading controls toggle and fade delay separately, without an incorrect sign-in prompt.",
     ],
@@ -10924,13 +10927,7 @@ function restoreAutoScrollAfterViewportChange() {
   const surface = readerAutoScrollSurface();
   if (!surface || !state.autoScrollActive) return;
   if (state.focusMode && state.focusReading) {
-    cancelFocusReadingMotion();
-    measureFocusReading();
-    const line = focusReadingRects[focusReadingIndex];
-    if (line) {
-      surface.scrollTop = line.top - surface.clientHeight * 0.35;
-      paintFocusReading();
-    }
+    restoreFocusReadingAfterViewportChange(surface);
   }
   readerAutoScrollPosition = surface.scrollTop;
   readerAutoScrollLastTime = 0;
@@ -10947,7 +10944,7 @@ function readerAutoScrollStep(timestamp) {
     if (!readerAutoScrollLastTime) readerAutoScrollLastTime = timestamp;
     const elapsed = Math.min(100, Math.max(0, timestamp - readerAutoScrollLastTime));
     readerAutoScrollLastTime = timestamp;
-    advanceFocusReadingAutoScroll(elapsed);
+    advanceFocusReadingAutoScroll(elapsed, scripture);
     if (state.autoScrollActive) readerAutoScrollFrame = requestAnimationFrame(readerAutoScrollStep);
     return;
   }
@@ -11238,6 +11235,9 @@ function preserveReaderViewportScroll() {
     restoreReaderScroll(scrollState);
     updateReaderTopButton();
     if (state.autoScrollActive) restoreAutoScrollAfterViewportChange();
+    else if (state.focusMode && state.focusReading && focusReadingByVerse()) {
+      restoreFocusReadingAfterViewportChange(document.querySelector(".scripture"));
+    }
   };
   requestAnimationFrame(restore);
   clearTimeout(readerViewportRestoreTimer);
@@ -11794,13 +11794,20 @@ function readerBookmarkMarker() {
 }
 
 let focusReadingAutoElapsed = 0;
+const focusReadingTopInset = 40; // Leave the first line below the floating passage picker.
 
-function advanceFocusReadingAutoScroll(elapsedMs) {
+function advanceFocusReadingAutoScroll(elapsedMs, surface) {
   if (focusReadingMoving) return;
   const line = focusReadingRects[focusReadingIndex];
   if (!line) return pauseReaderAutoScroll();
   const duration = Math.max(500, (line.bottom - line.top) / activeAutoScrollSpeed().pixelsPerSecond * 1000);
   focusReadingAutoElapsed += elapsedMs;
+  if (line.byVerse && line.bottom > surface.scrollTop + surface.clientHeight) {
+    // Follow the text through a tall verse and leave its last lines in view before advancing.
+    const readingY = line.top + (line.bottom - line.top) * focusReadingAutoElapsed / duration;
+    const center = (surface.clientHeight + focusReadingTopInset) / 2;
+    surface.scrollTop = Math.max(surface.scrollTop, Math.min(line.bottom - surface.clientHeight, readingY - center));
+  }
   if (focusReadingAutoElapsed < duration) return;
   focusReadingAutoElapsed = 0;
   if (focusReadingIndex >= focusReadingRects.length - 1) {
@@ -11827,16 +11834,37 @@ const focusReadingChapterEntranceClasses = [
 ];
 const focusReadingChapterEntrance = "." + focusReadingChapterEntranceClasses.join(", .");
 
+function focusReadingByVerse() {
+  return state.mode === "parallel" && !(state.isVerseOfDayActive && state.verseOfDayItem) && activeVersions().length > 1;
+}
+
 function focusReadingWindowRect() {
   const first = focusReadingRects[focusReadingIndex];
   if (!first) return null;
-  let last = first;
-  for (let i = 1; i < state.focusReadingLines; i++) {
-    const next = focusReadingRects[focusReadingIndex + i];
-    if (!next || next.columnKey !== first.columnKey) break;
-    last = next;
-  }
+  const last = focusReadingRects[Math.min(focusReadingIndex + state.focusReadingLines - 1, focusReadingRects.length - 1)];
   return { top: first.top, bottom: last.bottom, left: first.left, right: first.right };
+}
+
+function focusReadingScrollTop(surface, rect) {
+  const spaceAbove = surface.clientHeight - (rect.bottom - rect.top) - 8;
+  const offset = Math.min(surface.clientHeight * 0.35, Math.max(focusReadingTopInset, spaceAbove));
+  return Math.max(0, Math.min(surface.scrollHeight - surface.clientHeight, rect.top - offset));
+}
+
+function restoreFocusReadingAfterViewportChange(surface) {
+  if (!surface) return;
+  cancelFocusReadingMotion();
+  focusReadingManualScroll = false;
+  measureFocusReading();
+  const line = focusReadingRects[focusReadingIndex];
+  if (!line) return;
+  surface.scrollTop = focusReadingScrollTop(surface, line.byVerse ? focusReadingWindowRect() : line);
+  paintFocusReading();
+}
+
+function focusReadingDistance(line, y) {
+  // Every point in a verse card belongs to that verse, even near the end of a long translation.
+  return line.byVerse ? Math.max(0, line.top - y, y - line.bottom) : Math.abs((line.top + line.bottom) / 2 - y);
 }
 
 function manualFocusReadingWindowRect(surface) {
@@ -11845,9 +11873,8 @@ function manualFocusReadingWindowRect(surface) {
   const halfHeight = surface.clientHeight / 2;
   const maxScrollTop = Math.max(0, surface.scrollHeight - surface.clientHeight);
   const scrollTop = Math.max(0, Math.min(surface.scrollTop, maxScrollTop));
-  const sharesLane = line => line.left < active.right && line.right > active.left;
-  const firstLine = focusReadingRects.find(sharesLane) || active;
-  const lastLine = focusReadingRects.findLast(sharesLane) || active;
+  const firstLine = focusReadingRects[0];
+  const lastLine = focusReadingRects.at(-1);
   const firstCenter = (firstLine.top + firstLine.bottom) / 2;
   const lastCenter = (lastLine.top + lastLine.bottom) / 2;
   // Let the guide reach lines that cannot scroll to the viewport center.
@@ -11859,14 +11886,15 @@ function manualFocusReadingWindowRect(surface) {
     + bottomProgress * Math.max(0, lastCenter - maxScrollTop - halfHeight);
   let nearest = focusReadingIndex, distance = Infinity;
   focusReadingRects.forEach((line, index) => {
-    // Stay in the current side-by-side column. Stacked translations share
-    // horizontal bounds, so manual scrolling can follow their visual order.
-    if (!sharesLane(line)) return;
-    const delta = Math.abs((line.top + line.bottom) / 2 - center);
+    const delta = focusReadingDistance(line, center);
     if (delta < distance) { nearest = index; distance = delta; }
   });
   focusReadingIndex = nearest;
   const rect = focusReadingWindowRect();
+  if (active.byVerse) {
+    if (nearest === 0) rect.top -= topProgress * Math.max(0, rect.top - focusReadingHeadingTop);
+    return rect;
+  }
   const height = rect.bottom - rect.top;
   let top = center - height / 2;
   if (focusReadingRects[nearest] !== firstLine) return { ...rect, top, bottom: top + height };
@@ -11914,11 +11942,12 @@ function animateFocusReadingWindow(surface, target, scrollTop, automatic) {
 
 function focusReadingControls() {
   if (!state.focusMode || !state.focusReading) return "";
+  const unit = focusReadingByVerse() ? "verse" : "line";
   return `<div class="focus-reading-controls" role="group" aria-label="Focus Reading">
-    <button type="button" data-focus-reading-step="-1" aria-label="Previous reading line">${icons.arrowUp}</button>
-    <button type="button" data-focus-reading-step="1" aria-label="Next reading line">${icons.arrowDown}</button>
+    <button type="button" data-focus-reading-step="-1" aria-label="Previous reading ${unit}">${icons.arrowUp}</button>
+    <button type="button" data-focus-reading-step="1" aria-label="Next reading ${unit}">${icons.arrowDown}</button>
     ${settingsChoiceMarkup("focusReadingStyle", state.focusReadingStyle, [{ value: "dim", label: "Dim" }, { value: "blur", label: "Blur" }], { ariaLabel: "Surrounding text" })}
-    ${settingsChoiceMarkup("focusReadingLines", state.focusReadingLines, [1,2,3].map(n => ({ value: String(n), label: `${n} ${n === 1 ? "line" : "lines"}` })), { ariaLabel: "Visible lines" })}
+    ${settingsChoiceMarkup("focusReadingLines", state.focusReadingLines, [1,2,3].map(n => ({ value: String(n), label: `${n} ${unit}${n === 1 ? "" : "s"}` })), { ariaLabel: `Visible ${unit}s` })}
     ${readerAutoScrollSpeedControl(true)}
     <button type="button" data-focus-reading-toggle aria-label="Turn off Focus Reading" data-tooltip="Turn off · Shift+R">×</button>
     <span class="sr-only" id="focusReadingStatus" role="status"></span>
@@ -11950,14 +11979,21 @@ function toggleFocusReading() {
   }
 }
 
-function measureFocusReading() {
-  const surface = document.querySelector(".scripture");
-  if (!surface || !state.focusMode || !state.focusReading) return;
-  if (surface.matches(focusReadingChapterEntrance)) return;
-  const clip = surface.getBoundingClientRect();
-  const heading = surface.querySelector(".section-title, .scripture-heading-group, .parallel-heading-row");
-  focusReadingHeadingTop = heading ? heading.getBoundingClientRect().top - clip.top + surface.scrollTop : Infinity;
-  const previousLine = focusReadingRects[focusReadingIndex];
+function focusReadingVerseRects(surface, clip) {
+  // The same row contains all translations in both the column and stacked layouts.
+  const offsetY = surface.scrollTop - clip.top;
+  const offsetX = (surface.scrollLeft || 0) - clip.left;
+  return Array.from(surface.querySelectorAll(".parallel-row[data-verse]"), row => {
+    const bounds = row.getBoundingClientRect();
+    return {
+      top: bounds.top + offsetY, bottom: bounds.bottom + offsetY,
+      left: bounds.left + offsetX, right: bounds.right + offsetX,
+      byVerse: true, verses: new Set([row.dataset.verse]),
+    };
+  });
+}
+
+function focusReadingLineRects(surface, clip) {
   const rects = [];
   surface.querySelectorAll(".verse-text, .parallel-copy:not(.parallel-heading-copy), .verse-of-day-copy").forEach(text => {
     const range = document.createRange();
@@ -11970,35 +12006,37 @@ function measureFocusReading() {
     }
     const verse = text.closest("[data-verse]")?.dataset?.verse;
     const column = text.closest(".parallel-copy");
-    const columnKey = column?.dataset.version || "reader";
     const bounds = (column || text.closest(".scripture-paragraph, .verse") || text).getBoundingClientRect();
     for (const rect of textRects) {
       if (rect.width < 1 || rect.height < 1) continue;
       const top = rect.top - clip.top + surface.scrollTop;
       const left = bounds.left - clip.left;
-      const previous = rects.find(line => Math.abs(line.top - top) < 4 && line.columnKey === columnKey);
+      const previous = rects.find(line => Math.abs(line.top - top) < 4);
       if (previous) {
         previous.verses.add(verse);
         previous.top = Math.min(previous.top, top);
         previous.bottom = Math.max(previous.bottom, rect.bottom - clip.top + surface.scrollTop);
         previous.left = Math.min(previous.left, left);
         previous.right = Math.max(previous.right, bounds.right - clip.left);
-      } else rects.push({ top, bottom: rect.bottom - clip.top + surface.scrollTop, left, right: bounds.right - clip.left, columnKey, verses: new Set([verse]) });
+      } else rects.push({ top, bottom: rect.bottom - clip.top + surface.scrollTop, left, right: bounds.right - clip.left, verses: new Set([verse]) });
     }
   });
-  const columns = [...new Set(rects.map(line => line.columnKey))];
-  const columnBounds = columns.map(key => rects.find(line => line.columnKey === key));
-  const stacked = state.mode === "parallel" && columns.length > 1
-    && Math.max(...columnBounds.map(line => line.left)) < Math.min(...columnBounds.map(line => line.right));
-  // Portrait translations occupy the same horizontal lane. Read down the
-  // stacked verse cards; side-by-side layouts keep their column order.
-  rects.sort((a, b) => stacked
-    ? a.top - b.top || columns.indexOf(a.columnKey) - columns.indexOf(b.columnKey)
-    : columns.indexOf(a.columnKey) - columns.indexOf(b.columnKey) || a.top - b.top);
+  return rects.sort((a, b) => a.top - b.top);
+}
+
+function measureFocusReading() {
+  const surface = document.querySelector(".scripture");
+  if (!surface || !state.focusMode || !state.focusReading) return;
+  if (surface.matches(focusReadingChapterEntrance)) return;
+  const clip = surface.getBoundingClientRect();
+  const heading = surface.querySelector(".section-title, .scripture-heading-group, .parallel-heading-row");
+  focusReadingHeadingTop = heading ? heading.getBoundingClientRect().top - clip.top + surface.scrollTop : Infinity;
+  const previousLine = focusReadingRects[focusReadingIndex];
+  const rects = focusReadingByVerse() ? focusReadingVerseRects(surface, clip) : focusReadingLineRects(surface, clip);
   if (focusReadingReference === state.reference && previousLine) {
     const verse = previousLine.verses.values().next().value;
     if (verse) {
-      const matches = line => line.columnKey === previousLine.columnKey && line.verses.has(verse);
+      const matches = line => line.verses.has(verse);
       const previousVerseLines = focusReadingRects.filter(matches);
       const nextVerseLines = rects.filter(matches);
       if (nextVerseLines.length) {
@@ -12032,7 +12070,9 @@ function paintFocusReading(rect = null) {
   focusReadingVisualRect = rect;
   const top = Math.max(0, Math.min(clip.height, rect.top - surface.scrollTop - 3));
   const bottom = Math.max(top, Math.min(clip.height, rect.bottom - surface.scrollTop + 3));
-  const left = Math.max(0, rect.left - 4), right = Math.min(clip.width, rect.right + 4);
+  const byVerse = focusReadingRects[focusReadingIndex].byVerse;
+  const scrollLeft = byVerse ? surface.scrollLeft || 0 : 0;
+  const left = Math.max(0, rect.left - scrollLeft - 4), right = Math.min(clip.width, rect.right - scrollLeft + 4);
   guide.className = `focus-reading-guide ${state.focusReadingStyle}`;
   Object.assign(guide.style, { left: `${clip.left}px`, top: `${clip.top}px`, width: `${clip.width}px`, height: `${clip.height}px` });
   const controls = document.querySelector(".focus-reading-controls");
@@ -12053,7 +12093,7 @@ function paintFocusReading(rect = null) {
   document.querySelector('[data-focus-reading-step="-1"]')?.toggleAttribute("disabled", focusReadingIndex === 0);
   document.querySelector('[data-focus-reading-step="1"]')?.toggleAttribute("disabled", focusReadingIndex >= focusReadingRects.length - 1);
   const status = document.getElementById("focusReadingStatus");
-  if (status) status.textContent = `Reading line ${focusReadingIndex + 1} of ${focusReadingRects.length}`;
+  if (status) status.textContent = `Reading ${byVerse ? "verse" : "line"} ${focusReadingIndex + 1} of ${focusReadingRects.length}`;
 }
 
 function moveFocusReading(direction, { automatic = false } = {}) {
@@ -12062,11 +12102,13 @@ function moveFocusReading(direction, { automatic = false } = {}) {
   const surface = document.querySelector(".scripture");
   const line = focusReadingRects[focusReadingIndex];
   if (!surface || !line) return;
+  const target = focusReadingWindowRect();
+  const bounds = line.byVerse ? target : line;
   let scrollTop = surface.scrollTop;
-  if (automatic || line.top < scrollTop + 40 || line.bottom > scrollTop + surface.clientHeight - 80) {
-    scrollTop = Math.max(0, Math.min(surface.scrollHeight - surface.clientHeight, line.top - surface.clientHeight * 0.35));
+  if (automatic || bounds.top < scrollTop + focusReadingTopInset || bounds.bottom > scrollTop + surface.clientHeight - (line.byVerse ? 8 : 80)) {
+    scrollTop = focusReadingScrollTop(surface, bounds);
   }
-  animateFocusReadingWindow(surface, focusReadingWindowRect(), scrollTop, automatic);
+  animateFocusReadingWindow(surface, target, scrollTop, automatic);
 }
 
 function bindFocusReading() {
@@ -12111,6 +12153,8 @@ function bindFocusReading() {
   surface.querySelectorAll(".verse-text, .parallel-copy, .verse-of-day-copy").forEach(text => focusReadingObserver.observe(text));
   surface.addEventListener("scroll", () => {
     const active = focusReadingRects[focusReadingIndex];
+    // Ignore intermediate scroll positions while the viewport restores the focused verse.
+    if (active?.byVerse && readerViewportScrollState) return;
     if (!focusReadingManualScroll && !focusReadingMoving && active && (active.bottom < surface.scrollTop || active.top > surface.scrollTop + surface.clientHeight)) {
       const visible = focusReadingRects.findIndex(line => line.bottom >= surface.scrollTop && line.top <= surface.scrollTop + surface.clientHeight);
       if (visible >= 0) focusReadingIndex = visible;
@@ -12124,15 +12168,16 @@ function bindFocusReading() {
     const y = event.clientY - clip.top + surface.scrollTop, x = event.clientX - clip.left;
     let closest = -1, distance = Infinity;
     focusReadingRects.forEach((line, index) => {
-      if (x < line.left - 8 || x > line.right + 8) return;
-      const delta = Math.abs((line.top + line.bottom) / 2 - y);
+      if (!line.byVerse && (x < line.left - 8 || x > line.right + 8)) return;
+      const delta = focusReadingDistance(line, y);
       if (delta < distance) { closest = index; distance = delta; }
     });
     if (closest >= 0) {
       if (state.autoScrollActive) pauseReaderAutoScroll();
       event.stopImmediatePropagation();
       focusReadingIndex = closest;
-      animateFocusReadingWindow(surface, focusReadingWindowRect(), surface.scrollTop, false);
+      if (focusReadingRects[closest].byVerse) moveFocusReading(0);
+      else animateFocusReadingWindow(surface, focusReadingWindowRect(), surface.scrollTop, false);
     }
   }, true);
   document.querySelectorAll("[data-focus-reading-step]").forEach(button => button.addEventListener("click", () => moveFocusReading(Number(button.dataset.focusReadingStep))));
@@ -12147,7 +12192,8 @@ function bindFocusReading() {
         trigger.setAttribute("aria-label", `${event.target.getAttribute("aria-label")}, ${choice.label}`);
       }
       cancelFocusReadingMotion();
-      paintFocusReading();
+      if (field === "focusReadingLines" && focusReadingRects[focusReadingIndex]?.byVerse) moveFocusReading(0);
+      else paintFocusReading();
     });
   }
   schedule();
@@ -13433,11 +13479,12 @@ function reader(chapterChange = null) {
   const chapter = currentChapter();
   const chapterKeys = currentBookChapterKeys();
   const readerContent = state.mode === "parallel" ? parallelView() : readerView();
+  const focusReadingActive = state.focusMode && state.focusReading;
   const versionLoadingState = ["reader", "parallel"].includes(state.mode)
     ? activeBibleVersionLoadingState()
     : null;
   return `
-    <section class="reader ${state.focusMode && state.focusReading ? "focus-reading-active" : ""} ${state.sharedPassage || window.BSBImportedReader?.isActive() ? "shared-passage-active" : ""}">
+    <section class="reader ${focusReadingActive ? "focus-reading-active" : ""} ${focusReadingActive && focusReadingByVerse() ? "focus-reading-verses" : ""} ${state.sharedPassage || window.BSBImportedReader?.isActive() ? "shared-passage-active" : ""}">
       ${readerBookmarkMarker()}
       ${focusReadingControls()}
       ${LEGACY_VERSE_SELECTOR_ENABLED ? `<div class="chapter-tools-region ${state.verseNavCollapsed ? "collapsed" : ""}">
@@ -28967,7 +29014,7 @@ function shortcutOverlay() {
     ["Shift + D", "Toggle fading of floating reading controls"],
     ["Shift + Alt + D", "Open floating reading controls"],
     ["Shift + R", "Toggle Focus Reading (enters Focus Mode; two-finger double tap in Focus on touch screens)"],
-    ["↑ / ↓", "Move the reading guide one line in Focus Reading"],
+    ["↑ / ↓", "Move Focus Reading by one line, or by one verse when comparing translations"],
     ...(showsBrowserFullscreenControls() ? [["Shift + F", "Toggle fullscreen"]] : []),
     ["A", "Start or pause Reader / Parallel auto-scroll"],
     ["Shift + +", "Increase text size or zoom in on the coloring page"],
