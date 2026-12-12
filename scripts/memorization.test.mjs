@@ -7,6 +7,7 @@ const notices = [];
 let toastAction;
 const chapter = { verses: [{ n: 16, BSB: 'For God so loved the world.', KJV: 'For God so loved the world,' }, { n: 17, BSB: 'For God did not send His Son.' }] };
 const context = {
+  updateStudyIndicators() {},
   translations: [{ code: 'BSB', name: 'Berean Standard Bible' }, { code: 'KJV', name: 'King James Version' }],
   icons: { chevronLeft: '<svg></svg>' },
   accountDataOwner: () => 'guest',

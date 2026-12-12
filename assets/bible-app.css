@@ -31697,3 +31697,53 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 .original-languages-entry .strong-card {
   margin-bottom: 8px;
 }
+
+button.verse-bookmark-indicator {
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  margin: -4px -2px;
+  cursor: pointer;
+}
+.chapter-bookmark-row {
+  display: flex;
+  align-items: center;
+}
+.chapter-bookmark-row [data-goto], button.reader-bookmark-marker {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.reader-bookmark-options .chapter-bookmark-row [data-remove-bookmark] {
+  flex: 0 0 40px;
+  color: var(--danger, #d52b40);
+  font-size: 22px;
+  text-align: center;
+  opacity: 0;
+}
+.chapter-bookmark-row:is(:hover, :focus-within) [data-remove-bookmark] {
+  opacity: 1;
+}
+.verse-action-menu button.study-saved,
+.selection-bar button.study-saved .selection-action-icon {
+  position: relative;
+}
+.verse-action-menu button.study-saved::after,
+.selection-bar button.study-saved .selection-action-icon::after {
+  content: "✓";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 50%;
+  background: #087957;
+  color: white;
+  font: bold 11px/14px system-ui;
+  width: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.selection-bar button.study-saved .selection-action-icon::after {
+  transform: translate(35%, -30%);
+}

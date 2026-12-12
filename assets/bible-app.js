@@ -1454,6 +1454,7 @@ function useSelectedPassageInWidget(numbers = selectedVerseNumbers()) {
   localStorage.setItem("lw_widget_favorite", JSON.stringify(favorite));
   localStorage.setItem("lw_widget_content", "favorite");
   scheduleNativeWidgetSync();
+  updateStudyIndicators();
   showToast("Passage saved for your Home Screen widgets");
 }
 let nativeWidgetSyncTimer = 0;
@@ -1513,6 +1514,7 @@ const icons = {
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg>',
   scriptureReader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M3 9h8M3 13h5M3 17h5"/><path d="m12 12 4-3v12l-4-3h-2v-6z"/><path d="M19 12a5 5 0 0 1 0 6M21 9a9 9 0 0 1 0 12"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  bookmarkRemove: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h11v20l-5.5-4L4 22z"/><path d="M17 3l5 5m0-5-5 5" stroke="#e33445" stroke-width="2.6" stroke-linecap="round"/></svg>',
   bookmarkAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10v18l-5-3.5L5 21z"/><path d="M19 3v6M16 6h6" stroke-width="2.1"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   noteAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v16h-13z" stroke-width="1.7"/><path d="M7.5 9h5M7.5 13h4.5M7.5 17h3" stroke-width="1.6"/><path d="M20 2.75v5.5M17.25 5.5h5.5" stroke-width="2.2"/></svg>',
@@ -6106,6 +6108,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.11": [
+      "Both study toolbars show saved bookmarks, notes, memory passages and favorites.",
+      "Tap a bookmark ribbon or hold a chapter bookmark to remove it with confirmation and Undo.",
+    ],
     "2026.12.12.10": [
       "Verse toolbar buttons are larger and easier to tap.",
       "Choose how visible floating controls stay when faded in Reading & navigation or the moon / sun menu.",
@@ -11811,7 +11817,7 @@ function readerBookmarkMarker() {
   return `<details class="reader-bookmark-menu">
     <summary class="reader-bookmark-marker" aria-label="Choose from ${bookmarks.length} bookmarks in this chapter" data-tooltip="Chapter bookmarks">${glyph}<span class="reader-bookmark-count">${bookmarks.length}</span></summary>
     <div class="reader-bookmark-options" role="group" aria-label="Chapter bookmarks">
-      ${bookmarks.map(({ ref }) => `<button type="button" data-goto="${escapeHtml(ref)}">${escapeHtml(ref)}</button>`).join("")}
+      ${bookmarks.map(({ ref }) => `<div class="chapter-bookmark-row"><button type="button" data-goto="${escapeHtml(ref)}">${escapeHtml(ref)}</button><button type="button" data-remove-bookmark="${escapeHtml(ref)}" aria-label="Remove bookmark ${escapeHtml(ref)}">×</button></div>`).join("")}
     </div>
   </details>`;
 }
@@ -12381,6 +12387,7 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
       return;
     }
     if (!submitButton) {
+      updateStudyIndicators();
       const status = alreadySaved ? "already in Memorize" : "added to Memorize";
       showToast(`${label} ${status}. Start memorizing?`, {
         actionLabel: "Start Memorizing",
@@ -25724,16 +25731,21 @@ function noteReferencesStartingAtVerse(verseNumber) {
 }
 
 function chapterBookmarkStarts() {
-  return new Set(readerChapterBookmarks().map(({ passage }) => passage.verse));
+  const starts = new Map();
+  for (const { ref, passage } of readerChapterBookmarks()) {
+    if (!starts.has(passage.verse)) starts.set(passage.verse, []);
+    starts.get(passage.verse).push(ref);
+  }
+  return starts;
 }
 
 function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmarkStarts()) {
   const references = noteReferencesStartingAtVerse(verseNumber);
-  const bookmarked = bookmarkStarts.has(Number(verseNumber));
+  const bookmarked = bookmarkStarts.get(Number(verseNumber));
   if (!bookmarked && !references.length) return "";
   return `
     <span class="verse-note-indicators">
-      ${bookmarked ? `<span class="verse-bookmark-indicator" role="img" aria-label="Bookmarked">${icons.bookmark}</span>` : ""}
+      ${(bookmarked || []).map(ref => `<button type="button" class="verse-bookmark-indicator" data-remove-bookmark="${escapeHtml(ref)}" aria-label="Remove bookmark ${escapeHtml(ref)}" data-tooltip="Remove bookmark · ${escapeHtml(ref)}">${icons.bookmark}</button>`).join("")}
       ${references.map((ref) => `
         <button class="verse-note-indicator" type="button" data-note-reference="${escapeHtml(ref)}" aria-label="Open note for ${escapeHtml(ref)}" data-tooltip="Note · ${escapeHtml(ref)}">
           ${icons.note}
@@ -26869,9 +26881,8 @@ function openVerseActionMenu(anchor) {
   });
   menu.querySelector("[data-menu-bookmark]")?.addEventListener("click", (event) => {
     event.stopPropagation();
-    toggleStudyBookmark(noteRef);
     closeVerseActionMenu(true);
-    renderPreservingReaderScroll();
+    toggleStudyBookmark(noteRef);
   });
   menu.querySelector("[data-menu-highlight]")?.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -27448,17 +27459,42 @@ function bottombar() {
   `;
 }
 
-function toggleStudyBookmark(ref) {
-  if (state.bookmarks.includes(ref)) {
-    state.bookmarks = state.bookmarks.filter(item => item !== ref);
-    showToast("Bookmark removed");
-  } else {
-    state.bookmarks.unshift(ref);
-    recordAnnotationDate("bookmarks", ref);
-    showToast("Bookmark saved");
-  }
+function bindBookmarkHold(button) {
+  let timer, held = false;
+  const cancel = () => clearTimeout(timer);
+  button.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    cancel();
+    held = false;
+    timer = setTimeout(() => {
+      held = true;
+      button.closest("details")?.removeAttribute("open");
+      deleteBookmark(button.dataset.goto);
+    }, 550);
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(type, cancel);
+  button.addEventListener("contextmenu", event => event.preventDefault());
+  button.addEventListener("click", event => {
+    if (held && event.detail) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    held = false;
+  }, true);
+}
+
+function saveBookmarkChanges() {
   localStorage.setItem("lw_bookmarks", JSON.stringify(state.bookmarks));
   scheduleCloudSync();
+  renderPreservingReaderScroll();
+}
+
+function toggleStudyBookmark(ref) {
+  if (state.bookmarks.includes(ref)) return deleteBookmark(ref);
+  state.bookmarks.unshift(ref);
+  recordAnnotationDate("bookmarks", ref);
+  saveBookmarkChanges();
+  showToast("Bookmark saved");
 }
 
 const studyToolbarColors = {
@@ -27644,6 +27680,37 @@ function studyToolbarColorOptionContent(entry, choice) {
   </span>`;
 }
 
+function updateStudyIndicators(container = document.querySelector(".selection-bar-actions")) {
+  if (!container) return;
+  const verse = Number(container.closest(".verse-action-menu")?.dataset.verse);
+  const selected = selectedVerseNumbers();
+  const ref = formatReferenceLabel(state.reference, verse ? [verse] : selected);
+  const favoriteNumbers = verse && !selected.includes(verse) ? [verse] : selected;
+  const favorite = nativeWidgetFavorite(false);
+  const saved = {
+    bookmark: state.bookmarks.includes(ref),
+    note: Boolean(String(state.notes[ref] || "").trim()),
+    memorize: memoryPassages().some(item => item.id === `${state.versions[0]}:${ref}`),
+    widget: favorite && favorite.reference === formatReferenceLabel(state.reference,
+      expandedVersionVerseNumbers(state.reference, favoriteNumbers, state.versions[0])),
+  };
+  for (const [action, active] of Object.entries(saved)) {
+    const button = container.querySelector(`[data-shared-toolbar-color="${action}"]`);
+    if (!button) continue;
+    const label = { bookmark: active ? "Remove bookmark" : "Add bookmark",
+      note: active ? "Edit note" : "Add note", memorize: active ? "Saved in Memorize" : "Memorize",
+      widget: active ? "Saved as my favorite passage" : "My favorite passage" }[action];
+    button.dataset.tooltip = label;
+    button.setAttribute("aria-label", `${label} · ${action === "widget" && active ? favorite.reference : ref}`);
+    if (action === "bookmark") {
+      const icon = button.querySelector(".selection-action-icon") || button;
+      icon.innerHTML = active ? icons.bookmarkRemove : icons.bookmarkAdd;
+    } else {
+      button.classList.toggle("study-saved", Boolean(active));
+    }
+  }
+}
+
 function configureStudyToolbar(container, kind) {
   if (!container || container.querySelector("[data-customize-toolbar]")) return;
   const optional = kind === "verse" ? [
@@ -27667,7 +27734,7 @@ function configureStudyToolbar(container, kind) {
       const numbers = kind === "verse" ? [Number(container.closest(".verse-action-menu")?.dataset.verse)] : selectedVerseNumbers();
       const reference = formatReferenceLabel(state.reference, numbers);
       if (kind === "verse") closeVerseActionMenu(true);
-      if (action === "bookmark") { toggleStudyBookmark(reference); renderPreservingReaderScroll(); }
+      if (action === "bookmark") toggleStudyBookmark(reference);
       if (action === "memorize") addMemoryPassage(reference);
       if (action === "share") sharePassage(numbers);
       if (action === "link") copyText(passageShareUrl(numbers)).then(() => showToast("Passage link copied"));
@@ -27699,6 +27766,7 @@ function configureStudyToolbar(container, kind) {
   entries.forEach(({ id, button }) => {
     if (sharedActions.has(id)) button.dataset.sharedToolbarColor = sharedActions.get(id);
   });
+  updateStudyIndicators(container);
   let palette = studyToolbarPalette();
   const colorFor = item => sharedActions.has(item.id) ? palette.colors[kind][sharedActions.get(item.id)] : item.color;
   const hidden = entries.filter(entry => entry.button.dataset.defaultHidden === "true").map(entry => entry.id);
@@ -30962,6 +31030,14 @@ function bindEvents() {
       copySpecificVerses([Number(button.dataset.copyVerse)]);
     });
   });
+  document.querySelectorAll("[data-remove-bookmark]").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      button.closest("details")?.removeAttribute("open");
+      deleteBookmark(button.dataset.removeBookmark);
+    });
+  });
+  document.querySelectorAll(".chapter-bookmark-row [data-goto], button.reader-bookmark-marker").forEach(bindBookmarkHold);
   document.querySelectorAll("[data-note-reference]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -40781,18 +40857,7 @@ function moveChapter(direction, options = {}) {
 }
 
 function toggleBookmark() {
-  const ref = activePassageLabel();
-  if (state.bookmarks.includes(ref)) {
-    state.bookmarks = state.bookmarks.filter((item) => item !== ref);
-    showToast("Bookmark removed");
-  } else {
-    state.bookmarks.unshift(ref);
-    recordAnnotationDate("bookmarks", ref);
-    showToast("Bookmark saved");
-  }
-  localStorage.setItem("lw_bookmarks", JSON.stringify(state.bookmarks));
-  scheduleCloudSync();
-  render();
+  toggleStudyBookmark(activePassageLabel());
 }
 
 function saveNote() {
@@ -40852,11 +40917,24 @@ function editBookmark(ref) {
 }
 
 function deleteBookmark(ref) {
-  state.bookmarks = state.bookmarks.filter((item) => item !== ref);
-  localStorage.setItem("lw_bookmarks", JSON.stringify(state.bookmarks));
-  scheduleCloudSync();
-  showToast("Bookmark deleted");
-  render();
+  const owner = accountDataOwner();
+  showToast(`Remove bookmark for ${ref}?`, {
+    actionLabel: "Remove",
+    action: () => {
+      const index = state.bookmarks.indexOf(ref);
+      if (index < 0 || owner !== accountDataOwner()) return;
+      state.bookmarks.splice(index, 1);
+      saveBookmarkChanges();
+      showToast(`Bookmark removed · ${ref}`, {
+        undo: () => {
+          if (owner !== accountDataOwner() || state.bookmarks.includes(ref)) return;
+          state.bookmarks.splice(index, 0, ref);
+          saveBookmarkChanges();
+          showToast("Bookmark restored");
+        },
+      });
+    },
+  });
 }
 
 function editNote(ref, anchor = null) {

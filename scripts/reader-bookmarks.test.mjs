@@ -15,7 +15,7 @@ assert.match(run('readerBookmarkMarker()'), /<details/);
 assert.match(run('readerBookmarkMarker()'), /data-goto="John 3:16-18"/);
 context.noteReferencesStartingAtVerse = n => n === 16 ? ['John 3:16'] : [];
 const indicators = n => run(`verseNoteIndicatorsMarkup(${n})`);
-assert.match(indicators(16), /aria-label="Bookmarked"/);
+assert.match(indicators(16), /data-remove-bookmark="John 3:16-18"/);
 assert.match(indicators(16), /data-note-reference="John 3:16"/);
 assert.equal(indicators(17), '');
 assert.equal(indicators(1), '');

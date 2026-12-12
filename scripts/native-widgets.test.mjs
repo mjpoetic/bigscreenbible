@@ -78,7 +78,7 @@ console.log('Native widgets: bridge sync, deduplication, retries, account change
 
 assert.match(scene, /captureWidgetProgress\(\)/, 'iOS captures progress from the deployed live site');
 const activity = readFileSync('android/app/src/main/java/com/bigscreenbible/app/MainActivity.java', 'utf8');
-assert.match(activity, /public void onPause\(\) \{\s*captureWidgetProgress\(\)/, 'Android captures progress before backgrounding');
+assert.match(activity, /public void onPause\(\) \{\s*(?:if \(offlineReader != null\) offlineReader\.pause\(\);\s*)?captureWidgetProgress\(\)/, 'Android captures progress before backgrounding');
 
 settings.set('lw_widget_content', 'favorite');
 settings.set('lw_widget_favorite', JSON.stringify({reference: 'John 3:16', text: 'For God so loved the world', source: 'KJV', version: 'KJV', secret: 'never-share'}));
@@ -92,7 +92,7 @@ assert.equal(context.nativeWidgetFavorite(), null, 'corrupt preferences fall bac
 settings.set('lw_widget_favorite', JSON.stringify({reference: 'John 3:16', text: 'x'.repeat(2001), source: 'KJV'}));
 assert.equal(context.nativeWidgetFavorite(), null, 'oversize passages are rejected');
 
-Object.assign(context, {URL, selectedVerseNumbers: () => [16, 18], passageLines: () => [{text: 'First verse'}, {text: 'Another verse'}],
+Object.assign(context, {URL, updateStudyIndicators() {}, selectedVerseNumbers: () => [16, 18], passageLines: () => [{text: 'First verse'}, {text: 'Another verse'}],
   passageShareUrl: () => 'https://bigscreenbible.com/?ref=John+3%3A16&verses=16%2C18',
   formatReferenceLabel: () => 'John 3:16,18', expandedVersionVerseNumbers: (r, n) => n, passageVersion: () => 'KJV', showToast: () => {}});
 settings.set('lw_widget_version_mode', 'original');
