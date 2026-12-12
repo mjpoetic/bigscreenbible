@@ -547,3 +547,42 @@ for (const [file, sourcePath, method] of htmlFiles) {
 }
 
 console.log("Theme catalog tests passed");
+
+// Repeated renders replace the buttons but keep the styled document root.
+{
+  const start = appSource.indexOf("  const materialButtons =");
+  const end = appSource.indexOf('  document.querySelectorAll("[data-reader-toolbar-colors-toggle]")', start);
+  assert.ok(start >= 0 && end > start);
+  const bind = new vm.Script(`(() => {${appSource.slice(start, end)}})()`);
+  function control(material) {
+    return {
+      dataset: { controlMaterial: material }, listeners: [],
+      addEventListener(type, fn) { if (type === "click") this.listeners.push(fn); },
+      classList: { toggle() {} },
+      setAttribute(name, value) { this[name] = value; },
+    };
+  }
+  const documentElement = control("glass");
+  const writes = [];
+  let buttons;
+  const context = vm.createContext({
+    document: {
+      documentElement,
+      querySelectorAll(selector) {
+        if (selector === "[data-control-material]") return [documentElement, ...buttons];
+        assert.equal(selector, "button[data-control-material]");
+        return buttons;
+      },
+    },
+    localStorage: { setItem(key, value) { writes.push([key, value]); } },
+  });
+  for (let i = 0; i < 100; i++) {
+    buttons = [control("glass"), control("classic")];
+    bind.runInContext(context);
+  }
+  assert.equal(documentElement.listeners.length, 0);
+  buttons[1].listeners.forEach(click => click());
+  assert.deepEqual(writes, [["lw_control_material", "classic"]]);
+  assert.equal(documentElement.dataset.controlMaterial, "classic");
+  assert.deepEqual(buttons.map(button => button["aria-pressed"]), ["false", "true"]);
+}

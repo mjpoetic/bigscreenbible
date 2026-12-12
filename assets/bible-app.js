@@ -6093,6 +6093,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.41": [
+      "Fixed a slowdown that could build up during long reading and highlighting sessions.",
+    ],
     "2026.12.11.40": [
       "Moderators can open site previews directly. Reports and account management still require two-factor verification.",
     ],
@@ -29871,12 +29874,15 @@ function bindEvents() {
   document.querySelectorAll("[data-picker-book-colors]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => setPickerBookColors(checkbox.checked));
   });
-  document.querySelectorAll("[data-control-material]").forEach((button) => {
+  // The persistent document root also carries this attribute for styling.
+  // Bind only the buttons recreated by render() so clicks never accumulate handlers.
+  const materialButtons = document.querySelectorAll("button[data-control-material]");
+  materialButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const material = button.dataset.controlMaterial === "classic" ? "classic" : "glass";
       localStorage.setItem("lw_control_material", material);
       document.documentElement.dataset.controlMaterial = material;
-      document.querySelectorAll("[data-control-material]").forEach((choice) => {
+      materialButtons.forEach((choice) => {
         const active = choice.dataset.controlMaterial === material;
         choice.classList.toggle("active", active);
         choice.setAttribute("aria-pressed", String(active));
