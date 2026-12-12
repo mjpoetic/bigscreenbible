@@ -1,4 +1,4 @@
-/* Use the same server-verified moderator membership and MFA as the dashboard. */
+/* Use the same server-verified moderator membership as the dashboard. */
 (() => {
   const scriptUrl = new URL(document.currentScript.src);
   const configUrl = new URL("supabase-config.js", scriptUrl);
@@ -50,7 +50,7 @@
         });
         if (!response.ok) return false;
         const access = await response.json();
-        return !accessChanged && access.allowed === true && access.mfa_required === false;
+        return !accessChanged && access.allowed === true;
       }
 
       if (!(await checkAccess())) {

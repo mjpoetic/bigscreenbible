@@ -1496,6 +1496,7 @@ function recordReadingStreak(date = new Date()) {
 }
 
 const icons = {
+  adminDashboard: '<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="11" rx="2"/><rect x="14" y="3" width="7" height="6" rx="2"/><rect x="3" y="18" width="7" height="3" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="2"/></svg>',
   artistPalette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1a2.5 2.5 0 0 0 1.8-4.2 1.6 1.6 0 0 1 1.1-2.8H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><circle cx="7" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/><circle cx="7" cy="15" r="1"/></svg>`,
   email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>',
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
@@ -6092,6 +6093,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.40": [
+      "Moderators can open site previews directly. Reports and account management still require two-factor verification.",
+    ],
     "2026.12.11.39": [
       "The Admin Dashboard includes isolated coloring input checks alongside the sound and typography previews.",
     ],
@@ -10547,7 +10551,7 @@ function accountPanel(prefix = "") {
         ${socialProfileCard(prefix)}
         ${socialConnectionsSection(prefix)}
         ${streakCard(prefix)}
-        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">Administration</span></div><p>Preview site audio and typography, review reports, and manage accounts. Authenticator verification is required.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open Admin Dashboard</a></section>` : ""}
+        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">${icons.adminDashboard} Administration</span></div><p>Preview sounds and fonts. Only moderation requires an authenticator code.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open Admin Dashboard</a></section>` : ""}
         <section class="account-card account-card-signed-in">
           <div class="account-card-head">
             <span class="setting-label">Account sync</span>

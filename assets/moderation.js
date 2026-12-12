@@ -16,13 +16,13 @@
   function date(value) { return value ? new Date(value).toLocaleString() : '—'; }
   function notice(text) { $('notice').textContent=text; }
   function lock(value) { busy=value; document.querySelectorAll('button:not([role="tab"])').forEach(b=>b.disabled=value); if(!value) { $('accounts-previous').disabled=accountPage===0; $('accounts-next').disabled=!accountHasNext; $('previous').disabled=page===0; $('next').disabled=(page+1)*25>=total; document.querySelectorAll('[data-protected]').forEach(b=>b.disabled=true); } }
-  function clear() { $('dashboard-title').hidden=true; activeTab='reports'; accountsLoaded=false; syncTabs(); $('verified').hidden=true; $('account-detail').hidden=true; document.querySelector('.account-panel').classList.remove('viewing-account'); document.querySelector('.columns').classList.remove('reviewing'); document.querySelector('.security-panel').open=false; accountPage=0; accountHasNext=false; $('account-search').value=''; $('account-results').replaceChildren(); $('account-detail').replaceChildren(); $('accounts-page').textContent=''; mfaFactor=null; $('mfa').hidden=true; $('mfa').replaceChildren(); authorized=false; generation++; selected=null; lastOpen=null; drafts.clear(); $('workspace').hidden=true; $('access').hidden=false; $('queue').replaceChildren(); $('detail').replaceChildren(node('h2','Select a report'),node('p','Review the profile snapshot, details, and action history before taking action.')); $('summary').replaceChildren(); $('account').textContent=''; $('alerts-status').textContent=''; }
+  function clear(keepAdmin=false) { $('admin').hidden=!keepAdmin; $('unlock').hidden=!keepAdmin; $('dashboard-title').hidden=!keepAdmin; activeTab='reports'; accountsLoaded=false; syncTabs(); $('verified').hidden=true; $('account-detail').hidden=true; document.querySelector('.account-panel').classList.remove('viewing-account'); document.querySelector('.columns').classList.remove('reviewing'); document.querySelector('.security-panel').open=false; accountPage=0; accountHasNext=false; $('account-search').value=''; $('account-results').replaceChildren(); $('account-detail').replaceChildren(); $('accounts-page').textContent=''; mfaFactor=null; $('mfa').hidden=true; $('mfa').replaceChildren(); authorized=false; generation++; selected=null; lastOpen=null; drafts.clear(); $('workspace').hidden=true; $('access').hidden=keepAdmin; $('queue').replaceChildren(); $('detail').replaceChildren(node('h2','Select a report'),node('p','Review the profile snapshot, details, and action history before taking action.')); $('summary').replaceChildren(); $('account').textContent=''; $('alerts-status').textContent=''; }
   async function api(payload) {
     const {data,error}=await client.auth.getSession();
     if(error || !data.session) { clear(); throw new Error('Sign in through Big Screen Bible, then return here.'); }
     const response=await fetch(`${config.url}/functions/v1/moderation`,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:config.anonKey,Authorization:`Bearer ${data.session.access_token}`},body:JSON.stringify(payload)});
     const result=await response.json().catch(()=>({error:'Could not read the response.'}));
-    if(!response.ok) { if(response.status===428) { clear(); await showMfa(); } if(response.status===401 || response.status===403) { clear(); $('access-message').textContent=result.error || 'Moderator access required.'; } throw new Error(result.error || 'Request failed.'); }
+    if(!response.ok) { if(response.status===428) { clear(true); await showMfa(); } if(response.status===401 || response.status===403) { clear(); $('access-message').textContent=result.error || 'Moderator access required.'; } throw new Error(result.error || 'Request failed.'); }
     return result;
   }
   async function queue(announce=false) {
@@ -167,7 +167,8 @@
     const {data,error}=await client.auth.mfa.listFactors();
     if(error) throw new Error('Authenticator information could not load. Refresh to retry.');
     if(gen!==generation) return;
-    const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Verify moderator access'),node('p','Enter your authenticator code to open the Admin Dashboard.'));
+    $('unlock').hidden=true;
+    const panel=$('mfa'); panel.hidden=false; panel.replaceChildren(node('h2','Verify moderator access'),node('p','Enter your authenticator code to review reports and manage accounts.'));
     const factors=(data.totp || []).filter(f=>f.status==='verified');
     if(factors.length) {
       const label=node('label','Authenticator'); const select=node('select'); select.id='mfa-factor';
@@ -212,23 +213,28 @@
     const access=await api({action:'access'});
     if(gen!==generation) return;
     if(access.allowed!==true) { $('access-message').textContent='Moderator access required.'; return; }
-    if(access.mfa_required!==false) { await showMfa(); return; }
-    authorized=true;
     $('dashboard-title').hidden=false;
-    $('verified').hidden=false;
     $('access').hidden=true;
+    $('admin').hidden=false;
+    if(access.mfa_required!==false) {
+      $('unlock').hidden=false;
+      return;
+    }
+    authorized=true;
+    $('verified').hidden=false;
     $('workspace').hidden=false;
     $('account').textContent=data.session.user.email || 'Moderator';
     await queue();
   }
-  $('add-authenticator').addEventListener('click',()=>run(async()=>{const access=await api({action:'access'}); if(access.mfa_required) { clear(); await showMfa(); return; } await enrollAuthenticator();}));
+  $('unlock').addEventListener('click',()=>run(showMfa));
+  $('add-authenticator').addEventListener('click',()=>run(async()=>{const access=await api({action:'access'}); if(access.mfa_required) { clear(true); await showMfa(); return; } await enrollAuthenticator();}));
   $('lock-moderation').addEventListener('click',()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'}); if(error) throw new Error('Sign out could not finish. Try again.'); await start();}));
   $('refresh').addEventListener('click',()=>run(async()=>{ if(!authorized) await start(); else { await queue(true); if(activeTab==='accounts') await accounts(); else if(selected) await detail(selected); } }));
   $('filters').addEventListener('submit',e=>{e.preventDefault();page=0;run(()=>queue());});
   $('previous').addEventListener('click',()=>{if(page>0){page--;run(()=>queue());}});
   $('next').addEventListener('click',()=>{if((page+1)*25<total){page++;run(()=>queue());}});
   client.auth.onAuthStateChange((event,session)=>{if(['SIGNED_OUT','USER_UPDATED'].includes(event) || (currentUser && session?.user.id!==currentUser)) { clear(); currentUser=null; }});
-  window.addEventListener('pagehide',clear);
+  window.addEventListener('pagehide',()=>clear());
   window.addEventListener('pageshow',event=>{if(event.persisted) run(start);});
   setInterval(()=>{if(authorized && !busy && !document.hidden) run(()=>queue(true));},60000);
   run(start);

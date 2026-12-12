@@ -1,6 +1,6 @@
 # Big Screen Bible Sound Library
 
-Open Sound Library from the Admin Dashboard after signing in as a moderator and verifying your authenticator. The library plays the production game soundtracks, result cues, and ambient audio from `assets/audio`. The effects are standalone Web Audio previews using the corresponding site cues as reference.
+Open Sound Library from the Admin Dashboard after signing in as a moderator. The library plays the production game soundtracks, result cues, and ambient audio from `assets/audio`. The effects are standalone Web Audio previews using the corresponding site cues as reference.
 
 Run `npm run audio:auditions` to regenerate the Victory Fanfare audition. The generator requires `ffmpeg` with the `libmp3lame` encoder. The cue is synthesized without third-party recordings.
 

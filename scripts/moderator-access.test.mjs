@@ -53,17 +53,18 @@ for (const input of [
   { session: null },
   { session: moderator, status: 403 },
   { session: moderator, access: { allowed: false, mfa_required: false } },
-  { session: moderator, access: { allowed: true, mfa_required: true } },
-  { session: moderator, access: { allowed: true } },
   { session: moderator, access: verified, switchAccount: true },
 ]) {
   const { opened, redirects } = await previewAccess(input);
   assert.equal(opened, false);
   assert.deepEqual(redirects, ['https://bible.example/moderation/']);
 }
+const pendingMfa = await previewAccess({ session: moderator, access: { allowed: true, mfa_required: true } });
+assert.equal(pendingMfa.opened, true);
+assert.deepEqual(pendingMfa.redirects, []);
 const allowedPreview = await previewAccess({ session: moderator, access: verified });
 assert.equal(allowedPreview.opened, true);
 assert.deepEqual(allowedPreview.redirects, []);
 allowedPreview.authChanged('SIGNED_OUT', null);
 assert.deepEqual(allowedPreview.redirects, ['https://bible.example/moderation/']);
-console.log('Direct preview access requires moderator membership and MFA, and closes on sign-out.');
+console.log('Direct preview access requires moderator membership, works before MFA, and closes on sign-out.');
