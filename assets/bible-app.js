@@ -6090,6 +6090,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.11.29": [
+      "Hint and Review answers become unavailable once every blank in the exercise is correct.",
+    ],
     "2026.12.11.28": [
       "Recall celebrates a matching recitation with the same confetti as the other practice modes.",
     ],
@@ -12543,7 +12546,9 @@ function refreshMemoryVerseLabels(id, stage) {
 }
 
 function memoryTypingMarkup(words, practice, item = memoryPassages().find((entry) => entry.id === practice.id)) {
-  const lastMissingIndex = words.map((word, index) => memoryWordNeedsAnswer(word, index, practice.stage) ? index : -1).filter((index) => index >= 0).at(-1);
+  const missingIndices = words.flatMap((word, index) => memoryWordNeedsAnswer(word, index, practice.stage) ? [index] : []);
+  const lastMissingIndex = missingIndices.at(-1);
+  const complete = missingIndices.length ? missingIndices.every((index) => practice.results[index] === true) : practice.checkedAnswers;
   const fields = ({ words, wordStart }) => `<div class="memory-scripture memory-typing-passage">${words.map((word, offset) => {
     const index = wordStart + offset;
     if (!memoryWordNeedsAnswer(word, index, practice.stage)) return escapeHtml(word);
@@ -12555,7 +12560,7 @@ function memoryTypingMarkup(words, practice, item = memoryPassages().find((entry
       ${result === undefined ? "" : `<span class="memory-word-result" id="memoryWordResult${index}">${escapeHtml(memoryResultLabel(result, word))}</span>`}
     </span>`;
   }).join(" ")}</div>`;
-  return `<form data-memory-typing>${memoryVerseMarkup(item, practice, fields)}<div class="memory-actions"><button class="ghost-btn" type="button" data-memory-hint>Hint for next word</button><button class="ghost-btn" type="submit" data-memory-check-typing>Review answers</button></div><p class="memory-help" data-memory-hint-text role="status"></p></form>`;
+  return `<form data-memory-typing>${memoryVerseMarkup(item, practice, fields)}<div class="memory-actions"><button class="ghost-btn" type="button" data-memory-hint ${complete || !missingIndices.length ? "disabled" : ""}>Hint for next word</button><button class="ghost-btn" type="submit" data-memory-check-typing ${complete ? "disabled" : ""}>Review answers</button></div><p class="memory-help" data-memory-hint-text role="status"></p></form>`;
 }
 
 function memoryRecallFeedback(transcript, words, version) {
@@ -12620,7 +12625,7 @@ function memoryChooseMarkup(item, practice) {
       ${memoryWordChoices(practice, active).map((word, choice) => `<button type="button" class="ghost-btn" data-memory-word-choice="${choice}">${escapeHtml(word.replace(/^\p{P}+|\p{P}+$/gu, ""))}</button>`).join("")}
     </div>` : ""}</div>`;
   };
-  return `${memoryVerseMarkup(item, practice, content)}${active === -1 && !practice.feedback ? '<button type="button" class="ghost-btn" data-memory-check-choice>Review answers</button>' : ""}`;
+  return `${memoryVerseMarkup(item, practice, content)}${active === -1 && !practice.checkedAnswers && !practice.words.some((word, index) => memoryWordNeedsAnswer(word, index, "hide")) ? '<button type="button" class="ghost-btn" data-memory-check-choice>Review answers</button>' : ""}`;
 }
 
 function chooseMemoryWord(item, practice, choice) {
@@ -12644,6 +12649,7 @@ function checkMemoryAnswers() {
   if (!item || !["hide", "letters"].includes(practice.stage)) return;
   const missing = practice.words.map((word, index) => ({ word, index })).filter(({ word, index }) => memoryWordNeedsAnswer(word, index, practice.stage));
   practice.results = {};
+  practice.checkedAnswers = true;
   let correct = 0;
   missing.forEach(({ word, index }) => {
     const result = memoryAnswerResult(practice.answers?.[index], word);
@@ -13149,9 +13155,11 @@ function bindMemorization() {
     const item = memoryPassages().find((entry) => entry.id === state.memoryPractice?.id);
     if (item && markMemoryVerses(item, "read", memoryVerseNumbers(item.reference))) refreshMemoryVerseLabels(item.id, "read");
   });
-  document.querySelector("[data-memory-typing]")?.addEventListener("submit", (event) => {
+  const hintButton = document.querySelector("[data-memory-hint]");
+  const reviewButton = document.querySelector("[data-memory-check-typing]");
+  reviewButton?.form.addEventListener("submit", (event) => {
     event.preventDefault();
-    checkMemoryAnswers();
+    if (!reviewButton.disabled) checkMemoryAnswers();
   });
   const practiceWords = state.memoryPractice?.words || [];
   const measureContext = document.createElement("canvas").getContext("2d");
@@ -13187,6 +13195,9 @@ function bindMemorization() {
       if (result === false) input.setAttribute("aria-invalid", "true");
     }
     const complete = result === true && typingInputs.every((field) => practice.results[field.dataset.memoryInput] === true);
+    hintButton.disabled = complete;
+    reviewButton.disabled = complete;
+    if (complete) document.querySelector("[data-memory-hint-text]").textContent = "";
     practice.feedback = complete ? "You filled in every missing word correctly!" : "";
     document.querySelector("[data-memory-feedback]").textContent = practice.feedback;
     if (result === true && recordMemoryExerciseProgress(memoryPassages().find((item) => item.id === practice.id), practice)) refreshMemoryVerseLabels(practice.id, practice.stage);
@@ -13207,7 +13218,7 @@ function bindMemorization() {
       if (next) next.focus();
     });
   });
-  document.querySelector("[data-memory-hint]")?.addEventListener("click", () => {
+  hintButton?.addEventListener("click", () => {
     const practice = state.memoryPractice;
     const next = Array.from(document.querySelectorAll("[data-memory-input]")).find(input => memoryAnswerResult(input.value, practiceWords[input.dataset.memoryInput]) !== true);
     const message = document.querySelector("[data-memory-hint-text]");

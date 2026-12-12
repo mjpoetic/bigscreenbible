@@ -169,13 +169,19 @@ assert.equal(context.memoryPassages()[0].verseProgress[17], 4, 'Unanswered verse
 words.forEach((word, index) => { if (context.memoryWordNeedsAnswer(word, index, 'hide')) practice.answers[index] = word.toUpperCase(); });
 context.checkMemoryAnswers();
 assert.match(practice.feedback, /all 6 missing words correctly/);
+for (const control of ['data-memory-hint', 'data-memory-check-typing']) {
+  assert.match(context.memorizationView(), new RegExp(`<button[^>]*${control} disabled>`));
+}
 context.startMemoryPractice(id, 'letters');
 practice = context.state.memoryPractice;
 context.checkMemoryAnswers();
 assert.match(practice.feedback, /^0 of 13/);
+assert.doesNotMatch(context.memorizationView(), /<button[^>]*data-memory-(?:hint|check-typing) disabled>/);
 words.forEach((word, index) => practice.answers[index] = word);
 context.checkMemoryAnswers();
 assert.match(practice.feedback, /all 13 missing words correctly/);
+assert.match(context.memorizationView(), /<button[^>]*data-memory-hint disabled>/);
+assert.match(context.memorizationView(), /<button[^>]*data-memory-check-typing disabled>/);
 assert.equal(context.memoryPassages()[0].reviews, 9, 'Checking words does not automatically award a review');
 assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 29, 17: 28 });
 context.startMemoryPractice(id, 'recall');
