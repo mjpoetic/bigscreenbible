@@ -6093,6 +6093,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.1": [
+      "Swipe the daily streak popup in any direction to dismiss it.",
+    ],
     "2026.12.11.41": [
       "Fixed a slowdown that could build up during long reading and highlighting sessions.",
     ],
@@ -30222,18 +30225,39 @@ function bindEvents() {
   });
   const streakPopupElement = document.getElementById("streakPopup");
   if (streakPopupElement) {
-    let streakSwipeStartX = 0;
-    let streakSwipeStartY = 0;
+    let swipe = null;
+    let dragged = false;
     streakPopupElement.addEventListener("pointerdown", (event) => {
-      streakSwipeStartX = event.clientX;
-      streakSwipeStartY = event.clientY;
+      if (!event.isPrimary || event.button !== 0 || swipe) return;
+      dragged = false;
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      streakPopupElement.setPointerCapture(event.pointerId);
     });
-    streakPopupElement.addEventListener("pointerup", (event) => {
-      const deltaX = event.clientX - streakSwipeStartX;
-      const deltaY = event.clientY - streakSwipeStartY;
-      if (Math.abs(deltaX) > 42 || Math.abs(deltaY) > 42) dismissStreakPopup();
+    streakPopupElement.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== swipe?.id) return;
+      const x = event.clientX - swipe.x;
+      const y = event.clientY - swipe.y;
+      if (!dragged && Math.hypot(x, y) < 6) return;
+      dragged = true;
+      streakPopupElement.style.translate = `${x}px ${y}px`;
     });
-    streakPopupElement.addEventListener("click", dismissStreakPopup);
+    const finishSwipe = (event) => {
+      if (event.pointerId !== swipe?.id) return;
+      const distance = Math.hypot(event.clientX - swipe.x, event.clientY - swipe.y);
+      swipe = null;
+      if (event.type === "pointerup" && distance >= 32) {
+        dragged = true;
+        dismissStreakPopup();
+      } else {
+        streakPopupElement.style.translate = "";
+      }
+    };
+    streakPopupElement.addEventListener("pointerup", finishSwipe);
+    streakPopupElement.addEventListener("pointercancel", finishSwipe);
+    streakPopupElement.addEventListener("lostpointercapture", finishSwipe);
+    streakPopupElement.addEventListener("click", (event) => {
+      if (!dragged || event.detail === 0) dismissStreakPopup();
+    });
     streakPopupElement.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();

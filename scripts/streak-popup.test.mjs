@@ -106,3 +106,41 @@ for (const mode of ["reader", "parallel", "trivia", "big"]) {
   }
 }
 console.log("Daily Streak verse and passage spotlight navigation passed");
+
+const handlers = {};
+let dismissals = 0;
+const popup = {
+  style: {},
+  setPointerCapture(id) { assert.equal(id, 1); },
+  addEventListener(type, handler) { handlers[type] = handler; },
+};
+vm.runInNewContext(source.slice(source.indexOf('  const streakPopupElement = document'),
+  source.indexOf('  document.getElementById("decreaseText")?.addEventListener', source.indexOf('  const streakPopupElement = document'))), {
+  document: { getElementById: () => popup },
+  dismissStreakPopup() { dismissals++; },
+});
+function send(type, clientX = 0, clientY = 0, pointerId = 1) {
+  handlers[type]({ type, pointerId, isPrimary: true, button: 0, clientX, clientY, detail: 1 });
+}
+for (const [x, y] of [[80, 0], [-80, 0], [0, 80], [0, -80], [25, 25]]) {
+  send("pointerdown");
+  send("pointermove", x, y);
+  assert.equal(popup.style.translate, `${x}px ${y}px`);
+  send("pointerup", x, y);
+  send("click");
+}
+assert.equal(dismissals, 5);
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  send("pointerdown");
+  send("pointermove", 15);
+  send("pointerup", 100, 0, 2);
+  send(type, type === "pointerup" ? 15 : 100);
+  assert.equal(popup.style.translate, "");
+  send("click");
+}
+assert.equal(dismissals, 5);
+send("pointerdown");
+send("pointerup");
+send("click");
+assert.equal(dismissals, 6);
+console.log("Streak swipe, cancellation and tap tests passed");
