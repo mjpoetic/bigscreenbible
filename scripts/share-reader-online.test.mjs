@@ -13,6 +13,8 @@ final class Reader {
  var baseline = [(ref: "John 3:16-17", verses: [(ref: "John 3:16", text: "BSB sixteen"), (ref: "John 3:17", text: "BSB seventeen")]), (ref: "John 3:16", verses: [(ref: "John 3:16", text: "BSB sixteen")])]
  var passages: [(ref: String, verses: [(ref: String, text: String)])] = []
  var displayedVersions: [String: String] = [:], notices: [String: String] = [:], copyrights: [String: String] = [:]
+ var selectedRefs = Set<String>()
+ ${source.slice(source.indexOf('    private var selectionInReadingOrder:'), source.indexOf('    @objc private func bookmarkSelection')).replace('private var', 'var')}
  var tokens: [String] = []
  init() { passages = baseline; notices = ["John 3:16-17": "Loading", "John 3:16": "Loading"] }
  func displayCode(_ code: String) -> String { code }
@@ -29,6 +31,11 @@ assert(good.passages[0].verses[1].text == "Translated seventeen")
 assert(good.passages[0].verses[1].ref == "John 3:17")
 assert(good.displayedVersions["John 3:16-17"] == "NLT" && good.notices.isEmpty)
 assert(good.copyrights["NLT"] == "Publisher copyright" && good.tokens == ["test-token"])
+good.passages.append(("John 3:19", [(ref: "John 3:19", text: "nineteen")]))
+good.selectedRefs = ["John 3:19", "John 3:16"]
+assert(good.selectionInReadingOrder == ["John 3:16", "John 3:19"], "Ignore overlaps and unselected verses")
+good.selectedRefs = []
+assert(good.selectionInReadingOrder.isEmpty)
 let partial = Reader()
 partial.applyOnlineChapter("John 3", data: payload("NASB2020", [["n":16,"text":"NASB sixteen"]]), code:"NASB2020", needsTracking:false)
 assert(partial.passages[0].verses[0].text == "BSB sixteen", "Incomplete range must keep the entire BSB passage")
@@ -59,9 +66,20 @@ assert.ok(read('ios/App/App/SceneDelegate.swift').includes('deliverShareTracking
 console.log('Online share wiring: shared providers, preferred-version snapshot, stale-request cancellation and durable reporting present.');
 
 assert.equal(catalog.online.translations.find(item => item.code === 'KJV').endpoint, '');
-assert.ok(catalog.bundled.KJV['John 3'].verses.find(v => v.n === 16).text.includes('only begotten Son'));
+for (const code of ['BSB', 'KJV']) {
+  const bytes = Buffer.from(read('assets/bibles/' + code + '.js'));
+  assert.equal(Object.keys(catalog.ranges[code]).length, 1189);
+  for (const [title, [offset, length]] of Object.entries(catalog.ranges[code])) {
+    assert.equal(JSON.parse(bytes.subarray(offset, offset + length)).title, title);
+  }
+}
+function chapter(code, key) {
+  const [offset, length] = catalog.ranges[code][key];
+  return JSON.parse(Buffer.from(read('assets/bibles/' + code + '.js')).subarray(offset, offset + length));
+}
+assert.ok(chapter('KJV', 'John 3').verses.find(v => v.n === 16).text.includes('only begotten Son'));
 assert.ok(catalog.validation['Acts 8'].verses.some(v => v.n === 37), 'Validate KJV-only verses');
-assert.ok(!catalog.chapters['Acts 8'].verses.some(v => v.n === 37), 'Do not invent a BSB verse');
+assert.ok(!chapter('BSB', 'Acts 8').verses.some(v => v.n === 37), 'Do not invent a BSB verse');
 const css = read('assets/bible-app.css');
 assert.deepEqual(catalog.highlights.map(s => s.value), ['yellow', 'blue', 'pink', 'green', 'orange', 'purple']);
 for (const swatch of catalog.highlights) {

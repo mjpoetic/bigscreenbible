@@ -9,6 +9,14 @@ import CoreText
 final class ShareViewController: UIViewController, WKNavigationDelegate {
     private let reader = UIScrollView()
     private let readingStack = UIStackView()
+    private let selectButton = UIButton(type: .system)
+    private let selectionBar = UIStackView()
+    private let toggleAll = UIButton(type: .system)
+    private let saveSelection = UIButton(type: .system)
+    private let colorSelection = UIButton(type: .system)
+    private var selecting = false
+    private var selectedRefs = Set<String>()
+    private var selectionRows: [(ref: String, number: UIButton, body: UILabel)] = []
     private let highlightButton = UIButton(type: .system)
     private var verseAnchors: [String: UIView] = [:]
     private var scriptureFont: UIFont = .systemFont(ofSize: 26)
@@ -112,7 +120,28 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         let separator = UIView()
         separator.backgroundColor = .separator
         separator.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-        let stack = UIStackView(arrangedSubviews: [header, status, separator, reader])
+        selectButton.setTitle("Select", for: .normal)
+        selectButton.isHidden = true
+        selectButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        selectButton.addTarget(self, action: #selector(toggleSelection), for: .touchUpInside)
+        let info = UIStackView(arrangedSubviews: [status, selectButton])
+        info.spacing = 8
+        info.alignment = .center
+        toggleAll.addTarget(self, action: #selector(toggleAllVerses), for: .touchUpInside)
+        stylePill(saveSelection, title: "", symbol: "bookmark")
+        saveSelection.accessibilityLabel = "Bookmark selected verses"
+        saveSelection.addTarget(self, action: #selector(bookmarkSelection), for: .touchUpInside)
+        stylePill(colorSelection, title: "", symbol: "highlighter")
+        colorSelection.accessibilityLabel = "Highlight selected verses"
+        colorSelection.addTarget(self, action: #selector(highlightSelection), for: .touchUpInside)
+        for button in [toggleAll, saveSelection, colorSelection] {
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            selectionBar.addArrangedSubview(button)
+        }
+        selectionBar.spacing = 12
+        selectionBar.distribution = .equalSpacing
+        selectionBar.isHidden = true
+        let stack = UIStackView(arrangedSubviews: [header, info, separator, reader, selectionBar])
         stack.axis = .vertical
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -198,6 +227,21 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         }
     }
 
+    private func offlineChapter(_ key: String, code: String, range: [Int]) -> [String: Any]? {
+        let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        let url = app.appendingPathComponent("public/assets/bibles/\(code).js")
+        guard range.count == 2, range[0] >= 0, range[1] > 0,
+              let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        do {
+            try file.seek(toOffset: UInt64(range[0]))
+            guard let data = try file.read(upToCount: range[1]),
+                  let chapter = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  chapter["title"] as? String == key else { return nil }
+            return chapter
+        } catch { return nil }
+    }
+
     private func showText(_ text: String) {
         guard !text.isEmpty, text.utf16.count <= 100000 else {
             status.text = text.isEmpty ? "No text was shared. Share the devotional text itself." : "Please share no more than 100,000 characters."
@@ -213,26 +257,32 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             return
         }
         engine.evaluateScript(parser)
-        engine.setObject(["aliases": catalog["aliases"] ?? [:], "chapters": catalog["validation"] ?? catalog["chapters"] ?? [:]], forKeyedSubscript: "importCatalog" as NSString)
+        engine.setObject(["aliases": catalog["aliases"] ?? [:], "chapters": catalog["validation"] ?? [:]], forKeyedSubscript: "importCatalog" as NSString)
         engine.setObject(text, forKeyedSubscript: "sharedDevotionalText" as NSString)
         let result = engine.evaluateScript("BSBPassageImport.extract(sharedDevotionalText, importCatalog.aliases, importCatalog.chapters)")
         guard engine.exception == nil, let matches = result?.toArray() as? [[String: Any]],
-              let chapters = catalog["chapters"] as? [String: [String: Any]] else {
+              let ranges = catalog["ranges"] as? [String: [String: [Int]]] else {
             status.text = "This text has too many passages. Share a smaller section and try again."
             return
         }
-        let bundled = catalog["bundled"] as? [String: [String: [String: Any]]] ?? [:]
         swatches = catalog["highlights"] as? [[String: String]] ?? []
         for item in matches {
             guard let ref = item["ref"] as? String, let key = item["key"] as? String else { continue }
             if let error = item["error"] as? String, !error.isEmpty { issues.append("\(ref): \(error)"); continue }
             let numbers = Set(item["verses"] as? [Int] ?? [])
-            for (code, chapters) in bundled { localChapters[code, default: [:]][key] = chapters[key] }
+            for code in ["BSB", "KJV"] where localChapters[code]?[key] == nil {
+                guard let range = ranges[code]?[key],
+                      let chapter = offlineChapter(key, code: code, range: range) else {
+                    status.text = "Offline Scripture could not load. Please try again."
+                    return
+                }
+                localChapters[code, default: [:]][key] = chapter
+            }
             var fallback = "BSB"
-            var source = chapters[key]?["verses"] as? [[String: Any]] ?? []
+            var source = localChapters["BSB"]?[key]?["verses"] as? [[String: Any]] ?? []
             if !numbers.isSubset(of: Set(source.compactMap { $0["n"] as? Int })) {
                 fallback = "KJV"
-                source = bundled["KJV"]?[key]?["verses"] as? [[String: Any]] ?? []
+                source = localChapters["KJV"]?[key]?["verses"] as? [[String: Any]] ?? []
             }
             let verses = source.compactMap { verse -> (ref: String, text: String)? in
                 guard let n = verse["n"] as? Int, numbers.contains(n), let text = verse["text"] as? String else { return nil }
@@ -285,6 +335,10 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         let offset = reader.contentOffset
         readingStack.arrangedSubviews.forEach { readingStack.removeArrangedSubview($0); $0.removeFromSuperview() }
         verseAnchors.removeAll()
+        selectionRows.removeAll()
+        selectButton.isHidden = allRefs.count < 2
+        selectedRefs.formIntersection(allRefs)
+        footer.isHidden = selecting
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 6
         let font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: scriptureFont)
@@ -316,7 +370,24 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                 body.attributedText = NSAttributedString(string: verse.text, attributes: attributes)
                 body.isUserInteractionEnabled = true
                 body.accessibilityTraits = [.staticText, .button]
-                body.accessibilityHint = "Opens highlights, bookmark, note, and copy tools"
+                if selecting {
+                    var config = UIButton.Configuration.plain()
+                    config.title = number.currentTitle
+                    config.imagePlacement = .top
+                    config.contentInsets = .zero
+                    config.imagePadding = 3
+                    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                        var result = attributes
+                        result.font = UIFont.preferredFont(forTextStyle: .caption1)
+                        return result
+                    }
+                    number.configuration = config
+                    number.accessibilityLabel = verse.ref
+                    body.accessibilityHint = "Toggles verse selection"
+                    selectionRows.append((verse.ref, number, body))
+                } else {
+                    body.accessibilityHint = "Opens highlights, bookmark, note, and copy tools"
+                }
                 let open: () -> Void = { [weak self, weak number] in
                     guard let self, let number else { return }
                     self.verseTools(verse.ref, passageIndex: index, anchor: number)
@@ -324,7 +395,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                 number.addAction(UIAction { _ in open() }, for: .touchUpInside)
                 let tap = ShareVerseTap(open)
                 body.addGestureRecognizer(tap)
-                body.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Verse tools", actionHandler: { _ in open(); return true })]
+                body.accessibilityCustomActions = [UIAccessibilityCustomAction(name: selecting ? "Toggle selection" : "Verse tools", actionHandler: { _ in open(); return true })]
                 let row = UIStackView(arrangedSubviews: [number, body])
                 row.alignment = .top
                 row.spacing = 6
@@ -342,7 +413,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                     annotation.contentHorizontalAlignment = .leading
                     annotation.addAction(UIAction { [weak self, weak number] _ in
                         guard let self, let number else { return }
-                        if self.notes[verse.ref] != nil { self.editNote(verse.ref) }
+                        if !self.selecting && self.notes[verse.ref] != nil { self.editNote(verse.ref) }
                         else { self.verseTools(verse.ref, passageIndex: index, anchor: number) }
                     }, for: .touchUpInside)
                     annotation.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -373,13 +444,62 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             }
             readingStack.addArrangedSubview(attribution)
         }
+        if selecting { refreshSelection() }
         view.layoutIfNeeded()
         reader.setContentOffset(CGPoint(x: 0, y: min(offset.y, max(0, reader.contentSize.height - reader.bounds.height))), animated: false)
     }
 
     private var allRefs: [String] { Array(Set(passages.flatMap { $0.verses.map { $0.ref } })).sorted() }
 
+    @objc private func toggleSelection() {
+        selecting.toggle()
+        selectedRefs.removeAll()
+        selectionBar.isHidden = !selecting
+        selectButton.setTitle(selecting ? "Done" : "Select", for: .normal)
+        status.text = "Tap a verse for tools."
+        renderReader()
+    }
+
+    @objc private func toggleAllVerses() {
+        selectedRefs = selectedRefs.isEmpty ? Set(allRefs) : []
+        refreshSelection()
+    }
+
+    private func refreshSelection() {
+        status.text = selectedRefs.isEmpty ? "Tap verses to select." : "\(selectedRefs.count) selected"
+        toggleAll.setTitle(selectedRefs.isEmpty ? "Select all" : "Clear", for: .normal)
+        saveSelection.isEnabled = !selectedRefs.isSubset(of: bookmarked)
+        colorSelection.isEnabled = !selectedRefs.isEmpty
+        for row in selectionRows {
+            let chosen = selectedRefs.contains(row.ref)
+            row.number.configuration?.image = UIImage(systemName: chosen ? "checkmark.circle.fill" : "circle")
+            row.number.accessibilityTraits = chosen ? [.button, .selected] : .button
+            row.body.accessibilityTraits = chosen ? [.button, .selected] : .button
+            row.body.backgroundColor = chosen ? accent.withAlphaComponent(0.10) : .clear
+        }
+    }
+
+    private var selectionInReadingOrder: [String] {
+        var remaining = selectedRefs
+        return passages.flatMap { $0.verses.map { $0.ref } }.filter { remaining.remove($0) != nil }
+    }
+
+    @objc private func bookmarkSelection() {
+        let refs = selectionInReadingOrder.filter { !bookmarked.contains($0) }
+        if !refs.isEmpty { save(kind: "bookmarks", refs: refs) }
+    }
+
+    @objc private func highlightSelection() {
+        guard !selectedRefs.isEmpty else { return }
+        showPalette(title: "Highlight (\(selectedRefs.count))", refs: selectionInReadingOrder, anchor: colorSelection)
+    }
+
     private func verseTools(_ ref: String, passageIndex: Int, anchor: UIView) {
+        if selecting {
+            if selectedRefs.remove(ref) == nil { selectedRefs.insert(ref) }
+            refreshSelection()
+            return
+        }
         showPalette(title: ref, refs: [ref], anchor: anchor, passageIndex: passageIndex)
     }
 
@@ -441,6 +561,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         updateBookmarkButton()
         status.text = "Saved · Changes appear when you next open Big Screen Bible."
         renderReader()
+        if selecting { status.text = "Saved · \(selectedRefs.count) selected" }
         return true
     }
 
@@ -499,6 +620,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                 let payload: [String: Any] = ["version": "KJV", "verses": source["verses"] ?? []]
                 applyOnlineChapter(chapter, data: try? JSONSerialization.data(withJSONObject: payload), code: "KJV", needsTracking: false)
             }
+            if selecting { refreshSelection(); return }
             status.text = notices.isEmpty ? "KJV · Available offline. Tap a verse for tools." : "Some passages are unavailable in KJV. Their offline fallback is labeled."
             return
         }
@@ -554,6 +676,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             guard !Task.isCancelled, let self, self.generation == requestID else { return }
             self.loading = false
             let failures = self.notices.count
+            if self.selecting { self.refreshSelection(); return }
             self.status.text = failures == 0 ? "Tap a verse for tools." : "\(self.displayCode(code)) unavailable for \(failures) \(failures == 1 ? "passage" : "passages"). Offline text is shown instead. Choose a version to retry."
         }
     }

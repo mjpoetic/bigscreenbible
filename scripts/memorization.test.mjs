@@ -336,3 +336,46 @@ for (const [start, end, options] of [
 swipe(touch(18, 100), touch(105, 105));
 assert.equal(context.state.memoryPractice, null);
 assert.equal(libraryFocusCount, 1);
+
+const recall = text => context.memoryRecallFeedback(text, ['For God so loved the world.'], 'BSB');
+assert.equal(recall('FOR GOD so loved the world!').matched, true);
+assert.equal(recall('For God loved the world').comparison.score, 83);
+assert.match(recall('For God loved the world').comparison.markup, /<ins [^>]*>so<\/ins> loved the world/);
+assert.match(recall('For God so loved the earth').comparison.markup, /<del>earth<\/del> <ins>world<\/ins>/);
+assert.match(recall('For God so so loved the world').comparison.markup, /<del>so<\/del>/);
+assert.equal(recall('extra '.repeat(100)).comparison.score, 0);
+assert.equal(context.memoryRecallComparison(Array(3000).fill('test'), Array(3000).fill('test')), null);
+assert.equal(context.memoryRecallFeedback("God’s WORD!", ["God's", "word"], 'BSB').matched, true);
+const voicePractice = { words: ['The', 'Word'], transcript: 'The' };
+assert.doesNotMatch(context.memoryRecallMarkup(voicePractice), /data-memory-speak/);
+let sendProgress, finishSpeech, removed = 0;
+const plugin = {
+  async addListener(event, cb) { assert.equal(event, 'progress'); sendProgress = cb; return { remove() { removed++; } }; },
+  start() { return new Promise(resolve => { finishSpeech = resolve; }); },
+  async finish() { finishSpeech({ text: 'Word' }); },
+  async cancel() { finishSpeech({ text: 'stale' }); },
+};
+context.Capacitor = { isPluginAvailable: name => name === 'BSBVoiceRecall', Plugins: { BSBVoiceRecall: plugin } };
+assert.match(context.memoryRecallMarkup(voicePractice), /data-memory-speak/);
+context.state.memoryPractice = voicePractice;
+const control = { querySelector: () => control, setAttribute() {} };
+const field = { value: 'The', form: control, dispatchEvent() { voicePractice.transcript = this.value; } };
+context.document = { querySelector: () => field };
+context.Event = Event;
+const listening = context.toggleMemoryVoice(voicePractice);
+await new Promise(resolve => setImmediate(resolve));
+sendProgress({ text: 'Wor' });
+assert.equal(field.value, 'The Wor');
+assert.equal(field.readOnly, true);
+await context.toggleMemoryVoice(voicePractice);
+await listening;
+assert.equal(field.value, 'The Word');
+assert.equal(field.readOnly, false);
+const cancelled = context.toggleMemoryVoice(voicePractice);
+await new Promise(resolve => setImmediate(resolve));
+context.cancelMemoryVoice();
+sendProgress({ text: 'late transcript' });
+await cancelled;
+assert.equal(field.value, 'The Word');
+assert.equal(removed, 2);
+console.log('Voice Recall alignment, native controls, partial speech, final results and cancellation passed.');

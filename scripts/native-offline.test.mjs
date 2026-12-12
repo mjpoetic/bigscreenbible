@@ -176,6 +176,21 @@ const html = read("www/offline.html");
 assert.doesNotMatch(html, /<script[^>]+src="https:/);
 assert.doesNotMatch(html, /href="https:\/\/fonts\./);
 assert.match(html, /assets\/fonts\/offline.css/);
+const mobileApp = read("www/assets/bible-app.js");
+const music = [...mobileApp.matchAll(/assets\/audio\/game-music\/[\w-]+\.(?:flac|wav|mp3)/g)].map(match => match[0]);
+assert.equal(new Set(music.filter(file => !file.endsWith(".mp3"))).size, 9);
+for (const file of music) {
+  assert.ok(existsSync(new URL("../www/" + file, import.meta.url)), file);
+  if (!file.endsWith(".mp3")) {
+    const base = file.replace(/\.[^.]+$/, "");
+    for (const extension of [".mp3", ".wav", ".flac"]) {
+      if (base + extension !== file) assert.ok(!existsSync(new URL("../www/" + base + extension, import.meta.url)), "Unexpected duplicate " + base + extension);
+    }
+  }
+}
+for (const file of ["icons/icon-source.png", "brand-mark-source.png"]) {
+  assert.ok(!existsSync(new URL("../www/assets/" + file, import.meta.url)));
+}
 const manifest = JSON.parse(read("www/offline-bibles.json"));
 assert.deepEqual(manifest.versions.map(item => item.code), ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT"]);
 assert.equal(manifest.version, JSON.parse(read("app-version.json")).version);

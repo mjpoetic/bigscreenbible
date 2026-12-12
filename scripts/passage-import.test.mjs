@@ -16,7 +16,7 @@ Jesus’ death: (Isaiah 53:9), (Psalm 41:9) (Zechariah 11:12). (Isaiah 53:3), (I
 Jesus’ resurrection: (Psalm 16:10-11) (Jeremiah 31:31-34). (Isaiah 53:12), (Isaiah 53:11) (Isaiah 11:10).`;
 const catalog = JSON.parse(read('ios/App/PassageShare/passage-import-catalog.json'));
 assert.deepEqual(catalog.aliases, JSON.parse(JSON.stringify(scope.aliases)), 'Extension aliases match the app');
-const extensionResults = JSON.parse(JSON.stringify(scope.BSBPassageImport.extract(sample, catalog.aliases, catalog.chapters)));
+const extensionResults = JSON.parse(JSON.stringify(scope.BSBPassageImport.extract(sample, catalog.aliases, catalog.validation)));
 const results = extract(sample);
 assert.deepEqual(extensionResults, results, 'iOS extension recognizes the same sample passages as the site');
 assert.equal(results.length, 18);

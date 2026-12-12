@@ -31702,3 +31702,15 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 .chapter-bookmark-row:is(:hover, :focus-within) [data-remove-bookmark] {
   opacity: 1;
 }
+
+.memory-voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.memory-voice-controls [data-memory-speak] { display: inline-flex; align-items: center; gap: 8px; }
+.memory-voice-controls [data-memory-speak][aria-pressed="true"] { background: #a22535; color: white; }
+.memory-voice-controls [hidden], .memory-comparison:empty { display: none; }
+.memory-recall-hints { line-height: 1.8; overflow-wrap: anywhere; }
+.memory-recall-hints summary { cursor: pointer; font-weight: 600; }
+.memory-comparison { line-height: 1.85; overflow-wrap: anywhere; }
+.memory-comparison p, [data-memory-listening] { font-size: .9em; }
+.memory-comparison ins, .memory-comparison del { padding: .1em .15em; border-radius: .25em; text-decoration-thickness: 2px; }
+.memory-comparison ins { background: rgb(30 180 110 / 22%); text-underline-offset: .18em; }
+.memory-comparison del { background: rgb(230 65 80 / 21%); }

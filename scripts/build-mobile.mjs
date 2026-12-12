@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from "node:child_process";
 import "./build-widget-catalog.mjs";
 import "./build-passage-import-catalog.mjs";
 
@@ -15,8 +16,6 @@ const entries = [
   "404.html",
   "app-version.json",
   "about.html",
-  "brand-preview",
-  "prototypes/game-music",
   "privacy",
   "terms",
   "moderation",
@@ -30,6 +29,15 @@ const entries = [
 rmSync(outDir, { force: true, recursive: true });
 mkdirSync(outDir, { recursive: true });
 
+// The live site retains the original WAVs. Only the local fallback is transcoded.
+const appSource = readFileSync(path.join(rootDir, "assets/bible-app.js"), "utf8");
+const loops = new Set(Array.from(appSource.matchAll(/assets\/audio\/game-music\/[\w-]+\.wav/g), match => match[0]));
+const excluded = new Set(["assets/icons/icon-source.png", "assets/brand-mark-source.png"]);
+for (const wav of loops) {
+  const legacy = wav.replace(/\.wav$/, ".mp3");
+  if (!appSource.includes(legacy)) excluded.add(legacy);
+}
+
 for (const entry of entries) {
   const source = path.join(rootDir, entry);
   if (!existsSync(source)) {
@@ -37,9 +45,27 @@ for (const entry of entries) {
   }
 
   cpSync(source, path.join(outDir, entry), {
-    filter: (sourcePath) => path.basename(sourcePath) !== ".DS_Store",
+    filter: (sourcePath) => path.basename(sourcePath) !== ".DS_Store" && !excluded.has(path.relative(rootDir, sourcePath).split(path.sep).join("/")),
     recursive: true,
   });
+}
+
+if (spawnSync("ffmpeg", ["-version"]).status === 0) {
+  let bundled = appSource;
+  const pcm = file => execFileSync("ffmpeg", ["-v", "error", "-i", file, "-f", "s16le", "-"], { maxBuffer: 32 * 1024 * 1024 });
+  for (const wav of loops) {
+    const flac = wav.replace(/\.wav$/, ".flac");
+    const input = path.join(outDir, wav);
+    const output = path.join(outDir, flac);
+    execFileSync("ffmpeg", ["-v", "error", "-i", input, "-compression_level", "12", output]);
+    if (!pcm(input).equals(pcm(output))) throw new Error("Lossless check failed for " + wav);
+    bundled = bundled.replaceAll(wav, flac);
+    rmSync(input);
+  }
+  writeFileSync(path.join(outDir, "assets/bible-app.js"), bundled);
+  console.log("Verified lossless mobile game loops:", loops.size);
+} else {
+  console.warn("Install ffmpeg for smaller native builds. Keeping WAV game loops.");
 }
 
 for (const htmlFile of ["index.html", "about.html"]) {

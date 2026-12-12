@@ -2095,6 +2095,7 @@ function restoreAccountFormDraft(drafts) {
 }
 
 function render({ preserveAutoScroll = false, preserveFloatingControls = false } = {}) {
+  if (memoryListening && (state.mode !== "memorize" || memoryListening.practice !== state.memoryPractice)) cancelMemoryVoice();
   // Viewport reflow replaces the buttons. Restore their idle classes before painting.
   const preserveIdleControls = preserveFloatingControls && state.focusControlsTouchReveal && floatingControlsFadeEnabled();
   const fadedControls = preserveIdleControls && Boolean(document.querySelector(".focus-control-faded"));
@@ -6111,6 +6112,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.13": [
+      "Check your recitation word by word in Memorize → Recall. Updated apps offer Speak on devices with on-device English recognition.",
+      "The updated iOS share sheet lets you select several verses to highlight or bookmark together.",
+    ],
     "2026.12.12.12": [
       "Filled icons show saved passages and notes. Gold bookmarks match the chapter ribbon.",
       "Close a bookmark removal prompt with the × to keep the bookmark.",
@@ -12752,6 +12757,116 @@ function memoryTypingMarkup(words, practice, item = memoryPassages().find((entry
   return `<form data-memory-typing>${memoryVerseMarkup(item, practice, fields)}<div class="memory-actions"><button class="ghost-btn" type="button" data-memory-hint ${complete || !missingIndices.length ? "disabled" : ""}>Hint for next word</button><button class="ghost-btn" type="submit" data-memory-check-typing ${complete ? "disabled" : ""}>Review answers</button></div><p class="memory-help" data-memory-hint-text role="status"></p></form>`;
 }
 
+function memoryVoicePlugin() {
+  const cap = globalThis.Capacitor;
+  if (!cap?.isPluginAvailable?.("BSBVoiceRecall")) return null;
+  return cap.Plugins?.BSBVoiceRecall || cap.registerPlugin?.("BSBVoiceRecall");
+}
+
+let memoryListening = null;
+globalThis.addEventListener?.("pagehide", cancelMemoryVoice);
+
+function cancelMemoryVoice() {
+  if (!memoryListening) return;
+  const { plugin } = memoryListening;
+  memoryListening = null;
+  plugin.cancel().catch(() => {});
+}
+
+function updateMemoryVoice(practice) {
+  const field = document.querySelector("[data-memory-transcript]");
+  if (!field || state.memoryPractice !== practice) return;
+  const form = field.form;
+  const speak = form.querySelector("[data-memory-speak]");
+  if (!speak) return;
+  const session = memoryListening;
+  field.readOnly = Boolean(session);
+  form.querySelector('[type="submit"]').disabled = Boolean(session);
+  form.querySelector("[data-memory-retry]").hidden = Boolean(session) || !field.value;
+  speak.setAttribute("aria-pressed", String(Boolean(session)));
+  speak.querySelector("span").textContent = session ? "Finish" : field.value ? "Continue speaking" : "Speak";
+  speak.disabled = Boolean(session?.finishing);
+  form.querySelector("[data-memory-listening]").textContent = session?.finishing ? "Finishing…" :
+    session ? session.ready ? "Listening…" : "Starting microphone…" : practice.voiceStatus || "";
+}
+
+async function toggleMemoryVoice(practice, restart = false) {
+  if (memoryListening) {
+    const session = memoryListening;
+    session.finishing = true;
+    updateMemoryVoice(practice);
+    await session.plugin.finish().catch(cancelMemoryVoice);
+    return;
+  }
+  const plugin = memoryVoicePlugin();
+  if (!plugin) return;
+  const session = { plugin, practice };
+  memoryListening = session;
+  const prefix = restart ? "" : (practice.transcript || "").trimEnd();
+  const accept = ({ text }) => {
+    if (memoryListening !== session || practice !== state.memoryPractice) return;
+    session.ready = true;
+    const field = document.querySelector("[data-memory-transcript]");
+    if (!field) return;
+    if (text) {
+      field.value = [prefix, text].filter(Boolean).join(" ");
+      field.dispatchEvent(new Event("input"));
+      field.scrollTop = field.scrollHeight;
+    }
+    updateMemoryVoice(practice);
+  };
+  updateMemoryVoice(practice);
+  let listener;
+  try {
+    listener = await plugin.addListener("progress", accept);
+    if (memoryListening !== session) return;
+    accept(await plugin.start());
+    practice.voiceStatus = "Review the transcript or continue speaking.";
+  } catch (error) {
+    practice.voiceStatus = (error.message || "Speech recognition unavailable.") + " You can type or use keyboard dictation.";
+  } finally {
+    listener?.remove();
+    if (memoryListening === session) {
+      memoryListening = null;
+      updateMemoryVoice(practice);
+    }
+  }
+}
+
+// Align words so one omission does not mark the rest of a recitation wrong.
+function memoryRecallComparison(actual, expected) {
+  const width = actual.length + 1;
+  // Keep the original linear feedback for exceptionally large pasted transcripts.
+  if (width * (expected.length + 1) > 4000000) return null;
+  const costs = new Uint32Array(width * (expected.length + 1));
+  for (let j = 0; j < width; j++) costs[j] = j;
+  for (let i = 1; i <= expected.length; i++) {
+    costs[i * width] = i;
+    for (let j = 1; j < width; j++) {
+      const k = i * width + j;
+      costs[k] = Math.min(costs[k - width] + 1, costs[k - 1] + 1,
+        costs[k - width - 1] + Number(expected[i - 1] !== actual[j - 1]));
+    }
+  }
+  const score = Math.max(0, Math.floor(100 * (expected.length - costs.at(-1)) / expected.length));
+  const parts = [];
+  let i = expected.length, j = actual.length;
+  while (i || j) {
+    const k = i * width + j;
+    if (i && j && expected[i - 1] === actual[j - 1]) {
+      parts.push(escapeHtml(expected[--i]));
+      j--;
+    } else if (i && costs[k] === costs[k - width] + 1) {
+      parts.push(`<ins aria-label="Missing ${escapeHtml(expected[i - 1])}">${escapeHtml(expected[--i])}</ins>`);
+    } else if (j && costs[k] === costs[k - 1] + 1) {
+      parts.push(`<del>${escapeHtml(actual[--j])}</del>`);
+    } else {
+      parts.push(`<del>${escapeHtml(actual[--j])}</del> <ins>${escapeHtml(expected[--i])}</ins>`);
+    }
+  }
+  return { score, markup: parts.reverse().join(" ") };
+}
+
 function memoryRecallFeedback(transcript, words, version) {
   const tokenize = (text) => Array.from(text.normalize("NFKC").toLowerCase().matchAll(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu),
     ([word]) => word.replace(/['’]/g, ""));
@@ -12763,16 +12878,24 @@ function memoryRecallFeedback(transcript, words, version) {
     ? actual.length === expected.length ? "" : `There are extra words after word ${expected.length}.`
     : firstDifference >= actual.length ? `The transcript ends before word ${firstDifference + 1}.`
     : `The first difference is at word ${firstDifference + 1}.`;
-  return detail ? { matched: false, message: `${detail} Edit your transcript or reveal the ${version} passage to compare.` }
-    : { matched: true, message: "Well done! You recalled the passage." };
+  const comparison = expected.length && detail ? memoryRecallComparison(actual, expected) : null;
+  return detail ? { matched: false, comparison, message: `${detail} Edit your transcript or reveal the ${version} passage to compare.` }
+    : { matched: true, message: "100% · Well done! You recalled the passage." };
 }
 
 function memoryRecallMarkup(practice) {
   return `<form class="memory-recall-form" data-memory-recall>
+    ${memoryVoicePlugin() ? `<div class="memory-voice-controls">
+      <button type="button" class="primary-btn" data-memory-speak aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><span>Speak</span></button>
+      <button type="button" class="ghost-btn" data-memory-retry hidden>Try again</button>
+      <span role="status" data-memory-listening></span>
+    </div>` : ""}
+    <details class="memory-recall-hints"><summary>First-letter hints</summary>${escapeHtml(practice.words.map((word, index) => memoryWordHint(word, index, "letters")).join(" "))}</details>
     <label for="memoryRecallTranscript">Your recitation</label>
     <textarea id="memoryRecallTranscript" data-memory-transcript rows="4" spellcheck="false" autocapitalize="none" autocomplete="off">${escapeHtml(practice.transcript || "")}</textarea>
     <button class="ghost-btn" type="submit">Check my recall</button>
     <p class="memory-help" data-memory-recall-result role="status">${escapeHtml(practice.recallResult || "")}</p>
+    <div class="memory-comparison" data-memory-comparison>${practice.comparison || ""}</div>
   </form>`;
 }
 
@@ -13088,7 +13211,7 @@ function memorizationView() {
       <div class="memory-stages" role="group" aria-label="Practice method">${stages.map((entry) => `<button class="ghost-btn ${practice.stage === entry.stage ? "active" : ""}" data-memory-stage="${entry.stage}" aria-pressed="${practice.stage === entry.stage}" aria-label="${memoryStageButtonLabel(entry)}">${memoryStageButtonContent(entry)}</button>`).join("")}</div>
       <p class="memory-help memory-remaining-modes" data-memory-remaining-modes role="status">${memoryRemainingModes(stages)}</p>
       <div class="memory-practice-exercise">
-      <p class="memory-help">${practice.stage === "order" ? `Tap the ${practice.sequence.unit === "phrase" ? "phrases" : "words"} in the order they appear in Scripture.` : practice.stage === "recall" ? "Use your keyboard’s microphone or type the passage from memory. Edit what the device heard before checking." : practice.stage === "read" ? (hasVerseBreaks ? "Tap a verse number when you’ve finished reading that verse." : "Verse breaks are unavailable for this saved text.") : choosing ? "Tap the word that belongs in the highlighted blank." : "Correct words light up as you type. Close spellings are recognized when you leave a field. Use a hint when you need one. Capitalization and punctuation do not affect your results." + (item.version === "AMP" ? " You can leave out brackets. Type the words inside them when prompted." : "")}</p>
+      <p class="memory-help">${practice.stage === "order" ? `Tap the ${practice.sequence.unit === "phrase" ? "phrases" : "words"} in the order they appear in Scripture.` : practice.stage === "recall" ? (memoryVoicePlugin() ? "Tap Speak to recite in English on this device, or type. Review the transcript before checking." : "Use your keyboard’s microphone or type the passage from memory. Edit what the device heard before checking.") : practice.stage === "read" ? (hasVerseBreaks ? "Tap a verse number when you’ve finished reading that verse." : "Verse breaks are unavailable for this saved text.") : choosing ? "Tap the word that belongs in the highlighted blank." : "Correct words light up as you type. Close spellings are recognized when you leave a field. Use a hint when you need one. Capitalization and punctuation do not affect your results." + (item.version === "AMP" ? " You can leave out brackets. Type the words inside them when prompted." : "")}</p>
       ${practice.groupCount > 1 ? `<p class="memory-group-label" data-memory-group-label tabindex="-1">${memoryPracticeRange(practice)} · ${practice.passageSize} verses in passage</p>` : ""}
       ${practice.stage === "read" ? `<div class="memory-passage-meta"><p class="memory-group-label" data-memory-read-summary role="status">${memoryReadSummary(item)}</p>${hasVerseBreaks ? "" : '<button type="button" class="ghost-btn" data-memory-restore-verses>Refresh verse breaks</button>'}</div>` : ""}
       ${practice.stage === "hide" ? `<div class="memory-actions" role="group" aria-label="How to fill in missing words">
@@ -13330,7 +13453,18 @@ function bindMemorization() {
   if (transcript) {
     const practice = state.memoryPractice;
     const result = document.querySelector("[data-memory-recall-result]");
+    const comparisonView = transcript.form.querySelector("[data-memory-comparison]");
+    transcript.form.querySelector("[data-memory-speak]")?.addEventListener("click", () => toggleMemoryVoice(practice));
+    transcript.form.querySelector("[data-memory-retry]")?.addEventListener("click", () => {
+      practice.celebrated = false;
+      toggleMemoryVoice(practice, true);
+    });
+    updateMemoryVoice(practice);
     transcript.addEventListener("input", () => {
+      practice.voiceStatus = "";
+      practice.comparison = "";
+      comparisonView.textContent = "";
+      updateMemoryVoice(practice);
       practice.transcript = transcript.value;
       practice.recallResult = "";
       result.textContent = "";
@@ -13340,9 +13474,11 @@ function bindMemorization() {
       practice.transcript = transcript.value;
       const item = memoryPassages().find((entry) => entry.id === practice.id);
       if (!item) return;
-      const { matched, message } = memoryRecallFeedback(transcript.value, practice.words, translationDisplayCode(item.version));
-      practice.recallResult = message;
-      result.textContent = message;
+      const { matched, message, comparison } = memoryRecallFeedback(transcript.value, practice.words, translationDisplayCode(item.version));
+      practice.recallResult = comparison ? `${comparison.score}% accuracy · ${message}` : message;
+      result.textContent = practice.recallResult;
+      practice.comparison = comparison ? `<p>Crossed out = extra or incorrect · Underlined = expected</p>${comparison.markup}` : "";
+      comparisonView.innerHTML = practice.comparison;
       if (matched) celebrateMemoryPractice(practice);
     });
   }

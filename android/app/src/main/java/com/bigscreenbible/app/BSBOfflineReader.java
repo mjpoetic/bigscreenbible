@@ -155,7 +155,7 @@ final class BSBOfflineReader {
             // Capacitor injects its live script only into server.url. Export the
             // same native functions used by the reader into the bundled origin.
             ArrayList<PluginHandle> plugins = new ArrayList<>();
-            for (String name : new String[]{"BSBChrome", "BSBHaptics", "BSBPrint", "BSBSpeech", "BSBWidget", "Haptics", "App"}) {
+            for (String name : new String[]{"BSBChrome", "BSBHaptics", "BSBPrint", "BSBSpeech", "BSBVoiceRecall", "BSBWidget", "Haptics", "App"}) {
                 PluginHandle plugin = bridge.getPlugin(name);
                 if (plugin != null) plugins.add(plugin);
             }

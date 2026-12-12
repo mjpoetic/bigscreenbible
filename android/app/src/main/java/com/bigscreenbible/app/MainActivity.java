@@ -280,6 +280,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BSBChromePlugin.class);
         registerPlugin(BSBPrintPlugin.class);
         registerPlugin(BSBSpeechPlugin.class);
+        registerPlugin(BSBVoiceRecallPlugin.class);
         registerPlugin(BSBAuthPlugin.class);
         registerPlugin(BSBHapticsPlugin.class);
         super.onCreate(savedInstanceState);
