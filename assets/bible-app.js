@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.17": [
+      "Reader clicks select verses immediately and keep the toolbar visible as you change your selection.",
+    ],
     "2026.12.12.16": [
       "Translation menus give longer abbreviations like NASB95 and NASB20 more room.",
       "Start fresh in another translation in Memorize. Keep your original passage and progress or replace it.",
@@ -31282,7 +31285,7 @@ function bindEvents() {
       state.isVerseOfDayActive = false;
       state.sharedPassage = null;
       toggleVerseSelection(verseNumber, event.shiftKey);
-      if (!updateMobileReaderSelection(row)) renderPreservingReaderScroll();
+      if (!updateReaderSelection(row)) renderPreservingReaderScroll();
     });
   });
   document.querySelectorAll("[data-annotation-shelf]").forEach((details) => {
@@ -39630,6 +39633,7 @@ function bindReaderVerseHold(surface) {
   let touchStart = null;
   let clickTimer;
   let pendingTap;
+  let mouseSelection;
   const cancelTap = () => {
     clearTimeout(clickTimer);
     pendingTap?.row.classList.remove("verse-tap-preview");
@@ -39692,6 +39696,14 @@ function bindReaderVerseHold(surface) {
     const gesture = { surface, text };
     const range = readerWordAtPoint(gesture, event.clientX, event.clientY);
     if (!range) return;
+    // The first click already selected a verse. A word double-click supersedes it.
+    if (mouseSelection?.text === text && mouseSelection.row.isConnected
+      && state.verse === Number(mouseSelection.row.dataset.verse)) {
+      const { row, previous } = mouseSelection;
+      Object.assign(state, previous);
+      updateReaderSelection(row);
+    }
+    mouseSelection = null;
     event.preventDefault();
     event.stopImmediatePropagation();
     closeStudyPopup(true);
@@ -39714,11 +39726,25 @@ function bindReaderVerseHold(surface) {
     const target = event.target;
     // A different verse or toolbar action confirms the prior single tap.
     if (pendingTap && pendingTap.row !== target.closest?.("[data-verse]")) pendingTap.commit();
-    if (!target.closest?.("[data-passage-copy-text]") || event.detail === 0 || event.altKey || event.shiftKey
+    const text = target.closest?.("[data-passage-copy-text]");
+    if (!text || event.detail === 0 || event.altKey || event.shiftKey
       || event.metaKey || event.ctrlKey || window.getSelection()?.toString().trim()) return;
+    const coarse = event.pointerType ? event.pointerType === "touch" : matchMedia("(pointer: coarse)").matches;
+    const row = target.closest?.("[data-verse]");
+    if (!coarse && row && canUpdateReaderSelection(surface)) {
+      if (event.detail > 1 && mouseSelection?.text === text) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      // Let the normal row listener run synchronously. Keep its prior state
+      // only for a native dblclick on this same text.
+      const previous = { verse: state.verse, selectedVerses: state.selectedVerses,
+        keyboardSelectionAnchor: state.keyboardSelectionAnchor };
+      mouseSelection = { row, text, previous };
+      return;
+    }
     event.stopImmediatePropagation();
     cancelTap();
-    const coarse = matchMedia("(pointer: coarse)").matches;
     if (event.detail > 1 && !coarse) return;
     // Keep the first tap's text node in place for a possible second tap or click.
     const commit = () => {
@@ -39728,8 +39754,7 @@ function bindReaderVerseHold(surface) {
           clientX: event.clientX, clientY: event.clientY }));
       }
     };
-    const row = coarse && target.closest?.("[data-verse]");
-    if (row) {
+    if (coarse && row) {
       pendingTap = { row, commit };
       row.classList.add("verse-tap-preview");
     }
@@ -41314,17 +41339,19 @@ async function printSelectedPassage() {
   }
 }
 
-// Keep the live chapter (including its scroll position and word gesture targets)
-// intact for ordinary phone taps. Other views have additional dependent panels.
-function updateMobileReaderSelection(row) {
-  const surface = row.closest(".scripture");
-  const title = surface?.querySelector("h1.section-title");
-  if (!title || state.mode !== "reader" || !matchMedia("(pointer: coarse)").matches
-    || state.tutorialActive || state.autoScrollActive || state.scriptureScreenReading
-    || state.pendingVerseFocus || currentReaderReturnTarget() || state.searchReturnAvailable
-    || state.settingsOpen || state.accountOpen || state.focusWorkspacePanel
-    || document.querySelector(".toolbar-customizer, .selection-bar-exiting")) return false;
+// Only ordinary chapters can update in place. Other views have dependent panels.
+function canUpdateReaderSelection(surface) {
+  return state.mode === "reader" && surface?.querySelector("h1.section-title")
+    && !state.tutorialActive && !state.autoScrollActive && !state.scriptureScreenReading
+    && !state.pendingVerseFocus && !currentReaderReturnTarget() && !state.searchReturnAvailable
+    && !state.settingsOpen && !state.accountOpen && !state.focusWorkspacePanel
+    && !document.querySelector(".toolbar-customizer, .selection-bar-exiting");
+}
 
+function updateReaderSelection(row) {
+  const surface = row.closest(".scripture");
+  if (!canUpdateReaderSelection(surface)) return false;
+  const title = surface.querySelector("h1.section-title");
   const shell = surface.closest(".app-shell");
   const selected = state.selectedVerses.length > 0;
   shell.classList.toggle("has-selection", selected);
