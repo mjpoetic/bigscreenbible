@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.9": [
+      "A ribbon beside the verse number marks the start of each bookmark in Reader and Parallel Study.",
+    ],
     "2026.12.12.8": [
       "Dimmed or blurred Scripture now stays visible behind the floating controls in Parallel Focus Reading.",
     ],
@@ -19148,6 +19151,7 @@ async function syncNowAccount() {
 }
 
 function readerView() {
+  const bookmarkStarts = chapterBookmarkStarts();
   if (window.BSBImportedReader?.isActive()) return window.BSBImportedReader.markup();
   if (state.sharedPassage) return sharedPassageReaderView();
   if (state.isVerseOfDayActive && state.verseOfDayItem) return verseOfDayReaderView(true);
@@ -19160,12 +19164,12 @@ function readerView() {
   return `
     <h1 class="section-title">${chapter.title}</h1>
     ${selectionBar()}
-      ${useParagraphs ? paragraphReaderView(chapter.verses, version) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
+      ${useParagraphs ? paragraphReaderView(chapter.verses, version, bookmarkStarts) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
       ${sectionHeadingsMarkup(verse, version)}
       <p class="verse ${verseStateClasses(verse.n)}" ${highlightStyleForVerse(verse.n)} data-verse="${verse.n}">
         <span class="verse-marker">
           <button class="verse-num cross-ref-trigger" data-verse-version="${escapeHtml(version)}" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${versionVerseLabel(verse, version)}</button>
-          ${verseNoteIndicatorsMarkup(verse.n)}
+          ${verseNoteIndicatorsMarkup(verse.n, bookmarkStarts)}
         </span>
         <span class="verse-text">${chapterFindTextMarkup(verse, version)}${publisherFootnoteButtonMarkup(verse, version)}</span>
         ${verseCopyButton(verse.n)}
@@ -19319,7 +19323,7 @@ function verseCopyButton(verseNumber) {
   `;
 }
 
-function paragraphReaderView(verses, version) {
+function paragraphReaderView(verses, version, bookmarkStarts) {
   verses = uniqueVersionVerses(verses, version);
   const blocks = [];
   let group = [];
@@ -19331,7 +19335,7 @@ function paragraphReaderView(verses, version) {
           <span class="paragraph-verse ${verseStateClasses(verse.n)}" ${highlightStyleForVerse(verse.n)} data-verse="${verse.n}">
             <span class="paragraph-verse-marker">
               <button class="verse-num paragraph-verse-num" data-verse-actions="${verse.n}" data-cross-ref-hold="${verse.n}" aria-label="Actions for ${state.reference}:${verse.n}. Press and hold for cross references" aria-expanded="false">${versionVerseLabel(verse, version)}</button>
-              ${verseNoteIndicatorsMarkup(verse.n)}
+              ${verseNoteIndicatorsMarkup(verse.n, bookmarkStarts)}
             </span>
             <span class="verse-text">${chapterFindTextMarkup(verse, version)}${publisherFootnoteButtonMarkup(verse, version)}</span>
           </span>
@@ -25595,6 +25599,7 @@ function triviaScoreLabel() {
 }
 
 function parallelView() {
+  const bookmarkStarts = chapterBookmarkStarts();
   if (state.isVerseOfDayActive && state.verseOfDayItem) return verseOfDayReaderView();
   const versions = activeVersions();
   const chapter = currentChapter();
@@ -25611,7 +25616,7 @@ function parallelView() {
         <div class="parallel-row ${verseStateClasses(verse.n)}" ${highlightStyleForVerse(verse.n)} data-verse="${verse.n}">
           <div class="verse-marker parallel-verse-marker">
             <button class="verse-num cross-ref-trigger" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${verse.n}</button>
-            ${verseNoteIndicatorsMarkup(verse.n)}
+            ${verseNoteIndicatorsMarkup(verse.n, bookmarkStarts)}
           </div>
           ${versions.map((version) => `<div class="parallel-copy" data-version="${escapeHtml(version)}">${parallelVerseMarkup(verse, version)}</div>`).join("")}
         </div>
@@ -25698,11 +25703,17 @@ function noteReferencesStartingAtVerse(verseNumber) {
     .map(({ ref }) => ref);
 }
 
-function verseNoteIndicatorsMarkup(verseNumber) {
+function chapterBookmarkStarts() {
+  return new Set(readerChapterBookmarks().map(({ passage }) => passage.verse));
+}
+
+function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmarkStarts()) {
   const references = noteReferencesStartingAtVerse(verseNumber);
-  if (!references.length) return "";
+  const bookmarked = bookmarkStarts.has(Number(verseNumber));
+  if (!bookmarked && !references.length) return "";
   return `
-    <span class="verse-note-indicators" aria-label="${references.length === 1 ? "Passage note" : `${references.length} passage notes`}">
+    <span class="verse-note-indicators">
+      ${bookmarked ? `<span class="verse-bookmark-indicator" role="img" aria-label="Bookmarked">${icons.bookmark}</span>` : ""}
       ${references.map((ref) => `
         <button class="verse-note-indicator" type="button" data-note-reference="${escapeHtml(ref)}" aria-label="Open note for ${escapeHtml(ref)}" data-tooltip="Note · ${escapeHtml(ref)}">
           ${icons.note}

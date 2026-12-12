@@ -10451,6 +10451,17 @@ select {
   gap: 2px;
 }
 
+.verse-bookmark-indicator {
+  display: inline-flex;
+  color: var(--teal);
+}
+
+.verse-bookmark-indicator svg {
+  width: 13px;
+  height: 15px;
+  fill: currentColor;
+}
+
 .verse-note-indicator {
   display: inline-grid;
   width: 17px;

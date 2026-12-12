@@ -59,7 +59,7 @@ assert.match(source, /id="noteSelection"[^>]+data-note-reference=/);
 assert.match(source, /function noteComposerMarkup\(\)/);
 assert.match(source, /function saveNoteComposer\(event\)/);
 assert.match(source, /function deleteNoteComposer\(\)/);
-assert.match(source, /verseNoteIndicatorsMarkup\(verse\.n\)/);
+assert.match(source, /verseNoteIndicatorsMarkup\(verse\.n, bookmarkStarts\)/);
 assert.match(source, /data-menu-note/);
 assert.match(source, /data-menu-highlight/);
 assert.match(source, /function openHighlightToolsForVerse\(verseNumber\)/);
