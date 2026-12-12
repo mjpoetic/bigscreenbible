@@ -123,3 +123,22 @@ assert.equal(context.state.showControlsFadeToggle, true);
 assert.equal(storage.get('lw_show_controls_fade_toggle'), 'true');
 assert.equal(reflows, 2);
 console.log('Reading controls hold: tap, hold, click suppression, cancellation, drag, and keyboard passed.');
+
+vm.runInContext(source.slice(source.indexOf('function normalizedFocusControlsFadeOpacity('), source.indexOf('function savedShowControlsFadeToggle(')), context);
+for (const [input, expected] of [[null, 18], ['', 18], ['bad', 18], ['0', 1], ['105', 100], ['42', 42]]) {
+  assert.equal(context.normalizedFocusControlsFadeOpacity(input), expected);
+}
+context.revealMobileSettingsButton = () => {};
+context.setQuickReadingControlsSettings({ focusControlsFadeOpacity: '42' });
+assert.equal(storage.get('lw_focus_controls_fade_opacity'), '42');
+assert.equal(context.state.focusControlsFadeOpacity, 42);
+const styles = new Map();
+context.document = { documentElement: { style: { setProperty: (key, value) => styles.set(key, value) } } };
+context.focusControlsInUse = () => false;
+context.focusFloatingControls = () => [];
+context.scheduleReadingControlDimming = () => {};
+const dimStart = source.indexOf('function dimFloatingControls(');
+vm.runInContext(source.slice(dimStart, source.indexOf('\n}', dimStart) + 2), context);
+context.dimFloatingControls('focus-control-faded');
+assert.equal(styles.get('--reading-faded-opacity'), '0.42');
+console.log('Faded opacity defaults, bounds, storage and CSS value passed.');

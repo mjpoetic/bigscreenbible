@@ -11002,6 +11002,7 @@ select {
 }
 
 .verse-action-menu {
+  --verse-button-size: 40px;
   position: fixed;
   z-index: 60;
   display: flex;
@@ -11018,8 +11019,8 @@ select {
 .verse-action-menu button {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--verse-button-size);
+  height: var(--verse-button-size);
   min-height: 0;
   padding: 0;
   border: 0;
@@ -11038,8 +11039,12 @@ select {
 
 .verse-action-menu svg {
   display: block;
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
+}
+
+@media (any-pointer: coarse) {
+  .verse-action-menu { --verse-button-size: 44px; }
 }
 
 .verse-text {
@@ -24575,7 +24580,7 @@ svg {
 
 .app-shell .focus-control-faded:not(:focus-visible),
 .app-shell .reader-page-button.focus-control-faded:not(:focus-visible) {
-  opacity: 0.18;
+  opacity: var(--reading-faded-opacity, 0.18);
   pointer-events: auto;
 }
 .app-shell .focus-control-hidden:not(:focus-visible),
@@ -30010,7 +30015,7 @@ html #app .trivia-shell :is(.games-hint-action, .games-menu-control, #triviaHint
   touch-action: pan-x;
 }
 .verse-action-controls > .toolbar-scroll-row { gap: 3px; }
-.verse-action-controls .toolbar-scroll-row > button { flex: 0 0 34px; }
+.verse-action-controls .toolbar-scroll-row > button { flex: 0 0 var(--verse-button-size); }
 .toolbar-customizer {
   width: min(390px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);

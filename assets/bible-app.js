@@ -831,6 +831,7 @@ const state = {
   focusControlsTouchReveal: localStorage.getItem("lw_focus_controls_touch_reveal") === "true",
   keepVersePickerVisible: localStorage.getItem("lw_keep_verse_picker_visible") === "true",
   focusControlsFadeSeconds: normalizedFocusControlsFadeSeconds(localStorage.getItem("lw_focus_controls_fade_seconds")),
+  focusControlsFadeOpacity: normalizedFocusControlsFadeOpacity(localStorage.getItem("lw_focus_controls_fade_opacity")),
   focusControlsHide: localStorage.getItem("lw_focus_controls_hide") === "true",
   focusControlsHideSeconds: normalizedFocusControlsHideSeconds(localStorage.getItem("lw_focus_controls_hide_seconds")),
   verseNavCollapsed: localStorage.getItem("lw_verse_nav_collapsed") !== "false",
@@ -1224,6 +1225,11 @@ function savedFocusMode() {
   if (saved === "true") return true;
   if (saved === "false") return false;
   return false;
+}
+
+function normalizedFocusControlsFadeOpacity(value) {
+  if (value == null || value === "" || !Number.isFinite(Number(value))) return 18;
+  return Math.max(1, Math.min(100, Math.round(Number(value))));
 }
 
 function savedShowControlsFadeToggle() {
@@ -5539,6 +5545,8 @@ function readingSettings(prefix = "", options = {}) {
       <p class="setting-help">Use the small moon / sun button below floating Settings to adjust these options, or Shift+D to toggle fading. Fade auto-scroll and page buttons in Reader and Parallel, plus floating Focus Mode buttons, after the selected idle delay.</p>
       <label class="setting-label" for="${controlId("FocusControlsFadeSeconds")}">Fade after (seconds)</label>
       <input id="${controlId("FocusControlsFadeSeconds")}" type="number" min="0.5" max="4" step="0.5" value="${state.focusControlsFadeSeconds}" data-focus-controls-setting="focusControlsFadeSeconds" ${state.focusControlsFade ? "" : "disabled"} />
+      <label class="setting-label" for="${controlId("FocusControlsFadeOpacity")}">Faded opacity (%)</label>
+      <input id="${controlId("FocusControlsFadeOpacity")}" type="number" min="1" max="100" step="1" value="${state.focusControlsFadeOpacity}" data-focus-controls-setting="focusControlsFadeOpacity" ${state.focusControlsFade ? "" : "disabled"} />
       <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("FocusControlsTouchRevealToggle")}" data-focus-controls-setting="focusControlsTouchReveal" ${state.focusControlsTouchReveal ? "checked" : ""} ${state.focusControlsFade ? "" : "disabled"} />
         <span>Brighten faded controls only when used</span>
@@ -6098,6 +6106,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.10": [
+      "Verse toolbar buttons are larger and easier to tap.",
+      "Choose how visible floating controls stay when faded in Reading & navigation or the moon / sun menu.",
+    ],
     "2026.12.12.9": [
       "A ribbon beside the verse number marks the start of each bookmark in Reader and Parallel Study.",
     ],
@@ -8493,6 +8505,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "ShowControlsFadeToggle", "Show reading controls fade button", "Reading & navigation", "moon sun floating button hide dim shift d")}
       ${result("reading", "KeepVersePickerVisibleToggle", "Keep verse picker visible in Focus mode", "Reading & navigation", "always show passage reference floating controls fade hide")}
       ${result("reading", "FocusControlsTouchRevealToggle", "Brighten faded controls only when used", "Reading & navigation", "touch tap click floating reading buttons opacity")}
+      ${result("reading", "FocusControlsFadeOpacity", "Faded opacity (%)", "Reading & navigation", "floating controls visibility hover buttons dim")}
       ${result("reading", "FocusControlsFadeSeconds", "Fade delay for floating controls", "Reading & navigation", "idle fade after seconds timing speed")}
       ${result("reading", "FocusControlsFadeToggle", "Floating reading controls", "Reading & navigation", "focus reader parallel auto-scroll page fade opacity floating buttons hide inactivity delay")}
       ${result("reading", "AutoScrollEnabledToggle", "Auto-scroll controls", "Scripture & Reading", "automatic scrolling play pause")}
@@ -10775,6 +10788,7 @@ function focusControlsInUse() {
 
 function dimFloatingControls(className, { fadeNow = false } = {}) {
   if (focusControlsInUse()) return;
+  document.documentElement.style.setProperty("--reading-faded-opacity", String(state.focusControlsFadeOpacity / 100));
   focusFloatingControls().forEach((button) => {
     if (state.keepVersePickerVisible && button.id === "focusPassageNotch") return;
     if (button.matches(".focus-panel-dragging, :focus-visible, :has(:focus-visible)") || (button.id === "mobileFloatingSettings" && state.appUpdateAvailable)) return;
@@ -13721,6 +13735,7 @@ function readerControlsFadePopover() {
       <strong id="readerControlsFadeTitle">Floating reading controls</strong>
       <label><input type="checkbox" data-quick-controls-setting="focusControlsFade" ${state.focusControlsFade ? "checked" : ""} autofocus /> Fade idle controls</label>
       <label>Fade after (seconds)<input type="number" min="0.5" max="4" step="0.5" value="${state.focusControlsFadeSeconds}" data-quick-controls-setting="focusControlsFadeSeconds" /></label>
+      <label>Faded opacity (%)<input type="number" min="1" max="100" step="1" value="${state.focusControlsFadeOpacity}" data-quick-controls-setting="focusControlsFadeOpacity" /></label>
       <label><input type="checkbox" data-quick-controls-setting="focusControlsTouchReveal" ${state.focusControlsTouchReveal ? "checked" : ""} /> Brighten only when used</label>
       <label><input type="checkbox" data-quick-controls-setting="keepVersePickerVisible" ${state.keepVersePickerVisible ? "checked" : ""} /> Keep verse picker visible in Focus mode</label>
       <label><input type="checkbox" data-quick-controls-setting="focusControlsHide" ${state.focusControlsHide ? "checked" : ""} /> Eventually hide controls</label>
@@ -13735,7 +13750,7 @@ function updateReaderControlsFadePopover() {
     const key = input.dataset.quickControlsSetting || input.dataset.focusControlsSetting;
     if (input.type === "number") input.value = state[key];
     else input.checked = state[key];
-    if (["focusControlsFadeSeconds", "focusControlsTouchReveal", "focusControlsHide"].includes(key)) input.disabled = !state.focusControlsFade;
+    if (["focusControlsFadeSeconds", "focusControlsFadeOpacity", "focusControlsTouchReveal", "focusControlsHide"].includes(key)) input.disabled = !state.focusControlsFade;
     if (key === "focusControlsHideSeconds") input.disabled = !state.focusControlsFade || !state.focusControlsHide;
   });
   const delay = document.querySelector("[data-quick-controls-delay]");
@@ -13748,6 +13763,7 @@ const floatingControlsStorageKeys = {
   showControlsFadeToggle: "lw_show_controls_fade_toggle",
   focusControlsFade: "lw_focus_controls_fade",
   focusControlsFadeSeconds: "lw_focus_controls_fade_seconds",
+  focusControlsFadeOpacity: "lw_focus_controls_fade_opacity",
   focusControlsTouchReveal: "lw_focus_controls_touch_reveal",
   keepVersePickerVisible: "lw_keep_verse_picker_visible",
   focusControlsHide: "lw_focus_controls_hide",
@@ -13758,6 +13774,7 @@ function setQuickReadingControlsSettings(settings, options) {
   for (const [key, value] of Object.entries(settings)) {
     if (!Object.hasOwn(floatingControlsStorageKeys, key)) continue;
     if (key === "focusControlsFadeSeconds") state[key] = normalizedFocusControlsFadeSeconds(value);
+    else if (key === "focusControlsFadeOpacity") state[key] = normalizedFocusControlsFadeOpacity(value);
     else if (key === "focusControlsHideSeconds") state[key] = normalizedFocusControlsHideSeconds(value);
     else state[key] = Boolean(value);
     localStorage.setItem(floatingControlsStorageKeys[key], String(state[key]));
@@ -18483,6 +18500,7 @@ function captureCloudSnapshot() {
       focusControlsTouchReveal: state.focusControlsTouchReveal,
       keepVersePickerVisible: state.keepVersePickerVisible,
       focusControlsFadeSeconds: state.focusControlsFadeSeconds,
+      focusControlsFadeOpacity: state.focusControlsFadeOpacity,
       focusControlsHide: state.focusControlsHide,
       focusControlsHideSeconds: state.focusControlsHideSeconds,
       autoScrollEnabled: state.autoScrollEnabled,
@@ -18747,6 +18765,7 @@ function applyCloudSnapshot(snapshot) {
   state.focusControlsTouchReveal = typeof settings.focusControlsTouchReveal === "boolean" ? settings.focusControlsTouchReveal : localStorage.getItem("lw_focus_controls_touch_reveal") === "true";
   state.keepVersePickerVisible = typeof settings.keepVersePickerVisible === "boolean" ? settings.keepVersePickerVisible : localStorage.getItem("lw_keep_verse_picker_visible") === "true";
   state.focusControlsFadeSeconds = normalizedFocusControlsFadeSeconds(settings.focusControlsFadeSeconds ?? localStorage.getItem("lw_focus_controls_fade_seconds"));
+  state.focusControlsFadeOpacity = normalizedFocusControlsFadeOpacity(settings.focusControlsFadeOpacity ?? localStorage.getItem("lw_focus_controls_fade_opacity"));
   state.focusControlsHide = typeof settings.focusControlsHide === "boolean" ? settings.focusControlsHide : localStorage.getItem("lw_focus_controls_hide") === "true";
   state.focusControlsHideSeconds = normalizedFocusControlsHideSeconds(settings.focusControlsHideSeconds ?? localStorage.getItem("lw_focus_controls_hide_seconds"));
   state.autoScrollEnabled = typeof settings.autoScrollEnabled === "boolean"
@@ -18901,6 +18920,7 @@ function persistCloudSnapshotLocally(snapshot) {
   localStorage.setItem("lw_focus_controls_touch_reveal", String(state.focusControlsTouchReveal));
   localStorage.setItem("lw_keep_verse_picker_visible", String(state.keepVersePickerVisible));
   localStorage.setItem("lw_focus_controls_fade_seconds", String(state.focusControlsFadeSeconds));
+  localStorage.setItem("lw_focus_controls_fade_opacity", String(state.focusControlsFadeOpacity));
   localStorage.setItem("lw_focus_controls_hide", String(state.focusControlsHide));
   localStorage.setItem("lw_focus_controls_hide_seconds", String(state.focusControlsHideSeconds));
   localStorage.setItem("lw_library_open", String(state.libraryOpen));
