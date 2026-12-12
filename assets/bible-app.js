@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.5": [
+      "Settings search now shows the floating reading controls toggle and fade delay separately, without an incorrect sign-in prompt.",
+    ],
     "2026.12.12.4": [
       "Parallel now shows the book and chapter above the translations.",
       "Hold Settings to check for updates and tap Update now in the notification. The Settings dot stays visible if you wait.",
@@ -8419,11 +8422,20 @@ function prepareSettingsInlineResults() {
     const target = pages.get(key).querySelector(`[id="${id}"]`);
     const host = card.querySelector(".settings-inline-control");
     if (!target) {
-      host.textContent = "Sign in to manage this notification.";
+      host.textContent = name.startsWith("Push") && !state.authUser
+        ? "Sign in to manage this notification."
+        : "Open the settings page below to manage this option.";
       return;
     }
     const sectionName = target.closest(".settings-page-section")?.querySelector("h3")?.textContent;
     let control = target.closest(".sound-volume-control, .push-reminder-row, .setting-checkbox, [data-settings-choice]");
+    // Moving the whole group would remove sibling toggles from later results.
+    if (!control && target.matches('input[type="number"]')) {
+      control = document.createElement("div");
+      const label = target.previousElementSibling;
+      if (label?.htmlFor === id) control.append(label);
+      control.append(target);
+    }
     if (!control && name.endsWith("Label")) {
       control = document.createElement("div");
       const segment = target.nextElementSibling;
