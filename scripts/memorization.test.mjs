@@ -192,6 +192,14 @@ let current = context.memoryPassages()[0];
 context.markMemoryVerses(current, 'read', [16, 17]);
 current = context.memoryPassages()[0];
 assert.deepEqual({ ...current.verseProgress }, { 16: 31, 17: 31 });
+const summaryExample = { ...current, reference: 'John 3:16', verseProgress: { 16: 29 } };
+const stageProgress = context.memoryStageProgress(summaryExample);
+assert.equal(context.memoryRemainingModes(stageProgress), 'Still to complete: Recall');
+assert.match(context.memoryStageButtonContent(stageProgress[0]), /memory-stage-check.*✓/);
+assert.match(context.memoryPassageMeter(summaryExample, { ring: true }), /80%/);
+assert.equal(context.memoryRemainingModes(context.memoryStageProgress(current)), 'All practice modes complete.');
+const partialExample = { ...current, verseProgress: { 16: 1 } };
+assert.match(context.memoryStageButtonContent(context.memoryStageProgress(partialExample)[0]), /1\/2/);
 assert.deepEqual({ ...context.mergeMemoryPassages(
   [{ ...current, verseProgress: { 16: 1 }, updatedAt: 100 }],
   [{ ...current, verseProgress: { 16: 2, 17: 4 }, updatedAt: 200 }],

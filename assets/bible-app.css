@@ -28536,6 +28536,18 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 .memory-stages, .memory-actions, .memory-word-bank { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
 .memory-workspace button { min-height: 44px; white-space: normal; }
 .memory-actions > button, .memory-stages > button { padding: 10px 20px; line-height: 1.3; }
+.memory-stage-check {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.35em;
+  min-block-size: 1.35em;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--memory-correct-text);
+  font-weight: 800;
+}
+.memory-stage-count { font-size: .8em; font-variant-numeric: tabular-nums; }
+.memory-remaining-modes { margin: -4px 0 12px; font-size: .9rem; }
 .memory-stages .active { outline: 2px solid currentColor; outline-offset: 2px; }
 .memory-scripture, .memory-answer { font-family: var(--scripture-font, Georgia, serif); font-size: var(--memory-scripture-size); line-height: var(--memory-scripture-leading); overflow-wrap: anywhere; padding: 20px 0; }
 .memory-answer { padding: 12px 0; }
