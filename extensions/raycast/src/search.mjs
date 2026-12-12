@@ -1,5 +1,5 @@
 import { lookupPassage } from './scripture.mjs';
-export const onlineTranslations = ['ESV', 'NIV', 'NASB2020', 'AMP', 'NIRV', 'NKJV', 'NLT', 'CEV'];
+export const onlineTranslations = ['ESV', 'NIV', 'NASB1995', 'NASB2020', 'AMP', 'NIRV', 'NKJV', 'NLT', 'CEV'];
 export const apiBibleTranslations = ['NKJV', 'NLT', 'CEV'];
 export const copyrightFor = (version) => version === 'ESV' ? 'ESV® Bible © 2001 by Crossway. Used by permission. All rights reserved.' : '';
 export function searchTerms(input) {

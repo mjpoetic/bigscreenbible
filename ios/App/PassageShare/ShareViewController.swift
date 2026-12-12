@@ -716,6 +716,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         let links: [String: (String, String)] = [
             "NLT": ("Tyndale", "https://www.tyndale.com/"), "NKJV": ("Thomas Nelson", "https://www.thomasnelsonbibles.com/"),
             "CEV": ("American Bible Society", "https://www.americanbible.org/"), "ESV": ("ESV (Crossway)", "https://www.esv.org/"),
+            "NASB1995": ("The Lockman Foundation", "https://www.lockman.org/"),
             "NASB2020": ("The Lockman Foundation", "https://www.lockman.org/"), "AMP": ("The Lockman Foundation", "https://www.lockman.org/"),
             "NIV": ("Biblica", "https://www.biblica.com/"), "NIRV": ("Biblica", "https://www.biblica.com/")]
         var result: [(String, URL)] = []

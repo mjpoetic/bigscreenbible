@@ -311,7 +311,7 @@ async function chapterPassageHtml(
   const query = new URLSearchParams({
     format: "html",
     include_headings: "true",
-    include_notes: ["NIV", "NASB2020", "AMP"].includes(bible.code) ? "true" : "false",
+    include_notes: ["NIV", "NASB1995", "NASB2020", "AMP"].includes(bible.code) ? "true" : "false",
   });
   const payload = await youVersionRequest(
     `/v1/bibles/${encodeURIComponent(String(bible.id))}/passages/${

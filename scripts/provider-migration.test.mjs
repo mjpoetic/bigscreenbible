@@ -19,7 +19,9 @@ for (const version of ['NIV', 'NASB2020']) {
   assert.equal(evaluate(`translationProvider('${version}').tracksFums`), true);
   assert.notEqual(evaluate(`translationProvider('${version}').supportsSearch`), false);
 }
-assert.equal(evaluate("translationDisplayCode('NASB2020')"), 'NASB');
+assert.equal(evaluate("translationDisplayCode('NASB2020')"), 'NASB20');
+assert.equal(evaluate("translationDisplayCode('NASB1995')"), 'NASB95');
+assert.equal(evaluate("translationProvider('NASB1995').edgeFunction"), 'youversion-passage');
 assert.equal(evaluate("translationProvider('NLT').edgeFunction"), 'api-bible-passage');
 assert.equal(evaluate("translationProvider('AMP').edgeFunction"), 'youversion-passage');
 assert.equal(evaluate("translationProvider('NIRV').edgeFunction"), 'youversion-passage');
@@ -203,3 +205,11 @@ const searchResults = await vm.runInContext("searchRemoteVersions('alive and act
 assert.deepEqual(Array.from(searchResults, result => result.version).sort(), ['AMP', 'NASB2020', 'NIRV', 'NIV']);
 assert.ok(searchResults.every(result => result.ref === 'Hebrews 4:12'));
 console.log('All-version remote search and YouVersion request routing passed');
+
+for (const name of ['escapeRegExp', 'passageSearchInput']) {
+  const offset = source.indexOf(`function ${name}(`);
+  vm.runInContext(source.slice(offset, source.indexOf('\n}', offset) + 2), context);
+}
+for (const [alias, code] of [['NASB95', 'NASB1995'], ['NASB20', 'NASB2020'], ['NASB', 'NASB2020']]) {
+  assert.equal(context.passageSearchInput(`John 3:16 ${alias}`).version, code);
+}

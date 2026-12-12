@@ -1,4 +1,4 @@
-export type YouVersionTranslationCode = "ESV" | "AMP" | "NIRV" | "NIV" | "NASB2020";
+export type YouVersionTranslationCode = "ESV" | "AMP" | "NIRV" | "NIV" | "NASB2020" | "NASB1995";
 
 export type YouVersionBibleSummary = {
   id?: number | string;
@@ -18,6 +18,7 @@ export const supportedYouVersionTranslations: YouVersionTranslationCode[] = [
   "NIRV",
   "NIV",
   "NASB2020",
+  "NASB1995",
 ];
 
 export const fallbackYouVersionTranslationNames: Record<
@@ -26,6 +27,7 @@ export const fallbackYouVersionTranslationNames: Record<
 > = {
   ESV: "English Standard Version",
   NIV: "New International Version 2011",
+  NASB1995: "New American Standard Bible 1995",
   NASB2020: "New American Standard Bible 2020",
   AMP: "Amplified Bible",
   NIRV: "New International Reader's Version",
@@ -41,6 +43,7 @@ export function matchesYouVersionTranslation(
 ) {
   // Pin the licensed editions; never select NIVUK11 or NASB1995 by title.
   if (code === "NIV") return String(bible.id) === "111";
+  if (code === "NASB1995") return String(bible.id) === "100";
   if (code === "NASB2020") return String(bible.id) === "2692";
 
   const abbreviation = normalizedLabel(

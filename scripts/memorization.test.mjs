@@ -206,7 +206,7 @@ assert.deepEqual({ ...context.mergeMemoryPassages(
   [{ ...current, verseProgress: { 16: 2, 17: 4 }, updatedAt: 200 }],
 )[0].verseProgress }, { 16: 3, 17: 4 }, 'Sync preserves method completions from both devices');
 const changeTranslation = (version) => context.addMemoryPassage('John 3:16-17', version, {
-  switchPractice: { previous: context.state.memoryPractice, stage: 'order', isCurrent: () => true },
+  switchPractice: { sourceId: context.state.memoryPractice.id, previous: context.state.memoryPractice, stage: 'order', isCurrent: () => true },
 });
 context.startMemoryPractice(id, 'order');
 const originalPractice = context.state.memoryPractice;
@@ -217,11 +217,15 @@ chapter.verses[1].KJV = 'For God sent his Son.';
 await changeTranslation('KJV');
 assert.equal(context.state.memoryPractice.id, 'KJV:John 3:16,17');
 assert.equal(context.state.memoryPractice.stage, 'order');
-assert.equal(context.memoryPassages().find(item => item.id === context.state.memoryPractice.id).verseProgress, undefined);
+const switched = context.memoryPassages().find(item => item.id === context.state.memoryPractice.id);
+assert.deepEqual({ ...switched.verseProgress }, { 16: 31, 17: 31 });
+assert.equal(switched.due, current.due);
+assert.equal(context.memoryPassages().length, 2);
+assert.ok(context.mergeMemoryPassages(context.captureMemoryPassages(), [current]).find(item => item.id === id).deleted);
 await changeTranslation('BSB');
 assert.equal(context.state.memoryPractice.id, id);
 assert.deepEqual({ ...context.memoryPassages()[0].verseProgress }, { 16: 31, 17: 31 });
-assert.equal(context.memoryPassages().length, 3);
+assert.equal(context.memoryPassages().length, 2);
 context.state.memoryPractice = null;
 chapter.verses = Array.from({ length: 24 }, (_, i) => ({ n: i + 1, BSB: `Word number ${i + 1}.` }));
 await context.addMemoryPassage('John 3', 'BSB', { submitButton: { isConnected: false } });

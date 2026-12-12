@@ -144,7 +144,7 @@ export default function Command() {
     <Form.TextField id="reference" title="Search" placeholder={'John 3:16–18 or "love one another"'} error={error} onChange={() => setError(undefined)} />
     <Form.Dropdown id="translation" title="Translation" defaultValue={(preferred === 'ALL' || allTranslations.includes(preferred)) ? preferred : 'BSB'}>
       <Form.Dropdown.Item value="ALL" title="All translations *" icon={Icon.Globe} />
-      {allTranslations.map(code => <Form.Dropdown.Item key={code} value={code} title={`${code === 'NASB2020' ? 'NASB' : code}${translations.includes(code) ? '' : ' *'}`} />)}
+      {allTranslations.map(code => <Form.Dropdown.Item key={code} value={code} title={`${code === 'NASB2020' ? 'NASB20' : code === 'NASB1995' ? 'NASB95' : code}${translations.includes(code) ? '' : ' *'}`} />)}
     </Form.Dropdown>
     <Form.Dropdown id="kind" title="Search Type" defaultValue="auto">
       <Form.Dropdown.Item value="auto" title="Automatic" /><Form.Dropdown.Item value="reference" title="Passage Reference" /><Form.Dropdown.Item value="words" title="Words or Phrase" />

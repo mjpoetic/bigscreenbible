@@ -90,7 +90,8 @@ const translations = [
   { code: "CEV", name: "Contemporary English Version", provider: "apiBible" },
   { code: "ESV", name: "English Standard Version", provider: "esv" },
   { code: "KJV", name: "King James Version", provider: "local" },
-  { code: "NASB2020", displayCode: "NASB", name: "New American Standard Bible 2020", provider: "youVersion" },
+  { code: "NASB1995", displayCode: "NASB95", name: "New American Standard Bible 1995", provider: "youVersion" },
+  { code: "NASB2020", displayCode: "NASB20", name: "New American Standard Bible 2020", provider: "youVersion" },
   { code: "NIV", name: "New International Version", provider: "youVersion" },
   { code: "NIRV", displayCode: "NIrV", name: "New International Reader's Version", provider: "youVersion", recommendation: "Great for children & new readers" },
   { code: "NKJV", name: "New King James Version", provider: "apiBible" },
@@ -5587,7 +5588,7 @@ function scriptureReadingSource() {
 
 function scriptureReaderRestrictedVersions(versions, entries = []) {
   // Keep these translations visual-only until Read Aloud rights are confirmed.
-  const restricted = new Set(["NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB2020", "NASB", "AMP"]);
+  const restricted = new Set(["NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB1995", "NASB2020", "NASB", "AMP"]);
   return [...new Set([...versions, ...entries.map(entry => entry.version)]
     .map(version => String(version || "").trim().toUpperCase())
     .filter(version => restricted.has(version)))];
@@ -6112,6 +6113,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.15": [
+      "Choose NASB95 or NASB20 to read the 1995 or 2020 edition of the New American Standard Bible.",
+      "Changing a Memorize passage’s translation keeps your progress and review schedule without adding another copy.",
+    ],
     "2026.12.12.14": [
       "Mobile Reader taps give immediate visual feedback and update the selection without reloading the chapter.",
     ],
@@ -7651,7 +7656,7 @@ function offlineBibleSettings(prefix = "") {
       <span><strong>${escapeHtml(translationDisplayCode(code))}</strong><small>${escapeHtml(translationLookup[code]?.name || code)}</small></span>
       <span><strong>Installed</strong><small>${(bytes / 1048576).toFixed(1)} MB</small></span>
     </li>`).join("")}</ul>
-    <p class="setting-help">Included Bibles update with this app and cannot be removed separately. AMP, CEV, ESV, NASB, NIV, NIrV, NKJV and NLT require internet.</p>
+    <p class="setting-help">Included Bibles update with this app and cannot be removed separately. AMP, CEV, ESV, NASB95, NASB20, NIV, NIrV, NKJV and NLT require internet.</p>
     <p class="setting-help">Offline edition: ${escapeHtml(manifest.version)}. The default reading and interface fonts are included; other fonts may use a system fallback.</p>
     <button class="ghost-btn" type="button" ${window.bsbOffline.active ? "data-offline-reconnect" : "data-offline-open"}>${window.bsbOffline.active ? "Return online" : "Open offline reader"}</button>
   </section>`;
@@ -12388,8 +12393,15 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
       const verseTexts = verses.map((verse) => verse[version]);
       const previous = captureMemoryPassages().find((item) => item.id === id);
       const savedAt = previous ? Math.max(Date.now(), previous.updatedAt + 1, previous.savedAt + 1) : 0;
-      if (!saveMemoryPassages([{ id, savedAt, updatedAt: savedAt, reference: label, chapter: parsed.key, version,
-        text: verseTexts.join(" "), verseTexts, copyright: String(payload?.copyright || ""), reviews: 0, interval: 0, due: 0 }])) return;
+      const source = switchPractice && items.find((item) => item.id === switchPractice.sourceId);
+      if (switchPractice && !source) return;
+      const updatedAt = source ? Math.max(Date.now(), savedAt, source.updatedAt + 1) : savedAt;
+      const changes = [{ reviews: 0, interval: 0, due: 0, ...source,
+        id, savedAt, updatedAt, reference: label, chapter: parsed.key, version,
+        text: verseTexts.join(" "), verseTexts, copyright: String(payload?.copyright || "") }];
+      // Sync the replacement and removal together so stale devices cannot restore the old edition.
+      if (source) changes.push({ id: source.id, savedAt: source.savedAt, updatedAt, deleted: true });
+      if (!saveMemoryPassages(changes)) return;
       if (submitButton?.isConnected) {
         playMemorySaveChime(audioContext);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && submitButton.animate) {
@@ -13246,7 +13258,7 @@ function memorizationView() {
       <p class="memory-help">Reviews are self-assessed. Successful recall gradually extends the review interval, up to 30 days.</p>${item.copyright ? `<p class="memory-help">${escapeHtml(item.copyright)}</p>` : ""}
       </div>
     </article>` : `${memoryLibraryMarkup(items)}<form id="memoryAddForm" class="memory-card memory-add"><h2>Add a passage</h2><p>Select verses in Reader and choose Memorize, or enter a reference here.</p><label>Passage<input id="memoryReference" value="${escapeHtml(state.memoryDraftReference || "")}" required placeholder="John 3 or John 3:16–17" autocomplete="off"></label><div class="memory-translation-field"><span>Translation</span>${settingsChoiceMarkup("memoryVersion", state.versions[0], translations.map((translation) => ({ value: translation.code, code: translationDisplayCode(translation.code), label: translation.name })), { ariaLabel: "Translation", wide: true })}</div><button class="primary-btn" type="submit">Save & practice</button></form>`}
-    <p class="memory-help">Each translation keeps its own practice progress and review schedule.</p>
+    <p class="memory-help">Switching translations keeps your progress and review schedule. If you already saved that translation, it opens with its own progress.</p>
   </div></section>`;
 }
 
@@ -13429,6 +13441,7 @@ function bindMemorization() {
     setPickersDisabled(true);
     await addMemoryPassage(item.reference, version, {
       switchPractice: {
+        sourceId: item.id,
         previous: state.memoryPractice,
         stage: picker.dataset.memoryTranslationStage,
         isCurrent: () => picker.isConnected,
@@ -37013,6 +37026,7 @@ function passageSearchInput(value) {
   const cleaned = String(value || "").trim().replace(/\s+/g, " ");
   const aliases = translations.flatMap(({ code, displayCode, name }) => {
     const names = [code, displayCode, name, name?.replace(/ 2020$/, "")];
+    if (code === "NASB2020") names.push("NASB");
     // Dictation may insert spaces or periods between abbreviation letters.
     return names.filter(Boolean).map(alias => ({ code, alias }));
   }).sort((a, b) => b.alias.length - a.alias.length);
@@ -42171,6 +42185,7 @@ function apiBibleAttributionMarkup(versions, className = "", chapterKey = state.
   const publishers = {
     NIV: ["https://www.biblica.com/", "Biblica"],
     NIRV: ["https://www.biblica.com/", "Biblica"],
+    NASB1995: ["https://www.lockman.org/", "The Lockman Foundation"],
     NASB2020: ["https://www.lockman.org/", "The Lockman Foundation"],
     NASB: ["https://www.lockman.org/", "The Lockman Foundation"],
     AMP: ["https://www.lockman.org/", "The Lockman Foundation"],
