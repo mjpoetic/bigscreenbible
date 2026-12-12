@@ -173,3 +173,30 @@ run(release);
 listeners.get('dblclick')({ target: tap.target, preventDefault() {}, stopImmediatePropagation() {} });
 assert.deepEqual(selectedRanges, [range, range]);
 console.log('Touch text drag opt-in and default double-tap/click selection passed.');
+
+// A phone tap previews the verse without replacing the double-tap target.
+run('suppressReaderVerseClickUntil = 0');
+context.matchMedia = () => ({ matches: true });
+context.MouseEvent = class { constructor(type, init) { Object.assign(this, init); } };
+context.window.getSelection = () => ({ toString: () => '', removeAllRanges() {} });
+const previews = new Set(), committed = [];
+const clickVerse = number => {
+  const row = { classList: { add: () => previews.add(number), remove: () => previews.delete(number) } };
+  const target = { isConnected: true, closest: selector => selector === '[data-verse]' ? row : text,
+    dispatchEvent: () => committed.push(number) };
+  listeners.get('click')({ target, detail: 1, stopImmediatePropagation() {} });
+};
+clickVerse(1);
+assert.deepEqual([...previews], [1]);
+assert.deepEqual(committed, []);
+clickVerse(2);
+assert.deepEqual([...previews], [2]);
+assert.deepEqual(committed, [1]);
+timer();
+assert.deepEqual(committed, [1, 2]);
+assert.equal(previews.size, 0);
+clickVerse(3);
+listeners.get('dblclick')({ target: tap.target, preventDefault() {}, stopImmediatePropagation() {} });
+assert.equal(previews.size, 0);
+assert.equal(timer, null);
+assert.deepEqual(committed, [1, 2]);

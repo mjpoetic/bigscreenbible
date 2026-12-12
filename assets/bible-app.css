@@ -31714,3 +31714,10 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 .memory-comparison ins, .memory-comparison del { padding: .1em .15em; border-radius: .25em; text-decoration-thickness: 2px; }
 .memory-comparison ins { background: rgb(30 180 110 / 22%); text-underline-offset: .18em; }
 .memory-comparison del { background: rgb(230 65 80 / 21%); }
+
+/* A tap may still turn into a double-tap word selection. */
+.scripture [data-verse].verse-tap-preview {
+  background-color: var(--scripture-passage-tint);
+  outline: 1px solid var(--scripture-selection-accent);
+  border-radius: .15em;
+}

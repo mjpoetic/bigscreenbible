@@ -6112,6 +6112,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.14": [
+      "Mobile Reader taps give immediate visual feedback and update the selection without reloading the chapter.",
+    ],
     "2026.12.12.13": [
       "Check your recitation word by word in Memorize → Recall. Updated apps offer Speak on devices with on-device English recognition.",
       "The updated iOS share sheet lets you select several verses to highlight or bookmark together.",
@@ -13601,7 +13604,7 @@ function bindMemorization() {
     next.focus({ preventScroll: true });
     next.scrollIntoView({ block: "nearest" });
   });
-  document.querySelector("#memorizeSelection")?.addEventListener("click", () => addMemoryPassage(formatReferenceLabel(state.reference, selectedVerseNumbers())));
+
   document.querySelector("[data-memory-games]")?.addEventListener("click", () => { state.memoryPractice = null; switchMode("memorize"); });
   document.querySelector("#memoryAddForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -27923,6 +27926,11 @@ function configureStudyToolbar(container, kind) {
   customize.textContent = "⋯";
   const apply = (animate = false) => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Read animations before moving any buttons. Interleaving getAnimations()
+    // with append() forces a layout per tool on mobile browsers.
+    if (customize.isConnected) {
+      entries.flatMap(entry => entry.button.getAnimations()).forEach(animation => animation.cancel());
+    }
     layout.forEach(item => {
       const entry = entries.find(entry => entry.id === item.id);
       const button = entry.button;
@@ -27930,7 +27938,6 @@ function configureStudyToolbar(container, kind) {
       if (color) button.dataset.toolbarColor = color;
       else delete button.dataset.toolbarColor;
       const wasHidden = button.hidden;
-      button.getAnimations().forEach(animation => animation.cancel());
       if (animate && !reducedMotion && item.visible !== !wasHidden) {
         button.hidden = false;
         const frames = item.visible
@@ -28223,7 +28230,7 @@ function bindToolbarOverflow(toolbar, viewport) {
     const availableWidth = viewport.clientWidth + previous.offsetWidth + next.offsetWidth;
     const contentWidth = row.offsetWidth;
     const overflow = !customizing && contentWidth - availableWidth > 2;
-    previous.hidden = next.hidden = !overflow;
+    if (previous.hidden === overflow) previous.hidden = next.hidden = !overflow;
     updateEdges();
   };
   const bindArrow = (button, direction) => {
@@ -28246,7 +28253,8 @@ function bindToolbarOverflow(toolbar, viewport) {
   resize.observe(row);
   const changes = new MutationObserver(update);
   changes.observe(toolbar.closest(".selection-bar") || toolbar, { attributes: true, attributeFilter: ["data-customizing"] });
-  update();
+  // ResizeObserver supplies the initial measurements before paint, after
+  // both mobile rows have been inserted and laid out together.
   return () => {
     toolbar.removeEventListener("wheel", onWheel);
     viewport.removeEventListener("scroll", updateEdges);
@@ -28255,6 +28263,34 @@ function bindToolbarOverflow(toolbar, viewport) {
     previous.remove();
     next.remove();
   };
+}
+
+function bindSelectionActions() {
+  bindSelectionTooltips();
+  document.querySelector("#memorizeSelection")?.addEventListener("click", () => addMemoryPassage(formatReferenceLabel(state.reference, selectedVerseNumbers())));
+  document.getElementById("originalLanguagesSelection")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openOriginalLanguages(event.currentTarget, expandedVersionVerseNumbers(state.reference, selectedVerseNumbers(), state.versions[0]));
+  });
+  document.getElementById("copySelection")?.addEventListener("click", copySelectedPassage);
+  document.getElementById("shareSelection")?.addEventListener("click", shareSelectedPassage);
+  document.getElementById("copySelectionLink")?.addEventListener("click", copySelectedPassageLink);
+  document.getElementById("printSelection")?.addEventListener("click", printSelectedPassage);
+  document.querySelectorAll("[data-highlight-color]").forEach((button) => {
+    button.addEventListener("click", () => applyHighlight(button.dataset.highlightColor));
+  });
+  const customHighlightInput = document.getElementById("customHighlightColor");
+  customHighlightInput?.addEventListener("input", (event) => {
+    const color = normalizeHighlightColor(event.target.value);
+    if (!color) return;
+    state.customHighlightColor = color;
+    localStorage.setItem("lw_custom_highlight_color", color);
+    event.target.closest(".highlight-custom-swatch")?.style.setProperty("--custom-highlight-color", color);
+  });
+  customHighlightInput?.addEventListener("change", (event) => {
+    const color = normalizeHighlightColor(event.target.value);
+    if (color) applyHighlight(color);
+  });
 }
 
 function bindSelectionTooltips() {
@@ -28345,8 +28381,7 @@ function bindToolbarTooltips(bar, tooltipId) {
   return () => { hide(); controller.abort(); };
 }
 
-function selectionBar() {
-  if (!state.selectedVerses.length) return "";
+function selectionBarDetails() {
   const label = printReferenceLabel(state.selectedVerses);
   const book = bookNameFromChapterKey(state.reference);
   const shortBook = focusPickerBookLabel(book).replace(/\bJohn$/, "Jn");
@@ -28354,6 +28389,12 @@ function selectionBar() {
   const hasNote = Boolean(String(state.notes[label] || "").trim());
   const crossRefVerse = selectedCrossReferenceVerse();
   const crossRefLabel = `${state.reference}:${crossRefVerse}`;
+  return { label, book, shortBook, shortLabel, hasNote, crossRefVerse, crossRefLabel };
+}
+
+function selectionBar() {
+  if (!state.selectedVerses.length) return "";
+  const { label, book, shortBook, shortLabel, hasNote, crossRefVerse, crossRefLabel } = selectionBarDetails();
   return `
     <div class="selection-bar" role="status">
       <div class="selection-bar-controls">
@@ -29658,7 +29699,7 @@ function bindEvents() {
     document.getElementById("coloringTitle")?.focus({preventScroll:true});
     void syncColoringOnOpen();
   }));
-  bindSelectionTooltips();
+  bindSelectionActions();
   document.querySelector("[data-workspace-settings]")?.addEventListener("click", () => {
     closePortraitNavigation();
     openSettingsFromMobileControls();
@@ -31125,10 +31166,6 @@ function bindEvents() {
       openStrongPopup(word);
     });
   });
-  document.getElementById("originalLanguagesSelection")?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    openOriginalLanguages(event.currentTarget, expandedVersionVerseNumbers(state.reference, selectedVerseNumbers(), state.versions[0]));
-  });
   document.querySelectorAll("[data-cross-ref-verse]:not(.verse-num)").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -31195,7 +31232,7 @@ function bindEvents() {
       state.isVerseOfDayActive = false;
       state.sharedPassage = null;
       toggleVerseSelection(verseNumber, event.shiftKey);
-      renderPreservingReaderScroll();
+      if (!updateMobileReaderSelection(row)) renderPreservingReaderScroll();
     });
   });
   document.querySelectorAll("[data-annotation-shelf]").forEach((details) => {
@@ -31666,27 +31703,8 @@ function bindEvents() {
     closeNoteComposer();
   });
   document.getElementById("copyVerse")?.addEventListener("click", copyVerse);
-  document.getElementById("copySelection")?.addEventListener("click", copySelectedPassage);
-  document.getElementById("shareSelection")?.addEventListener("click", shareSelectedPassage);
   document.querySelectorAll("[data-presentation-share]").forEach((button) => {
     button.addEventListener("click", sharePresentationPassage);
-  });
-  document.getElementById("copySelectionLink")?.addEventListener("click", copySelectedPassageLink);
-  document.getElementById("printSelection")?.addEventListener("click", printSelectedPassage);
-  document.querySelectorAll("[data-highlight-color]").forEach((button) => {
-    button.addEventListener("click", () => applyHighlight(button.dataset.highlightColor));
-  });
-  const customHighlightInput = document.getElementById("customHighlightColor");
-  customHighlightInput?.addEventListener("input", (event) => {
-    const color = normalizeHighlightColor(event.target.value);
-    if (!color) return;
-    state.customHighlightColor = color;
-    localStorage.setItem("lw_custom_highlight_color", color);
-    event.target.closest(".highlight-custom-swatch")?.style.setProperty("--custom-highlight-color", color);
-  });
-  customHighlightInput?.addEventListener("change", (event) => {
-    const color = normalizeHighlightColor(event.target.value);
-    if (color) applyHighlight(color);
   });
   document.getElementById("printPage")?.addEventListener("click", printSelectedPassage);
   document.getElementById("dismissBibleReturnHint")?.addEventListener("click", dismissBibleReturnHint);
@@ -39560,6 +39578,12 @@ function bindReaderVerseHold(surface) {
   let lastTap = null;
   let touchStart = null;
   let clickTimer;
+  let pendingTap;
+  const cancelTap = () => {
+    clearTimeout(clickTimer);
+    pendingTap?.row.classList.remove("verse-tap-preview");
+    pendingTap = null;
+  };
   surface.addEventListener("touchstart", (event) => {
     if (event.touches.length !== 1) return;
     suppressReaderVerseClickUntil = 0;
@@ -39577,7 +39601,7 @@ function bindReaderVerseHold(surface) {
       const range = extending ? previous.wordRange.cloneRange() : readerWordAtPoint({ surface, text }, current.x, current.y);
       if (range) {
         touchStart = null;
-        clearTimeout(clickTimer);
+        cancelTap();
         closeStudyPopup(true);
         beginReaderVerseHold(event);
         const gesture = readerVerseHold;
@@ -39613,7 +39637,7 @@ function bindReaderVerseHold(surface) {
   surface.addEventListener("dblclick", (event) => {
     const text = event.target.closest?.("[data-passage-copy-text]");
     if (!text || event.altKey || event.shiftKey) return;
-    clearTimeout(clickTimer);
+    cancelTap();
     const gesture = { surface, text };
     const range = readerWordAtPoint(gesture, event.clientX, event.clientY);
     if (!range) return;
@@ -39637,18 +39661,28 @@ function bindReaderVerseHold(surface) {
       return;
     }
     const target = event.target;
+    // A different verse or toolbar action confirms the prior single tap.
+    if (pendingTap && pendingTap.row !== target.closest?.("[data-verse]")) pendingTap.commit();
     if (!target.closest?.("[data-passage-copy-text]") || event.detail === 0 || event.altKey || event.shiftKey
       || event.metaKey || event.ctrlKey || window.getSelection()?.toString().trim()) return;
     event.stopImmediatePropagation();
-    clearTimeout(clickTimer);
-    if (event.detail > 1) return;
+    cancelTap();
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    if (event.detail > 1 && !coarse) return;
     // Keep the first tap's text node in place for a possible second tap or click.
-    clickTimer = setTimeout(() => {
+    const commit = () => {
+      cancelTap();
       if (target.isConnected && !window.getSelection()?.toString().trim()) {
         target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
           clientX: event.clientX, clientY: event.clientY }));
       }
-    }, matchMedia("(pointer: coarse)").matches ? readerDoubleTapMaxMs : 500);
+    };
+    const row = coarse && target.closest?.("[data-verse]");
+    if (row) {
+      pendingTap = { row, commit };
+      row.classList.add("verse-tap-preview");
+    }
+    clickTimer = setTimeout(commit, coarse ? readerDoubleTapMaxMs : 500);
   }, true);
 }
 
@@ -41227,6 +41261,83 @@ async function printSelectedPassage() {
   } catch (_error) {
     showToast("Could not open printing. Please try again.");
   }
+}
+
+// Keep the live chapter (including its scroll position and word gesture targets)
+// intact for ordinary phone taps. Other views have additional dependent panels.
+function updateMobileReaderSelection(row) {
+  const surface = row.closest(".scripture");
+  const title = surface?.querySelector("h1.section-title");
+  if (!title || state.mode !== "reader" || !matchMedia("(pointer: coarse)").matches
+    || state.tutorialActive || state.autoScrollActive || state.scriptureScreenReading
+    || state.pendingVerseFocus || currentReaderReturnTarget() || state.searchReturnAvailable
+    || state.settingsOpen || state.accountOpen || state.focusWorkspacePanel
+    || document.querySelector(".toolbar-customizer, .selection-bar-exiting")) return false;
+
+  const shell = surface.closest(".app-shell");
+  const selected = state.selectedVerses.length > 0;
+  shell.classList.toggle("has-selection", selected);
+  surface.querySelectorAll("[data-verse]").forEach(item => {
+    const number = Number(item.dataset.verse);
+    const active = number === state.verse;
+    const included = state.selectedVerses.includes(number);
+    item.classList.toggle("selected", active);
+    item.classList.toggle("passage-selected", included);
+    item.classList.toggle("highlight-selected", (active || included) && Boolean(highlightClassForVerse(number)));
+  });
+
+  const bar = surface.querySelector(".selection-bar");
+  if (!selected) {
+    bar?.remove();
+    bindSelectionTooltips();
+  } else if (!bar) {
+    title.insertAdjacentHTML("afterend", selectionBar());
+    bindSelectionActions();
+    // These two actions normally share the chapter's annotation bindings.
+    surface.querySelector("#noteSelection").addEventListener("click", event => {
+      event.stopPropagation();
+      openNoteComposer(event.currentTarget.dataset.noteReference, event.currentTarget);
+    });
+    surface.querySelector("#crossRefSelection").addEventListener("click", event => {
+      event.stopPropagation();
+      openCrossReferencePopup(event.currentTarget);
+    });
+    animateSelectionBarReveal(false);
+  } else {
+    // Preserve custom ordering, scroll offsets, listeners and overflow observers.
+    const { label, shortLabel, hasNote, crossRefVerse, crossRefLabel } = selectionBarDetails();
+    const summary = bar.querySelector(".selection-bar-summary");
+    summary.title = label;
+    summary.querySelector(".sr-only").textContent = label;
+    summary.querySelector("[data-full-toolbar-reference]").textContent = label;
+    const short = summary.querySelector("[data-short-toolbar-reference]");
+    if (short) short.textContent = shortLabel;
+    const note = bar.querySelector("#noteSelection");
+    note.dataset.noteReference = label;
+    note.dataset.tooltip = hasNote ? "Edit note" : "Add note";
+    note.setAttribute("aria-label", note.dataset.tooltip + " for " + label);
+    note.querySelector(".selection-action-icon").innerHTML = hasNote ? icons.noteSaved : icons.noteAdd;
+    note.querySelector(".selection-action-label").textContent = note.dataset.tooltip;
+    const cross = bar.querySelector("#crossRefSelection");
+    cross.dataset.crossRefVerse = crossRefVerse;
+    cross.setAttribute("aria-label", "Show cross references for " + crossRefLabel);
+    updateStudyIndicators(bar.querySelector(".selection-bar-actions"));
+  }
+  const label = activePassageLabel();
+  surface.setAttribute("aria-label", label + " Scripture");
+  const compact = shell.querySelector(".compact-reference");
+  if (compact) compact.textContent = label + " · " + activeVersions().map(translationDisplayCode).join(" / ");
+  const picker = shell.querySelector("#mobileFocusPassageInput");
+  if (picker && !state.inlineSearchQuery && normalizedSearchSource(state.searchSource) === "scripture") picker.value = label;
+  const verse = shell.querySelector("#verseSelectInline");
+  if (verse) verse.value = String(state.verse);
+  const mobile = shell.querySelector("#mobileVerseSelectInline span");
+  if (mobile) mobile.textContent = state.verse;
+  const print = document.querySelector(".print-sheet");
+  if (print) print.outerHTML = printSheet();
+  rememberRefreshMode();
+  scheduleFocusPassageNotch();
+  return true;
 }
 
 function toggleVerseSelection(verseNumber, extendRange) {
