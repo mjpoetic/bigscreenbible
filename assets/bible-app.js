@@ -829,6 +829,7 @@ const state = {
   showControlsFadeToggle: savedShowControlsFadeToggle(),
   focusControlsFade: localStorage.getItem("lw_focus_controls_fade") !== "false",
   focusControlsTouchReveal: localStorage.getItem("lw_focus_controls_touch_reveal") === "true",
+  keepVersePickerVisible: localStorage.getItem("lw_keep_verse_picker_visible") === "true",
   focusControlsFadeSeconds: normalizedFocusControlsFadeSeconds(localStorage.getItem("lw_focus_controls_fade_seconds")),
   focusControlsHide: localStorage.getItem("lw_focus_controls_hide") === "true",
   focusControlsHideSeconds: normalizedFocusControlsHideSeconds(localStorage.getItem("lw_focus_controls_hide_seconds")),
@@ -3641,7 +3642,7 @@ function updateFocusPassageNotch() {
   // Scrub the reveal with the gesture instead of toggling at a scroll threshold.
   const distance = Math.min(1, Math.max(0, scripture.scrollTop / 120));
   const chapterFindActive = notch.closest(".mobile-chapter-find-active");
-  const progress = chapterFindActive ? 0 : state.focusWorkspacePanel === "Verse" ? 1 : distance * distance * (3 - 2 * distance);
+  const progress = chapterFindActive ? 0 : (state.keepVersePickerVisible || state.focusWorkspacePanel === "Verse") ? 1 : distance * distance * (3 - 2 * distance);
   notch.style.setProperty("--notch-reveal", String(progress));
   notch.style.setProperty("--notch-offset", `${(1 - progress) * -12}px`);
   notch.hidden = progress === 0;
@@ -5544,6 +5545,10 @@ function readingSettings(prefix = "", options = {}) {
       </label>
       <p class="setting-help">Tap, click, or focus one faded control with the keyboard to brighten them all.</p>
       <label class="setting-checkbox">
+        <input type="checkbox" id="${controlId("KeepVersePickerVisibleToggle")}" data-focus-controls-setting="keepVersePickerVisible" ${state.keepVersePickerVisible ? "checked" : ""} />
+        <span>Keep verse picker visible in Focus mode</span>
+      </label>
+      <label class="setting-checkbox">
         <input type="checkbox" data-focus-controls-setting="focusControlsHide" ${state.focusControlsHide ? "checked" : ""} ${state.focusControlsFade ? "" : "disabled"} />
         <span>Eventually hide faded controls</span>
       </label>
@@ -6093,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.2": [
+      "Keep the verse picker visible in Focus mode while other controls fade or hide. Turn it on in Reading & navigation.",
+    ],
     "2026.12.12.1": [
       "Swipe the daily streak popup in any direction to dismiss it.",
     ],
@@ -8438,6 +8446,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "EdgeChapterNavigationToggle", "Chapter-edge navigation", "Scripture & Reading", "pull scroll next previous chapter")}
       ${result("reading", "PageScrollSpeedLabel", "Page navigation speed", "Scripture & Reading", "page up down top bottom")}
       ${result("reading", "ShowControlsFadeToggle", "Show reading controls fade button", "Reading & navigation", "moon sun floating button hide dim shift d")}
+      ${result("reading", "KeepVersePickerVisibleToggle", "Keep verse picker visible in Focus mode", "Reading & navigation", "always show passage reference floating controls fade hide")}
       ${result("reading", "FocusControlsTouchRevealToggle", "Brighten faded controls only when used", "Reading & navigation", "touch tap click floating reading buttons opacity")}
       ${result("reading", "FocusControlsFadeSeconds", "Fade delay for floating controls", "Reading & navigation", "idle fade after seconds timing speed")}
       ${result("reading", "FocusControlsFadeToggle", "Floating reading controls", "Reading & navigation", "focus reader parallel auto-scroll page fade opacity floating buttons hide inactivity delay")}
@@ -10722,6 +10731,7 @@ function focusControlsInUse() {
 function dimFloatingControls(className, { fadeNow = false } = {}) {
   if (focusControlsInUse()) return;
   focusFloatingControls().forEach((button) => {
+    if (state.keepVersePickerVisible && button.id === "focusPassageNotch") return;
     if (button.matches(".focus-panel-dragging, :focus-visible, :has(:focus-visible)") || (button.id === "mobileFloatingSettings" && state.appUpdateAvailable)) return;
     if (className === "focus-control-hidden" && button.matches(".focus-panel-handle")) {
       button.classList.add("focus-control-faded");
@@ -13605,6 +13615,7 @@ function readerControlsFadePopover() {
       <label><input type="checkbox" data-quick-controls-setting="focusControlsFade" ${state.focusControlsFade ? "checked" : ""} autofocus /> Fade idle controls</label>
       <label>Fade after (seconds)<input type="number" min="0.5" max="4" step="0.5" value="${state.focusControlsFadeSeconds}" data-quick-controls-setting="focusControlsFadeSeconds" /></label>
       <label><input type="checkbox" data-quick-controls-setting="focusControlsTouchReveal" ${state.focusControlsTouchReveal ? "checked" : ""} /> Brighten only when used</label>
+      <label><input type="checkbox" data-quick-controls-setting="keepVersePickerVisible" ${state.keepVersePickerVisible ? "checked" : ""} /> Keep verse picker visible in Focus mode</label>
       <label><input type="checkbox" data-quick-controls-setting="focusControlsHide" ${state.focusControlsHide ? "checked" : ""} /> Eventually hide controls</label>
       <label data-quick-controls-delay>Hide after (seconds)<input type="number" min="5" max="300" step="1" value="${state.focusControlsHideSeconds}" data-quick-controls-setting="focusControlsHideSeconds" /></label>
       <button type="button" class="ghost-btn" popovertarget="readerControlsFadePopover" popovertargetaction="hide">Done</button>
@@ -13631,6 +13642,7 @@ const floatingControlsStorageKeys = {
   focusControlsFade: "lw_focus_controls_fade",
   focusControlsFadeSeconds: "lw_focus_controls_fade_seconds",
   focusControlsTouchReveal: "lw_focus_controls_touch_reveal",
+  keepVersePickerVisible: "lw_keep_verse_picker_visible",
   focusControlsHide: "lw_focus_controls_hide",
   focusControlsHideSeconds: "lw_focus_controls_hide_seconds",
 };
@@ -13645,6 +13657,7 @@ function setQuickReadingControlsSettings(settings, options) {
   }
   scheduleCloudSync();
   updateReaderControlsFadePopover();
+  if ("keepVersePickerVisible" in settings) scheduleFocusPassageNotch();
   revealMobileSettingsButton(undefined, options);
 }
 
@@ -18362,6 +18375,7 @@ function captureCloudSnapshot() {
       showControlsFadeToggle: state.showControlsFadeToggle,
       focusControlsFade: state.focusControlsFade,
       focusControlsTouchReveal: state.focusControlsTouchReveal,
+      keepVersePickerVisible: state.keepVersePickerVisible,
       focusControlsFadeSeconds: state.focusControlsFadeSeconds,
       focusControlsHide: state.focusControlsHide,
       focusControlsHideSeconds: state.focusControlsHideSeconds,
@@ -18625,6 +18639,7 @@ function applyCloudSnapshot(snapshot) {
   state.showControlsFadeToggle = typeof settings.showControlsFadeToggle === "boolean" ? settings.showControlsFadeToggle : savedShowControlsFadeToggle();
   state.focusControlsFade = typeof settings.focusControlsFade === "boolean" ? settings.focusControlsFade : localStorage.getItem("lw_focus_controls_fade") !== "false";
   state.focusControlsTouchReveal = typeof settings.focusControlsTouchReveal === "boolean" ? settings.focusControlsTouchReveal : localStorage.getItem("lw_focus_controls_touch_reveal") === "true";
+  state.keepVersePickerVisible = typeof settings.keepVersePickerVisible === "boolean" ? settings.keepVersePickerVisible : localStorage.getItem("lw_keep_verse_picker_visible") === "true";
   state.focusControlsFadeSeconds = normalizedFocusControlsFadeSeconds(settings.focusControlsFadeSeconds ?? localStorage.getItem("lw_focus_controls_fade_seconds"));
   state.focusControlsHide = typeof settings.focusControlsHide === "boolean" ? settings.focusControlsHide : localStorage.getItem("lw_focus_controls_hide") === "true";
   state.focusControlsHideSeconds = normalizedFocusControlsHideSeconds(settings.focusControlsHideSeconds ?? localStorage.getItem("lw_focus_controls_hide_seconds"));
@@ -18778,6 +18793,7 @@ function persistCloudSnapshotLocally(snapshot) {
   localStorage.setItem("lw_show_controls_fade_toggle", String(state.showControlsFadeToggle));
   localStorage.setItem("lw_focus_controls_fade", String(state.focusControlsFade));
   localStorage.setItem("lw_focus_controls_touch_reveal", String(state.focusControlsTouchReveal));
+  localStorage.setItem("lw_keep_verse_picker_visible", String(state.keepVersePickerVisible));
   localStorage.setItem("lw_focus_controls_fade_seconds", String(state.focusControlsFadeSeconds));
   localStorage.setItem("lw_focus_controls_hide", String(state.focusControlsHide));
   localStorage.setItem("lw_focus_controls_hide_seconds", String(state.focusControlsHideSeconds));

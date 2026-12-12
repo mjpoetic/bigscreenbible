@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const functions = source.slice(source.indexOf('function normalizedFocusControlsHideSeconds('), source.indexOf('function resetFocusToolSurfaces('));
 let timers = new Map(), nextId = 0;
-const controls = ['mobileFloatingSettings', 'readerAutoScrollButton', 'desktopFocusToolsToggle', 'pageDown', 'focusReadingControls', 'scriptureReaderLauncher', 'readerReturnButton', 'readerForwardButton', 'scrollSpeedToggle'].map(id => ({
+const controls = ['mobileFloatingSettings', 'readerAutoScrollButton', 'desktopFocusToolsToggle', 'pageDown', 'focusReadingControls', 'scriptureReaderLauncher', 'readerReturnButton', 'readerForwardButton', 'scrollSpeedToggle', 'focusPassageNotch', 'mobileFocusPassageToggle'].map(id => ({
   id, focused: false, classes: new Set(),
   classList: { add(...names) { names.forEach(n => this.owner.classes.add(n)); }, remove(...names) { names.forEach(n => this.owner.classes.delete(n)); } },
   matches() { return this.focused; },
@@ -164,3 +164,11 @@ for (const focusMode of [false, true]) {
   wake();
   assert.equal(controls.find(b => b.id === 'scrollSpeedToggle').classes.size, 0);
 }
+
+context.state.keepVersePickerVisible = true;
+wake(); run(1500); run(10000);
+assert.equal(controls.find(b => b.id === 'focusPassageNotch').classes.size, 0);
+assert.ok(controls.find(b => b.id === 'mobileFocusPassageToggle').classes.has('focus-control-hidden'));
+context.state.keepVersePickerVisible = false;
+wake(); run(1500);
+assert.ok(controls.find(b => b.id === 'focusPassageNotch').classes.has('focus-control-faded'));

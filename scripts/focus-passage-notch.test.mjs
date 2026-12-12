@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const label = {};
 const version = { textContent: 'NIV' };
-const notch = { style: { setProperty(key, value) { this[key] = value; } }, offsetHeight: 44, querySelector: selector => ({
+const notch = { closest: () => null, style: { setProperty(key, value) { this[key] = value; } }, offsetHeight: 44, querySelector: selector => ({
   '.focus-passage-notch-reference': label,
   '.focus-passage-notch-version': version,
 })[selector], setAttribute(key, value) { this[key] = value; } };
@@ -37,6 +37,12 @@ vm.runInContext(`let focusPassageNotchFrame = 0; ${source.slice(source.indexOf('
 context.updateFocusPassageNotch();
 assert.equal(notch.hidden, true, 'The chapter top needs no floating notch');
 assert.equal(notch.inert, true, 'An invisible notch cannot receive focus or taps');
+context.state.keepVersePickerVisible = true;
+context.updateFocusPassageNotch();
+assert.equal(notch.hidden, false);
+assert.equal(notch.inert, false);
+assert.equal(notch.style['--notch-reveal'], '1');
+context.state.keepVersePickerVisible = false;
 for (const [scroll, expected] of [[30, 0.15625], [60, 0.5], [90, 0.84375], [120, 1], [60, 0.5], [0, 0]]) {
   scripture.scrollTop = scroll;
   context.updateFocusPassageNotch();
