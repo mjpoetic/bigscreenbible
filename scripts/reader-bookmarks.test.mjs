@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const extract = name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 const state = { mode: 'reader', reference: 'John 3', bookmarks: ['Psalm 23:1', 'John 3:16-18', 'invalid', 'John 3:2'] };
-const context = vm.createContext({ state, icons: { bookmark: '<svg></svg>' }, escapeHtml: value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;'), parseReference(ref) {
+const context = vm.createContext({ state, icons: { bookmark: '<svg></svg>', bookmarkSaved: 'filled-ribbon', noteSaved: 'filled-note' }, escapeHtml: value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;'), parseReference(ref) {
   const match = ref.match(/^(.*) :(\d+)/) || ref.match(/^(.*):(\d+)/);
   return match ? { key: match[1], verse: Number(match[2]) } : null;
 } });
@@ -17,6 +17,7 @@ context.noteReferencesStartingAtVerse = n => n === 16 ? ['John 3:16'] : [];
 const indicators = n => run(`verseNoteIndicatorsMarkup(${n})`);
 assert.match(indicators(16), /data-remove-bookmark="John 3:16-18"/);
 assert.match(indicators(16), /data-note-reference="John 3:16"/);
+assert.match(indicators(16), /filled-ribbon[\s\S]*filled-note/);
 assert.equal(indicators(17), '');
 assert.equal(indicators(1), '');
 assert.match(indicators(2), /verse-bookmark-indicator/);

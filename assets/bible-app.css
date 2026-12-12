@@ -10451,48 +10451,27 @@ select {
   gap: 2px;
 }
 
-.verse-bookmark-indicator {
-  display: inline-flex;
-  color: var(--teal);
-}
-
-.verse-bookmark-indicator svg {
-  width: 13px;
-  height: 15px;
-  fill: currentColor;
-}
-
+.verse-bookmark-indicator,
 .verse-note-indicator {
-  display: inline-grid;
-  width: 17px;
-  min-width: 17px;
-  height: 17px;
-  min-height: 17px;
-  place-items: center;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  margin: -4px -2px;
   border: 0;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--gold-soft) 72%, var(--panel));
-  color: color-mix(in srgb, var(--gold) 72%, var(--ink));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 24%, transparent);
+  background: transparent;
+  color: var(--gold, #b88932);
   cursor: pointer;
-  transition:
-    color var(--motion-fast) ease,
-    background var(--motion-fast) ease,
-    transform var(--motion-fast) var(--motion-ease);
 }
 
-.verse-note-indicator:hover,
-.verse-note-indicator:focus-visible {
-  background: color-mix(in srgb, var(--gold-soft) 88%, var(--panel));
-  color: var(--teal);
-  outline: none;
-  transform: translateY(-1px);
-}
-
+.verse-bookmark-indicator svg,
 .verse-note-indicator svg {
-  width: 11px;
-  height: 11px;
+  width: 15px;
+  height: 15px;
+}
+
+:is(.verse-bookmark-indicator, .verse-note-indicator):is(:hover, :focus-visible) {
+  transform: translateY(-1px);
 }
 
 .scripture-paragraphs {
@@ -10653,12 +10632,6 @@ select {
   flex-wrap: nowrap;
 }
 
-.paragraph-verse-marker .verse-note-indicator {
-  width: 15px;
-  min-width: 15px;
-  height: 15px;
-  min-height: 15px;
-}
 
 .app-shell {
   --scripture-selection-accent: #1769df;
@@ -11355,11 +11328,6 @@ select {
   outline-offset: -3px;
 }
 
-.selection-bar .selection-action.has-note {
-  border-color: color-mix(in srgb, var(--gold) 28%, transparent);
-  background: color-mix(in srgb, var(--gold-soft) 58%, transparent);
-  color: color-mix(in srgb, var(--gold) 72%, var(--ink));
-}
 
 .selection-bar .selection-action-icon {
   display: inline-flex;
@@ -17164,6 +17132,23 @@ kbd {
 .status-toast.show {
   opacity: 1;
   transform: translateY(-8px);
+}
+
+.status-toast:has(.status-toast-close) {
+  padding-inline: 44px;
+}
+
+.status-toast.show .status-toast-close {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 24px/1 system-ui;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .status-toast-actionable {
@@ -31698,15 +31683,6 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   margin-bottom: 8px;
 }
 
-button.verse-bookmark-indicator {
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  padding: 4px;
-  margin: -4px -2px;
-  cursor: pointer;
-}
 .chapter-bookmark-row {
   display: flex;
   align-items: center;
@@ -31725,25 +31701,4 @@ button.verse-bookmark-indicator {
 }
 .chapter-bookmark-row:is(:hover, :focus-within) [data-remove-bookmark] {
   opacity: 1;
-}
-.verse-action-menu button.study-saved,
-.selection-bar button.study-saved .selection-action-icon {
-  position: relative;
-}
-.verse-action-menu button.study-saved::after,
-.selection-bar button.study-saved .selection-action-icon::after {
-  content: "✓";
-  position: absolute;
-  top: 0;
-  right: 0;
-  border-radius: 50%;
-  background: #087957;
-  color: white;
-  font: bold 11px/14px system-ui;
-  width: 14px;
-  text-align: center;
-  pointer-events: none;
-}
-.selection-bar button.study-saved .selection-action-icon::after {
-  transform: translate(35%, -30%);
 }

@@ -1514,7 +1514,10 @@ const icons = {
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg>',
   scriptureReader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M3 9h8M3 13h5M3 17h5"/><path d="m12 12 4-3v12l-4-3h-2v-6z"/><path d="M19 12a5 5 0 0 1 0 6M21 9a9 9 0 0 1 0 12"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
-  bookmarkRemove: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h11v20l-5.5-4L4 22z"/><path d="M17 3l5 5m0-5-5 5" stroke="#e33445" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  bookmarkSaved: '<svg viewBox="0 0 24 24"><path fill="var(--gold, #b88932)" d="M5 2h14v20l-7-4.5L5 22z"/></svg>',
+  noteSaved: '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 3h18v18H3z M7 7h10v2H7z M7 11h10v2H7z M7 15h6v2H7z"/></svg>',
+  memorizeSaved: '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14v21l-7-4.5L5 23z M12 14l-4-4a2.8 2.8 0 0 1 4-4 2.8 2.8 0 0 1 4 4z"/></svg>',
+  bookSaved: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 5a4 4 0 0 1 4-4h14v17H7a1.5 1.5 0 0 0 0 3h14v2H7a4 4 0 0 1-4-4z"/></svg>',
   bookmarkAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10v18l-5-3.5L5 21z"/><path d="M19 3v6M16 6h6" stroke-width="2.1"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   noteAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v16h-13z" stroke-width="1.7"/><path d="M7.5 9h5M7.5 13h4.5M7.5 17h3" stroke-width="1.6"/><path d="M20 2.75v5.5M17.25 5.5h5.5" stroke-width="2.2"/></svg>',
@@ -6108,6 +6111,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.12": [
+      "Filled icons show saved passages and notes. Gold bookmarks match the chapter ribbon.",
+      "Close a bookmark removal prompt with the × to keep the bookmark.",
+    ],
     "2026.12.12.11": [
       "Both study toolbars show saved bookmarks, notes, memory passages and favorites.",
       "Tap a bookmark ribbon or hold a chapter bookmark to remove it with confirmation and Undo.",
@@ -25745,10 +25752,10 @@ function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmark
   if (!bookmarked && !references.length) return "";
   return `
     <span class="verse-note-indicators">
-      ${(bookmarked || []).map(ref => `<button type="button" class="verse-bookmark-indicator" data-remove-bookmark="${escapeHtml(ref)}" aria-label="Remove bookmark ${escapeHtml(ref)}" data-tooltip="Remove bookmark · ${escapeHtml(ref)}">${icons.bookmark}</button>`).join("")}
+      ${(bookmarked || []).map(ref => `<button type="button" class="verse-bookmark-indicator" data-remove-bookmark="${escapeHtml(ref)}" aria-label="Remove bookmark ${escapeHtml(ref)}" data-tooltip="Remove bookmark · ${escapeHtml(ref)}">${icons.bookmarkSaved}</button>`).join("")}
       ${references.map((ref) => `
         <button class="verse-note-indicator" type="button" data-note-reference="${escapeHtml(ref)}" aria-label="Open note for ${escapeHtml(ref)}" data-tooltip="Note · ${escapeHtml(ref)}">
-          ${icons.note}
+          ${icons.noteSaved}
         </button>
       `).join("")}
     </span>
@@ -26826,7 +26833,7 @@ function openVerseActionMenu(anchor) {
     <button type="button" data-menu-copy aria-label="Copy ${state.reference}:${verseNumber}">${icons.copy}</button>
     <button type="button" data-menu-original-languages aria-label="Original Languages">${icons.languages}</button>
     <button type="button" data-menu-cross-ref data-cross-ref-verse="${verseNumber}" aria-label="Cross references for ${state.reference}:${verseNumber}">${icons.layers}</button>
-    <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.note : icons.noteAdd}</button>
+    <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.noteSaved : icons.noteAdd}</button>
     ${window.Capacitor?.isNativePlatform?.() ? `<button type="button" data-menu-widget aria-label="My favorite passage" data-tooltip="My favorite passage">${icons.book}</button>` : ""}
     <button type="button" data-menu-bookmark aria-label="${state.bookmarks.includes(noteRef) ? "Remove bookmark" : "Add bookmark"}">${icons.bookmarkAdd}</button>
     <button type="button" data-menu-highlight data-default-hidden="true" aria-label="Highlight ${state.reference}:${verseNumber}">${icons.highlighter}</button>
@@ -27689,7 +27696,6 @@ function updateStudyIndicators(container = document.querySelector(".selection-ba
   const favorite = nativeWidgetFavorite(false);
   const saved = {
     bookmark: state.bookmarks.includes(ref),
-    note: Boolean(String(state.notes[ref] || "").trim()),
     memorize: memoryPassages().some(item => item.id === `${state.versions[0]}:${ref}`),
     widget: favorite && favorite.reference === formatReferenceLabel(state.reference,
       expandedVersionVerseNumbers(state.reference, favoriteNumbers, state.versions[0])),
@@ -27698,16 +27704,16 @@ function updateStudyIndicators(container = document.querySelector(".selection-ba
     const button = container.querySelector(`[data-shared-toolbar-color="${action}"]`);
     if (!button) continue;
     const label = { bookmark: active ? "Remove bookmark" : "Add bookmark",
-      note: active ? "Edit note" : "Add note", memorize: active ? "Saved in Memorize" : "Memorize",
+      memorize: active ? "Saved in Memorize" : "Memorize",
       widget: active ? "Saved as my favorite passage" : "My favorite passage" }[action];
     button.dataset.tooltip = label;
     button.setAttribute("aria-label", `${label} · ${action === "widget" && active ? favorite.reference : ref}`);
-    if (action === "bookmark") {
-      const icon = button.querySelector(".selection-action-icon") || button;
-      icon.innerHTML = active ? icons.bookmarkRemove : icons.bookmarkAdd;
-    } else {
-      button.classList.toggle("study-saved", Boolean(active));
-    }
+    const icon = button.querySelector(".selection-action-icon") || button;
+    icon.innerHTML = {
+      bookmark: active ? icons.bookmarkSaved : icons.bookmarkAdd,
+      memorize: active ? icons.memorizeSaved : icons.memorize,
+      widget: active ? icons.bookSaved : icons.book,
+    }[action];
   }
 }
 
@@ -28234,7 +28240,7 @@ function selectionBar() {
             <div class="selection-bar-viewport">
               <div class="selection-bar-section-row">
                 <div class="selection-bar-actions">
-                  <button class="text-btn selection-action ${hasNote ? "has-note" : ""}" id="noteSelection" data-note-reference="${escapeHtml(label)}" aria-label="${hasNote ? "Edit" : "Add"} note for ${escapeHtml(label)}" data-tooltip="${hasNote ? "Edit note" : "Add note"}"><span class="selection-action-icon">${hasNote ? icons.note : icons.noteAdd}</span><span class="selection-action-label">${hasNote ? "Edit note" : "Add note"}</span></button>
+                  <button class="text-btn selection-action" id="noteSelection" data-note-reference="${escapeHtml(label)}" aria-label="${hasNote ? "Edit" : "Add"} note for ${escapeHtml(label)}" data-tooltip="${hasNote ? "Edit note" : "Add note"}"><span class="selection-action-icon">${hasNote ? icons.noteSaved : icons.noteAdd}</span><span class="selection-action-label">${hasNote ? "Edit note" : "Add note"}</span></button>
                   <button class="text-btn selection-action" id="crossRefSelection" data-cross-ref-verse="${crossRefVerse}" aria-label="Show cross references for ${escapeHtml(crossRefLabel)}" data-tooltip="Cross references"><span class="selection-action-icon">${icons.layers}</span><span class="selection-action-label">Cross references</span></button>
                   <button class="text-btn selection-action" id="originalLanguagesSelection" aria-label="Original Languages" data-tooltip="Original Languages"><span class="selection-action-icon">${icons.languages}</span><span class="selection-action-label">Original Languages</span></button>
                   <button class="text-btn selection-action" id="memorizeSelection" data-default-hidden="true" aria-label="Memorize selected passage" data-tooltip="Memorize"><span class="selection-action-icon">${icons.memorize}</span><span class="selection-action-label">Memorize</span></button>
@@ -40919,6 +40925,7 @@ function editBookmark(ref) {
 function deleteBookmark(ref) {
   const owner = accountDataOwner();
   showToast(`Remove bookmark for ${ref}?`, {
+    dismissible: true,
     actionLabel: "Remove",
     action: () => {
       const index = state.bookmarks.indexOf(ref);
@@ -41336,16 +41343,17 @@ function formatReferenceLabel(chapterKey, verseNumbers = selectedVerseNumbers())
   return `${chapterKey}:${suffix}`;
 }
 
-function showToast(message, { pending = false, undo, action, actionLabel } = {}) {
+function showToast(message, { pending = false, dismissible = false, undo, action, actionLabel } = {}) {
   const toast = document.getElementById("toast");
   if (!toast) return;
   clearTimeout(statusToastTimer);
   toast.textContent = message;
-  let button;
+  let button, closeButton;
   const dismiss = () => {
     clearTimeout(statusToastTimer);
     toast.classList.remove("show");
     button?.remove();
+    closeButton?.remove();
     toast.closest(".app-shell")?.classList.remove("toast-visible");
     statusToastTimer = setTimeout(() => { toast.textContent = ""; }, 320);
   };
@@ -41361,6 +41369,15 @@ function showToast(message, { pending = false, undo, action, actionLabel } = {})
       } else undo();
     }, { once: true });
     toast.append(" ", button);
+  }
+  if (dismissible) {
+    closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "status-toast-close";
+    closeButton.setAttribute("aria-label", "Dismiss");
+    closeButton.textContent = "×";
+    closeButton.addEventListener("click", dismiss, { once: true });
+    toast.append(closeButton);
   }
   toast.classList.add("show");
   toast.classList.toggle("status-toast-actionable", Boolean(action));

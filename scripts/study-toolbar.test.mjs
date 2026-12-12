@@ -23,6 +23,7 @@ assert.equal(saved, '["John 3:16"]');
 vm.runInContext('toggleStudyBookmark("John 3:16")', context);
 assert.deepEqual(state.bookmarks, ['John 3:16']);
 assert.equal(syncs, 1);
+assert.equal(context.toast.dismissible, true);
 context.toast.action();
 assert.deepEqual(state.bookmarks, []);
 context.toast.undo();
