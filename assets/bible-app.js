@@ -6113,6 +6113,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.16": [
+      "Translation menus give longer abbreviations like NASB95 and NASB20 more room.",
+      "Start fresh in another translation in Memorize. Keep your original passage and progress or replace it.",
+    ],
     "2026.12.12.15": [
       "Choose NASB95 or NASB20 to read the 1995 or 2020 edition of the New American Standard Bible.",
       "Changing a Memorize passage’s translation keeps your progress and review schedule without adding another copy.",
@@ -12357,6 +12361,29 @@ function memoryVerseNumbers(reference) {
   return [...numbers].sort((a, b) => a - b);
 }
 
+function chooseMemoryTranslation(item, version) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "memory-switch-dialog";
+  dialog.setAttribute("aria-labelledby", "memorySwitchTitle");
+  const from = escapeHtml(translationDisplayCode(item.version));
+  const to = escapeHtml(translationDisplayCode(version));
+  dialog.innerHTML = `<form method="dialog">
+    <h2 id="memorySwitchTitle">Practice ${escapeHtml(item.reference)} in ${to}?</h2>
+    <p>Both options start ${to} with a fresh review schedule and no completed exercises.</p>
+    <button value="keep" autofocus>Start a new session<small>Keep ${from} and its progress in your list.</small></button>
+    <button value="replace">Replace ${from} and start over<small>Remove ${from} and its practice history.</small></button>
+    <button value="cancel">Cancel</button>
+  </form>`;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(dialog.returnValue);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+
 async function addMemoryPassage(reference, version = state.versions[0] || "BSB", { submitButton, audioContext, switchPractice } = {}) {
   const owner = accountDataOwner();
   const parsed = parsePassageReference(reference);
@@ -12389,18 +12416,28 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
     const items = memoryPassages();
     const alreadySaved = items.some((item) => item.id === id);
     if (!alreadySaved) {
+      const source = switchPractice && items.find((item) => item.id === switchPractice.sourceId);
+      let choice;
+      if (switchPractice) {
+        if (!source) return;
+        choice = await chooseMemoryTranslation(source, version);
+        if (!["keep", "replace"].includes(choice) || !canSwitch()) return;
+        const latest = memoryPassages();
+        if (!latest.some((item) => item.id === source.id && item.updatedAt === source.updatedAt)
+          || latest.some((item) => item.id === id)) {
+          showToast("Your saved passages changed. Please try again.");
+          return;
+        }
+      }
       const payload = remoteVersionData.get(remoteVersionLoadKey(version, parsed.key));
       const verseTexts = verses.map((verse) => verse[version]);
       const previous = captureMemoryPassages().find((item) => item.id === id);
       const savedAt = previous ? Math.max(Date.now(), previous.updatedAt + 1, previous.savedAt + 1) : 0;
-      const source = switchPractice && items.find((item) => item.id === switchPractice.sourceId);
-      if (switchPractice && !source) return;
-      const updatedAt = source ? Math.max(Date.now(), savedAt, source.updatedAt + 1) : savedAt;
-      const changes = [{ reviews: 0, interval: 0, due: 0, ...source,
-        id, savedAt, updatedAt, reference: label, chapter: parsed.key, version,
+      const changes = [{ reviews: 0, interval: 0, due: 0,
+        id, savedAt, updatedAt: savedAt, reference: label, chapter: parsed.key, version,
         text: verseTexts.join(" "), verseTexts, copyright: String(payload?.copyright || "") }];
       // Sync the replacement and removal together so stale devices cannot restore the old edition.
-      if (source) changes.push({ id: source.id, savedAt: source.savedAt, updatedAt, deleted: true });
+      if (choice === "replace") changes.push({ id: source.id, savedAt: source.savedAt, updatedAt: Date.now(), deleted: true });
       if (!saveMemoryPassages(changes)) return;
       if (submitButton?.isConnected) {
         playMemorySaveChime(audioContext);
@@ -12410,7 +12447,7 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
       }
     }
     if (switchPractice) {
-      await startMemoryPractice(id, switchPractice.stage);
+      await startMemoryPractice(id, alreadySaved ? switchPractice.stage : "read");
       return;
     }
     if (!submitButton) {
@@ -13258,7 +13295,7 @@ function memorizationView() {
       <p class="memory-help">Reviews are self-assessed. Successful recall gradually extends the review interval, up to 30 days.</p>${item.copyright ? `<p class="memory-help">${escapeHtml(item.copyright)}</p>` : ""}
       </div>
     </article>` : `${memoryLibraryMarkup(items)}<form id="memoryAddForm" class="memory-card memory-add"><h2>Add a passage</h2><p>Select verses in Reader and choose Memorize, or enter a reference here.</p><label>Passage<input id="memoryReference" value="${escapeHtml(state.memoryDraftReference || "")}" required placeholder="John 3 or John 3:16–17" autocomplete="off"></label><div class="memory-translation-field"><span>Translation</span>${settingsChoiceMarkup("memoryVersion", state.versions[0], translations.map((translation) => ({ value: translation.code, code: translationDisplayCode(translation.code), label: translation.name })), { ariaLabel: "Translation", wide: true })}</div><button class="primary-btn" type="submit">Save & practice</button></form>`}
-    <p class="memory-help">Switching translations keeps your progress and review schedule. If you already saved that translation, it opens with its own progress.</p>
+    <p class="memory-help">Each translation has its own progress. When starting a new translation, you can keep or replace the original.</p>
   </div></section>`;
 }
 
@@ -17779,7 +17816,7 @@ function parallelVersionMenuPositionFor(trigger) {
   const viewportLeft = viewport.offsetLeft || 0;
   const viewportTop = viewport.offsetTop || 0;
   const top = Math.round(viewportTop + triggerRect.bottom + gutter);
-  const menuWidth = Math.min(310, Math.max(0, viewport.width - gutter * 2));
+  const menuWidth = Math.min(360, Math.max(0, viewport.width - gutter * 2));
   const maxLeft = viewportLeft + viewport.width - menuWidth - gutter;
   const left = Math.max(viewportLeft + gutter, Math.min(Math.round(viewportLeft + triggerRect.left), maxLeft));
   const maxHeight = Math.max(96, Math.round(viewport.height - (top - viewportTop) - gutter));

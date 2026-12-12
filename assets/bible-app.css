@@ -1708,7 +1708,7 @@ button {
   left: 50%;
   z-index: 65;
   display: none;
-  width: min(280px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px));
   max-height: min(360px, calc(100vh - 120px));
   overflow: auto;
   padding: 6px;
@@ -1728,7 +1728,7 @@ button {
 
 .primary-version-option {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: minmax(4.6em, max-content) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -1741,7 +1741,7 @@ button {
 }
 
 .parallel-version-option {
-  grid-template-columns: 24px 42px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(4.6em, max-content) minmax(0, 1fr);
 }
 
 .parallel-version-option:disabled {
@@ -1767,12 +1767,11 @@ button {
 
 .primary-version-option small {
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 12px;
   font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .primary-version-option.recommended {
@@ -2293,7 +2292,7 @@ button {
 
 .settings-choice-option-content-version {
   display: grid;
-  grid-template-columns: minmax(42px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
   column-gap: 10px;
   row-gap: 2px;
 }
@@ -11435,7 +11434,7 @@ select {
   z-index: 10000;
   display: grid;
   gap: 3px;
-  width: min(310px, calc(100vw - 16px));
+  width: min(360px, calc(100vw - 16px));
   max-height: var(--parallel-version-menu-max-height);
   overflow: auto;
   padding: 6px;
@@ -11448,7 +11447,7 @@ select {
 
 .parallel-version-menu-option {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: minmax(4.6em, max-content) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -11478,12 +11477,11 @@ select {
 
 .parallel-version-menu-option small {
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 12px;
   font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .parallel-version-menu-option.recommended {
@@ -13554,7 +13552,7 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 
 .presentation-title-version-control .presentation-version-menu {
   top: calc(100% + 7px);
-  width: min(330px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px));
 }
 
 .presentation-version-select,
@@ -18384,7 +18382,7 @@ svg {
       right: auto;
       bottom: calc(var(--mobile-portrait-footer-height) + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 8px);
       left: max(12px, calc(50% - 156px));
-      width: min(312px, calc(100vw - 24px));
+      width: min(360px, calc(100vw - 24px));
       max-height: min(54dvh, 390px);
       transform: none;
     }
@@ -19367,7 +19365,7 @@ svg {
   }
 
   .presentation-title-version-control .presentation-version-menu {
-    width: min(310px, calc(100vw - 20px));
+    width: min(360px, calc(100vw - 20px));
   }
 
   .presentation-search input {
@@ -19703,7 +19701,7 @@ svg {
 
     .app-shell.mobile-controls-open .primary-version-menu {
       left: 0;
-      width: min(312px, calc(100vw - 16px));
+      width: min(360px, calc(100vw - 16px));
       max-height: min(54dvh, 390px);
       transform: none;
     }
@@ -19861,7 +19859,7 @@ svg {
 
   .app-shell:not(.focus-shell).mobile-controls-open .primary-version-menu {
     left: 0;
-    width: min(312px, calc(100vw - 16px));
+    width: min(360px, calc(100vw - 16px));
     max-height: min(54dvh, 390px);
     transform: none;
   }
@@ -19924,7 +19922,7 @@ svg {
 @media (max-width: 840px) and (orientation: portrait) {
   .topbar .primary-version-menu {
     left: 0;
-    width: min(312px, calc(100vw - 16px));
+    width: min(360px, calc(100vw - 16px));
     max-width: calc(100vw - 16px);
     max-height: min(54dvh, 390px);
     box-sizing: border-box;
@@ -24652,7 +24650,7 @@ svg {
   z-index: 150;
   display: grid;
   gap: 3px;
-  width: min(312px, calc(100vw - 16px));
+  width: min(360px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   max-height: min(54dvh, 390px);
   box-sizing: border-box;
@@ -24986,7 +24984,7 @@ svg {
   .app-shell:not(.focus-shell) .topbar .version-add-toggle { width: 100%; min-width: 0; padding-inline: 4px; }
   .app-shell:not(.focus-shell) .topbar .version-add-label { display: none; }
   .app-shell:not(.focus-shell) .topbar .version-selected-label { display: inline; }
-  .app-shell:not(.focus-shell) .topbar .primary-version-menu { left: auto; right: 0; width: min(312px, calc(100vw - 16px)); transform: none; }
+  .app-shell:not(.focus-shell) .topbar .primary-version-menu { left: auto; right: 0; width: min(360px, calc(100vw - 16px)); transform: none; }
   .app-shell:not(.focus-shell) .portrait-rail-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
   .app-shell:not(.focus-shell) .portrait-rail-actions button { min-height: 44px; }
   .app-shell:not(.focus-shell) .rail-position-toggle { margin-top: 0; }
@@ -31721,3 +31719,28 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   outline: 1px solid var(--scripture-selection-accent);
   border-radius: .15em;
 }
+
+.memory-switch-dialog {
+  width: min(390px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.memory-switch-dialog::backdrop { background: rgb(0 0 0 / 48%); }
+.memory-switch-dialog form { display: grid; gap: 12px; }
+.memory-switch-dialog h2 { margin: 0; font-size: 1.2rem; }
+.memory-switch-dialog p { margin: 0 0 4px; line-height: 1.45; }
+.memory-switch-dialog button {
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: inherit;
+  font-weight: 750;
+  text-align: left;
+}
+.memory-switch-dialog button:last-child { text-align: center; background: transparent; }
+.memory-switch-dialog button:is(:hover, :focus-visible) { outline: 2px solid var(--teal); }
+.memory-switch-dialog small { display: block; margin-top: 5px; color: var(--muted); font-weight: 500; }
