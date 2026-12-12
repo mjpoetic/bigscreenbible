@@ -6098,6 +6098,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.8": [
+      "Dimmed or blurred Scripture now stays visible behind the floating controls in Parallel Focus Reading.",
+    ],
     "2026.12.12.7": [
       "Focus Reading shows one verse at a time when translations are stacked in portrait. Rotate back to landscape to resume your chosen verse count.",
     ],
@@ -11799,17 +11802,23 @@ function readerBookmarkMarker() {
 let focusReadingAutoElapsed = 0;
 const focusReadingTopInset = 40; // Leave the first line below the floating passage picker.
 
+let focusReadingBottomInset = 0;
+
+function focusReadingHeight(surface) {
+  return Math.max(1, surface.clientHeight - focusReadingBottomInset);
+}
+
 function advanceFocusReadingAutoScroll(elapsedMs, surface) {
   if (focusReadingMoving) return;
   const line = focusReadingRects[focusReadingIndex];
   if (!line) return pauseReaderAutoScroll();
   const duration = Math.max(500, (line.bottom - line.top) / activeAutoScrollSpeed().pixelsPerSecond * 1000);
   focusReadingAutoElapsed += elapsedMs;
-  if (line.byVerse && line.bottom > surface.scrollTop + surface.clientHeight) {
+  if (line.byVerse && line.bottom > surface.scrollTop + focusReadingHeight(surface)) {
     // Follow the text through a tall verse and leave its last lines in view before advancing.
     const readingY = line.top + (line.bottom - line.top) * focusReadingAutoElapsed / duration;
-    const center = (surface.clientHeight + focusReadingTopInset) / 2;
-    surface.scrollTop = Math.max(surface.scrollTop, Math.min(line.bottom - surface.clientHeight, readingY - center));
+    const center = (focusReadingHeight(surface) + focusReadingTopInset) / 2;
+    surface.scrollTop = Math.max(surface.scrollTop, Math.min(line.bottom - focusReadingHeight(surface), readingY - center));
   }
   if (focusReadingAutoElapsed < duration) return;
   focusReadingAutoElapsed = 0;
@@ -11850,8 +11859,9 @@ function focusReadingWindowRect() {
 }
 
 function focusReadingScrollTop(surface, rect) {
-  const spaceAbove = surface.clientHeight - (rect.bottom - rect.top) - 8;
-  const offset = Math.min(surface.clientHeight * 0.35, Math.max(focusReadingTopInset, spaceAbove));
+  const height = focusReadingHeight(surface);
+  const spaceAbove = height - (rect.bottom - rect.top) - 8;
+  const offset = Math.min(height * 0.35, Math.max(focusReadingTopInset, spaceAbove));
   return Math.max(0, Math.min(surface.scrollHeight - surface.clientHeight, rect.top - offset));
 }
 
@@ -11874,7 +11884,7 @@ function focusReadingDistance(line, y) {
 function manualFocusReadingWindowRect(surface) {
   const active = focusReadingRects[focusReadingIndex];
   if (!active) return null;
-  const halfHeight = surface.clientHeight / 2;
+  const halfHeight = focusReadingHeight(surface) / 2;
   const maxScrollTop = Math.max(0, surface.scrollHeight - surface.clientHeight);
   const scrollTop = Math.max(0, Math.min(surface.scrollTop, maxScrollTop));
   const firstLine = focusReadingRects[0];
@@ -12037,7 +12047,16 @@ function measureFocusReading() {
   const heading = surface.querySelector(".section-title, .scripture-heading-group, .parallel-heading-row");
   focusReadingHeadingTop = heading ? heading.getBoundingClientRect().top - clip.top + surface.scrollTop : Infinity;
   const previousLine = focusReadingRects[focusReadingIndex];
-  const rects = focusReadingByVerse() ? focusReadingVerseRects(surface, clip) : focusReadingLineRects(surface, clip);
+  const byVerse = focusReadingByVerse();
+  // Only the guide stops above the floating controls. The mask covers the full scroll surface.
+  focusReadingBottomInset = 0;
+  if (byVerse) {
+    for (const selector of ["#readerAutoScrollButton", ".focus-reading-controls"]) {
+      const bounds = document.querySelector(selector)?.getBoundingClientRect();
+      if (bounds?.height) focusReadingBottomInset = Math.max(focusReadingBottomInset, clip.bottom - bounds.top + 10);
+    }
+  }
+  const rects = byVerse ? focusReadingVerseRects(surface, clip) : focusReadingLineRects(surface, clip);
   if (focusReadingReference === state.reference && previousLine) {
     const verse = previousLine.verses.values().next().value;
     if (verse) {
@@ -12073,8 +12092,8 @@ function paintFocusReading(rect = null) {
   if (!rect) return;
   guide.hidden = false;
   focusReadingVisualRect = rect;
-  const top = Math.max(0, Math.min(clip.height, rect.top - surface.scrollTop - 3));
-  const bottom = Math.max(top, Math.min(clip.height, rect.bottom - surface.scrollTop + 3));
+  const top = Math.max(0, Math.min(focusReadingHeight(surface), rect.top - surface.scrollTop - 3));
+  const bottom = Math.max(top, Math.min(focusReadingHeight(surface), rect.bottom - surface.scrollTop + 3));
   const byVerse = focusReadingRects[focusReadingIndex].byVerse;
   const scrollLeft = byVerse ? surface.scrollLeft || 0 : 0;
   const left = Math.max(0, rect.left - scrollLeft - 4), right = Math.min(clip.width, rect.right - scrollLeft + 4);
@@ -12110,7 +12129,7 @@ function moveFocusReading(direction, { automatic = false } = {}) {
   const target = focusReadingWindowRect();
   const bounds = line.byVerse ? target : line;
   let scrollTop = surface.scrollTop;
-  if (automatic || bounds.top < scrollTop + focusReadingTopInset || bounds.bottom > scrollTop + surface.clientHeight - (line.byVerse ? 8 : 80)) {
+  if (automatic || bounds.top < scrollTop + focusReadingTopInset || bounds.bottom > scrollTop + focusReadingHeight(surface) - (line.byVerse ? 8 : 80)) {
     scrollTop = focusReadingScrollTop(surface, bounds);
   }
   animateFocusReadingWindow(surface, target, scrollTop, automatic);

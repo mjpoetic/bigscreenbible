@@ -162,7 +162,7 @@ console.log('Focus Reading manual ruler: stationary center and free scrolling pa
 // makes a wide row taller, and stacking translations increases its height again.
 const readerSurface = { ...surface };
 function parallelLayout(width, height, rows) {
-  const clip = { top: 50, left: 24, width, height };
+  const clip = { top: 50, bottom: 50 + height, left: 24, width, height };
   surface.clientHeight = height;
   surface.scrollHeight = Math.max(height, rows.at(-1)[1] + 20);
   surface.getBoundingClientRect = () => clip;
@@ -259,6 +259,17 @@ context.state.autoScrollActive = false;
 surface.scrollTop = 509;
 const nearEnd = context.manualFocusReadingWindowRect(surface);
 assert.equal(nearEnd.top, 158, 'A point near the bottom of a tall verse still belongs to that verse');
+// The guide leaves room for playback, but the dim/blur mask extends behind it.
+const query = context.document.querySelector;
+context.document.querySelector = selector => selector === '#readerAutoScrollButton'
+  ? { getBoundingClientRect: () => ({ top: 320, height: 48 }) } : query(selector);
+context.measureFocusReading();
+context.moveFocusReading(0);
+assert.equal(context.focusReadingHeight(surface), 260);
+assert.equal(guide.children[1].style.top, '260px');
+assert.equal(guide.children[1].style.height, '140px', 'Scripture remains masked down to the viewport edge');
+assert.equal(guide.style.height, '400px');
+context.document.querySelector = query;
 Object.assign(surface, readerSurface);
 console.log('Parallel Focus Reading: synchronized rows, stacked translations, reflow, scrolling and playback passed.');
 

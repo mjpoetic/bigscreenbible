@@ -26901,9 +26901,9 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
   bottom: calc(84px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
-/* A full verse can fill the screen. Keep the controls outside its reading area. */
-.reader.focus-reading-verses > .scripture {
-  margin-bottom: calc(76px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+/* Let Scripture scroll behind the controls, with room to lift the final verse above them. */
+#app .reader.focus-reading-verses > .scripture {
+  padding-bottom: calc(88px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 @media (max-width: 840px) and (orientation: landscape) {
   .reader.focus-reading-verses :is(.parallel-head, .parallel-row) {
@@ -26919,8 +26919,8 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
   #app .reader.focus-reading-verses > .scripture-reader-launcher { left: calc(50% - 216px); }
 }
 @media (max-width: 539px) {
-  .reader.focus-reading-verses > .scripture {
-    margin-bottom: calc(144px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  #app .reader.focus-reading-verses > .scripture {
+    padding-bottom: calc(156px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   }
 }
 
