@@ -81,7 +81,21 @@ shortcut.applyAppUpdate = () => refreshes++;
 await vm.runInContext('runSettingsUpdateShortcut()', shortcut);
 assert.equal(refreshes, 1);
 assert.equal(checks, 2, 'The second hold refreshes without another update check');
-console.log('Settings hold checks and refreshes passed');
+shortcutState.appUpdateRefreshOffered = false;
+shortcut.dismissedAppUpdateVersion = '';
+shortcut.fetch = async () => ({ ok: true, json: async () => ({ version: '2026.11.25.36' }) });
+shortcut.showToast = (message, options) => messages.push({ message, ...options });
+shortcut.syncAppUpdateNotification = shortcut.renderAppUpdateStatus = () => {
+  if (shortcutState.appUpdateAvailable) assert.equal(shortcut.dismissedAppUpdateVersion, shortcutState.appUpdateVersion);
+};
+for (let hold = 0; hold < 2; hold++) {
+  await vm.runInContext('runSettingsUpdateShortcut()', shortcut);
+  assert.equal(messages.at(-1).actionLabel, 'Update now');
+  assert.equal(refreshes, 1);
+}
+messages.at(-1).action();
+assert.equal(refreshes, 2);
+console.log('Settings hold checks, update actions and refreshes passed');
 
 const restoreFunctions = ['applyStartupExperience', 'currentAppUpdateRestoreState', 'applyAppUpdateRestoreState']
   .map(name => {

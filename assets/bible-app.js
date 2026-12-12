@@ -6098,6 +6098,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.4": [
+      "Parallel now shows the book and chapter above the translations.",
+      "Hold Settings to check for updates and tap Update now in the notification. The Settings dot stays visible if you wait.",
+    ],
     "2026.12.12.3": [
       "The Focus verse picker fades out as you scroll back to the top of a chapter, even when set to stay visible while idle.",
     ],
@@ -7520,12 +7524,25 @@ function runAppUpdateAction() {
 
 async function runSettingsUpdateShortcut() {
   if (state.appUpdateBusy) return;
-  if (state.appUpdateAvailable || state.appUpdateRefreshOffered) {
+  if (state.appUpdateAvailable) {
+    dismissedAppUpdateVersion = state.appUpdateVersion;
+    syncAppUpdateNotification();
+  } else if (state.appUpdateRefreshOffered) {
     runAppUpdateAction();
     return;
+  } else {
+    showToast("Checking for updates…", { pending: true });
+    await checkForAppUpdate({ manual: true, fromSettingsHold: true });
   }
-  showToast("Checking for updates…", { pending: true });
-  await checkForAppUpdate({ manual: true });
+  if (state.appUpdateAvailable) {
+    showToast(`Version ${state.appUpdateVersion} is ready.`, {
+      actionLabel: "Update now",
+      action: () => {
+        if (state.appUpdateAvailable && !state.appUpdateBusy) applyAppUpdate();
+      },
+    });
+    return;
+  }
   showToast(state.appUpdateRefreshOffered
     ? "You have the latest version. Hold Settings again to refresh."
     : state.appUpdateStatus);
@@ -7774,6 +7791,7 @@ async function checkForAppUpdate(options = {}) {
     }
     state.appUpdateVersion = publishedVersion;
     state.appUpdateAvailable = isPublishedAppVersionNewer(publishedVersion, appVersion);
+    if (options.fromSettingsHold && state.appUpdateAvailable) dismissedAppUpdateVersion = publishedVersion;
     state.appUpdateRefreshOffered = !state.appUpdateAvailable && (manual || state.appUpdateRefreshOffered);
     state.appUpdateStatus = state.appUpdateAvailable
       ? `Version ${publishedVersion} is ready. Update now to load it.`
@@ -25496,14 +25514,16 @@ function triviaScoreLabel() {
 function parallelView() {
   if (state.isVerseOfDayActive && state.verseOfDayItem) return verseOfDayReaderView();
   const versions = activeVersions();
+  const chapter = currentChapter();
   return `
+    <h1 class="section-title">${escapeHtml(chapter.title)}</h1>
     ${selectionBar()}
     <div class="parallel-mobile-versions" style="--version-count: ${versions.length}" aria-label="Parallel Bible versions">
       ${versions.map((version, index) => parallelVersionSelectorMarkup(version, index, { mobile: true })).join("")}
     </div>
     <div class="parallel-table" style="--version-count: ${versions.length}">
       <div class="parallel-head"><div>V</div>${versions.map((version, index) => parallelVersionSelectorMarkup(version, index)).join("")}</div>
-      ${currentChapter().verses.map((verse) => `
+      ${chapter.verses.map((verse) => `
         ${parallelSectionHeadingsMarkup(verse, versions)}
         <div class="parallel-row ${verseStateClasses(verse.n)}" ${highlightStyleForVerse(verse.n)} data-verse="${verse.n}">
           <div class="verse-marker parallel-verse-marker">
