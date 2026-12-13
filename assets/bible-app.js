@@ -6112,6 +6112,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.8": [
+      "On touchscreens, tap a chapter bookmark to open it or tap the visible × beside it to confirm removal.",
+    ],
     "2026.12.13.7": [
       "Swipe the sidebar away in Reader or Parallel to enter Focus Mode. Swipe it back to keep reading where you left off.",
     ],

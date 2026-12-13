@@ -26793,7 +26793,12 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
   color: var(--ink);
   cursor: pointer;
 }
-.reader-bookmark-options button:hover { background: var(--soft); }
+@media (hover: hover) and (pointer: fine) {
+  .reader-bookmark-options button:hover { background: var(--soft); }
+  .chapter-bookmark-row:not(:hover, :focus-within) [data-remove-bookmark] {
+    opacity: 0;
+  }
+}
 @media print {
   .reader-bookmark-marker, .reader-bookmark-menu { display: none !important; }
 }
@@ -31724,10 +31729,11 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   color: var(--danger, #d52b40);
   font-size: 22px;
   text-align: center;
-  opacity: 0;
 }
-.chapter-bookmark-row:is(:hover, :focus-within) [data-remove-bookmark] {
-  opacity: 1;
+@media (hover: none), (pointer: coarse) {
+  .reader-bookmark-options .chapter-bookmark-row [data-remove-bookmark] {
+    flex-basis: 44px;
+  }
 }
 
 .memory-voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
