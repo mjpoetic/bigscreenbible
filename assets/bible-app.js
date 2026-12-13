@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.12.18": [
+      "Memorize keeps the library and practice controls clear of the Dynamic Island when you turn your iPhone sideways.",
+    ],
     "2026.12.12.17": [
       "Reader clicks select verses immediately and keep the toolbar visible as you change your selection.",
     ],
