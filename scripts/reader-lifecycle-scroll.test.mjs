@@ -399,3 +399,35 @@ rotation.run(`
 assert.equal(rotation.run("scripture.scrollTop"), 0, "Rotating at the start of Reader keeps the chapter heading visible");
 
 console.log("Reader lifecycle interruption and rotation regressions passed");
+
+// A panel swipe owns its snapshot independently of resize/rotation work.
+for (const mode of ["reader", "parallel"]) {
+  const state = { mode, reference: "John 3", verse: 5 };
+  const scrollState = { ...state, scriptureTop: 740 };
+  let top = 740;
+  const frames = [];
+  const context = vm.createContext({
+    state, scrollState, readerViewportScrollState: null,
+    render() { top = 0; },
+    requestAnimationFrame(callback) { frames.push(callback); },
+    restoreReaderScroll(snapshot) { top = snapshot.scriptureTop; },
+    activeInlineSearchQuery: () => "",
+    document: { documentElement: { dataset: {} } },
+    localStorage: { setItem() {} },
+    resetFocusToolSurfaces() {}, scheduleCloudSync() {}, showFocusModeNotice() {},
+  });
+  vm.runInContext(["toggleFocusMode", "renderPreservingReaderScroll"].map(extractFunction).join("\n"), context);
+  for (const focus of [true, false]) {
+    vm.runInContext("toggleFocusMode({ animate: false, scrollState })", context);
+    assert.equal(state.focusMode, focus);
+    assert.equal(top, 740);
+    while (frames.length) {
+      top = 0;
+      frames.shift()();
+      assert.equal(top, 740);
+    }
+  }
+  vm.runInContext("renderPreservingReaderScroll({ scrollState, viewportRestore: true })", context);
+  while (frames.length) frames.shift()();
+  assert.equal(top, 0, "Obsolete viewport snapshots should still be ignored");
+}

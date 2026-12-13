@@ -2572,7 +2572,8 @@ function renderPreservingReaderScroll(options = {}) {
   // A chapter arriving from the network must finish the requested navigation.
   // Delayed restores from an earlier render must not undo a newer arrival.
   const restore = () => {
-    if (options.scrollState && readerViewportScrollState !== scrollState) return;
+    if (options.viewportRestore && readerViewportScrollState !== scrollState) return;
+    if (scrollState.mode !== state.mode) return;
     if (!navigating && state.reference === reference && state.verse === verse) {
       if (options.revealChapterMatch && activeInlineSearchQuery()
         && scrollInlineSearchHitIntoView(state.inlineSearchHitIndex, { smooth: false })) return;
@@ -2686,7 +2687,7 @@ function renderAfterViewportChangePreservingReaderScroll() {
       renderPreservingReaderScroll({ preserveFloatingControls: true, revealChapterMatch: true });
       return;
     }
-    renderPreservingReaderScroll({ scrollState, preferLastReaderAnchor: true, preserveFloatingControls: true, revealChapterMatch: true });
+    renderPreservingReaderScroll({ scrollState, viewportRestore: true, preferLastReaderAnchor: true, preserveFloatingControls: true, revealChapterMatch: true });
   }, 120);
 }
 
@@ -6111,6 +6112,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.7": [
+      "Swipe the sidebar away in Reader or Parallel to enter Focus Mode. Swipe it back to keep reading where you left off.",
+    ],
     "2026.12.13.6": [
       "Verse actions, highlights, notes, Strong’s definitions, and cross-reference previews stay clear of the camera cutout as you turn your phone.",
     ],
@@ -37376,11 +37380,11 @@ function focusPanelSwipeEnabled() {
 }
 
 function focusPanelHandles() {
-  if (!focusPanelSwipeEnabled() || !state.focusMode || state.mode !== "reader" || state.sharedPassage || window.BSBImportedReader?.isActive()) return "";
+  if (!focusPanelSwipeEnabled() || !state.focusMode || !["reader", "parallel"].includes(state.mode) || state.sharedPassage || window.BSBImportedReader?.isActive()) return "";
   const right = effectiveSideToolbarPosition() === "right";
   return `
-    <button class="focus-panel-handle focus-panel-side" type="button" aria-label="Restore Reader panels from the sidebar" data-focus-handle="side">${right ? icons.chevronLeft : icons.chevron}</button>
-    ${state.footerCollapsed ? "" : '<button class="focus-panel-handle focus-panel-bottom" type="button" aria-label="Restore Reader panels from the footer" data-focus-handle="bottom"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>'}
+    <button class="focus-panel-handle focus-panel-side" type="button" aria-label="Restore panels from the sidebar" data-focus-handle="side">${right ? icons.chevronLeft : icons.chevron}</button>
+    ${state.mode === "parallel" || state.footerCollapsed ? "" : '<button class="focus-panel-handle focus-panel-bottom" type="button" aria-label="Restore Reader panels from the footer" data-focus-handle="bottom"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>'}
     <template id="focusPanelRailPreview">${rail()}</template>
   `;
 }
@@ -37532,11 +37536,11 @@ function bindParallelHeader() {
 }
 
 function bindFocusPanelSwipes() {
-  if (state.mode !== "reader" || state.sharedPassage || window.BSBImportedReader?.isActive()) return;
+  if (!["reader", "parallel"].includes(state.mode) || state.sharedPassage || window.BSBImportedReader?.isActive()) return;
   const shell = document.querySelector(".app-shell");
   const grid = shell.querySelector(".main-grid");
   const railPanel = grid.querySelector(":scope > .rail");
-  if (railPanel) bindFocusRailDoubleTap(railPanel);
+  if (railPanel && state.mode === "reader") bindFocusRailDoubleTap(railPanel);
   if (!focusPanelSwipeEnabled()) return;
   const android = document.documentElement.dataset.readerPlatform === "android";
   const footer = shell.querySelector(":scope > .footer-region");
@@ -37544,7 +37548,7 @@ function bindFocusPanelSwipes() {
   const right = shell.dataset.sideToolbarPosition === "right";
   const targets = revealing
     ? [...shell.querySelectorAll("[data-focus-handle]")]
-    : [railPanel, footer?.querySelector("#footerBar:not([inert])")].filter(Boolean);
+    : [railPanel, state.mode === "reader" && footer?.querySelector("#footerBar:not([inert])")].filter(Boolean);
 
   const reader = grid.querySelector(":scope > .reader");
   const scripture = reader.querySelector(".scripture");
@@ -37670,6 +37674,7 @@ function bindFocusPanelSwipes() {
           return;
         }
         activeTarget = target;
+        gesture.scrollState = captureReaderScroll();
         gesture.active = true;
         suppressClick = true;
         target.classList.add("focus-panel-dragging");
@@ -37691,7 +37696,6 @@ function bindFocusPanelSwipes() {
           grid.classList.toggle("focus-mode", revealing);
           shell.classList.toggle("focus-shell", revealing);
           shell.classList.remove("focus-panel-measuring");
-          gesture.scrollState = captureReaderScroll();
           const anchor = gesture.scrollState.readerAnchor;
           if (anchor && gesture.scrollState.scriptureTop > 0) {
             gesture.anchor = scripture.querySelector(`[data-verse="${anchor.verse}"]`);
