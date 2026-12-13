@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.3": [
+      "Big Screen Mode keeps Scripture steady when you pinch to resize it and checks that the passage fits before showing the new size.",
+    ],
     "2026.12.13.1": [
       "The Focus mode verse picker now stays visible by default when other controls fade. You can turn this off in Reading & navigation.",
     ],
@@ -41739,11 +41742,12 @@ function fitPresentationText(measurePinchLimit = false) {
     presentationStageObserver.observe(viewport);
   }
 
-  presentation.classList.remove("presentation-overflow");
-  presentation.style.removeProperty("--presentation-font-size");
-  presentation.style.removeProperty("--presentation-line-height");
-  const naturalFontSize = Number.parseFloat(getComputedStyle(copy).fontSize) || 64;
-  const baseFontSize = measurePinchLimit ? naturalFontSize * 1.6 : naturalFontSize * clamp(state.presentationTextScale, 0.6, 1.6);
+  // Only the content box is available: client dimensions include stage padding.
+  const viewportStyle = getComputedStyle(viewport);
+  const availableHeight = Math.max(0, viewport.clientHeight - parseFloat(viewportStyle.paddingTop) - parseFloat(viewportStyle.paddingBottom));
+  const availableWidth = Math.max(0, viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight));
+  if (!availableHeight || !availableWidth) return;
+
   const copyLength = copy.textContent.trim().replace(/\s+/g, " ").length;
   const compactLineHeight = copyLength > 220 ? 1.06 : copyLength > 150 ? 1.09 : 1.12;
   const readableMinimum = viewport.clientWidth < 720 ? 0.46 : 0.52;
@@ -41756,31 +41760,52 @@ function fitPresentationText(measurePinchLimit = false) {
     copyLength > 200 ? 0.84 : 1,
   );
 
-  presentation.style.setProperty("--presentation-line-height", compactLineHeight);
-  if (measurePinchLimit || maxScale < 1 || state.presentationTextScale !== defaultPresentationTextScale) {
-    presentation.style.setProperty("--presentation-font-size", `${baseFontSize * maxScale}px`);
+  // Never use the previous fitted font as the next pinch's starting size.
+  // Measure a fresh, invisible passage including its reference and credits.
+  const probe = passage.cloneNode(true);
+  probe.inert = true;
+  probe.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  probe.querySelectorAll("[popover], .presentation-reference-menu, .presentation-version-menu").forEach(menu => menu.remove());
+  probe.style.cssText = `position:absolute; top:0; left:0; width:${availableWidth}px; visibility:hidden;
+    pointer-events:none; animation:none; transform:none; overflow-wrap:normal;`;
+  probe.style.setProperty("--presentation-line-height", compactLineHeight);
+  viewport.append(probe);
+  try {
+    const naturalFontSize = parseFloat(getComputedStyle(probe.querySelector(".presentation-copy")).fontSize);
+    if (!(naturalFontSize > 0)) return;
+    const scale = measurePinchLimit ? 1.6 : clamp(state.presentationTextScale, 0.6, 1.6);
+    const requestedSize = naturalFontSize * scale * maxScale;
+    const fits = size => {
+      probe.style.setProperty("--presentation-font-size", `${size}px`);
+      return probe.offsetHeight <= availableHeight * 0.92 + 1 && probe.scrollWidth <= Math.ceil(availableWidth) + 1;
+    };
+
+    let size = requestedSize;
+    let overflow = false;
+    if (!fits(size)) {
+      // Keep the floor independent of zooming in, so a larger request
+      // cannot force a previously fitting passage off the screen.
+      let low = naturalFontSize * readableMinimum * (measurePinchLimit ? 0.6 : Math.min(scale, 1));
+      let high = requestedSize;
+      overflow = !fits(low);
+      if (!overflow) {
+        for (let index = 0; index < 12; index += 1) {
+          const mid = (low + high) / 2;
+          if (fits(mid)) low = mid;
+          else high = mid;
+        }
+      }
+      size = low;
+    }
+    if (measurePinchLimit) return clamp(size / (naturalFontSize * maxScale), 0.6, 1.6);
+
+    // Publish only the final size. A pinch-limit query never changes the live verse.
+    passage.style.setProperty("--presentation-line-height", compactLineHeight);
+    passage.style.setProperty("--presentation-font-size", `${size}px`);
+    presentation.classList.toggle("presentation-overflow", overflow);
+  } finally {
+    probe.remove();
   }
-
-  // Only the content box is available: client dimensions include stage padding.
-  const viewportStyle = getComputedStyle(viewport);
-  const availableHeight = Math.max(0, viewport.clientHeight - parseFloat(viewportStyle.paddingTop) - parseFloat(viewportStyle.paddingBottom));
-  const availableWidth = Math.max(0, viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight));
-  const fits = () => passage.scrollHeight <= availableHeight * 0.92 + 1 && passage.scrollWidth <= Math.ceil(availableWidth) + 1;
-  if (fits()) return measurePinchLimit ? 1.6 : undefined;
-
-  // Measure down to the smallest font the normal fit can use at 60%.
-  let low = measurePinchLimit ? readableMinimum * 0.6 / 1.6 : readableMinimum;
-  let high = maxScale;
-  for (let index = 0; index < 12; index += 1) {
-    const mid = (low + high) / 2;
-    presentation.style.setProperty("--presentation-font-size", `${baseFontSize * mid}px`);
-    if (fits()) low = mid;
-    else high = mid;
-  }
-
-  presentation.style.setProperty("--presentation-font-size", `${baseFontSize * low}px`);
-  if (measurePinchLimit) return clamp(low * 1.6 / maxScale, 0.6, 1.6);
-  if (!fits()) presentation.classList.add("presentation-overflow");
 }
 
 function schedulePresentationViewportFit() {

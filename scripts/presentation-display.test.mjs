@@ -145,7 +145,6 @@ assert.match(extractFunction("handlePresentationTouchStart"), /presentation-ente
 assert.match(source, /presentation-swipe-preview-previous/);
 assert.match(source, /presentation-swipe-preview-next/);
 
-assert.match(extractFunction("fitPresentationText"), /naturalFontSize \* clamp\(state\.presentationTextScale, 0\.6, 1\.6\)/);
 assert.match(styles, /width: min\(100%, 3400px\)/);
 assert.match(styles, /clamp\(34px, 5\.8vw, 240px\)/);
 assert.match(styles, /\.presentation-swipe-preview \{/);
@@ -196,72 +195,111 @@ assert.match(styles, /@media \(min-width: 841px\) \{[\s\S]*?\.presentation-setti
 assert.match(styles, /\.presentation-ref \{[\s\S]*?font-size: 20px;[\s\S]*?margin-top: 6px;/);
 assert.match(styles, /\.presentation-ref\.paginated \{[\s\S]*?margin-top: 13px;/);
 
-// A passage can fit clientHeight while still intruding into the stage padding.
-for (const height of [220, 500]) {
-  const properties = new Map();
+// The live passage may still report a previous pinch's size. Only the hidden
+// measurement node should participate in layout reads and trial writes.
+function fitFixture(width, height, lines, text = "A verse with a part label") {
   const classes = new Set(["open"]);
-  const viewport = { clientHeight: height, clientWidth: 844 };
-  const copy = { textContent: "A long verse with a part label" };
-  const passage = {
-    get scrollHeight() { return (parseFloat(properties.get("--presentation-font-size")) || 64) * 3; },
-    scrollWidth: 796,
-  };
-  const presentation = {
-    classList: { contains: key => classes.has(key), add: key => classes.add(key), remove: key => classes.delete(key) },
-    style: { setProperty: (key, value) => properties.set(key, value), removeProperty: key => properties.delete(key) },
-    querySelector: selector => ({ ".presentation-text": viewport, ".presentation-passage": passage, ".presentation-copy": copy })[selector],
-  };
-  const context = {
-    document: { getElementById: () => presentation },
-    getComputedStyle: element => element === copy ? { fontSize: "64px" } : {
-      paddingTop: "24px", paddingBottom: "24px", paddingLeft: "24px", paddingRight: "24px",
-    },
-    state: { presentationTextScale: 1 }, defaultPresentationTextScale: 1,
-    clamp: (value, low, high) => Math.min(high, Math.max(low, value)),
-  };
-  vm.runInNewContext(`${extractFunction("fitPresentationText")}\nfitPresentationText();`, context);
-  assert.ok(passage.scrollHeight <= (height - 48) * 0.92 + 1, "Text fits inside the padded stage");
-  assert.equal(classes.has("presentation-overflow"), false, "Full content width does not force false overflow");
-  const limit = vm.runInNewContext(`${extractFunction("fitPresentationText")}\nfitPresentationText(true);`, context);
-  assert.ok(Math.abs(limit - (height === 220 ? ((height - 48) * 0.92 + 1) / (64 * 3) : 1.6)) < 0.001);
-}
-
-// A very short research pane must expose overflow rather than crop the verse.
-{
-  const properties = new Map();
-  const classes = new Set(["open"]);
-  const viewport = { clientHeight: 100, clientWidth: 300 };
-  const copy = { textContent: "A long verse ".repeat(40) };
-  const passage = {
-    get scrollHeight() { return (parseFloat(properties.get("--presentation-font-size")) || 64) * 12; },
-    scrollWidth: 252,
-  };
+  const writes = [];
+  const copy = { textContent: text };
+  const measuredCopy = {};
+  let attached;
   let resizeCallback;
   let observed;
+  const viewport = {
+    clientWidth: width, clientHeight: height,
+    append(node) {
+      assert.equal(attached, undefined);
+      assert.equal(node.inert, true);
+      assert.match(node.style.cssText, /visibility:\s*hidden/);
+      attached = node;
+    },
+  };
+  const passage = {
+    style: { setProperty(key, value) {
+      if (key === "--presentation-font-size") writes.push(parseFloat(value));
+    } },
+    get scrollHeight() { assert.fail("Live layout may be stale"); },
+    cloneNode(deep) {
+      assert.equal(deep, true);
+      let size;
+      return {
+        style: { setProperty(key, value) {
+          if (key === "--presentation-font-size") size = parseFloat(value);
+        } },
+        querySelectorAll: () => [],
+        querySelector: () => measuredCopy,
+        get offsetHeight() { return size * lines; },
+        get scrollWidth() { return viewport.clientWidth - 48; },
+        remove() { attached = undefined; },
+      };
+    },
+  };
   const presentation = {
-    classList: { contains: key => classes.has(key), add: key => classes.add(key), remove: key => classes.delete(key) },
-    style: { setProperty: (key, value) => properties.set(key, value), removeProperty: key => properties.delete(key) },
+    classList: {
+      contains: key => classes.has(key),
+      toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
+    },
     querySelector: selector => ({ ".presentation-text": viewport, ".presentation-passage": passage, ".presentation-copy": copy })[selector],
   };
+  const state = { presentationTextScale: 1 };
   const context = {
     document: { getElementById: () => presentation },
-    getComputedStyle: element => element === copy ? { fontSize: "64px" } : {
-      paddingTop: "24px", paddingBottom: "24px", paddingLeft: "24px", paddingRight: "24px",
+    getComputedStyle(element) {
+      if (element === viewport) return { paddingTop: "24px", paddingBottom: "24px", paddingLeft: "24px", paddingRight: "24px" };
+      assert.equal(element, measuredCopy, "Never re-scale the live fitted font");
+      assert.ok(attached);
+      return { fontSize: "64px" };
     },
     ResizeObserver: class {
       constructor(callback) { resizeCallback = callback; }
       observe(element) { observed = element; }
       disconnect() {}
     },
-    state: { presentationTextScale: 1 }, defaultPresentationTextScale: 1,
-    clamp: (value, low, high) => Math.min(high, Math.max(low, value)),
+    state, clamp: (value, low, high) => Math.min(high, Math.max(low, value)),
   };
-  vm.runInNewContext(`let presentationStageObserver; let observedPresentationStage;
-    ${extractFunction("fitPresentationText")}\nfitPresentationText();`, context);
-  assert.equal(observed, viewport, "Watch the actual pane, not only window resize");
-  assert.equal(classes.has("presentation-overflow"), true, "Short pane enables scrolling");
-  viewport.clientHeight = 700;
-  resizeCallback();
+  const measure = vm.runInNewContext(`let presentationStageObserver; let observedPresentationStage;
+    ${extractFunction("fitPresentationText")}\nfitPresentationText;`, context);
+  return {
+    state, classes, writes,
+    fit(limit = false) {
+      const result = measure(limit);
+      assert.equal(attached, undefined, "Discard the hidden passage after each fit");
+      return result;
+    },
+    resize(height) {
+      assert.equal(observed, viewport, "Watch the actual pane, not only window resize");
+      viewport.clientHeight = height;
+      resizeCallback();
+    },
+  };
+}
+
+for (const height of [220, 500]) {
+  const { fit, state, writes, classes } = fitFixture(844, height, 3);
+  const expected = Math.min(1.6, ((height - 48) * 0.92 + 1) / (64 * 3));
+  for (const scale of [1, 1.04, 1.58, 1.6, 1.6, 0.6, 1.6]) {
+    state.presentationTextScale = scale;
+    const before = writes.length;
+    assert.ok(Math.abs(fit(true) - expected) < 0.001);
+    assert.equal(writes.length, before, "Checking the pinch limit never resizes the live verse");
+    fit();
+    assert.equal(writes.length, before + 1, "Publish only the final font size");
+    assert.ok(Math.abs(writes.at(-1) / 64 - Math.min(expected, scale)) < 0.001);
+    assert.ok(writes.at(-1) * 3 <= (height - 48) * 0.92 + 1, "Respect padding at every scale");
+    assert.equal(classes.has("presentation-overflow"), false);
+  }
+}
+
+// A very short research pane must expose overflow rather than crop the verse.
+{
+  const { fit, classes, resize, writes } = fitFixture(300, 100, 12, "A long verse ".repeat(40));
+  fit();
+  assert.equal(classes.has("presentation-overflow"), true);
+  fit(true);
+  assert.equal(classes.has("presentation-overflow"), true, "Limit queries preserve scrolling");
+  resize(0);
+  assert.equal(writes.length, 1, "Skip transient empty layouts during rotation");
+  resize(700);
   assert.equal(classes.has("presentation-overflow"), false, "Growing the pane refits and removes scrolling");
 }
 assert.match(styles, /\.presentation\.presentation-overflow \.presentation-text \{[^}]*touch-action: pan-y;/);

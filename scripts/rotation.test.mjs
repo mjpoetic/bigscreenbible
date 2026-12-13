@@ -79,18 +79,26 @@ assert.equal(chromeCalls.length, 3, "Older Android binaries remain supported");
 console.log("Android chrome contrast and mode handoff tests passed.");
 
 const rotation = {
-  state: { mode: 'big' }, document: { visibilityState: 'visible', documentElement: { dataset: {} } },
+  state: { mode: 'big' },
+  document: {
+    visibilityState: 'visible', documentElement: { dataset: { presentationRotating: 'true' } },
+    getElementById: () => ({ dataset: { textBudget: '120' } }),
+  },
+  presentationTextBudget: () => 200,
+  deferViewportRefreshForActiveInput: () => false,
+  positionPresentationBibleMenus() {},
+  centerOpenBibleMenus() {},
   presentationResizeTimer: 0, pending: new Map(), fits: 0, renders: 0,
 };
 let nextRotationTimer = 0;
 rotation.setTimeout = callback => { const id = ++nextRotationTimer; rotation.pending.set(id, callback); return id; };
 rotation.clearTimeout = id => rotation.pending.delete(id);
 rotation.fitPresentationText = () => { rotation.fits++; };
-rotation.render = () => { rotation.renders++; assert.equal(rotation.document.documentElement.dataset.presentationRotating, 'true'); };
+rotation.render = () => { rotation.renders++; assert.equal(rotation.document.documentElement.dataset.presentationRotating, undefined, 'Keep Scripture visible during rotation'); };
 vm.createContext(rotation);
 vm.runInContext(extractFunction('schedulePresentationViewportFit'), rotation);
-rotation.schedulePresentationViewportFit(true);
-assert.equal(rotation.document.documentElement.dataset.presentationRotating, 'true');
+rotation.schedulePresentationViewportFit();
+assert.equal(rotation.document.documentElement.dataset.presentationRotating, undefined, 'Keep Scripture visible during rotation');
 assert.equal(rotation.fits, 1, 'Fits immediately rather than leaving the old font for 120ms');
 rotation.schedulePresentationViewportFit();
 rotation.schedulePresentationViewportFit();
@@ -98,10 +106,16 @@ assert.equal(rotation.renders, 0, 'Intermediate viewports must not rebuild the p
 assert.equal(rotation.pending.size, 1);
 for (const callback of rotation.pending.values()) callback();
 assert.equal(rotation.renders, 1, 'Settled viewport updates pagination once');
-assert.equal(rotation.fits, 4, 'New markup is fitted before it becomes visible');
+assert.equal(rotation.fits, 4, 'Refit the repaginated verse');
 assert.equal(rotation.document.documentElement.dataset.presentationRotating, undefined);
 rotation.pending.clear();
-rotation.schedulePresentationViewportFit(true);
+rotation.presentationTextBudget = () => 120;
+rotation.schedulePresentationViewportFit();
+assert.equal(rotation.pending.size, 0, 'An unchanged page budget only needs a refit');
+assert.equal(rotation.fits, 5);
+rotation.presentationTextBudget = () => 180;
+rotation.schedulePresentationViewportFit();
+assert.equal(rotation.pending.size, 1);
 rotation.state.mode = 'reader';
 for (const callback of rotation.pending.values()) callback();
 assert.equal(rotation.renders, 1, 'A pending rotation cannot rebuild a different mode');
@@ -116,6 +130,7 @@ for (const type of ["tappableElement", "displayCutout", "mandatorySystemGestures
   assert.ok(activity.includes(`WindowInsetsCompat.Type.${type}()`));
 }
 for (const side of ["left", "right", "top", "bottom"]) assert.ok(activity.includes(`--app-safe-area-${side}`));
-assert.match(activity, /view\.setPadding\(0, 0, 0, keyboard\.bottom\)/);
-assert.match(activity, /keyboard\.bottom > 0 \? 0/, "Keyboard viewport must not also reserve a bottom navigation inset");
+assert.match(activity, /int keyboardPadding = presentationEdgeToEdge \? 0 : keyboard\.bottom;/);
+assert.match(activity, /view\.setPadding\(0, 0, 0, keyboardPadding\)/);
+assert.match(activity, /keyboardPadding > 0 \? 0/, "Keyboard viewport must not also reserve a bottom navigation inset");
 console.log("Android edge-to-edge handoff and inset contract checks passed.");
