@@ -6147,6 +6147,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.12": [
+      "Big Screen Mode keeps a steady text size when you pinch to enlarge a verse or reach the maximum size.",
+    ],
     "2026.12.13.11": [
       "Big Screen Mode checks the displayed verse and credits as you resize the text and after you turn your phone.",
     ],
@@ -37374,7 +37377,8 @@ function applyPresentationTextScale() {
   presentationElement.style.setProperty("--presentation-text-scale", state.presentationTextScale);
   const resetLabel = document.querySelector("#presentationResetText strong");
   if (resetLabel) resetLabel.textContent = `${Math.round(state.presentationTextScale * 100)}%`;
-  fitPresentationText();
+  if (presentationFit?.presentation === presentationElement) applyPresentationFit(presentationFit);
+  else fitPresentationText();
   positionPresentationBibleMenus();
 }
 
@@ -38824,6 +38828,7 @@ function handlePresentationPinchMove(event) {
     gesture.maxScale = fitPresentationText(true) ?? 1.6;
     gesture.startScale = Math.min(gesture.startScale, gesture.maxScale);
   }
+  gesture.lastDistance = distance;
   const requested = gesture.startScale * (distance / gesture.startDistance);
   const previousScale = state.presentationTextScale;
   // A short landscape stage can already be at its limit. Pinching outward
@@ -41799,7 +41804,97 @@ function showToast(message, { pending = false, dismissible = false, undo, action
 }
 
 let presentationStageObserver;
+let presentationCopyObserver;
 let observedPresentationStage;
+let presentationFit;
+
+function presentationPassageBounds(passage, copy) {
+  const range = document.createRange();
+  range.selectNodeContents(copy);
+  const block = passage.getBoundingClientRect();
+  const lines = range.getBoundingClientRect();
+  const text = lines.height ? lines : block;
+  return {
+    height: Math.max(block.bottom, text.bottom) - Math.min(block.top, text.top),
+    width: Math.max(block.right, text.right) - Math.min(block.left, text.left),
+  };
+}
+
+function measurePresentationLimit(viewport, passage, layout) {
+  // Give each trial its final scale before it enters the DOM. A delayed
+  // layout read cannot report the previous trial's size on a fresh node.
+  const template = passage.cloneNode(true);
+  template.inert = true;
+  template.setAttribute("aria-hidden", "true");
+  template.querySelectorAll("[popover], .presentation-reference-menu, .presentation-version-menu").forEach(menu => menu.remove());
+  template.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  template.style.cssText = `position:absolute; top:0; left:0; width:${layout.width}px;
+    opacity:0; pointer-events:none; animation:none; transform:none; overflow-wrap:normal;`;
+  template.style.setProperty("--presentation-line-height", layout.lineHeight);
+  const fits = scale => {
+    const trial = template.cloneNode(true);
+    trial.style.setProperty("--presentation-fit-scale", scale);
+    viewport.append(trial);
+    try {
+      const bounds = presentationPassageBounds(trial, trial.querySelector(".presentation-copy"));
+      return bounds.height > 0 && bounds.height <= layout.height * 0.92 + 1 && bounds.width <= layout.width + 1;
+    } finally {
+      trial.remove();
+    }
+  };
+
+  let high = 1.6 * layout.lengthScale;
+  if (fits(high)) return high;
+  let low = layout.minimum;
+  if (!fits(low)) return low;
+  for (let index = 0; index < 12; index += 1) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
+function applyPresentationFit(layout, recheck = false) {
+  const { presentation, passage, copy } = layout;
+  const gesture = presentationPinchGesture;
+  const limit = clamp(layout.limit / layout.lengthScale, 0.6, 1.6);
+  if (gesture?.active && gesture.lastDistance && gesture.maxScale !== limit) {
+    // Rebase an in-progress pinch when the painted text needs a lower limit.
+    gesture.maxScale = limit;
+    gesture.startScale = Math.min(state.presentationTextScale, limit);
+    gesture.startDistance = gesture.lastDistance;
+    if (state.presentationTextScale >= limit) showPresentationTextScaleFeedback({ atMaximum: true });
+  }
+  const requested = clamp(state.presentationTextScale, 0.6, 1.6) * layout.lengthScale;
+  const scale = Math.min(requested, layout.limit);
+  if (scale !== layout.applied) {
+    layout.applied = scale;
+    passage.style.setProperty("--presentation-line-height", layout.lineHeight);
+    passage.style.setProperty("--presentation-fit-scale", scale);
+    presentation.classList.toggle("presentation-overflow", scale <= layout.minimum);
+  } else if (!recheck) return;
+
+  // Check the painted verse after the gesture settles. A correction can only
+  // lower this layout's cap. Never restart the search from the requested zoom.
+  const revision = ++layout.revision;
+  const verify = () => {
+    if (presentationFit !== layout || revision !== layout.revision || !passage.isConnected) return;
+    const bounds = presentationPassageBounds(passage, copy);
+    const ratio = Math.min(layout.height / bounds.height, layout.width / bounds.width);
+    if (ratio >= 0.997 || !(ratio > 0)) return;
+    if (scale <= layout.minimum || layout.corrections >= 4) {
+      presentation.classList.add("presentation-overflow");
+      return;
+    }
+    // Text area scales approximately with the square of font size. Allow a
+    // little extra space for the next line break and bound the number of retries.
+    layout.corrections++;
+    layout.limit = Math.max(layout.minimum, scale * 0.96 * Math.sqrt(ratio));
+    applyPresentationFit(layout);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(verify));
+}
 
 function fitPresentationText(measurePinchLimit = false) {
   const presentation = document.getElementById("presentation");
@@ -41810,94 +41905,56 @@ function fitPresentationText(measurePinchLimit = false) {
   const copy = presentation.querySelector(".presentation-copy");
   if (!viewport || !passage || !copy) return;
 
-  // The stage can resize independently in split view. The passage can also
-  // rewrap after iOS finishes laying out the font, without a viewport change.
-  if (typeof ResizeObserver !== "undefined" && observedPresentationStage !== viewport) {
+  // The passage and copy resize on every pinch. Only observe the containing
+  // stage for geometry changes, never the elements our own fitter resizes.
+  if (observedPresentationStage !== viewport) {
     presentationStageObserver?.disconnect();
+    presentationCopyObserver?.disconnect();
     observedPresentationStage = viewport;
     let pending = false;
-    presentationStageObserver = new ResizeObserver(() => {
+    const refresh = () => {
       if (pending) return;
       pending = true;
       requestAnimationFrame(() => {
         pending = false;
         if (viewport.isConnected && observedPresentationStage === viewport) fitPresentationText();
       });
-    });
-    presentationStageObserver.observe(viewport);
-    presentationStageObserver.observe(passage);
-    presentationStageObserver.observe(copy);
+    };
+    if (typeof ResizeObserver !== "undefined") {
+      presentationStageObserver = new ResizeObserver(refresh);
+      presentationStageObserver.observe(viewport);
+    }
+    // Direct text or typography edits are independent of the scale, which
+    // is written only to the parent passage.
+    if (typeof MutationObserver !== "undefined") {
+      presentationCopyObserver = new MutationObserver(refresh);
+      presentationCopyObserver.observe(copy, { attributes: true, childList: true, characterData: true, subtree: true });
+    }
   }
 
-  // Only the content box is available: client dimensions include stage padding.
   const viewportStyle = getComputedStyle(viewport);
-  const availableHeight = Math.max(0, viewport.clientHeight - parseFloat(viewportStyle.paddingTop) - parseFloat(viewportStyle.paddingBottom));
-  const availableWidth = Math.max(0, viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight));
-  if (!availableHeight || !availableWidth) return;
-
-  const copyLength = copy.textContent.trim().replace(/\s+/g, " ").length;
-  const compactLineHeight = copyLength > 220 ? 1.06 : copyLength > 150 ? 1.09 : 1.12;
-  const readableMinimum = viewport.clientWidth < 720 ? 0.46 : 0.52;
-  const lengthScale = Math.max(0.62, 1 - Math.max(0, copyLength - 150) / 420);
-  const maxScale = Math.min(
-    1,
-    lengthScale,
-    copyLength > 340 ? 0.64 : 1,
-    copyLength > 260 ? 0.74 : 1,
-    copyLength > 200 ? 0.84 : 1,
-  );
-
-  // Always scale from the responsive CSS base, never from a previously fitted
-  // font. Read the real line boxes as well as the block containing the credits.
-  // All trials finish synchronously before paint, including restoring the
-  // displayed size after a pinch-limit query.
-  const range = document.createRange();
-  range.selectNodeContents(copy);
-  const previousScale = passage.style.getPropertyValue("--presentation-fit-scale");
-  const previousLineHeight = passage.style.getPropertyValue("--presentation-line-height");
-  const wasScrolling = presentation.classList.contains("presentation-overflow");
-  const setScale = scale => passage.style.setProperty("--presentation-fit-scale", scale);
-  const fits = scale => {
-    setScale(scale);
-    const block = passage.getBoundingClientRect();
-    const lines = range.getBoundingClientRect();
-    const text = lines.height ? lines : block;
-    const height = Math.max(block.bottom, text.bottom) - Math.min(block.top, text.top);
-    const width = Math.max(block.right, text.right) - Math.min(block.left, text.left);
-    return height > 0 && height <= availableHeight * 0.92 + 1 && width <= availableWidth + 1;
-  };
-
-  const scale = measurePinchLimit ? 1.6 : clamp(state.presentationTextScale, 0.6, 1.6);
-  let fittedScale = scale * maxScale;
-  let overflow = false;
-  presentation.classList.remove("presentation-overflow");
-  passage.style.setProperty("--presentation-line-height", compactLineHeight);
-  try {
-    if (!fits(fittedScale)) {
-      // Use the same lower bound at every zoom. A large saved preference
-      // must not prevent fitting enlarged text in a short landscape viewport.
-      let low = readableMinimum * 0.6;
-      let high = fittedScale;
-      overflow = !fits(low);
-      if (!overflow) {
-        for (let index = 0; index < 12; index += 1) {
-          const mid = (low + high) / 2;
-          if (fits(mid)) low = mid;
-          else high = mid;
-        }
-      }
-      fittedScale = low;
-    }
-    if (measurePinchLimit) return clamp(fittedScale / maxScale, 0.6, 1.6);
-    setScale(fittedScale);
-    presentation.classList.toggle("presentation-overflow", overflow);
-  } finally {
-    if (measurePinchLimit) {
-      setScale(previousScale);
-      passage.style.setProperty("--presentation-line-height", previousLineHeight);
-      presentation.classList.toggle("presentation-overflow", wasScrolling);
-    }
+  const height = viewport.clientHeight - parseFloat(viewportStyle.paddingTop) - parseFloat(viewportStyle.paddingBottom);
+  const width = viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight);
+  if (!(height > 0 && width > 0)) return;
+  const font = getComputedStyle(copy);
+  const key = JSON.stringify([width, height, window.innerWidth, window.innerHeight,
+    font.fontFamily, font.fontWeight, font.fontStyle, copy.style.cssText, copy.textContent]);
+  if (presentationFit?.passage !== passage || presentationFit.key !== key) {
+    const length = copy.textContent.trim().replace(/\s+/g, " ").length;
+    const layout = {
+      key, presentation, passage, copy, width, height, revision: 0, corrections: 0,
+      lineHeight: length > 220 ? 1.06 : length > 150 ? 1.09 : 1.12,
+      minimum: (viewport.clientWidth < 720 ? 0.46 : 0.52) * 0.6,
+      lengthScale: Math.min(
+        Math.max(0.62, 1 - Math.max(0, length - 150) / 420),
+        length > 340 ? 0.64 : length > 260 ? 0.74 : length > 200 ? 0.84 : 1,
+      ),
+    };
+    layout.limit = measurePresentationLimit(viewport, passage, layout);
+    presentationFit = layout;
   }
+  if (measurePinchLimit) return clamp(presentationFit.limit / presentationFit.lengthScale, 0.6, 1.6);
+  applyPresentationFit(presentationFit, true);
 }
 
 function schedulePresentationViewportFit() {
@@ -41942,6 +41999,7 @@ window.addEventListener("resize", () => {
 });
 document.fonts?.addEventListener("loadingdone", () => {
   if (state.mode !== "big") return;
+  presentationFit = null;
   fitPresentationText();
   centerOpenBibleMenus();
 });

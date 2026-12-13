@@ -195,45 +195,74 @@ assert.match(styles, /@media \(min-width: 841px\) \{[\s\S]*?\.presentation-setti
 assert.match(styles, /\.presentation-ref \{[\s\S]*?font-size: 20px;[\s\S]*?margin-top: 6px;/);
 assert.match(styles, /\.presentation-ref\.paginated \{[\s\S]*?margin-top: 13px;/);
 
-// The browser may wrap the live text differently from the metrics reported
-// by an invisible clone. Include the visible lines and the credits below them.
+// Simulate stale geometry on the visible verse and independent, newly laid
+// out trials. Advancing a frame delivers the previous paint's measurements.
 function fitFixture(width, height, lines, text = "A verse with a part label") {
   const classes = new Set(["open"]);
-  const properties = new Map();
-  const copy = { textContent: text };
   const observed = new Set();
   const frames = [];
+  const writes = [];
+  const layout = { lines, credits: 0, wordWidth: 0, trials: 0, lag: false, liveExtra: 0 };
   let resizeCallback;
-  const viewport = { isConnected: true, clientWidth: width, clientHeight: height };
-  const layout = { lines, credits: 0, wordWidth: 0 };
-  const size = () => Number(properties.get("--presentation-fit-scale") || 1) * 64;
-  const rect = (height, width) => ({ top: 100, bottom: 100 + height, left: 24, right: 24 + width, height });
-  const passage = {
-    style: {
-      setProperty: (key, value) => properties.set(key, String(value)),
-      getPropertyValue: key => properties.get(key) || "",
+  let painted = 64;
+  const viewport = {
+    isConnected: true, clientWidth: width, clientHeight: height,
+    append(trial) {
+      assert.ok(trial.scale, "Each trial has its final size before layout");
+      trial.isConnected = true;
+      layout.trials++;
     },
-    get scrollHeight() { assert.fail("Live scrollHeight may be stale"); },
-    getBoundingClientRect: () => rect(size() * lines + layout.credits, viewport.clientWidth - 48),
   };
+  const rect = (height, width) => ({ top: 100, bottom: 100 + height, left: 24, right: 24 + width, height });
+  function makePassage(live = false) {
+    const node = {
+      isConnected: live,
+      style: {
+        setProperty(key, value) {
+          if (key !== "--presentation-fit-scale") return;
+          assert.ok(live || !node.isConnected, "Never resize a mounted trial");
+          node.scale = Number(value);
+          if (live) writes.push(node.scale * 64);
+        },
+      },
+      getBoundingClientRect: () => rect(read() * lines + layout.credits, viewport.clientWidth - 48),
+      cloneNode: () => makePassage(),
+      setAttribute() {},
+      querySelectorAll: () => [],
+      querySelector: () => node.copy,
+      remove() { node.isConnected = false; },
+    };
+    const read = () => live && layout.lag ? painted : (node.scale || 1) * 64;
+    node.copy = {
+      textContent: text, style: { cssText: "" },
+      bounds: () => rect(read() * (layout.lines + (live ? layout.liveExtra : 0)), read() * layout.wordWidth),
+    };
+    return node;
+  }
+  const passage = makePassage(true);
+  const copy = passage.copy;
+  const size = () => (passage.scale || 1) * 64;
   const presentation = {
     classList: {
-      contains: key => classes.has(key), remove: key => classes.delete(key),
+      contains: key => classes.has(key), add: key => classes.add(key),
       toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
     },
     querySelector: selector => ({ ".presentation-text": viewport, ".presentation-passage": passage, ".presentation-copy": copy })[selector],
   };
   const state = { presentationTextScale: 1 };
   const context = {
+    presentationPinchGesture: null,
+    window: { innerWidth: width, innerHeight: height },
     document: {
       getElementById: () => presentation,
       createRange: () => ({
-        selectNodeContents: node => assert.equal(node, copy),
-        getBoundingClientRect: () => rect(size() * layout.lines, size() * layout.wordWidth),
+        selectNodeContents(node) { this.copy = node; },
+        getBoundingClientRect() { return this.copy.bounds(); },
       }),
     },
     getComputedStyle(element) {
-      assert.equal(element, viewport, "Never re-scale the fitted font");
+      if (element === copy) return { fontWeight: 700 };
+      assert.equal(element, viewport);
       return { paddingTop: "24px", paddingBottom: "24px", paddingLeft: "24px", paddingRight: "24px" };
     },
     ResizeObserver: class {
@@ -244,19 +273,70 @@ function fitFixture(width, height, lines, text = "A verse with a part label") {
     requestAnimationFrame: callback => frames.push(callback),
     state, clamp: (value, low, high) => Math.min(high, Math.max(low, value)),
   };
-  const fit = vm.runInNewContext(`let presentationStageObserver; let observedPresentationStage;
-    ${extractFunction("fitPresentationText")}\nfitPresentationText;`, context);
+  const fit = vm.runInNewContext(source.slice(source.indexOf("let presentationStageObserver;"),
+    source.indexOf("function schedulePresentationViewportFit(")) + "\nfitPresentationText;", context);
+  const settle = () => {
+    for (let i = 0; i < 16 && frames.length; i++) {
+      painted = size();
+      frames.splice(0).forEach(callback => callback());
+    }
+    assert.equal(frames.length, 0, "No self-triggered sizing loop");
+  };
   return {
-    state, classes, size, layout, fit,
+    state, classes, size, layout, fit, writes, settle,
     resize(height = viewport.clientHeight) {
-      assert.ok(observed.has(viewport) && observed.has(passage) && observed.has(copy));
+      assert.deepEqual([...observed], [viewport], "Do not observe the fitter's own text changes");
       viewport.clientHeight = height;
       resizeCallback();
       resizeCallback();
-      assert.equal(frames.length, 1, "Coalesce resize notifications before the next paint");
-      frames.shift()();
+      settle();
+    },
+    changeTypography() {
+      copy.style.cssText += " ";
+      fit();
+      settle();
     },
   };
+}
+
+{
+  const { state, fit, writes, size, layout, settle, resize } = fitFixture(375, 488, 8);
+  layout.lag = true;
+  layout.credits = 60;
+  state.presentationTextScale = 1.45;
+  fit();
+  const trials = layout.trials;
+  const maximum = size();
+  for (let i = 0; i < 12; i++) {
+    resize();
+    fit(true);
+    fit();
+    settle();
+  }
+  assert.deepEqual(writes, [maximum], "145% must not alternate between the requested and minimum size");
+  assert.ok(maximum > 40 && maximum < 44);
+  for (const scale of [0.6, 0.64, 1.02, 1.45, 1.6]) {
+    state.presentationTextScale = scale;
+    fit();
+    settle();
+    assert.equal(size(), Math.min(scale * 64, maximum));
+  }
+  assert.equal(layout.trials, trials, "Pinching reuses the limit for this layout");
+  resize(700);
+  assert.ok(size() > maximum, "A larger stage releases the old limit");
+}
+
+{
+  const { state, fit, layout, writes, size, settle, classes } = fitFixture(375, 488, 5);
+  layout.liveExtra = 3;
+  state.presentationTextScale = 1.6;
+  fit();
+  settle();
+  assert.ok(writes.length > 1 && writes.length <= 5);
+  assert.ok(writes.every((value, i) => !i || value < writes[i - 1]), "Live overflow can only reduce the cap");
+  assert.ok(size() * 8 <= 440);
+  assert.equal(classes.has("presentation-overflow"), false);
+  assert.ok(Math.abs(fit(true) * 64 - size()) < 0.01);
 }
 
 for (const height of [220, 500]) {
@@ -275,22 +355,22 @@ for (const height of [220, 500]) {
 }
 
 {
-  const { fit, size, state, resize, layout } = fitFixture(375, 488, 5);
+  const { fit, size, state, changeTypography, layout } = fitFixture(375, 488, 5);
   state.presentationTextScale = 1.6;
   layout.credits = 68;
   fit();
   const initial = size();
   assert.ok(initial * 5 + layout.credits <= 440 * 0.92 + 1, "Reserve space for the attribution");
   layout.lines = 8;
-  resize();
+  changeTypography();
   assert.ok(size() * 8 <= 440 * 0.92 + 1, "Late rewrap of visible text overrides stale block metrics");
   assert.ok(Math.abs(fit(true) * 64 - size()) < 0.05, "Pinch stops at the rendered limit");
   layout.lines = 5;
   layout.wordWidth = 8;
-  resize();
+  changeTypography();
   assert.ok(size() * 8 <= 328, "Wide text must fit horizontally as well");
   layout.wordWidth = 0;
-  resize();
+  changeTypography();
   assert.equal(size(), initial, "Recover the full requested size when space returns");
   assert.equal(state.presentationTextScale, 1.6, "Layout corrections do not overwrite the preference");
 }
