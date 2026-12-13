@@ -90,6 +90,12 @@ html:has(#verseActionMenu:not([data-customizing], .motion-exit), .selection-bar:
   --shadow: 0 18px 48px rgba(31, 26, 16, 0.08);
   --games-overlay-tint: rgba(255, 255, 255, 0.52);
   --reader-chrome-height: 38px;
+  --overlay-safe-top: env(safe-area-inset-top, 0px);
+  --overlay-safe-right: env(safe-area-inset-right, 0px);
+  --overlay-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --overlay-safe-left: env(safe-area-inset-left, 0px);
+  --overlay-width: calc(100vw - 24px - var(--app-safe-area-left, var(--overlay-safe-left)) - var(--app-safe-area-right, var(--overlay-safe-right)));
+  --overlay-height: calc(100dvh - 24px - var(--app-safe-area-top, var(--overlay-safe-top)) - var(--app-safe-area-bottom, var(--overlay-safe-bottom)));
   --topbar-height: calc(72px + var(--app-safe-area-top, env(safe-area-inset-top, 0px)));
   --rail-width: clamp(56px, 3.2vw, 72px);
   --library-width: clamp(320px, 20vw, 460px);
@@ -14947,16 +14953,16 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 
 .settings-popover.is-drag-positioned,
 .mobile-settings-popover.is-drag-positioned {
-  width: min(var(--popup-width, 320px), calc(100vw - 24px)) !important;
+  width: min(var(--popup-width, 320px), var(--overlay-width)) !important;
   max-width: none !important;
-  max-height: min(var(--popup-max-height, 720px), calc(100dvh - 24px)) !important;
+  max-height: min(var(--popup-max-height, 720px), var(--overlay-height)) !important;
   overflow: auto !important;
   z-index: 360 !important;
 }
 
 .shortcut-panel.is-drag-positioned {
-  width: min(var(--popup-width, 660px), calc(100vw - 24px));
-  max-height: min(var(--popup-max-height, 760px), calc(100dvh - 24px));
+  width: min(var(--popup-width, 660px), var(--overlay-width));
+  max-height: min(var(--popup-max-height, 760px), var(--overlay-height));
 }
 
 .shortcut-head h2 {
@@ -17785,6 +17791,7 @@ svg {
 
 @media (min-width: 841px) {
   .selection-bar {
+    left: calc(50% + (var(--app-safe-area-left, var(--overlay-safe-left)) - var(--app-safe-area-right, var(--overlay-safe-right))) / 2);
     width: max-content;
     max-width: calc(100vw - 32px - var(--app-safe-area-left, env(safe-area-inset-left, 0px)) - var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
     flex-wrap: nowrap;
@@ -28607,12 +28614,26 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 .app-shell.memorize-shell { height: 100dvh; grid-template-rows: var(--topbar-height) minmax(0, 1fr) auto; }
 .app-shell.memorize-shell > .main-grid.memorize-grid { height: 100%; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 @media (orientation: landscape) and (max-width: 1024px) and (max-height: 560px) {
+  /* Keep the rail usable even after a manual move to the camera side. */
+  #app .app-shell:is([data-view="reader"], [data-view="parallel"]) > .main-grid:not(.focus-mode) {
+    --rail-inset-left: var(--app-safe-area-left, var(--overlay-safe-left));
+    --rail-inset-right: var(--app-safe-area-right, var(--overlay-safe-right));
+    padding-left: var(--rail-inset-left);
+    padding-right: var(--rail-inset-right);
+    background: var(--paper);
+  }
+  #app .app-shell[data-side-toolbar-position="left"] > .main-grid:not(.focus-mode) > .library-drawer {
+    left: calc(var(--rail-width) + var(--rail-inset-left, 0px)) !important;
+  }
+  #app .app-shell[data-side-toolbar-position="right"] > .main-grid:not(.focus-mode) > .library-drawer {
+    right: calc(var(--rail-width) + var(--rail-inset-right, 0px)) !important;
+  }
   .app-shell.memorize-shell > .main-grid.memorize-grid {
     background: var(--paper);
     padding-left: var(--app-safe-area-left, env(safe-area-inset-left, 0px));
     padding-right: var(--app-safe-area-right, env(safe-area-inset-right, 0px));
   }
-  .app-shell.memorize-shell > .topbar {
+  .app-shell:is(.memorize-shell, [data-view="reader"], [data-view="parallel"]) > .topbar {
     padding-left: max(8px, var(--app-safe-area-left, env(safe-area-inset-left, 0px)));
     padding-right: max(8px, var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
   }
@@ -29777,12 +29798,6 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
     backdrop-filter: none;
     transition-property: opacity;
   }
-  :root {
-    --passage-picker-safe-top: env(safe-area-inset-top, 0px);
-    --passage-picker-safe-right: env(safe-area-inset-right, 0px);
-    --passage-picker-safe-bottom: env(safe-area-inset-bottom, 0px);
-    --passage-picker-safe-left: env(safe-area-inset-left, 0px);
-  }
   .passage-picker-workspace .passage-combobox input {
     /* iOS zooms focused inputs with smaller text. */
     font-size: max(16px, 1em);
@@ -30105,7 +30120,10 @@ html[data-reader-toolbar-colors="off"] .toolbar-customizer-glyph { color: var(--
 .toolbar-customizer-preview .selection-bar-controls,
 .toolbar-customizer-preview .selection-bar-actions { width: max-content !important; height: auto !important; flex-wrap: nowrap !important; }
 .toolbar-customizer-preview .selection-bar { height: auto !important; min-height: 0 !important; padding: 10px 14px !important; }
-.toolbar-customizer { width: min(450px, calc(100vw - 32px)); }
+.toolbar-customizer {
+  width: min(450px, calc(100vw - 32px), var(--overlay-width));
+  max-height: min(calc(100dvh - 48px), var(--overlay-height));
+}
 .toolbar-customizer-row { padding: 4px 6px; border: 2px solid transparent; border-radius: 12px; }
 .toolbar-customizer-row.is-dragging {
   background: color-mix(in srgb, var(--teal) 24%, var(--panel));

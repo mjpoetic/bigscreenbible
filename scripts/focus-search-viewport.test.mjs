@@ -14,7 +14,7 @@ const popover = {
   getBoundingClientRect() { return { bottom: layoutHeight - (parseFloat(control.style.bottom) || normalBottom) }; },
 };
 const state = { focusMode: true, focusReferenceOpen: true };
-const context = vm.createContext({ state, document: { getElementById() { return popover; } }, fixedPopoverViewport: () => viewport, passagePickerViewport: () => ({ top: viewport.offsetTop + 8, height: viewport.height - 16 }), getComputedStyle: () => ({ bottom: `${normalBottom}px` }) });
+const context = vm.createContext({ state, document: { getElementById() { return popover; } }, fixedPopoverViewport: () => viewport, safeOverlayViewport: () => ({ top: viewport.offsetTop + 8, height: viewport.height - 16 }), getComputedStyle: () => ({ bottom: `${normalBottom}px` }) });
 vm.runInContext(fn, context);
 const position = () => context.positionMobileFocusSearch();
 position(); assert.equal(control.style.bottom, '', 'Keep normal placement without keyboard');

@@ -25,15 +25,30 @@ assert.match(source,/popupTextScale: state.popupTextScale/); assert.match(source
 // Long previews must remain inside portrait and short landscape viewports.
 const positioning = source.slice(source.indexOf('function positionStudyPopup('), source.indexOf('function closeStudyPopupOnOutside('));
 context.window = {innerWidth:390,innerHeight:844};
+context.document.documentElement = {};
+const insets = {};
+context.getComputedStyle = () => ({ getPropertyValue: key => insets[key] });
+vm.runInContext(source.match(/function safeOverlayViewport\([^]*?\n\}/)[0], context);
 vm.runInContext(positioning,context);
-const popup = { classList:{contains:()=>true}, style:{setProperty(){},removeProperty(){}}, dataset:{}, getBoundingClientRect:()=>({width:366,height:444}), querySelector:()=>null };
+const popup = { classList:{contains:()=>true}, style:{setProperty(){},removeProperty(){}}, dataset:{}, offsetWidth:366,offsetHeight:444, querySelector:()=>null };
 const anchor = {isConnected:true,getBoundingClientRect:()=>({left:74,top:450,bottom:482,width:100})};
 context.positionStudyPopup(anchor,popup);
 assert.ok(parseFloat(popup.style.top)+444<=832);
 context.window.innerHeight=390;
-popup.getBoundingClientRect=()=>({width:366,height:366});
+popup.offsetHeight=366;
 context.positionStudyPopup(anchor,popup);
 assert.equal(parseFloat(popup.style.top),12);
+
+context.window.innerWidth = 852;
+insets['--overlay-safe-left'] = '59px';
+insets['--overlay-safe-right'] = '59px';
+insets['--overlay-safe-bottom'] = '21px';
+context.positionStudyPopup(anchor,popup);
+assert.equal(popup.style.left, '71px');
+assert.equal(popup.style.maxHeight, '345px');
+anchor.getBoundingClientRect = () => ({left:815,top:175,bottom:200,width:12});
+context.positionStudyPopup(anchor,popup);
+assert.equal(popup.style.left, '415px');
 
 // Opening Strong's must wire gestures without a render or Scripture preview.
 const strongListeners = {};

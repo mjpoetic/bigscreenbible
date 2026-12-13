@@ -57,6 +57,8 @@ assert.equal(menu.scrollTop, 378, 'The logo version menu also centers its curren
 
 // The library verse trigger is only about 60px wide. The floating menu needs
 // extra room for padding, its label, and the selection checkmark.
+context.getComputedStyle = () => ({ getPropertyValue: () => '' });
+vm.runInContext(extract('safeOverlayViewport'), context);
 vm.runInContext(extract('positionSettingsChoiceMenu'), context);
 context.window = { innerWidth: 396, innerHeight: 800 };
 const narrowTrigger = {
@@ -115,8 +117,8 @@ const colorTrigger = {
   closest: () => true,
 };
 context.positionSettingsChoiceMenu(colorTrigger, dialogMenu);
-assert.deepEqual(dialogMenu.style, { width: '144px', maxHeight: '193px', left: '98px', top: '88px' },
-  'Fallback dropdown opens above the trigger within the scrolled dialog');
+assert.deepEqual(dialogMenu.style, { width: '144px', maxHeight: '193px', left: '77px', top: '88px' },
+  'Fallback dropdown opens above the trigger within both the scrolled dialog and the narrow viewport');
 
 vm.runInContext(extract('passageChoiceMatches'), context);
 const choices = ['Job', 'Joel', 'John', 'Jonah', 'Jeremiah', '1 John', '2 John', '3 John', '1 Chronicles', '2 Chronicles', '1 Corinthians', '2 Corinthians'].map(label => ({ label, value: label }));
@@ -183,7 +185,7 @@ assert.equal(context.pickerBookColorsEnabled(), true);
 assert.equal(colorsEnabled, true);
 assert.ok(colorCheckBoxes.every(checkbox => checkbox.checked));
 
-vm.runInContext(extract('passagePickerViewport'), context);
+
 for (const name of ['focusPickerLongBookLabel', 'fitFocusPickerBookLabel', 'refreshFocusPickerBookLabel']) {
   vm.runInContext(extract(name), context);
 }
@@ -214,7 +216,7 @@ context.window = {
   visualViewport: { offsetLeft: 0, offsetTop: 55, width: 956, height: 178 },
   matchMedia: () => ({ matches: true }),
 };
-const safeAreas = { '--passage-picker-safe-left': '62px', '--passage-picker-safe-right': '62px', '--passage-picker-safe-bottom': '21px' };
+const safeAreas = { '--overlay-safe-left': '62px', '--overlay-safe-right': '62px', '--overlay-safe-bottom': '21px' };
 context.getComputedStyle = () => ({ getPropertyValue: name => safeAreas[name] });
 const styles = {};
 const classes = new Set();
@@ -240,8 +242,8 @@ Object.assign(context.window, {
   innerWidth: 440, innerHeight: 956,
   visualViewport: { offsetLeft: 0, offsetTop: 0, width: 440, height: 600 },
 });
-delete safeAreas['--passage-picker-safe-left'];
-delete safeAreas['--passage-picker-safe-right'];
+delete safeAreas['--overlay-safe-left'];
+delete safeAreas['--overlay-safe-right'];
 context.positionFocusWorkspacePanel();
 assert.equal(styles.top, '108px');
 assert.equal(styles.maxHeight, '484px', 'Portrait picker can keep its normal anchor and use the space above the keyboard');

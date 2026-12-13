@@ -13,7 +13,7 @@ function extract(name) {
 const ctx = {
   bookAliases: { isaiah: 'Isaiah', '1 pet': '1 Peter', '1pet': '1 Peter' },
   footnoteBookPattern: String.raw`isaiah|1\s*pet`,
-  normalizeBookName: value => value,
+  normalizeBookName: value => ['Isaiah', '1 Peter'].includes(value) ? value : null,
   state: { mode: 'reader', reference: 'Luke 4' }, window: {},
   bibleData: { 'Luke 4': { verses: [{ n: 33, BSB: 'Other version.', footnotes: { BSB: [{text:'Preserved.'}] } }] } },
   normalizeRemoteProviderText: (_, text) => text,

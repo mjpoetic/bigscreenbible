@@ -4053,26 +4053,25 @@ function positionFocusSearchResults() {
   const anchor = document.querySelector(".topbar .search");
   if (!anchor) return;
   const anchorRect = anchor.getBoundingClientRect();
-  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-  const margin = 14;
-  const width = Math.min(440, Math.max(360, anchorRect.width), viewportWidth - margin * 2);
-  const left = Math.min(Math.max(margin, anchorRect.left), viewportWidth - width - margin);
+  const safe = safeOverlayViewport(14);
+  const width = Math.min(440, Math.max(360, anchorRect.width), safe.width);
+  const left = Math.max(safe.left, Math.min(anchorRect.left, safe.right - width));
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${Math.round(anchorRect.bottom + 10)}px`;
   panel.style.width = `${Math.round(width)}px`;
 }
 
-function passagePickerViewport() {
+function safeOverlayViewport(gutter = 8) {
   const viewport = window.visualViewport;
   const safeStyle = getComputedStyle(document.documentElement);
   const safe = (edge) => Math.max(0, parseFloat(safeStyle.getPropertyValue(`--app-safe-area-${edge}`)) || 0,
     parseFloat(safeStyle.getPropertyValue(`--android-safe-${edge}`)) || 0,
-    parseFloat(safeStyle.getPropertyValue(`--passage-picker-safe-${edge}`)) || 0);
-  const left = Math.max(viewport?.offsetLeft || 0, safe("left")) + 8;
-  const top = Math.max(viewport?.offsetTop || 0, safe("top")) + 8;
-  const right = Math.min((viewport?.offsetLeft || 0) + (viewport?.width || window.innerWidth), window.innerWidth - safe("right")) - 8;
-  const bottom = Math.min((viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight), window.innerHeight - safe("bottom")) - 8;
-  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    parseFloat(safeStyle.getPropertyValue(`--overlay-safe-${edge}`)) || 0);
+  const left = Math.max(viewport?.offsetLeft || 0, safe("left")) + gutter;
+  const top = Math.max(viewport?.offsetTop || 0, safe("top")) + gutter;
+  const right = Math.min((viewport?.offsetLeft || 0) + (viewport?.width || window.innerWidth), window.innerWidth - safe("right")) - gutter;
+  const bottom = Math.min((viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight), window.innerHeight - safe("bottom")) - gutter;
+  return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 }
 
 function positionFocusWorkspacePanel() {
@@ -4082,7 +4081,7 @@ function positionFocusWorkspacePanel() {
   const versePicker = state.focusWorkspacePanel === "Verse";
   const touchPicker = versePicker && window.matchMedia("(pointer: coarse)").matches;
   if (touchPicker) {
-    const bounds = passagePickerViewport();
+    const bounds = safeOverlayViewport();
     const width = Math.min(440, bounds.width);
     const notch = state.focusMode ? document.getElementById("focusPassageNotch") : null;
     const anchor = notch || document.querySelector(state.focusVersePickerAnchor || ".topbar .search");
@@ -4112,20 +4111,18 @@ function positionFocusWorkspacePanel() {
     : document.querySelector(".topbar .search"));
   if (!anchor) return;
   const anchorRect = anchor.getBoundingClientRect();
-  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-  const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-  const margin = 14;
-  const width = Math.min(440, Math.max(400, anchorRect.width), viewportWidth - margin * 2);
+  const safe = safeOverlayViewport(14);
+  const width = Math.min(440, Math.max(400, anchorRect.width), safe.width);
   const anchorLeft = notchAnchor ? anchorRect.left + anchorRect.width / 2 - width / 2 : anchorRect.left;
-  const left = Math.min(Math.max(margin, anchorLeft), viewportWidth - width - margin);
+  const left = Math.max(safe.left, Math.min(anchorLeft, safe.right - width));
   let top = anchorRect.bottom + (versePicker ? 8 : 70);
   if (versePicker) {
     panel.style.bottom = "auto";
     // Floating controls near the bottom need room above rather than off screen.
-    if (!notchAnchor && viewportHeight - top - margin < Math.min(panel.scrollHeight, 240)) {
-      top = Math.max(margin, anchorRect.top - panel.scrollHeight - 8);
+    if (!notchAnchor && safe.bottom - top < Math.min(panel.scrollHeight, 240)) {
+      top = Math.max(safe.top, anchorRect.top - panel.scrollHeight - 8);
     }
-    panel.style.maxHeight = `${Math.max(80, viewportHeight - top - margin)}px`;
+    panel.style.maxHeight = `${Math.max(80, safe.bottom - top)}px`;
   }
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${Math.round(top)}px`;
@@ -4669,10 +4666,11 @@ function positionSettingsChoiceMenu(trigger, menu, wide = false, keepPlacement =
   const dialogBounds = dialog?.getBoundingClientRect();
   const originX = dialog ? dialogBounds.left + dialog.clientLeft : 0;
   const originY = dialog ? dialogBounds.top + dialog.clientTop : 0;
-  const minLeft = originX + viewportPadding;
-  const minTop = originY + viewportPadding;
-  const maxRight = (dialog ? originX + dialog.clientWidth : window.innerWidth) - viewportPadding;
-  const maxBottom = (dialog ? originY + dialog.clientHeight : window.innerHeight) - viewportPadding;
+  const safe = safeOverlayViewport(viewportPadding);
+  const minLeft = Math.max(safe.left, originX + viewportPadding);
+  const minTop = Math.max(safe.top, originY + viewportPadding);
+  const maxRight = dialog ? Math.min(safe.right, originX + dialog.clientWidth - viewportPadding) : safe.right;
+  const maxBottom = dialog ? Math.min(safe.bottom, originY + dialog.clientHeight - viewportPadding) : safe.bottom;
   const preferredWidth = wide ? Math.max(bounds.width, 310)
     : trigger.closest(".focus-reading-controls, .toolbar-color-picker") ? Math.max(bounds.width, 144)
       : Math.max(bounds.width, 112);
@@ -6113,6 +6111,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.6": [
+      "Verse actions, highlights, notes, Strong’s definitions, and cross-reference previews stay clear of the camera cutout as you turn your phone.",
+    ],
     "2026.12.13.5": [
       "Memorize now has a continuous background across both edges of the screen in landscape.",
     ],
@@ -11772,6 +11773,8 @@ function positionNoteComposer() {
   const composer = document.getElementById("noteComposer");
   if (!composer) return;
   if (isCompactScreen()) {
+    composer.style.maxWidth = "";
+    composer.style.maxHeight = "";
     const viewport = fixedPopoverViewport();
     const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
     composer.style.setProperty("--note-keyboard-inset", `${Math.round(inset)}px`);
@@ -11780,7 +11783,9 @@ function positionNoteComposer() {
   }
   composer.style.removeProperty("--note-keyboard-inset");
   composer.style.removeProperty("--note-viewport-height");
-  const margin = 14;
+  const safe = safeOverlayViewport(14);
+  composer.style.maxWidth = `${safe.width}px`;
+  composer.style.maxHeight = `${Math.min(560, safe.height)}px`;
   const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
   const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
   const anchor = state.noteComposerAnchor || {
@@ -11791,12 +11796,12 @@ function positionNoteComposer() {
   };
   const width = composer.offsetWidth;
   const height = composer.offsetHeight;
-  const left = Math.min(Math.max(margin, anchor.left), Math.max(margin, viewportWidth - width - margin));
+  const left = Math.max(safe.left, Math.min(anchor.left, safe.right - width));
   const below = anchor.bottom + 10;
   const above = anchor.top - height - 10;
-  const top = below + height <= viewportHeight - margin
-    ? below
-    : Math.max(margin, above);
+  const top = below + height <= safe.bottom
+    ? Math.max(safe.top, below)
+    : Math.max(safe.top, Math.min(above, safe.bottom - height));
   composer.style.left = `${Math.round(left)}px`;
   composer.style.top = `${Math.round(top)}px`;
 }
@@ -14089,15 +14094,16 @@ function bindReaderControlsFadeToggle() {
       const availableWidth = railRect
         ? (rightRail ? railRect.left : window.innerWidth - railRect.right) - 20
         : window.innerWidth - 24;
-      const popoverWidth = Math.min(300, availableWidth);
+      const safe = safeOverlayViewport(12);
+      const popoverWidth = Math.min(300, availableWidth, safe.width);
       const left = railRect
         ? (rightRail ? railRect.left - popoverWidth - 8 : railRect.right + 8)
         : (rect?.left ?? 12);
       popover.style.width = rail ? `${popoverWidth}px` : "";
-      popover.style.left = `${Math.max(12, Math.min(left, window.innerWidth - popoverWidth - 12))}px`;
+      popover.style.left = `${Math.max(safe.left, Math.min(left, safe.right - popoverWidth))}px`;
       const bottom = Math.max(12, window.innerHeight - (rect?.top ?? window.innerHeight - 44) + 8);
       popover.style.bottom = rail ? "" : `${bottom}px`;
-      popover.style.maxHeight = rail ? "" : `${Math.max(80, window.innerHeight - bottom - 12)}px`;
+      popover.style.maxHeight = rail ? "" : `${Math.max(0, window.innerHeight - bottom - safe.top)}px`;
       updateReaderControlsFadePopover();
     }
   });
@@ -14207,8 +14213,10 @@ function bindReaderAutoScrollSpeed() {
     if (!popover.matches(":popover-open")) return;
     const button = document.querySelector(".scroll-speed-toggle");
     const bounds = button.getBoundingClientRect();
-    popover.style.left = `${Math.max(12, Math.min(bounds.left + bounds.width / 2 - 140, window.innerWidth - 292))}px`;
-    popover.style.top = `${Math.max(12, bounds.top - popover.offsetHeight - 12)}px`;
+    const safe = safeOverlayViewport(12);
+    popover.style.maxWidth = `${safe.width}px`;
+    popover.style.left = `${Math.max(safe.left, Math.min(bounds.left + (bounds.width - popover.offsetWidth) / 2, safe.right - popover.offsetWidth))}px`;
+    popover.style.top = `${Math.max(safe.top, bounds.top - popover.offsetHeight - 12)}px`;
     slider.focus({ preventScroll: true });
   });
   let previousSliderSpeed = Number(slider?.value);
@@ -14396,18 +14404,13 @@ function openMobileVerseNavMenu(trigger, type) {
 
 function positionMobileVerseNavMenu(trigger, menu, type) {
   const bounds = trigger.getBoundingClientRect();
-  const viewportPadding = 8;
-  const menuWidth = type === "chapter"
-    ? Math.max(112, bounds.width)
-    : Math.max(72, bounds.width);
-  const left = Math.min(
-    Math.max(viewportPadding, bounds.left),
-    window.innerWidth - menuWidth - viewportPadding,
-  );
-  const spaceBelow = window.innerHeight - bounds.bottom - 12;
-  const spaceAbove = bounds.top - 12;
+  const safe = safeOverlayViewport();
+  const menuWidth = Math.min(safe.width, Math.max(type === "chapter" ? 112 : 72, bounds.width));
+  const left = Math.max(safe.left, Math.min(bounds.left, safe.right - menuWidth));
+  const spaceBelow = safe.bottom - bounds.bottom - 6;
+  const spaceAbove = bounds.top - safe.top - 6;
   const opensAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
-  const availableHeight = Math.max(120, Math.min(360, opensAbove ? spaceAbove : spaceBelow));
+  const availableHeight = Math.max(0, Math.min(360, opensAbove ? spaceAbove : spaceBelow));
   menu.style.width = `${menuWidth}px`;
   menu.style.maxHeight = `${availableHeight}px`;
   menu.style.left = `${left}px`;
@@ -17351,19 +17354,13 @@ function closeSocialAvatarPickerOnViewport() {
 
 function positionSocialAvatarPicker(anchor, popup) {
   const anchorRect = anchor.getBoundingClientRect();
-  const popupRect = popup.getBoundingClientRect();
-  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-  const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-  const edge = 12;
-  const gap = 8;
-  const left = Math.min(
-    Math.max(edge, anchorRect.right - popupRect.width),
-    Math.max(edge, viewportWidth - popupRect.width - edge),
-  );
-  const spaceBelow = viewportHeight - anchorRect.bottom - edge;
-  const top = spaceBelow >= popupRect.height + gap
-    ? anchorRect.bottom + gap
-    : Math.max(edge, anchorRect.top - popupRect.height - gap);
+  const safe = safeOverlayViewport(12);
+  popup.style.maxWidth = `${safe.width}px`;
+  popup.style.maxHeight = `${safe.height}px`;
+  const left = Math.max(safe.left, Math.min(anchorRect.right - popup.offsetWidth, safe.right - popup.offsetWidth));
+  const below = anchorRect.bottom + 8;
+  const top = below + popup.offsetHeight <= safe.bottom
+    ? below : Math.max(safe.top, anchorRect.top - popup.offsetHeight - 8);
   popup.style.left = `${Math.round(left)}px`;
   popup.style.top = `${Math.round(top)}px`;
 }
@@ -17564,17 +17561,15 @@ function positionSettingsPopover(anchorPreference = state.settingsAnchor) {
   const top = settingsPopoverTopBelowHeader();
   document.documentElement.style.setProperty("--settings-popover-top", `${top}px`);
   if (!compact) {
-    const viewport = fixedPopoverViewport();
-    const viewportTop = viewport.offsetTop || 0;
-    const gutter = 12;
+    const safe = safeOverlayViewport(12);
     popover.style.position = "fixed";
     popover.style.top = `${top}px`;
-    popover.style.right = `${gutter}px`;
+    popover.style.right = `${window.innerWidth - safe.right}px`;
     popover.style.bottom = "auto";
     popover.style.left = "auto";
     popover.style.width = "min(336px, calc(100vw - 24px))";
     popover.style.maxWidth = "none";
-    popover.style.maxHeight = `${Math.max(180, Math.round(viewport.height - (top - viewportTop) - gutter))}px`;
+    popover.style.maxHeight = `${Math.max(0, safe.bottom - top)}px`;
     popover.style.overflow = "auto";
     popover.style.zIndex = "360";
     return;
@@ -17585,7 +17580,7 @@ function positionSettingsPopover(anchorPreference = state.settingsAnchor) {
       topOverride: top,
     });
   }
-  popover.style.maxHeight = `${settingsPopoverMaxHeight(top)}px`;
+  popover.style.maxHeight = `${Math.max(0, Math.min(settingsPopoverMaxHeight(top), safeOverlayViewport().bottom - top))}px`;
   popover.style.overflow = "auto";
   popover.style.zIndex = "360";
 }
@@ -17673,14 +17668,11 @@ function draggablePopupElement(kind) {
 }
 
 function clampPopupPosition(element, position) {
-  const viewport = fixedPopoverViewport();
-  const gutter = 12;
-  const viewportLeft = viewport.offsetLeft || 0;
-  const viewportTop = viewport.offsetTop || 0;
-  const minLeft = viewportLeft + gutter;
-  const minTop = viewportTop + gutter;
-  const maxLeft = Math.max(minLeft, viewportLeft + viewport.width - element.offsetWidth - gutter);
-  const maxTop = Math.max(minTop, viewportTop + viewport.height - element.offsetHeight - gutter);
+  const safe = safeOverlayViewport(12);
+  const minLeft = safe.left;
+  const minTop = safe.top;
+  const maxLeft = Math.max(minLeft, safe.right - element.offsetWidth);
+  const maxTop = Math.max(minTop, safe.bottom - element.offsetHeight);
   return {
     ...position,
     left: Math.round(Math.min(maxLeft, Math.max(minLeft, position.left))),
@@ -17791,24 +17783,22 @@ function positionFixedPopoverBelowButton(popover, button, {
 } = {}) {
   const viewport = fixedPopoverViewport();
   const buttonRect = button.getBoundingClientRect();
-  const viewportLeft = viewport.offsetLeft || 0;
   const viewportTop = viewport.offsetTop || 0;
   const gutter = 8;
-  const left = coverRail
-    ? viewportLeft + gutter
-    : viewportLeft + compactRailWidth() + gutter;
-  const right = gutter;
+  const safe = safeOverlayViewport(gutter);
+  const left = safe.left + (coverRail ? 0 : compactRailWidth());
+  const right = window.innerWidth - safe.right;
   const belowTop = Number.isFinite(topOverride)
-    ? Math.max(viewportTop + gutter, Math.round(topOverride))
-    : Math.max(viewportTop + gutter, Math.round(viewportTop + buttonRect.bottom + gutter));
+    ? Math.max(safe.top, Math.round(topOverride))
+    : Math.max(safe.top, Math.round(viewportTop + buttonRect.bottom + gutter));
   let top = belowTop;
-  let maxHeight = Math.max(180, Math.round(viewport.height - (top - viewportTop) - gutter));
+  let maxHeight = Math.max(0, Math.floor(safe.bottom - top));
   if (preferAbove) {
     const buttonTop = viewportTop + buttonRect.top;
     const availableAbove = Math.max(180, Math.round(buttonRect.top - gutter * 2));
     const measuredHeight = Math.min(popover.scrollHeight || popover.offsetHeight || 360, availableAbove);
-    top = Math.max(viewportTop + gutter, Math.round(buttonTop - measuredHeight - gutter));
-    maxHeight = Math.max(180, Math.round(buttonTop - top - gutter));
+    top = Math.max(safe.top, Math.round(buttonTop - measuredHeight - gutter));
+    maxHeight = Math.max(0, Math.min(safe.bottom, buttonTop - gutter) - top);
   }
   popover.style.position = "fixed";
   popover.style.top = `${top}px`;
@@ -17837,10 +17827,10 @@ function parallelVersionMenuPositionFor(trigger) {
   const viewportLeft = viewport.offsetLeft || 0;
   const viewportTop = viewport.offsetTop || 0;
   const top = Math.round(viewportTop + triggerRect.bottom + gutter);
-  const menuWidth = Math.min(360, Math.max(0, viewport.width - gutter * 2));
-  const maxLeft = viewportLeft + viewport.width - menuWidth - gutter;
-  const left = Math.max(viewportLeft + gutter, Math.min(Math.round(viewportLeft + triggerRect.left), maxLeft));
-  const maxHeight = Math.max(96, Math.round(viewport.height - (top - viewportTop) - gutter));
+  const safe = safeOverlayViewport(gutter);
+  const menuWidth = Math.min(360, safe.width);
+  const left = Math.max(safe.left, Math.min(Math.round(viewportLeft + triggerRect.left), safe.right - menuWidth));
+  const maxHeight = Math.max(0, Math.floor(safe.bottom - top));
   return { top, left, maxHeight };
 }
 
@@ -27030,6 +27020,7 @@ function openVerseActionMenu(anchor) {
   const menu = document.createElement("div");
   menu.className = "verse-action-menu";
   menu.id = "verseActionMenu";
+  menu.verseAnchor = anchor;
   menu.dataset.verse = String(verseNumber);
   menu.setAttribute("role", "toolbar");
   menu.setAttribute("aria-label", `Actions for ${state.reference}:${verseNumber}`);
@@ -27119,13 +27110,14 @@ function openVerseActionMenu(anchor) {
 function positionVerseActionMenu(anchor, menu) {
   const rect = anchor.getBoundingClientRect();
   const gap = 7;
-  const menuRect = menu.getBoundingClientRect();
-  const left = Math.min(
-    Math.max(8, rect.left + rect.width / 2 - menuRect.width / 2),
-    window.innerWidth - menuRect.width - 8,
-  );
-  const canFitAbove = rect.top - menuRect.height - gap >= 8;
-  const top = canFitAbove ? rect.top - menuRect.height - gap : rect.bottom + gap;
+  const safe = safeOverlayViewport();
+  menu.style.maxWidth = `${safe.width}px`;
+  // Entrance transforms shrink the bounding rect. Use the final layout size.
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  const left = Math.max(safe.left, Math.min(rect.left + (rect.width - width) / 2, safe.right - width));
+  const above = rect.top - height - gap;
+  const top = Math.max(safe.top, Math.min(above >= safe.top ? above : rect.bottom + gap, safe.bottom - height));
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
 }
@@ -27241,31 +27233,37 @@ function positionStudyPopup(anchor, popup) {
   const gap = 10;
   const referencePreview = popup.classList.contains("reference-preview-popup");
   const widePopup = referencePreview || popup.classList.contains("original-languages-popup");
-  const maxWidth = Math.min(widePopup ? 440 : 360, window.innerWidth - 24);
+  const safe = safeOverlayViewport(12);
+  const maxWidth = Math.min(widePopup ? 440 : 360, safe.width);
+  popup.style.maxHeight = `${referencePreview ? safe.height : Math.min(460, safe.height)}px`;
+  popup.style.overflowY = "";
   popup.style.maxWidth = `${maxWidth}px`;
   popup.style.removeProperty("--reference-preview-text-max-height");
-  let popupRect = popup.getBoundingClientRect();
-  const left = Math.min(Math.max(12, rect.left + rect.width / 2 - popupRect.width / 2), window.innerWidth - popupRect.width - 12);
-  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - gap - 12);
-  const spaceAbove = Math.max(0, rect.top - gap - 12);
+  const width = popup.offsetWidth;
+  let height = popup.offsetHeight;
+  const left = Math.max(safe.left, Math.min(rect.left + (rect.width - width) / 2, safe.right - width));
+  const spaceBelow = Math.max(0, safe.bottom - rect.bottom - gap);
+  const spaceAbove = Math.max(0, rect.top - gap - safe.top);
   const canFitBelow = referencePreview
-    ? spaceBelow >= Math.min(popupRect.height, 260) || spaceBelow >= spaceAbove
-    : rect.bottom + gap + popupRect.height <= window.innerHeight - 12;
+    ? spaceBelow >= Math.min(height, 260) || spaceBelow >= spaceAbove
+    : height <= spaceBelow;
   if (referencePreview) {
-    const availableHeight = Math.max(180, canFitBelow ? spaceBelow : spaceAbove);
+    const availableHeight = Math.min(safe.height, Math.max(180, canFitBelow ? spaceBelow : spaceAbove));
     const passage = popup.querySelector(".reference-preview-text");
-    if (passage && popupRect.height > availableHeight) {
-      const nextPassageHeight = Math.max(96, passage.clientHeight - (popupRect.height - availableHeight));
+    const contentHeight = Math.max(height, popup.scrollHeight);
+    if (passage && contentHeight > availableHeight) {
+      const nextPassageHeight = Math.max(96, passage.clientHeight - (contentHeight - availableHeight));
       popup.style.setProperty("--reference-preview-text-max-height", `${nextPassageHeight}px`);
-      popupRect = popup.getBoundingClientRect();
+      height = popup.offsetHeight;
     }
+    if (popup.scrollHeight > popup.clientHeight) popup.style.overflowY = "auto";
   }
-  const top = canFitBelow ? rect.bottom + gap : Math.max(12, rect.top - popupRect.height - gap);
-  const anchorX = Math.min(Math.max(22, rect.left + rect.width / 2 - left), popupRect.width - 22);
+  const top = canFitBelow ? rect.bottom + gap : rect.top - height - gap;
+  const anchorX = Math.min(Math.max(22, rect.left + rect.width / 2 - left), width - 22);
   popup.dataset.placement = canFitBelow ? "below" : "above";
   popup.style.setProperty("--study-popup-anchor-x", `${anchorX}px`);
   popup.style.left = `${left}px`;
-  popup.style.top = `${Math.max(12, Math.min(top, window.innerHeight - popupRect.height - 12))}px`;
+  popup.style.top = `${Math.max(safe.top, Math.min(top, safe.bottom - height))}px`;
 }
 
 function closeStudyPopupOnOutside(event) {
@@ -28422,10 +28420,12 @@ function bindToolbarTooltips(bar, tooltipId) {
       document.body.append(tooltip);
       element.setAttribute("aria-describedby", [previousDescription, tooltip.id].filter(Boolean).join(" "));
       const rect = element.getBoundingClientRect();
+      const safe = safeOverlayViewport();
+      tooltip.style.maxWidth = `${Math.min(220, safe.width)}px`;
       const bounds = tooltip.getBoundingClientRect();
-      tooltip.style.left = `${Math.max(8, Math.min(window.innerWidth - bounds.width - 8, rect.left + (rect.width - bounds.width) / 2))}px`;
+      tooltip.style.left = `${Math.max(safe.left, Math.min(safe.right - bounds.width, rect.left + (rect.width - bounds.width) / 2))}px`;
       const above = rect.top - bounds.height - 9;
-      tooltip.style.top = `${Math.max(8, Math.min(window.innerHeight - bounds.height - 8, above >= 8 ? above : rect.bottom + 9))}px`;
+      tooltip.style.top = `${Math.max(safe.top, Math.min(safe.bottom - bounds.height, above >= safe.top ? above : rect.bottom + 9))}px`;
     }, 1000);
   };
   bar.querySelectorAll("[data-tooltip]").forEach((element) => {
@@ -33107,22 +33107,19 @@ function positionSearchScopeMenu() {
   const margin = 12;
   const gap = 6;
   const anchor = trigger.getBoundingClientRect();
-  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-  const viewport = fixedPopoverViewport();
-  const viewportTop = viewport.offsetTop;
-  const viewportBottom = viewportTop + viewport.height;
-  const width = Math.min(270, viewportWidth - margin * 2);
-  const availableBelow = Math.max(0, viewportBottom - anchor.bottom - gap - margin);
-  const availableAbove = Math.max(0, anchor.top - viewportTop - gap - margin);
+  const safe = safeOverlayViewport(margin);
+  const width = Math.min(270, safe.width);
+  const availableBelow = Math.max(0, safe.bottom - anchor.bottom - gap);
+  const availableAbove = Math.max(0, anchor.top - safe.top - gap);
   const openBelow = availableBelow >= availableAbove;
   const availableHeight = Math.max(96, openBelow ? availableBelow : availableAbove);
   menu.style.width = `${Math.round(width)}px`;
-  menu.style.maxHeight = `${Math.round(Math.min(viewport.height - margin * 2, availableHeight))}px`;
+  menu.style.maxHeight = `${Math.round(Math.min(safe.height, availableHeight))}px`;
   const menuHeight = menu.getBoundingClientRect().height;
-  const left = Math.min(Math.max(margin, anchor.left), viewportWidth - width - margin);
+  const left = Math.max(safe.left, Math.min(anchor.left, safe.right - width));
   const top = openBelow
-    ? Math.min(viewportBottom - menuHeight - margin, anchor.bottom + gap)
-    : Math.max(viewportTop + margin, anchor.top - menuHeight - gap);
+    ? Math.min(safe.bottom - menuHeight, anchor.bottom + gap)
+    : Math.max(safe.top, anchor.top - menuHeight - gap);
   menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(top)}px`;
 }
@@ -38477,6 +38474,9 @@ function updateTutorialSpotlight() {
   const spotlight = document.getElementById("tutorialSpotlight");
   const card = document.getElementById("tutorialCard");
   if (!spotlight || !card) return;
+  card.style.removeProperty("max-width");
+  card.style.removeProperty("max-height");
+  card.style.removeProperty("overflow-y");
   const rect = resolveTutorialSpotlightRect();
   if (!rect) {
     spotlight.classList.remove("has-target");
@@ -38504,6 +38504,10 @@ function updateTutorialSpotlight() {
     const compactWidth = isCompactScreen();
     card.style.removeProperty("left");
     card.style.removeProperty("right");
+    const safe = safeOverlayViewport(12);
+    card.style.maxWidth = `${safe.width}px`;
+    card.style.maxHeight = `${safe.height}px`;
+    card.style.overflowY = "auto";
     let cardRect = card.getBoundingClientRect();
     const gap = 12;
     const gutter = 12;
@@ -38522,19 +38526,19 @@ function updateTutorialSpotlight() {
     });
     if (!compactWidth && cardSide !== "right" && cardSide !== "left") {
       const desiredLeft = rect.left + rectWidth / 2 - cardRect.width / 2;
-      const cardLeft = Math.min(Math.max(gutter, desiredLeft), window.innerWidth - cardRect.width - gutter);
+      const cardLeft = Math.max(safe.left, Math.min(desiredLeft, safe.right - cardRect.width));
       card.style.setProperty("left", `${cardLeft}px`, "important");
       card.style.setProperty("right", "auto", "important");
     }
     if (cardSide === "right" || cardSide === "left") {
-      const sideLeft = cardSide === "right" ? spotlightRight + gap : gutter;
-      const sideRight = cardSide === "right" ? gutter : window.innerWidth - left + gap;
+      const sideLeft = cardSide === "right" ? Math.max(safe.left, spotlightRight + gap) : safe.left;
+      const sideRight = cardSide === "right" ? window.innerWidth - safe.right : window.innerWidth - Math.min(safe.right, left - gap);
       card.style.setProperty("left", `${sideLeft}px`, "important");
       card.style.setProperty("right", `${sideRight}px`, "important");
       cardRect = card.getBoundingClientRect();
-      const maxTop = Math.max(gutter, window.innerHeight - cardRect.height - gutter);
+      const maxTop = Math.max(safe.top, safe.bottom - cardRect.height);
       const centeredTop = top + height / 2 - cardRect.height / 2;
-      const cardTop = Math.min(Math.max(gutter, centeredTop), maxTop);
+      const cardTop = Math.min(Math.max(safe.top, centeredTop), maxTop);
       card.style.setProperty("top", `${cardTop}px`, "important");
       card.style.setProperty("bottom", "auto", "important");
       return;
@@ -38547,7 +38551,7 @@ function updateTutorialSpotlight() {
       gap,
       gutter,
     });
-    card.style.setProperty("top", `${cardTop}px`, "important");
+    card.style.setProperty("top", `${Math.max(safe.top, Math.min(cardTop, safe.bottom - cardRect.height))}px`, "important");
     card.style.setProperty("bottom", "auto", "important");
     return;
   }
@@ -40084,11 +40088,14 @@ function positionSelectedTextPopup(popup) {
       && rect.top < Math.min(bounds.bottom, window.innerHeight));
   popup.classList.toggle("selected-text-popup-offscreen", !rect);
   if (!rect) return;
-  const { width, height } = popup.getBoundingClientRect();
+  const safe = safeOverlayViewport();
+  popup.style.maxWidth = `${safe.width}px`;
+  popup.style.maxHeight = `${safe.height}px`;
+  const { offsetWidth: width, offsetHeight: height } = popup;
   const centeredLeft = rect.left + (rect.width - width) / 2;
   popup.dataset.placement = "above";
-  popup.style.left = `${Math.max(8, Math.min(centeredLeft, window.innerWidth - width - 8))}px`;
-  popup.style.top = `${Math.max(8, rect.top - height - 8)}px`;
+  popup.style.left = `${Math.max(safe.left, Math.min(centeredLeft, safe.right - width))}px`;
+  popup.style.top = `${Math.max(safe.top, Math.min(rect.top - height - 8, safe.bottom - height))}px`;
 }
 
 function attachReaderWordHandles(gesture, popup) {
@@ -40668,7 +40675,7 @@ function positionMobileFocusSearch() {
   const popover = document.getElementById("mobileFocusPassagePopover");
   const panel = popover?.closest(".focus-portrait-search");
   if (panel) {
-    const viewport = passagePickerViewport();
+    const viewport = safeOverlayViewport();
     const top = viewport.top + Math.max(8, Math.min(48, viewport.height * 0.06));
     panel.style.top = `${top}px`;
     panel.style.maxHeight = `${Math.max(0, viewport.top + viewport.height - top)}px`;
@@ -42743,7 +42750,19 @@ focusSearchPortrait.addEventListener("change", () => {
     renderAfterViewportChangePreservingReaderScroll();
   }
 });
+function refreshStudyOverlays() {
+  const popup = document.getElementById("studyPopup");
+  if (popup) positionStudyPopup(popup.studyPopupAnchor, popup);
+  const menu = document.getElementById("verseActionMenu");
+  if (menu?.verseAnchor?.isConnected && !menu.hasAttribute("data-customizing")) {
+    positionVerseActionMenu(menu.verseAnchor, menu);
+  }
+}
+
+window.visualViewport?.addEventListener("resize", refreshStudyOverlays);
+window.visualViewport?.addEventListener("scroll", refreshStudyOverlays);
 window.addEventListener("resize", () => {
+  refreshStudyOverlays();
   refreshDraggedPopupPositions();
   positionMobileFocusSearch();
   updateTutorialSpotlight();

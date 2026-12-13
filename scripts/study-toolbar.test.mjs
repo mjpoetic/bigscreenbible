@@ -57,9 +57,12 @@ assert.match(source, /data-menu-highlight data-default-hidden="true"/);
 assert.match(selection, /id="memorizeSelection" data-default-hidden="true"/);
 console.log('Overflow cues cover both ends, middle, fractional layout and overscroll; revised defaults passed.');
 // Full-width menus are positioned back inside the viewport for edge verse numbers.
-const menu = { style: {}, getBoundingClientRect: () => ({ width: 155, height: 44 }) };
+const menu = { style: {}, offsetWidth: 155, offsetHeight: 44 };
 const anchor = { getBoundingClientRect: () => ({ left: 375, width: 12, top: 200, bottom: 216 }) };
-const positioning = vm.createContext({ window: { innerWidth: 390 }, menu, anchor });
+const positioning = vm.createContext({ window: { innerWidth: 390, innerHeight: 844 }, menu, anchor,
+  document: { documentElement: {} }, getComputedStyle: () => ({ getPropertyValue: key => insets[key] }) });
+const insets = {};
+vm.runInContext(extract('safeOverlayViewport'), positioning);
 vm.runInContext(extract('positionVerseActionMenu'), positioning);
 vm.runInContext('positionVerseActionMenu(anchor, menu)', positioning);
 assert.equal(menu.style.left, '227px');
@@ -67,9 +70,19 @@ assert.equal(menu.style.top, '149px');
 anchor.getBoundingClientRect = () => ({ left: 2, width: 12, top: 200, bottom: 216 });
 vm.runInContext('positionVerseActionMenu(anchor, menu)', positioning);
 assert.equal(menu.style.left, '8px');
-menu.getBoundingClientRect = () => ({ width: 374, height: 44 });
+menu.offsetWidth = 374;
 vm.runInContext('positionVerseActionMenu(anchor, menu)', positioning);
 assert.equal(menu.style.left, '8px');
+Object.assign(positioning.window, {innerWidth: 956, innerHeight: 440});
+insets['--overlay-safe-left'] = '62px';
+insets['--overlay-safe-right'] = '62px';
+positioning.positionVerseActionMenu(anchor, menu);
+assert.equal(menu.style.left, '70px');
+assert.equal(menu.style.maxWidth, '816px');
+anchor.getBoundingClientRect = () => ({ left: 940, width: 12, top: 20, bottom: 40 });
+positioning.positionVerseActionMenu(anchor, menu);
+assert.equal(menu.style.left, '512px');
+assert.equal(menu.style.top, '47px');
 console.log('Verse toolbar positioning keeps left/right edge and viewport-wide menus in bounds.');
 
 // Horizontal trackpad gestures belong to the toolbar even when its row cannot scroll.
