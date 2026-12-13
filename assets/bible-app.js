@@ -830,7 +830,7 @@ const state = {
   showControlsFadeToggle: savedShowControlsFadeToggle(),
   focusControlsFade: localStorage.getItem("lw_focus_controls_fade") !== "false",
   focusControlsTouchReveal: localStorage.getItem("lw_focus_controls_touch_reveal") === "true",
-  keepVersePickerVisible: localStorage.getItem("lw_keep_verse_picker_visible") === "true",
+  keepVersePickerVisible: localStorage.getItem("lw_keep_verse_picker_visible") !== "false",
   focusControlsFadeSeconds: normalizedFocusControlsFadeSeconds(localStorage.getItem("lw_focus_controls_fade_seconds")),
   focusControlsFadeOpacity: normalizedFocusControlsFadeOpacity(localStorage.getItem("lw_focus_controls_fade_opacity")),
   focusControlsHide: localStorage.getItem("lw_focus_controls_hide") === "true",
@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.1": [
+      "The Focus mode verse picker now stays visible by default when other controls fade. You can turn this off in Reading & navigation.",
+    ],
     "2026.12.12.18": [
       "Memorize keeps the library and practice controls clear of the Dynamic Island when you turn your iPhone sideways.",
     ],
@@ -18972,7 +18975,7 @@ function applyCloudSnapshot(snapshot) {
   state.showControlsFadeToggle = typeof settings.showControlsFadeToggle === "boolean" ? settings.showControlsFadeToggle : savedShowControlsFadeToggle();
   state.focusControlsFade = typeof settings.focusControlsFade === "boolean" ? settings.focusControlsFade : localStorage.getItem("lw_focus_controls_fade") !== "false";
   state.focusControlsTouchReveal = typeof settings.focusControlsTouchReveal === "boolean" ? settings.focusControlsTouchReveal : localStorage.getItem("lw_focus_controls_touch_reveal") === "true";
-  state.keepVersePickerVisible = typeof settings.keepVersePickerVisible === "boolean" ? settings.keepVersePickerVisible : localStorage.getItem("lw_keep_verse_picker_visible") === "true";
+  state.keepVersePickerVisible = typeof settings.keepVersePickerVisible === "boolean" ? settings.keepVersePickerVisible : localStorage.getItem("lw_keep_verse_picker_visible") !== "false";
   state.focusControlsFadeSeconds = normalizedFocusControlsFadeSeconds(settings.focusControlsFadeSeconds ?? localStorage.getItem("lw_focus_controls_fade_seconds"));
   state.focusControlsFadeOpacity = normalizedFocusControlsFadeOpacity(settings.focusControlsFadeOpacity ?? localStorage.getItem("lw_focus_controls_fade_opacity"));
   state.focusControlsHide = typeof settings.focusControlsHide === "boolean" ? settings.focusControlsHide : localStorage.getItem("lw_focus_controls_hide") === "true";

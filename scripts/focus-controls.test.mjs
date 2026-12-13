@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
+const initialPicker = source.match(/^  keepVersePickerVisible: (.+),$/m)[1];
+const restoredPicker = source.match(/^  state.keepVersePickerVisible = (.+);$/m)[1];
+for (const stored of [null, 'true', 'false']) {
+  const localStorage = { getItem: key => key === 'lw_keep_verse_picker_visible' ? stored : null };
+  assert.equal(vm.runInNewContext(initialPicker, { localStorage }), stored !== 'false');
+  for (const keepVersePickerVisible of [undefined, true, false]) {
+    assert.equal(vm.runInNewContext(restoredPicker, { localStorage, settings: { keepVersePickerVisible } }),
+      keepVersePickerVisible ?? (stored !== 'false'));
+  }
+}
 const functions = source.slice(source.indexOf('function normalizedFocusControlsHideSeconds('), source.indexOf('function resetFocusToolSurfaces('));
 let timers = new Map(), nextId = 0;
 const controls = ['mobileFloatingSettings', 'readerAutoScrollButton', 'desktopFocusToolsToggle', 'pageDown', 'focusReadingControls', 'scriptureReaderLauncher', 'readerReturnButton', 'readerForwardButton', 'scrollSpeedToggle', 'focusPassageNotch', 'mobileFocusPassageToggle'].map(id => ({
@@ -14,7 +24,7 @@ controls.forEach(b => b.classList.owner = b);
 const context = vm.createContext({
   activeSettingsChoiceMenu: null,
   state: { focusMode: true, focusControlsFade: true, focusControlsFadeSeconds: 1.5, focusControlsHide: false, focusControlsHideSeconds: 10, mode: 'reader' },
-  document: { querySelector: selector => controls.find(b => b.classes.has(selector.slice(1))) ?? null, querySelectorAll: selector => selector.startsWith(".reader-page-button")
+  document: { documentElement: { style: { setProperty() {} } }, querySelector: selector => controls.find(b => b.classes.has(selector.slice(1))) ?? null, querySelectorAll: selector => selector.startsWith(".reader-page-button")
     ? controls.filter(b => b.id === "readerAutoScrollButton" || (b.id === "scrollSpeedToggle" && selector.includes(".beside-auto-scroll .scroll-speed-toggle")) || (b.id === "pageDown" && !selector.includes(".available")) || (selector.includes(".reader-return-button") && ['readerReturnButton', 'readerForwardButton'].includes(b.id)) || (selector.includes(".scripture-reader-launcher") && b.id === "scriptureReaderLauncher"))
     : selector.startsWith("#mobileFloatingSettings")
       ? controls.filter(b => b.id !== "scriptureReaderLauncher" || selector.includes(".scripture-reader-launcher"))
