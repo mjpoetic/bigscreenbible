@@ -87,6 +87,37 @@ for (const [scroll, expected] of [[0, 1], [14, 2], [0, 1]]) {
   assert.equal(context.state.verse, 4);
 }
 
+// At maximum scroll, verse 23 still crosses the top of the viewport.
+Object.assign(scripture, {
+  clientHeight: 500, scrollHeight: 1500,
+  querySelectorAll: () => Array.from({ length: 10 }, (_, index) => ({
+    dataset: { verse: String(18 + index) },
+    getBoundingClientRect: () => ({ bottom: 672 + index * 90 - scripture.scrollTop }),
+  })),
+});
+for (const focus of [false, true]) {
+  context.state.focusMode = focus;
+  context.document.getElementById = id => id === 'focusPassageNotch' ? (focus ? notch : null) : footer;
+  const read = scroll => {
+    scripture.scrollTop = scroll;
+    context.updateFocusPassageNotch();
+    return Number((focus ? label : full).textContent.split(':')[1]);
+  };
+  const positions = Array.from({ length: 501 }, (_, i) => read(500 + i));
+  assert.deepEqual([...new Set(positions)].slice(-5), [23, 24, 25, 26, 27]);
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.equal(read(1020), 27);
+  assert.equal(read(900), positions[400]);
+  assert.equal(read(999.5), 27);
+}
+scripture.scrollHeight = scripture.clientHeight;
+context.document.getElementById = id => id === 'footerReferencePicker' ? footer : null;
+context.state.focusMode = false;
+scripture.scrollTop = 0;
+context.updateFocusPassageNotch();
+assert.equal(full.textContent, 'Revelation 21:18');
+console.log('Reader and Focus chapter-end tracking checks passed.');
+
 context.getComputedStyle = () => ({ getPropertyValue: () => '' });
 // Keep the notch-centered picker below its anchor even on short landscape screens.
 const panel = { style: { removeProperty(key) { delete this[key]; } }, classList: { remove() {} }, scrollHeight: 360 };

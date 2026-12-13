@@ -3651,16 +3651,30 @@ function updateFocusPassageNotch() {
   const scripture = document.querySelector(".scripture");
   const header = document.querySelector(".topbar");
   if (!scripture) return;
-  function firstVisibleVerse(top) {
-    for (const row of scripture.querySelectorAll("[data-verse]")) {
-      if (row.getBoundingClientRect().bottom > top + 4) return row.dataset.verse;
+  function trackedVerse(top) {
+    const rows = scripture.querySelectorAll("[data-verse]");
+    const last = rows[rows.length - 1];
+    if (!last) return;
+    const maxScroll = scripture.scrollHeight - scripture.clientHeight;
+    const remaining = maxScroll - scripture.scrollTop;
+    const lastScreen = Math.min(maxScroll, scripture.clientHeight);
+    let line = top + 4;
+    // The closing verses cannot scroll to the top. Sweep through them as
+    // scrolling runs out, excluding the blank space below the final verse.
+    if (lastScreen > 0 && scripture.scrollTop > 0 && remaining < lastScreen) {
+      if (remaining <= 1) return last.dataset.verse;
+      const end = last.getBoundingClientRect().bottom - remaining;
+      line += Math.max(0, end - line) * (1 - remaining / lastScreen);
+    }
+    for (const row of rows) {
+      if (row.getBoundingClientRect().bottom > line) return row.dataset.verse;
     }
   }
   if (!notch) {
     if (state.mode !== "reader" || state.isVerseOfDayActive || window.BSBImportedReader?.isActive()) return;
     const picker = document.getElementById("footerReferencePicker");
     if (!picker) return;
-    const verse = firstVisibleVerse(scripture.getBoundingClientRect().top);
+    const verse = trackedVerse(scripture.getBoundingClientRect().top);
     if (!verse) return;
     const label = referenceLabel(Number(verse));
     const full = picker.querySelector(".footer-full-reference");
@@ -3693,7 +3707,7 @@ function updateFocusPassageNotch() {
   scripture.style.setProperty("--focus-notch-bottom", `${notchBottom}px`);
   scripture.style.setProperty("--focus-notch-clearance", `${clearance}px`);
   const top = Math.max(scriptureTop, headerBottom + notch.offsetHeight);
-  const verse = firstVisibleVerse(top);
+  const verse = trackedVerse(top);
   const label = verse ? `${state.reference}:${verse}` : activePassageLabel();
   notch.querySelector(".focus-passage-notch-reference").textContent = label;
   const version = notch.querySelector(".focus-passage-notch-version")?.textContent;
@@ -6133,6 +6147,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.10": [
+      "The Reader footer and Focus Mode verse picker now follow the closing verses all the way to the end of each chapter.",
+    ],
     "2026.12.13.9": [
       "The Reader footer now shows the first visible verse as you scroll.",
     ],
