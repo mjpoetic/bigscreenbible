@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.5": [
+      "Memorize now has a continuous background across both edges of the screen in landscape.",
+    ],
     "2026.12.13.4": [
       "In the latest iOS beta, you can select several shared verses to highlight or bookmark together without narrowing the text.",
     ],
