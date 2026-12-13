@@ -6116,6 +6116,9 @@ function appReleaseNotesMarkup(label = "Installed version") {
     "2026.12.13.3": [
       "Big Screen Mode keeps Scripture steady when you pinch to resize it and checks that the passage fits before showing the new size.",
     ],
+    "2026.12.13.2": [
+      "The updated iOS share sheet keeps verses at full reading width while you select them.",
+    ],
     "2026.12.13.1": [
       "The Focus mode verse picker now stays visible by default when other controls fade. You can turn this off in Reading & navigation.",
     ],

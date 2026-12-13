@@ -94,6 +94,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         readingStack.translatesAutoresizingMaskIntoConstraints = false
         reader.addSubview(readingStack)
         NSLayoutConstraint.activate([
+            reader.contentLayoutGuide.widthAnchor.constraint(equalTo: reader.frameLayoutGuide.widthAnchor),
             readingStack.topAnchor.constraint(equalTo: reader.contentLayoutGuide.topAnchor, constant: 28),
             readingStack.bottomAnchor.constraint(equalTo: reader.contentLayoutGuide.bottomAnchor, constant: -24),
             readingStack.centerXAnchor.constraint(equalTo: reader.frameLayoutGuide.centerXAnchor),
@@ -101,7 +102,9 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             readingStack.widthAnchor.constraint(lessThanOrEqualToConstant: 720)
         ])
         let preferredWidth = readingStack.widthAnchor.constraint(equalTo: reader.frameLayoutGuide.widthAnchor, constant: -8)
-        preferredWidth.priority = .defaultHigh
+        // Keep the viewport width even when Select hides the footer. Only the
+        // required 720-point tablet cap should override this preference.
+        preferredWidth.priority = UILayoutPriority(999)
         preferredWidth.isActive = true
         stylePill(bookmarks, title: "Bookmark all", symbol: "bookmark")
         bookmarks.addTarget(self, action: #selector(bookmarkAll), for: .touchUpInside)
