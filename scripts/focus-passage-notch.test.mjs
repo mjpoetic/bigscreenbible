@@ -9,8 +9,8 @@ const notch = { closest: () => null, style: { setProperty(key, value) { this[key
   '.focus-passage-notch-version': version,
 })[selector], setAttribute(key, value) { this[key] = value; } };
 const scripture = { scrollTop: 0, getBoundingClientRect: () => ({ top: 72 }), querySelectorAll: () => [
-  { dataset: { verse: '1' }, getBoundingClientRect: () => ({ bottom: 90 }) },
-  { dataset: { verse: '2' }, getBoundingClientRect: () => ({ bottom: 180 }) },
+  { dataset: { verse: '1' }, getBoundingClientRect: () => ({ bottom: 90 - scripture.scrollTop }) },
+  { dataset: { verse: '2' }, getBoundingClientRect: () => ({ bottom: 280 - scripture.scrollTop }) },
 ] };
 scripture.style = {
   setProperty(key, value) { this[key] = value; },
@@ -67,20 +67,44 @@ assert.equal(notch.hidden, false, 'An open picker keeps its anchor visible');
 assert.equal(notch.style['--notch-reveal'], '1', 'An open picker fully reveals the anchor even at the top');
 console.log('Focus passage notch visibility, placement, and reference checks passed.');
 
+const full = {}, compact = {};
+const footer = {
+  querySelector: selector => selector === '.footer-full-reference' ? full : compact,
+  setAttribute(key, value) { this[key] = value; },
+};
+context.document.getElementById = id => id === 'footerReferencePicker' ? footer : null;
+Object.assign(context.state, { focusMode: false, focusWorkspacePanel: '', reference: 'Revelation 21', verse: 4 });
+context.expandedVersionVerseNumbers = (_, numbers) => numbers;
+context.formatReferenceLabel = (chapter, [verse]) => chapter + ':' + verse;
+vm.runInContext(source.slice(source.indexOf('function referenceLabel('), source.indexOf('function activePassageLabel('))
+  + source.slice(source.indexOf('function compactFooterReference('), source.indexOf('function bottombar(')), context);
+for (const [scroll, expected] of [[0, 1], [14, 2], [0, 1]]) {
+  scripture.scrollTop = scroll;
+  context.updateFocusPassageNotch();
+  assert.equal(full.textContent, 'Revelation 21:' + expected);
+  assert.equal(compact.textContent, 'Rev 21:' + expected);
+  assert.equal(footer['aria-label'], 'Choose Bible book or chapter, currently ' + full.textContent);
+  assert.equal(context.state.verse, 4);
+}
+
+context.getComputedStyle = () => ({ getPropertyValue: () => '' });
 // Keep the notch-centered picker below its anchor even on short landscape screens.
 const panel = { style: { removeProperty(key) { delete this[key]; } }, classList: { remove() {} }, scrollHeight: 360 };
 context.updateFocusPassageNotch = () => {};
 context.isCompactScreen = () => false;
 context.refreshFocusPickerBookLabel = () => {};
 context.state.focusMode = true;
+context.state.focusWorkspacePanel = "Verse";
 context.state.focusVersePickerAnchor = '#focusPassageNotch';
 let viewportWidth = 1024;
 notch.getBoundingClientRect = () => ({ left: viewportWidth / 2 - 100, width: 200, top: 72, bottom: 116 });
 context.document.getElementById = id => id === 'mobileFocusWorkspace' ? panel : notch;
 context.document.documentElement = { clientWidth: viewportWidth, clientHeight: 768 };
 context.window = { matchMedia: () => ({ matches: false }) };
-vm.runInContext(source.slice(source.indexOf('function positionFocusWorkspacePanel()'), source.indexOf('function pushReminderSettings(')), context);
+vm.runInContext(source.slice(source.indexOf('function safeOverlayViewport('), source.indexOf('function pushReminderSettings(')), context);
 for (const [width, height] of [[1024, 768], [390, 844], [844, 390], [667, 320]]) {
+  context.window.innerWidth = width;
+  context.window.innerHeight = height;
   viewportWidth = width;
   context.document.documentElement.clientWidth = width;
   context.document.documentElement.clientHeight = height;

@@ -1800,8 +1800,8 @@ function initializeFocusVersePickerDraft() {
   state.focusVersePickerVerse = picker.verse;
 }
 
-function referenceLabel() {
-  return formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, [state.verse], state.versions[0]));
+function referenceLabel(verse = state.verse) {
+  return formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, [verse], state.versions[0]));
 }
 
 function activePassageLabel() {
@@ -3650,7 +3650,28 @@ function updateFocusPassageNotch() {
   const notch = document.getElementById("focusPassageNotch");
   const scripture = document.querySelector(".scripture");
   const header = document.querySelector(".topbar");
-  if (!notch || !scripture || !header) return;
+  if (!scripture) return;
+  function firstVisibleVerse(top) {
+    for (const row of scripture.querySelectorAll("[data-verse]")) {
+      if (row.getBoundingClientRect().bottom > top + 4) return row.dataset.verse;
+    }
+  }
+  if (!notch) {
+    if (state.mode !== "reader" || state.isVerseOfDayActive || window.BSBImportedReader?.isActive()) return;
+    const picker = document.getElementById("footerReferencePicker");
+    if (!picker) return;
+    const verse = firstVisibleVerse(scripture.getBoundingClientRect().top);
+    if (!verse) return;
+    const label = referenceLabel(Number(verse));
+    const full = picker.querySelector(".footer-full-reference");
+    if (full.textContent !== label) {
+      full.textContent = label;
+      picker.querySelector(".footer-compact-reference").textContent = compactFooterReference(label);
+      picker.setAttribute("aria-label", `Choose Bible book or chapter, currently ${label}`);
+    }
+    return;
+  }
+  if (!header) return;
   const headerBottom = header.getBoundingClientRect().bottom;
   notch.style.top = `${headerBottom}px`;
   // Scrub the reveal with the gesture instead of toggling at a scroll threshold.
@@ -3672,7 +3693,7 @@ function updateFocusPassageNotch() {
   scripture.style.setProperty("--focus-notch-bottom", `${notchBottom}px`);
   scripture.style.setProperty("--focus-notch-clearance", `${clearance}px`);
   const top = Math.max(scriptureTop, headerBottom + notch.offsetHeight);
-  const verse = [...scripture.querySelectorAll("[data-verse]")].find(row => row.getBoundingClientRect().bottom > top + 4)?.dataset.verse;
+  const verse = firstVisibleVerse(top);
   const label = verse ? `${state.reference}:${verse}` : activePassageLabel();
   notch.querySelector(".focus-passage-notch-reference").textContent = label;
   const version = notch.querySelector(".focus-passage-notch-version")?.textContent;
@@ -6112,6 +6133,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.9": [
+      "The Reader footer now shows the first visible verse as you scroll.",
+    ],
     "2026.12.13.8": [
       "On touchscreens, tap a chapter bookmark to open it or tap the visible × beside it to confirm removal.",
     ],
