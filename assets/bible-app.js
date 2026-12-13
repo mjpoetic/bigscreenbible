@@ -6113,6 +6113,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.4": [
+      "In the latest iOS beta, you can select several shared verses to highlight or bookmark together without narrowing the text.",
+    ],
     "2026.12.13.3": [
       "Big Screen Mode keeps Scripture steady when you pinch to resize it and checks that the passage fits before showing the new size.",
     ],
