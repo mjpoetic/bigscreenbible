@@ -167,6 +167,26 @@ movePresentationPinch(175);
 assert.ok(context.state.presentationTextScale < 1.23, "Reversing at the fit limit shrinks text immediately");
 assert.equal(context.presentationFeedback.atMaximum, false);
 
+// An outward pinch at a lower landscape cap must never shrink the saved portrait size.
+context.presentationFitLimit = 0.8;
+context.state.presentationTextScale = 1.04;
+context.presentationPinchGesture = { startDistance: 100, startScale: 1.04 };
+const beforeLandscape = pulses.length;
+movePresentationPinch(145);
+movePresentationPinch(170);
+assert.equal(context.state.presentationTextScale, 1.04);
+assert.equal(context.presentationFeedback.atMaximum, true);
+assert.equal(pulses.length, beforeLandscape);
+movePresentationPinch(165);
+assert.ok(context.state.presentationTextScale < 0.8, "Reversing shrinks from the visible limit");
+
+context.presentationFitLimit = 0.6;
+context.state.presentationTextScale = 1.04;
+context.presentationPinchGesture = { startDistance: 100, startScale: 1.04 };
+movePresentationPinch(150);
+movePresentationPinch(149);
+assert.equal(context.state.presentationTextScale, 1.04, "A small reversal at the minimum cannot change visible size");
+
 // Strength persists, previews, clamps corrupt storage, and appears on supported devices.
 assert.match(run('hapticsSettingsMarkup()'), /data-haptics-strength/);
 const slider = { value: '30', matches: selector => selector === '[data-haptics-strength]' };

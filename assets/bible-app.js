@@ -6147,6 +6147,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.13.11": [
+      "Big Screen Mode checks the displayed verse and credits as you resize the text and after you turn your phone.",
+    ],
     "2026.12.13.10": [
       "The Reader footer and Focus Mode verse picker now follow the closing verses all the way to the end of each chapter.",
     ],
@@ -38823,6 +38826,14 @@ function handlePresentationPinchMove(event) {
   }
   const requested = gesture.startScale * (distance / gesture.startDistance);
   const previousScale = state.presentationTextScale;
+  // A short landscape stage can already be at its limit. Pinching outward
+  // there must not save a smaller preference for the next portrait layout.
+  if (previousScale > gesture.maxScale && Math.max(0.6, requested) >= gesture.maxScale) {
+    if (distance > 0) gesture.startDistance = distance;
+    gesture.startScale = gesture.maxScale;
+    if (starting) showPresentationTextScaleFeedback({ atMaximum: true });
+    return true;
+  }
   state.presentationTextScale = clamp(requested, 0.6, gesture.maxScale);
   if (requested !== state.presentationTextScale && distance > 0) {
     // Reverse direction immediately after hitting either limit.
@@ -38877,8 +38888,9 @@ function finishPresentationPinch() {
   presentationTouchStart = null;
   if (!gesture?.active) return;
   persistPresentationTextScale();
-  applyPresentationTextScale();
-  showPresentationTextScaleFeedback({ settle: true, atMaximum: state.presentationTextScale === gesture.maxScale });
+  // Recheck once the final touch and any pending iOS line wrapping settle.
+  schedulePresentationViewportFit();
+  showPresentationTextScaleFeedback({ settle: true, atMaximum: state.presentationTextScale >= gesture.maxScale });
 }
 
 function commitPresentationSwipe(direction) {
@@ -41798,12 +41810,23 @@ function fitPresentationText(measurePinchLimit = false) {
   const copy = presentation.querySelector(".presentation-copy");
   if (!viewport || !passage || !copy) return;
 
-  // Split-screen dividers can resize the stage without a window resize event.
+  // The stage can resize independently in split view. The passage can also
+  // rewrap after iOS finishes laying out the font, without a viewport change.
   if (typeof ResizeObserver !== "undefined" && observedPresentationStage !== viewport) {
     presentationStageObserver?.disconnect();
     observedPresentationStage = viewport;
-    presentationStageObserver = new ResizeObserver(() => fitPresentationText());
+    let pending = false;
+    presentationStageObserver = new ResizeObserver(() => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        if (viewport.isConnected && observedPresentationStage === viewport) fitPresentationText();
+      });
+    });
     presentationStageObserver.observe(viewport);
+    presentationStageObserver.observe(passage);
+    presentationStageObserver.observe(copy);
   }
 
   // Only the content box is available: client dimensions include stage padding.
@@ -41824,33 +41847,37 @@ function fitPresentationText(measurePinchLimit = false) {
     copyLength > 200 ? 0.84 : 1,
   );
 
-  // Never use the previous fitted font as the next pinch's starting size.
-  // Measure a fresh, invisible passage including its reference and credits.
-  const probe = passage.cloneNode(true);
-  probe.inert = true;
-  probe.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
-  probe.querySelectorAll("[popover], .presentation-reference-menu, .presentation-version-menu").forEach(menu => menu.remove());
-  probe.style.cssText = `position:absolute; top:0; left:0; width:${availableWidth}px; visibility:hidden;
-    pointer-events:none; animation:none; transform:none; overflow-wrap:normal;`;
-  probe.style.setProperty("--presentation-line-height", compactLineHeight);
-  viewport.append(probe);
-  try {
-    const naturalFontSize = parseFloat(getComputedStyle(probe.querySelector(".presentation-copy")).fontSize);
-    if (!(naturalFontSize > 0)) return;
-    const scale = measurePinchLimit ? 1.6 : clamp(state.presentationTextScale, 0.6, 1.6);
-    const requestedSize = naturalFontSize * scale * maxScale;
-    const fits = size => {
-      probe.style.setProperty("--presentation-font-size", `${size}px`);
-      return probe.offsetHeight <= availableHeight * 0.92 + 1 && probe.scrollWidth <= Math.ceil(availableWidth) + 1;
-    };
+  // Always scale from the responsive CSS base, never from a previously fitted
+  // font. Read the real line boxes as well as the block containing the credits.
+  // All trials finish synchronously before paint, including restoring the
+  // displayed size after a pinch-limit query.
+  const range = document.createRange();
+  range.selectNodeContents(copy);
+  const previousScale = passage.style.getPropertyValue("--presentation-fit-scale");
+  const previousLineHeight = passage.style.getPropertyValue("--presentation-line-height");
+  const wasScrolling = presentation.classList.contains("presentation-overflow");
+  const setScale = scale => passage.style.setProperty("--presentation-fit-scale", scale);
+  const fits = scale => {
+    setScale(scale);
+    const block = passage.getBoundingClientRect();
+    const lines = range.getBoundingClientRect();
+    const text = lines.height ? lines : block;
+    const height = Math.max(block.bottom, text.bottom) - Math.min(block.top, text.top);
+    const width = Math.max(block.right, text.right) - Math.min(block.left, text.left);
+    return height > 0 && height <= availableHeight * 0.92 + 1 && width <= availableWidth + 1;
+  };
 
-    let size = requestedSize;
-    let overflow = false;
-    if (!fits(size)) {
-      // Keep the floor independent of zooming in, so a larger request
-      // cannot force a previously fitting passage off the screen.
-      let low = naturalFontSize * readableMinimum * (measurePinchLimit ? 0.6 : Math.min(scale, 1));
-      let high = requestedSize;
+  const scale = measurePinchLimit ? 1.6 : clamp(state.presentationTextScale, 0.6, 1.6);
+  let fittedScale = scale * maxScale;
+  let overflow = false;
+  presentation.classList.remove("presentation-overflow");
+  passage.style.setProperty("--presentation-line-height", compactLineHeight);
+  try {
+    if (!fits(fittedScale)) {
+      // Use the same lower bound at every zoom. A large saved preference
+      // must not prevent fitting enlarged text in a short landscape viewport.
+      let low = readableMinimum * 0.6;
+      let high = fittedScale;
       overflow = !fits(low);
       if (!overflow) {
         for (let index = 0; index < 12; index += 1) {
@@ -41859,16 +41886,17 @@ function fitPresentationText(measurePinchLimit = false) {
           else high = mid;
         }
       }
-      size = low;
+      fittedScale = low;
     }
-    if (measurePinchLimit) return clamp(size / (naturalFontSize * maxScale), 0.6, 1.6);
-
-    // Publish only the final size. A pinch-limit query never changes the live verse.
-    passage.style.setProperty("--presentation-line-height", compactLineHeight);
-    passage.style.setProperty("--presentation-font-size", `${size}px`);
+    if (measurePinchLimit) return clamp(fittedScale / maxScale, 0.6, 1.6);
+    setScale(fittedScale);
     presentation.classList.toggle("presentation-overflow", overflow);
   } finally {
-    probe.remove();
+    if (measurePinchLimit) {
+      setScale(previousScale);
+      passage.style.setProperty("--presentation-line-height", previousLineHeight);
+      presentation.classList.toggle("presentation-overflow", wasScrolling);
+    }
   }
 }
 
@@ -41887,11 +41915,12 @@ function schedulePresentationViewportFit() {
   // Visual viewport events can fire on tab return without changing pagination.
   // Replacing the stage in that case restarts surface animations and video.
   const paginationChanged = () => Number(document.getElementById("presentation")?.dataset.textBudget) !== presentationTextBudget();
-  if (!paginationChanged()) return;
+  // Portrait and landscape can have the same text budget but very different
+  // line breaks. Recheck the final insets even when no repagination is needed.
   presentationResizeTimer = setTimeout(() => {
-    if (state.mode !== "big" || document.visibilityState === "hidden" || !paginationChanged()) return;
+    if (state.mode !== "big" || document.visibilityState === "hidden") return;
     if (deferViewportRefreshForActiveInput()) return;
-    render();
+    if (paginationChanged()) render();
     fitPresentationText();
     centerOpenBibleMenus();
   }, 120);

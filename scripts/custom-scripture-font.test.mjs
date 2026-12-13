@@ -392,5 +392,9 @@ console.log("Per-font weights restore, migrate, persist and merge across surface
 viewportContext.state.mode = "big";
 viewportDocument.getElementById = (id) => id === "presentation" ? { dataset: { textBudget: 185 } } : fontInput;
 viewportDocument.activeElement = null;
+const beforeSameBudget = { fits, renders };
 viewportContext.schedulePresentationViewportFit();
-assert.equal(pendingResize, null, 'An unchanged pagination budget only refits the existing stage');
+assert.equal(typeof pendingResize, 'function');
+pendingResize();
+assert.equal(fits, beforeSameBudget.fits + 2, 'Check the immediate and settled font layout');
+assert.equal(renders, beforeSameBudget.renders, 'An unchanged pagination budget preserves the existing stage');

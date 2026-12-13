@@ -14383,7 +14383,8 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 .presentation-copy {
   display: block;
   max-width: 100%;
-  font: var(--scripture-font-weight, 700) var(--presentation-font-size, clamp(34px, 5.8vw, 240px)) / var(--presentation-line-height, 1.12) var(--scripture-font);
+  --presentation-base-size: clamp(34px, 5.8vw, 240px);
+  font: var(--scripture-font-weight, 700) max(16px, var(--presentation-base-size) * var(--presentation-fit-scale, 1)) / var(--presentation-line-height, 1.12) var(--scripture-font);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -19313,7 +19314,7 @@ svg {
   }
 
   .presentation-copy {
-    font-size: var(--presentation-font-size, clamp(30px, 10vw, 58px));
+    --presentation-base-size: clamp(30px, 10vw, 58px);
   }
 
   .presentation-top {
