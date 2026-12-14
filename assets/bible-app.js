@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.10": [
+      "Enter multiple references in Search, such as Mat 25:40 NIV, Pro 22:9 BSB, to read them in order. Leave off a translation to use your current Bible.",
+    ],
     "2026.12.14.9": [
       "In Parallel Study, swipe down on the bottom panel to enter Focus Mode in portrait or landscape. Swipe up from the bottom handle to restore the panels.",
     ],
@@ -11965,10 +11968,10 @@ function historyPanel() {
 // selector implementation and saved preferences available for a future restore.
 const LEGACY_VERSE_SELECTOR_ENABLED = false;
 
-function readerChapterBookmarks() {
+function readerChapterBookmarks(chapterKey = state.reference) {
   if (!["reader", "parallel"].includes(state.mode)) return [];
   return state.bookmarks.map((ref) => ({ ref, passage: parseReference(ref) }))
-    .filter(({ passage }) => passage?.key === state.reference)
+    .filter(({ passage }) => passage?.key === chapterKey)
     .sort((a, b) => a.passage.verse - b.passage.verse);
 }
 
@@ -19537,7 +19540,7 @@ function bindFocusedReaderVerseSelection() {
       event.stopPropagation();
       state.verse = number;
       toggleVerseSelection(number, event.shiftKey);
-      const visible = new Set(focusedVerseRows.map((item) => Number(item.dataset.focusedReaderVerse)));
+      const visible = new Set(state.sharedPassage?.passages ? state.sharedPassage.verses : focusedVerseRows.map((item) => Number(item.dataset.focusedReaderVerse)));
       state.selectedVerses = state.selectedVerses.filter((n) => visible.has(n));
       state.returnSelectionToolsOpen = true;
       renderPreservingReaderScroll();
@@ -19555,10 +19558,10 @@ function bindFocusedReaderVerseSelection() {
   });
 }
 
-function focusedReaderVerse(number, content, marker = "", footnote = "", numbers = [number]) {
-  const color = numbers.map((n) => state.highlights[`${state.reference}:${n}`]).find(Boolean);
-  const selected = state.selectedVerses.includes(number);
-  return `<p class="verse-of-day-copy imported-reader-verse" data-focused-reader-verse="${number}" tabindex="0" aria-label="Select ${escapeHtml(formatReferenceLabel(state.reference, numbers))}">${marker}<span data-passage-copy-text class="paragraph-verse ${highlightClassForColor(color)} ${selected ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${footnote}${verseNoteIndicatorsMarkup(number)}</p>`;
+function focusedReaderVerse(number, content, marker = "", footnote = "", numbers = [number], chapterKey = state.reference) {
+  const color = numbers.map((n) => state.highlights[`${chapterKey}:${n}`]).find(Boolean);
+  const selected = chapterKey === state.reference && state.selectedVerses.includes(number);
+  return `<p class="verse-of-day-copy imported-reader-verse" data-focused-reader-verse="${number}" tabindex="0" aria-label="Select ${escapeHtml(formatReferenceLabel(chapterKey, numbers))}">${marker}<span data-passage-copy-text class="paragraph-verse ${highlightClassForColor(color)} ${selected ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${footnote}${verseNoteIndicatorsMarkup(number, chapterBookmarkStarts(chapterKey), chapterKey)}</p>`;
 }
 
 function verseOfDayReaderView(interactive = false) {
@@ -26044,26 +26047,26 @@ function verseStateClasses(verseNumber) {
   ].filter(Boolean).join(" ");
 }
 
-function noteReferencesStartingAtVerse(verseNumber) {
+function noteReferencesStartingAtVerse(verseNumber, chapterKey = state.reference) {
   return Object.entries(state.notes)
     .filter(([, note]) => String(note || "").trim())
     .map(([ref]) => ({ ref, parsed: parsePassageReference(ref) }))
-    .filter(({ parsed }) => parsed?.key === state.reference && parsed.verse === Number(verseNumber))
+    .filter(({ parsed }) => parsed?.key === chapterKey && parsed.verse === Number(verseNumber))
     .sort((left, right) => left.parsed.verses.length - right.parsed.verses.length || left.ref.localeCompare(right.ref))
     .map(({ ref }) => ref);
 }
 
-function chapterBookmarkStarts() {
+function chapterBookmarkStarts(chapterKey = state.reference) {
   const starts = new Map();
-  for (const { ref, passage } of readerChapterBookmarks()) {
+  for (const { ref, passage } of readerChapterBookmarks(chapterKey)) {
     if (!starts.has(passage.verse)) starts.set(passage.verse, []);
     starts.get(passage.verse).push(ref);
   }
   return starts;
 }
 
-function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmarkStarts()) {
-  const references = noteReferencesStartingAtVerse(verseNumber);
+function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmarkStarts(), chapterKey = state.reference) {
+  const references = noteReferencesStartingAtVerse(verseNumber, chapterKey);
   const bookmarked = bookmarkStarts.get(Number(verseNumber));
   if (!bookmarked && !references.length) return "";
   return `
@@ -29492,7 +29495,7 @@ function printSheet() {
       </section>
     `;
   }
-  const version = state.versions[0];
+  const version = state.sharedPassage?.version || state.versions[0];
   const lines = passageLines();
   return `
     <section class="print-sheet ${layoutClass}" aria-hidden="true">
@@ -30949,10 +30952,7 @@ function bindEvents() {
   brandVerseOfDay?.addEventListener("pointerleave", endFocusBrandVersionHold);
   brandVerseOfDay?.addEventListener("contextmenu", suppressFocusBrandContextMenu);
   bindFocusedReaderVerseSelection();
-  document.getElementById("sharedPassageReadChapter")?.addEventListener("click", openSharedPassageChapter);
-  document.getElementById("focusedPassageCopy")?.addEventListener("click", () => copySpecificVerses(state.sharedPassage.verses));
-  document.getElementById("focusedPassageShare")?.addEventListener("click", () => sharePassage(state.sharedPassage.verses));
-  document.getElementById("focusedPassagePrint")?.addEventListener("click", printSelectedPassage);
+  bindSharedPassageSections();
   document.getElementById("verseOfDayReadInBible")?.addEventListener("click", (event) => {
     event.stopPropagation();
     openVerseOfDayInReader();
@@ -35657,12 +35657,25 @@ function gotoReference(value, options = {}) {
   }
   const shouldTrackReturn = options.returnNavigation !== false;
   const returnTarget = shouldTrackReturn ? captureReaderReturnTarget() : null;
-  if (!setReferenceFromString(cleaned)) return false;
+  const passages = input.parts && parseReference(cleaned)?.passages;
+  if (!setReferenceFromString(passages ? passages[0].key : cleaned)) return false;
   if (options.recordSearch) rememberSearch({ query: options.searchQuery || cleaned, source: "passage" });
-  if (state.mode === "big" && /:\s*\d+\s*[-–—,]/.test(cleaned)) {
+  if (passages) {
+    state.mode = "reader";
+    state.verse = passages[0].verse;
+    state.sharedPassage = { passages, index: 0, verses: passages[0].verses, version: passages[0].version };
+    const missing = [...new Set(passages.map(item => item.version))]
+      .filter(code => code && !isRemoteTranslation(code) && !loadedVersionData.has(code));
+    if (missing.length) {
+      void Promise.all(missing.map(code => loadBibleVersion(code))).then(() => {
+        rebuildBibleData();
+        if (state.sharedPassage?.passages === passages) renderPreservingReaderScroll();
+      });
+    }
+  } else if (state.mode === "big" && /:\s*\d+\s*[-–—,]/.test(cleaned)) {
     state.sharedPassage = { verses: [...parsePassageReference(cleaned).verses] };
   }
-  if (options.focusedPassage) {
+  if (!passages && options.focusedPassage) {
     const parsed = parsePassageReference(cleaned);
     state.sharedPassage = {
       verses: cleaned.includes(":") ? [...parsed.verses] : currentChapter().verses.map((verse) => verse.n),
@@ -35684,7 +35697,7 @@ function gotoReference(value, options = {}) {
   if (options.closeLibrary) {
     dismissLibraryAfterAction();
   }
-  state.pendingVerseFocus = !state.sharedPassage || Boolean(options.spotlight);
+  state.pendingVerseFocus = !passages && (!state.sharedPassage || Boolean(options.spotlight));
   state.pendingVerseHalo = state.pendingVerseFocus
     && ["reader", "parallel"].includes(state.mode)
     && (/:\s*\d+/.test(cleaned) || Number.isFinite(options.focusVerse));
@@ -36764,33 +36777,75 @@ async function applySharedVersionFromUrl(verses = selectedVerseNumbers()) {
 }
 
 function sharedPassageReaderView() {
-  const version = state.versions[0];
-  const verses = state.sharedPassage.verses;
+  const passages = state.sharedPassage.passages || [{ key: state.reference, verses: state.sharedPassage.verses }];
+  return selectionBar() + passages.map(sharedPassageSection).join("");
+}
+
+function sharedPassageSection({ key, verses, version = null }, index) {
+  version ||= state.versions[0];
+  const suffix = index ? "-" + index : "";
+  const waiting = state.sharedPassage.passages && !isRemoteTranslation(version) && !loadedVersionData.has(version);
   const selected = new Set(verses);
-  const lines = uniqueVersionVerses(currentChapter().verses.filter((verse) => selected.has(verse.n)), version);
+  const lines = uniqueVersionVerses(bibleData[key].verses.filter((verse) => selected.has(verse.n)), version);
   return `
-    ${selectionBar()}
-    <section class="verse-of-day-reader shared-passage-reader" aria-labelledby="sharedPassageReference">
-      <h1 class="section-title" id="sharedPassageReference">${escapeHtml(formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, verses, version)))} <span>(${escapeHtml(translationDisplayCode(version))})</span></h1>
-      ${lines.map((verse) => focusedReaderVerse(verse.n, renderStrongText(verse, version),
-        `<button class="focused-verse-number" type="button" data-cross-ref-verse="${verse.n}" aria-label="Cross references for ${escapeHtml(state.reference)}:${verse.n}" data-tooltip="Cross references">${versionVerseLabel(verse, version)}</button> `,
-        publisherFootnoteButtonMarkup(verse, version), expandedVersionVerseNumbers(state.reference, [verse.n], version))).join("")}
+    <section class="verse-of-day-reader shared-passage-reader" data-passage-index="${index}" aria-labelledby="sharedPassageReference${suffix}">
+      <h1 class="section-title" id="sharedPassageReference${suffix}">${escapeHtml(formatReferenceLabel(key, expandedVersionVerseNumbers(key, verses, version)))} <span>(${escapeHtml(translationDisplayCode(version))})</span></h1>
+      ${waiting ? (loadingVersions.has(version) ? "Loading…" : "Translation unavailable") : lines.map((verse) => focusedReaderVerse(verse.n, renderStrongText(verse, version, key),
+        `<button class="focused-verse-number" type="button" data-cross-ref-verse="${verse.n}" data-verse-version="${version}" aria-label="Cross references for ${escapeHtml(key)}:${verse.n}" data-tooltip="Cross references">${versionVerseLabel(verse, version)}</button> `,
+        publisherFootnoteButtonMarkup(verse, version, key), expandedVersionVerseNumbers(key, [verse.n], version), key)).join("")}
       <div class="focused-passage-actions" role="group" aria-label="Passage actions">
-        <button class="ghost-btn verse-of-day-read-button" id="sharedPassageReadChapter" type="button"><span aria-hidden="true">${icons.book}</span><span>Read full chapter</span></button>
-        <button class="ghost-btn" id="focusedPassageCopy" type="button" aria-label="Copy passage" data-tooltip="Copy passage"><span aria-hidden="true">${icons.copy}</span><span>Copy</span></button>
-        <button class="ghost-btn" id="focusedPassageShare" type="button" aria-label="Share passage" data-tooltip="Share passage"><span aria-hidden="true">${icons.share}</span><span>Share</span></button>
-        <button class="ghost-btn" id="focusedPassagePrint" type="button" aria-label="Print passage" data-tooltip="Print passage"><span aria-hidden="true">${icons.print}</span><span>Print</span></button>
+        <button class="ghost-btn verse-of-day-read-button" data-passage-action="sharedPassageReadChapter" id="sharedPassageReadChapter${suffix}" type="button"><span aria-hidden="true">${icons.book}</span><span>Read full chapter</span></button>
+        <button class="ghost-btn" data-passage-action="focusedPassageCopy" id="focusedPassageCopy${suffix}" type="button" aria-label="Copy passage" data-tooltip="Copy passage"><span aria-hidden="true">${icons.copy}</span><span>Copy</span></button>
+        <button class="ghost-btn" data-passage-action="focusedPassageShare" id="focusedPassageShare${suffix}" type="button" aria-label="Share passage" data-tooltip="Share passage"><span aria-hidden="true">${icons.share}</span><span>Share</span></button>
+        <button class="ghost-btn" data-passage-action="focusedPassagePrint" id="focusedPassagePrint${suffix}" type="button" aria-label="Print passage" data-tooltip="Print passage"><span aria-hidden="true">${icons.print}</span><span>Print</span></button>
       </div>
       ${apiBibleAttributionMarkup([version])}
     </section>
   `;
 }
 
+function bindSharedPassageSections() {
+  document.querySelectorAll("[data-passage-index]").forEach(section => {
+    // Reader tools operate on one chapter. Set it before their handlers run.
+    const activate = event => {
+      if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+      if (event.type === "pointerdown" && !event.target.closest("[data-focused-reader-verse]")) return;
+      const shared = state.sharedPassage;
+      const index = Number(section.dataset.passageIndex);
+      if (!shared?.passages || shared.index === index) return;
+      const passage = shared.passages[index];
+      shared.index = index;
+      shared.version = passage.version;
+      shared.verses = passage.verses;
+      state.reference = passage.key;
+      state.verse = passage.verse;
+      state.selectedVerses = [];
+      state.keyboardSelectionAnchor = null;
+    };
+    for (const type of ["pointerdown", "click", "keydown"]) section.addEventListener(type, activate, true);
+    const action = name => section.querySelector('[data-passage-action="' + name + '"]');
+    action("sharedPassageReadChapter").addEventListener("click", openSharedPassageChapter);
+    action("focusedPassageCopy").addEventListener("click", () => copySpecificVerses(state.sharedPassage.verses));
+    action("focusedPassageShare").addEventListener("click", () => sharePassage(state.sharedPassage.verses));
+    action("focusedPassagePrint").addEventListener("click", () => {
+      const sheet = document.querySelector(".print-sheet");
+      if (sheet) sheet.outerHTML = printSheet();
+      printSelectedPassage();
+    });
+  });
+}
+
 function openSharedPassageChapter() {
   if (!state.sharedPassage) return;
   const fromPresentation = state.mode === "big";
   const verses = [...state.sharedPassage.verses];
+  const version = state.sharedPassage.version;
   state.sharedPassage = null;
+  if (version && version !== state.versions[0]) {
+    const returnVersions = state.sharedVersionOverride?.returnVersions || [...state.versions];
+    state.sharedVersionOverride = { version, returnVersions };
+    state.versions = [version, ...state.versions.filter(code => code !== version)];
+  }
   state.mode = "reader";
   state.verse = verses[0] || state.verse;
   state.selectedVerses = verses;
@@ -37210,7 +37265,20 @@ function referenceExists(ref) {
 }
 
 function parseReference(value) {
-  const parsed = parsePassageReference(passageSearchInput(value).reference);
+  const { reference, parts } = passageSearchInput(value);
+  if (parts) {
+    const passages = parts.map(part => {
+      const input = passageSearchInput(part);
+      const parsed = parsePassageReference(input.reference);
+      return parsed && { ...parsed, version: input.version };
+    });
+    if (passages.some(item => !item || !bibleData[item.key]?.verses.length)) return null;
+    for (const item of passages) {
+      if (!item.hasExplicitVerses) item.verses = bibleData[item.key].verses.map(verse => verse.n);
+    }
+    return { key: passages[0].key, verse: passages[0].verse, passages };
+  }
+  const parsed = parsePassageReference(reference);
   return parsed ? { key: parsed.key, verse: parsed.verse } : null;
 }
 
@@ -37220,6 +37288,9 @@ function firstVerseFromReference(value) {
 
 function passageSearchInput(value) {
   const cleaned = String(value || "").trim().replace(/\s+/g, " ");
+  // Split only before another book, preserving verse lists and numbered books.
+  const parts = cleaned.split(/,\s*(?!verses?\b)(?=(?:[1-3]\s*)?[a-z][a-z. ]*\s+\d)/i);
+  if (parts.length > 1) return { reference: cleaned, version: null, parts };
   const aliases = translations.flatMap(({ code, displayCode, name }) => {
     const names = [code, displayCode, name, name?.replace(/ 2020$/, "")];
     if (code === "NASB2020") names.push("NASB");
@@ -41676,8 +41747,9 @@ function passageLines(verseNumbers = selectedVerseNumbers()) {
       .map((entry) => ({ n: entry.verse, text: entry.text }));
   }
   const selected = new Set(verseNumbers);
-  return uniqueVersionVerses(currentChapter().verses.filter((verse) => selected.has(verse.n)), state.versions[0])
-    .map((verse) => ({ n: verse.n, label: versionVerseLabel(verse, state.versions[0]), text: getVerseText(verse, state.versions[0]), verse }));
+  const version = state.sharedPassage?.version || state.versions[0];
+  return uniqueVersionVerses(currentChapter().verses.filter((verse) => selected.has(verse.n)), version)
+    .map((verse) => ({ n: verse.n, label: versionVerseLabel(verse, version), text: getVerseText(verse, version), verse }));
 }
 
 function passageText(verseNumbers = selectedVerseNumbers()) {
@@ -41689,7 +41761,7 @@ function passageShareText(verseNumbers = selectedVerseNumbers()) {
 }
 
 function passageVersion() {
-  return translationDisplayCode(state.versions[0]);
+  return translationDisplayCode(state.sharedPassage?.version || state.versions[0]);
 }
 
 function formattedPassageText(verseNumbers = selectedVerseNumbers()) {
@@ -41700,7 +41772,7 @@ function formattedPassageText(verseNumbers = selectedVerseNumbers()) {
     .join("\n");
   const reference = state.isVerseOfDayActive && state.verseOfDayItem && !(state.mode === "reader" && state.selectedVerses.length)
     ? state.verseOfDayItem.reference
-    : formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, verseNumbers, state.versions[0]));
+    : formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, verseNumbers, state.sharedPassage?.version || state.versions[0]));
   return formatCitedScripture(scripture, reference, passageVersion());
 }
 
@@ -41791,7 +41863,7 @@ function passageShareUrl(verseNumbers = selectedVerseNumbers()) {
   if (verseNumbers.length > 1) url.searchParams.set("verses", verseRangeParam(verseNumbers));
   else url.searchParams.delete("verses");
   if (["reader", "parallel", "big"].includes(state.mode)) url.searchParams.set("mode", state.mode);
-  url.searchParams.set("version", state.versions[0]);
+  url.searchParams.set("version", state.sharedPassage?.version || state.versions[0]);
   return url.toString();
 }
 
@@ -41826,7 +41898,7 @@ function verseRangeParam(verseNumbers = selectedVerseNumbers()) {
 }
 
 function printReferenceLabel(verseNumbers = selectedVerseNumbers()) {
-  return formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, verseNumbers, state.versions[0]));
+  return formatReferenceLabel(state.reference, expandedVersionVerseNumbers(state.reference, verseNumbers, state.sharedPassage?.version || state.versions[0]));
 }
 
 function formatReferenceLabel(chapterKey, verseNumbers = selectedVerseNumbers()) {
