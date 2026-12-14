@@ -28644,6 +28644,10 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
     padding-right: var(--rail-inset-right);
     background: var(--paper);
   }
+  /* The grid already reserves the cutout and toolbar outside the reading pane. */
+  #app .app-shell[data-view="parallel"] > .main-grid:not(.focus-mode):has(> .rail) > .reader > .scripture {
+    padding-inline: 8px;
+  }
   /* iOS reports symmetric landscape insets even on the unobstructed edge. */
   #app .app-shell:is([data-view="reader"], [data-view="parallel"])[data-camera-side="right"] > .main-grid:not(.focus-mode) {
     --rail-inset-left: 0px;

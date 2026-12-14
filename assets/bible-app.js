@@ -6167,6 +6167,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.6": [
+      "In landscape Parallel Study, Scripture now fills more of the space between the side toolbar and the phone cutout.",
+    ],
     "2026.12.14.5": [
       "Show header and Hide header stay clear of the right toolbar in Parallel Study. The iOS and Android apps now hide the manual toolbar arrow and keep automatic placement.",
     ],
