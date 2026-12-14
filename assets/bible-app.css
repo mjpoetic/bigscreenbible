@@ -28644,6 +28644,13 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
     padding-right: var(--rail-inset-right);
     background: var(--paper);
   }
+  /* iOS reports symmetric landscape insets even on the unobstructed edge. */
+  #app .app-shell:is([data-view="reader"], [data-view="parallel"])[data-camera-side="right"] > .main-grid:not(.focus-mode) {
+    --rail-inset-left: 0px;
+  }
+  #app .app-shell:is([data-view="reader"], [data-view="parallel"])[data-camera-side="left"] > .main-grid:not(.focus-mode) {
+    --rail-inset-right: 0px;
+  }
   #app .app-shell[data-side-toolbar-position="left"] > .main-grid:not(.focus-mode) > .library-drawer {
     left: calc(var(--rail-width) + var(--rail-inset-left, 0px)) !important;
   }
@@ -31818,20 +31825,21 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 }
 @media (max-width: 840px) and (orientation: portrait) {
   .bottombar .footer-reference .parallel-footer-picker {
-    display: grid;
-    grid-template-columns: minmax(0, auto) 12px;
-    column-gap: 6px;
-    row-gap: 1px;
-    align-content: center;
+    gap: 6px;
     font-size: 14px;
     letter-spacing: .02em;
+    white-space: nowrap;
   }
-  .parallel-footer-picker .footer-version-chevron {
-    grid-column: 2;
-    grid-row: 1 / 3;
+  .bottombar[data-chapter-arrows="true"] .footer-reference,
+  .bottombar[data-chapter-arrows="true"] .footer-reference .parallel-footer-picker {
+    gap: 4px;
+    font-size: clamp(11px, 3.4vw, 14px);
+    letter-spacing: 0;
   }
-  .parallel-footer-picker .footer-parallel-codes {
-    font-size: 12px;
-    opacity: .85;
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  .footer-region .bottombar[data-chapter-arrows="true"] {
+    padding-inline: 0;
   }
 }

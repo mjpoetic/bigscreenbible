@@ -2199,7 +2199,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const animateSearchRow = previousShell?.querySelector(".topbar") && wasSearchCollapsed !== searchCollapsed
     && window.matchMedia("(max-width: 840px) and (orientation: portrait) and (prefers-reduced-motion: no-preference)").matches;
   app.innerHTML = `
-    <main data-view="${state.mode}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
+    <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
       ${state.scriptureScreenReading && state.mode !== "trivia" ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
       ${topbar(settingsPanelRerender, accountPanelRerender)}
       ${state.mode === "parallel" ? `<button class="parallel-header-toggle" id="parallelHeaderToggle" type="button" aria-controls="appHeader" aria-expanded="${!state.parallelHeaderCollapsed}" aria-label="${state.parallelHeaderCollapsed ? "Show" : "Hide"} header"><span aria-hidden="true">${state.parallelHeaderCollapsed ? "⌄" : "⌃"}</span> ${state.parallelHeaderCollapsed ? "Show" : "Hide"} header</button>` : ""}
@@ -6167,6 +6167,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.4": [
+      "Reader and Parallel Study show the passage before the translations on one footer line. In iPhone landscape, the side toolbar uses the space opposite the Dynamic Island.",
+    ],
     "2026.12.14.3": [
       "The Parallel Study footer shows every visible translation beside the current verse. Tap it to change any column or jump to another passage.",
     ],
@@ -27735,6 +27738,10 @@ function bottombar() {
                   <svg class="footer-version-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 7.5 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
               ` : `
+              ${["reader", "parallel"].includes(state.mode)
+                ? `<button class="footer-reference-label footer-inline-picker" id="footerReferencePicker" type="button" aria-label="Choose Bible book or chapter, currently ${escapeHtml(referenceLabel())}" title="Choose book or chapter"><span class="footer-full-reference">${escapeHtml(referenceLabel())}</span><span class="footer-compact-reference" aria-hidden="true">${escapeHtml(compactFooterReference(referenceLabel()))}</span></button>`
+                : `<span class="footer-reference-label">${referenceLabel()}</span>`}
+              <span class="footer-reference-divider" aria-hidden="true">·</span>
               <div class="footer-version-control ${state.footerVersionMenuOpen ? "open" : ""}">
                 <button class="footer-version-toggle" id="footerVersionMenuToggle" type="button" aria-label="Change Bible version, ${translationDisplayCode(footerPrimaryVersion)}" aria-haspopup="listbox" aria-expanded="${state.footerVersionMenuOpen ? "true" : "false"}" title="Change Bible version">
                   <span>${translationDisplayCode(footerPrimaryVersion)}</span>
@@ -27744,10 +27751,6 @@ function bottombar() {
                   ${footerVersionOptions}
                 </div>
               </div>
-              <span class="footer-reference-divider" aria-hidden="true">·</span>
-              ${["reader", "parallel"].includes(state.mode)
-                ? `<button class="footer-reference-label footer-inline-picker" id="footerReferencePicker" type="button" aria-label="Choose Bible book or chapter, currently ${escapeHtml(referenceLabel())}" title="Choose book or chapter"><span class="footer-full-reference">${escapeHtml(referenceLabel())}</span><span class="footer-compact-reference" aria-hidden="true">${escapeHtml(compactFooterReference(referenceLabel()))}</span></button>`
-                : `<span class="footer-reference-label">${referenceLabel()}</span>`}
               `}
             </div>
           </div>
