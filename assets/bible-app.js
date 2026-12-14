@@ -3632,9 +3632,10 @@ function restoreFocusPickerMotion(previous) {
 function focusPassageNotch() {
   if (!state.focusMode || !["reader", "parallel"].includes(state.mode)) return "";
   const reference = activePassageLabel();
-  const version = (state.isVerseOfDayActive && state.verseOfDayItem) || window.BSBImportedReader?.isActive()
-    ? ""
-    : translationDisplayCode(state.versions[0] || "BSB");
+  const versions = (state.isVerseOfDayActive && state.verseOfDayItem) || window.BSBImportedReader?.isActive()
+    ? []
+    : (state.mode === "parallel" ? activeVersions() : [state.versions[0] || "BSB"]);
+  const version = versions.map(code => translationDisplayCode(code)).join(" · ");
   return `<button class="focus-passage-notch" id="focusPassageNotch" type="button" data-passage-picker hidden
     aria-label="Choose passage, currently ${escapeHtml([reference, version].filter(Boolean).join(" "))}" aria-haspopup="dialog"
     aria-expanded="${state.focusWorkspacePanel === "Verse"}">
@@ -3983,10 +3984,12 @@ function focusVersePickerPanel() {
   state.focusVersePickerBook = picker.book;
   state.focusVersePickerChapter = picker.chapter;
   state.focusVersePickerVerse = picker.verse;
+  const versions = state.mode === "parallel" && !state.isVerseOfDayActive ? activeVersions() : [];
+  const positions = versions.length === 3 ? ["Left", "Center", "Right"] : ["Left", "Right"];
   return `
     <form class="focus-mini-verse-picker" id="focusMiniVersePickerForm">
       <p>Choose a book, chapter, and verse.</p>
-      <div class="focus-mini-verse-picker-grid ${state.focusMode ? "with-version" : ""}">
+      <div class="focus-mini-verse-picker-grid ${versions.length > 1 ? "parallel-picker" : state.focusMode ? "with-version" : ""}">
         <div class="focus-picker-field">
           <span>Book</span>
           ${settingsChoiceMarkup("focusMiniBookSelect", picker.book, picker.availableBooks.map((book) => ({ value: book, label: book, nativeLabel: focusPickerBookLabel(book) })), { ariaLabel: "Book", editable: true })}
@@ -3999,7 +4002,18 @@ function focusVersePickerPanel() {
           <span>Verse</span>
           ${settingsChoiceMarkup("focusMiniVerseSelect", picker.verse, picker.verses.map((value) => ({ value: String(value), label: String(value) })), { ariaLabel: "Verse", editable: true })}
         </div>
-        ${state.focusMode ? `
+        ${versions.length > 1 ? `
+          <div class="parallel-picker-versions" style="--columns: ${versions.length}">
+            ${versions.map((version, index) => `
+              <div class="focus-picker-field focus-picker-version">
+                <span>${positions[index]}</span>
+                ${settingsChoiceMarkup(`focusMiniVersionSelect${index}`, version,
+                  bibleVersionSettingsChoices().filter(choice => choice.value === version || !versions.includes(choice.value)),
+                  { ariaLabel: `${positions[index]} Bible version`, wide: true })}
+              </div>
+            `).join("")}
+          </div>
+        ` : state.focusMode ? `
           <div class="focus-picker-field focus-picker-version">
             <span>Version</span>
             ${settingsChoiceMarkup("focusMiniVersionSelect", state.versions[0] || "BSB", bibleVersionSettingsChoices(), {
@@ -4115,10 +4129,12 @@ function positionFocusWorkspacePanel() {
   const panel = document.getElementById("mobileFocusWorkspace");
   if (!panel) return;
   const versePicker = state.focusWorkspacePanel === "Verse";
+  const columns = versePicker && state.mode === "parallel" && !state.isVerseOfDayActive ? activeVersions().length : 0;
+  const parallelWidth = columns > 1 ? 360 + columns * 108 : 0;
   const touchPicker = versePicker && window.matchMedia("(pointer: coarse)").matches;
   if (touchPicker) {
     const bounds = safeOverlayViewport();
-    const width = Math.min(440, bounds.width);
+    const width = Math.min(parallelWidth || 440, bounds.width);
     const notch = state.focusMode ? document.getElementById("focusPassageNotch") : null;
     const anchor = notch || document.querySelector(state.focusVersePickerAnchor || ".topbar .search");
     const rect = anchor?.getBoundingClientRect();
@@ -4148,7 +4164,7 @@ function positionFocusWorkspacePanel() {
   if (!anchor) return;
   const anchorRect = anchor.getBoundingClientRect();
   const safe = safeOverlayViewport(14);
-  const width = Math.min(440, Math.max(400, anchorRect.width), safe.width);
+  const width = Math.min(parallelWidth || Math.min(440, Math.max(400, anchorRect.width)), safe.width);
   const anchorLeft = notchAnchor ? anchorRect.left + anchorRect.width / 2 - width / 2 : anchorRect.left;
   const left = Math.max(safe.left, Math.min(anchorLeft, safe.right - width));
   let top = anchorRect.bottom + (versePicker ? 8 : 70);
@@ -6147,6 +6163,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.2": [
+      "The Parallel Study verse picker shows translations in column order. Change the left, center, or right translation without leaving your passage.",
+    ],
     "2026.12.14.1": [
       "In landscape Parallel Study, the verse picker follows the header as you hide or show it without waiting for a scroll.",
     ],
@@ -30144,6 +30163,14 @@ function bindEvents() {
   document.getElementById("focusMiniVerseSelect")?.addEventListener("change", (event) => {
     state.focusVersePickerVerse = Number(event.currentTarget.value) || 1;
     updateFocusVersePickerChoices();
+  });
+  document.querySelectorAll(".parallel-picker-versions select").forEach((select, index) => {
+    select.addEventListener("change", async () => {
+      await setParallelVersionAt(index, select.value);
+      if (document.activeElement === document.body) {
+        document.getElementById(`${select.id}Toggle`)?.focus({ preventScroll: true });
+      }
+    });
   });
   document.getElementById("focusMiniVersionSelect")?.addEventListener("change", async (event) => {
     await setPrimaryVersion(event.currentTarget.value, { preserveScroll: true, keepPresentationSettings: true });

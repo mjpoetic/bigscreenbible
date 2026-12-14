@@ -4622,6 +4622,24 @@ dialog.game-challenge-confirm {
   }
 }
 
+.parallel-picker-versions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (min-width: 480px) {
+  .focus-mini-verse-picker-grid.parallel-picker {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 66px) auto;
+  }
+
+  .parallel-picker-versions {
+    grid-column: auto;
+    grid-template-columns: repeat(var(--columns), 98px);
+  }
+}
+
 .focus-picker-version .settings-choice-option-content-version {
   display: block;
 }
@@ -29411,6 +29429,17 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 .app-shell .focus-passage-notch[hidden] { display: none; }
 .focus-passage-notch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-passage-notch .focus-passage-notch-version { flex-shrink: 0; }
+.app-shell[data-view="parallel"] .focus-passage-notch-version {
+  color: var(--muted);
+  word-spacing: 1px;
+}
+@media (max-width: 420px) {
+  .app-shell[data-view="parallel"] .focus-passage-notch {
+    gap: 6px;
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+}
 .focus-passage-notch svg { width: 16px; height: 16px; flex-shrink: 0; }
 .focus-passage-notch:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 

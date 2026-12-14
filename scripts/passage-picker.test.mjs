@@ -289,3 +289,35 @@ assert.equal(controls.focusMiniChapterSelectInput.value, '2');
 assert.equal(controls.focusMiniPickerGo.textContent, 'Go to Acts 2:1');
 
 console.log('Passage picker in-place updates passed');
+
+const parallel = vm.createContext({
+  state: { mode: 'parallel', focusMode: true, versions: ['BSB', 'KJV', 'WEB'] },
+  icons: {}, window: {}, escapeHtml: String, translationDisplayCode: String,
+  activePassageLabel: () => 'Luke 1:74',
+  focusVersePickerData: () => ({
+    availableBooks: ['Luke'], book: 'Luke', chapters: [1], chapter: 1,
+    verses: [74], verse: 74, chapterKey: 'Luke 1',
+  }),
+  focusPickerBookLabel: String,
+  bibleVersionSettingsChoices: () => ['BSB', 'KJV', 'WEB', 'ASV'].map(value => ({ value })),
+  settingsChoiceMarkup: (id, selected, choices, config) => {
+    if (!id.startsWith('focusMiniVersion')) return '';
+    const values = choices.map(choice => choice.value);
+    assert.ok(values.includes(selected) && values.includes('ASV'));
+    for (const other of parallel.activeVersions()) {
+      if (other !== selected) assert.ok(!values.includes(other));
+    }
+    return `[${config.ariaLabel}=${selected}]`;
+  },
+});
+for (const name of ['activeVersions', 'focusVersePickerPanel']) vm.runInContext(extract(name), parallel);
+vm.runInContext(source.slice(source.indexOf('function focusPassageNotch()'), source.indexOf('let focusPassageNotchFrame')), parallel);
+for (const count of [2, 3]) {
+  parallel.versionLimit = () => count;
+  const versions = parallel.activeVersions();
+  assert.ok(parallel.focusPassageNotch().includes(versions.join(' · ')));
+  const labels = count === 2 ? ['Left', 'Right'] : ['Left', 'Center', 'Right'];
+  assert.deepEqual(parallel.focusVersePickerPanel().match(/\[\w+ Bible version=\w+\]/g),
+    labels.map((label, index) => `[${label} Bible version=${versions[index]}]`));
+}
+console.log('Parallel picker column order and translation choices passed');
