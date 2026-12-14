@@ -13,7 +13,7 @@ const context = {
   currentBookName: () => 'John', normalizeBookName: name => name === 'John' ? name : '',
 };
 vm.createContext(context);
-for (const name of ['focusVersePickerChapterNumbers', 'focusVersePickerData', 'parsePassageReference', 'parseVerseList']) {
+for (const name of ['focusVersePickerChapterNumbers', 'focusVersePickerData', 'normalizePassageNumbers', 'parsePassageReference', 'parseVerseList']) {
   vm.runInContext(extract(name), context);
 }
 const picker = context.focusVersePickerData();

@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.12": [
+      "Search understands lists of spoken references, such as Matthew six verse thirty three and Proverbs twenty two verse nine.",
+    ],
     "2026.12.14.11": [
       "Separate Bible references with spaces, semicolons, commas, or line breaks in Search. Try Mat 25:40 NIV Pro 22:9 BSB.",
     ],
@@ -37268,7 +37271,8 @@ function referenceExists(ref) {
 }
 
 function parseReference(value) {
-  const cleaned = String(value || "").trim().replace(/\s+/g, " ");
+  // Convert spoken numbers before looking for the next book and chapter.
+  const cleaned = normalizePassageNumbers(value);
   const parsePart = part => {
     const input = passageSearchInput(part);
     const parsed = parsePassageReference(input.reference);
@@ -37342,10 +37346,9 @@ function continuePresentationChapter() {
   render();
 }
 
-function parsePassageReference(value) {
-  // Normalize dictated references before using the same parser as typed references.
+function normalizePassageNumbers(value) {
   let cleaned = String(value || "").trim().replace(/[–—]/g, "-").replace(/\s+/g, " ");
-  cleaned = cleaned.replace(/^(first|second|third)\s+/i, (_, ordinal) =>
+  cleaned = cleaned.replace(/\b(first|second|third)\s+/gi, (_, ordinal) =>
     `${({ first: 1, second: 2, third: 3 })[ordinal.toLowerCase()]} `);
   const numberWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
   const tens = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -37360,7 +37363,11 @@ function parsePassageReference(value) {
     }
     return String(phrase.toLowerCase().split(/[ -]+/).reduce((sum, word) => sum + (tens[word] || numberWords.indexOf(word)), 0));
   });
-  cleaned = cleaned.replace(/\s+chapter\s+/i, " ")
+  return cleaned.replace(/\s+chapter\s+(?=\d)/gi, " ");
+}
+
+function parsePassageReference(value) {
+  let cleaned = normalizePassageNumbers(value)
     .replace(/,?\s+verses?\s+/i, ":")
     .replace(/\s+(?:through|to)\s+/gi, "-")
     .replace(/\s+and\s+/gi, ",");

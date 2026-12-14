@@ -25,7 +25,7 @@ const ctx = {
   apiBibleAttributionMarkup: (versions, cls, chapter) => `<aside>${versions[0]} ${chapter}</aside>`,
 };
 vm.createContext(ctx);
-vm.runInContext(['versionVerseLabel', 'publisherFootnotesForVerse', 'publisherFootnoteButtonMarkup', 'publisherFootnotePopupMarkup', 'renderPublisherFootnoteText', 'scriptureInlineReferenceButton', 'normalizeAliasKey', 'normalizeHeadingReference', 'parsePassageReference', 'parseVerseList', 'mergeRemoteVersionChapter'].map(extract).join('\n'), ctx);
+vm.runInContext(['versionVerseLabel', 'publisherFootnotesForVerse', 'publisherFootnoteButtonMarkup', 'publisherFootnotePopupMarkup', 'renderPublisherFootnoteText', 'scriptureInlineReferenceButton', 'normalizeAliasKey', 'normalizeHeadingReference', 'normalizePassageNumbers', 'parsePassageReference', 'parseVerseList', 'mergeRemoteVersionChapter'].map(extract).join('\n'), ctx);
 ctx.bibleData['Isaiah 8'] = { verses: [{ n: 13 }, { n: 14 }] };
 ctx.bibleData['1 Peter 3'] = { verses: [{ n: 15 }] };
 const rendered = ctx.renderPublisherFootnoteText('See Isaiah 8:13–14; 1 Pet. 3:15 & Isaiah 999:13.');

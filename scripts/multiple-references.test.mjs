@@ -8,9 +8,9 @@ const context = vm.createContext({
   translations: ["BSB", "NIV", "KJV"].map(code => ({ code, name: code === "NIV" ? "New International Version" : code })),
   books: ["Matthew", "Proverbs", "1 John", "Song of Songs"],
   bookAliases: {},
-  bibleData: { "Song of Songs 2": chapter(1), "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
+  bibleData: { "Matthew 6": chapter(33, 34), "Song of Songs 2": chapter(1), "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
 });
-for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "parsePassageReference", "passageSearchInput", "parseReference"]) {
+for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "normalizePassageNumbers", "parsePassageReference", "passageSearchInput", "parseReference"]) {
   const start = source.indexOf("function " + name + "(");
   assert.ok(start >= 0, name);
   vm.runInContext(source.slice(start, source.indexOf("\n}", start) + 2), context);
@@ -40,4 +40,14 @@ assert.deepEqual(list("Mat 25:40-41 New International Version 1 John 3:16 BSB"),
   [["Matthew 25", [40, 41], "NIV"], ["1 John 3", [16], "BSB"]]);
 assert.equal(context.parseReference("1 John 3:16 and 18").verse, 16);
 assert.equal(context.parseReference("Mat 25:40 faith and love"), null);
+for (const phrase of ["Matthew 6 verse 33", "Matthew six verse thirty three", "Matthew chapter six, verse thirty-three"]) {
+  assert.equal(context.parseReference(phrase).key, "Matthew 6");
+  assert.equal(context.parseReference(phrase).verse, 33);
+  assert.deepEqual(list(phrase + " NIV and Proverbs twenty two verse nine BSB"),
+    [["Matthew 6", [33], "NIV"], ["Proverbs 22", [9], "BSB"]]);
+}
+assert.deepEqual(list("Matthew six verses thirty three through thirty four First John chapter three verse sixteen"),
+  [["Matthew 6", [33, 34], null], ["1 John 3", [16], null]]);
+assert.deepEqual(list("Pro 22:9; Matthew six verse thirty three, 1 John 3:16"),
+  [["Proverbs 22", [9], null], ["Matthew 6", [33], null], ["1 John 3", [16], null]]);
 console.log("Ordered passage searches and per-passage translations passed");

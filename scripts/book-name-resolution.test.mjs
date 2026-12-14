@@ -38,6 +38,7 @@ vm.runInContext(`
     "1 Corinthians 13": { verses: Array.from({ length: 13 }, (_, index) => ({ n: index + 1 })) },
   };
   ${extractFunction("parseVerseList")}
+  ${extractFunction("normalizePassageNumbers")}
   ${extractFunction("parsePassageReference")}
   globalThis.resolveBook = normalizeBookName;
   globalThis.parsePassage = parsePassageReference;
@@ -79,6 +80,7 @@ assert.equal(parsePassage("Deuteronomy chapter six verses four through five and 
 assert.equal(parsePassage("Matthew chapter banana verse 19"), null);
 
 // Exercise actual parsing through shortcut/native-link startup, not just parsing alone.
+vm.runInContext(extractFunction("applyPassageModeDestination"), context);
 vm.runInContext(source.slice(source.indexOf("async function applyStartupExperience("), source.indexOf("function requestedVersionFromUrl(")), context);
 for (const reference of ["Matthew 28:19", "Matthew 28 verse 19", "Matthew chapter 28, verse 19", "Matthew chapter twenty-eight verse nineteen", "Matthew 28", "First Timothy"]) {
   for (const mode of ["reader", "parallel"]) {
