@@ -28644,6 +28644,20 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
     padding-right: var(--rail-inset-right);
     background: var(--paper);
   }
+  /* Use the same physical edge as the rail, including when Focus hides it. */
+  .app-shell[data-camera-side="left"] {
+    --reading-right-inset: 0px;
+  }
+  .app-shell[data-side-toolbar-position="right"]:has(> .main-grid:not(.focus-mode) > .rail) {
+    --reading-right-rail: calc(var(--rail-width) + 12px);
+  }
+  #app .app-shell:is([data-view="reader"], [data-view="parallel"]) :is(.reader-page-controls, .reader-return-button, .reader-selection-tools-button) {
+    right: max(12px, calc(var(--reading-right-rail, 0px) + var(--reading-right-inset, var(--app-safe-area-right, env(safe-area-inset-right, 0px))))) !important;
+  }
+  /* Let the arrows receive taps where the transparent swipe target extends inward. */
+  #app .app-shell.focus-shell[data-side-toolbar-position="right"] > .focus-panel-side {
+    z-index: 17;
+  }
   /* The grid already reserves the cutout and toolbar outside the reading pane. */
   #app .app-shell[data-view="parallel"] > .main-grid:not(.focus-mode):has(> .rail) > .reader > .scripture {
     padding-inline: 8px;

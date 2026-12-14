@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.8": [
+      "In landscape, the page arrows sit closer to the right edge of Reader and Parallel Study, including in Focus mode, while staying clear of the toolbar and phone cutout.",
+    ],
     "2026.12.14.7": [
       "Swiping the bottom panel away in portrait now slides the sidebar off the left edge and brings it back from the same side.",
     ],
