@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.9": [
+      "In Parallel Study, swipe down on the bottom panel to enter Focus Mode in portrait or landscape. Swipe up from the bottom handle to restore the panels.",
+    ],
     "2026.12.14.8": [
       "In landscape, the page arrows sit closer to the right edge of Reader and Parallel Study, including in Focus mode, while staying clear of the toolbar and phone cutout.",
     ],
@@ -37519,7 +37522,7 @@ function focusPanelHandles() {
   const right = renderedSideToolbarPosition() === "right";
   return `
     <button class="focus-panel-handle focus-panel-side" type="button" aria-label="Restore panels from the sidebar" data-focus-handle="side">${right ? icons.chevronLeft : icons.chevron}</button>
-    ${state.mode === "parallel" || state.footerCollapsed ? "" : '<button class="focus-panel-handle focus-panel-bottom" type="button" aria-label="Restore Reader panels from the footer" data-focus-handle="bottom"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>'}
+    ${state.footerCollapsed ? "" : '<button class="focus-panel-handle focus-panel-bottom" type="button" aria-label="Restore panels from the footer" data-focus-handle="bottom"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>'}
     <template id="focusPanelRailPreview">${rail()}</template>
   `;
 }
@@ -37683,7 +37686,7 @@ function bindFocusPanelSwipes() {
   const right = shell.dataset.sideToolbarPosition === "right";
   const targets = revealing
     ? [...shell.querySelectorAll("[data-focus-handle]")]
-    : [railPanel, state.mode === "reader" && footer?.querySelector("#footerBar:not([inert])")].filter(Boolean);
+    : [railPanel, footer?.querySelector("#footerBar:not([inert])")].filter(Boolean);
 
   const reader = grid.querySelector(":scope > .reader");
   const scripture = reader.querySelector(".scripture");
