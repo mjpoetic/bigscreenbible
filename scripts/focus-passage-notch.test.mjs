@@ -123,6 +123,17 @@ for (const [scroll, expected] of [[0, 1], [14, 2], [0, 1]]) {
   assert.equal(context.state.verse, 4);
 }
 
+context.state.mode = 'parallel';
+footer.dataset = { versions: 'BSB · KJV' };
+scripture.scrollTop = 14;
+context.updateFocusPassageNotch();
+assert.equal(footer.dataset.verseNumber, '2');
+assert.equal(compact.textContent, 'Rev 21:2');
+assert.equal(footer['aria-label'], 'Choose passage and versions, currently Revelation 21:2, BSB · KJV');
+assert.equal(context.state.verse, 4);
+context.state.mode = 'reader';
+delete footer.dataset;
+
 // At maximum scroll, verse 23 still crosses the top of the viewport.
 Object.assign(scripture, {
   clientHeight: 500, scrollHeight: 1500,

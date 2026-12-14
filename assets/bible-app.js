@@ -3672,17 +3672,20 @@ function updateFocusPassageNotch() {
     }
   }
   if (!notch) {
-    if (state.mode !== "reader" || state.isVerseOfDayActive || window.BSBImportedReader?.isActive()) return;
+    if (!["reader", "parallel"].includes(state.mode) || state.isVerseOfDayActive || window.BSBImportedReader?.isActive()) return;
     const picker = document.getElementById("footerReferencePicker");
     if (!picker) return;
     const verse = trackedVerse(scripture.getBoundingClientRect().top);
     if (!verse) return;
+    if (state.mode === "parallel") picker.dataset.verseNumber = verse;
     const label = referenceLabel(Number(verse));
     const full = picker.querySelector(".footer-full-reference");
     if (full.textContent !== label) {
       full.textContent = label;
       picker.querySelector(".footer-compact-reference").textContent = compactFooterReference(label);
-      picker.setAttribute("aria-label", `Choose Bible book or chapter, currently ${label}`);
+      picker.setAttribute("aria-label", picker.dataset?.versions
+        ? `Choose passage and versions, currently ${label}, ${picker.dataset.versions}`
+        : `Choose Bible book or chapter, currently ${label}`);
     }
     return;
   }
@@ -3985,11 +3988,12 @@ function focusVersePickerPanel() {
   state.focusVersePickerChapter = picker.chapter;
   state.focusVersePickerVerse = picker.verse;
   const versions = state.mode === "parallel" && !state.isVerseOfDayActive ? activeVersions() : [];
+  const showSingleVersion = state.focusMode || versions.length === 1;
   const positions = versions.length === 3 ? ["Left", "Center", "Right"] : ["Left", "Right"];
   return `
     <form class="focus-mini-verse-picker" id="focusMiniVersePickerForm">
       <p>Choose a book, chapter, and verse.</p>
-      <div class="focus-mini-verse-picker-grid ${versions.length > 1 ? "parallel-picker" : state.focusMode ? "with-version" : ""}">
+      <div class="focus-mini-verse-picker-grid ${versions.length > 1 ? "parallel-picker" : showSingleVersion ? "with-version" : ""}">
         <div class="focus-picker-field">
           <span>Book</span>
           ${settingsChoiceMarkup("focusMiniBookSelect", picker.book, picker.availableBooks.map((book) => ({ value: book, label: book, nativeLabel: focusPickerBookLabel(book) })), { ariaLabel: "Book", editable: true })}
@@ -4013,7 +4017,7 @@ function focusVersePickerPanel() {
               </div>
             `).join("")}
           </div>
-        ` : state.focusMode ? `
+        ` : showSingleVersion ? `
           <div class="focus-picker-field focus-picker-version">
             <span>Version</span>
             ${settingsChoiceMarkup("focusMiniVersionSelect", state.versions[0] || "BSB", bibleVersionSettingsChoices(), {
@@ -4138,7 +4142,7 @@ function positionFocusWorkspacePanel() {
     const notch = state.focusMode ? document.getElementById("focusPassageNotch") : null;
     const anchor = notch || document.querySelector(state.focusVersePickerAnchor || ".topbar .search");
     const rect = anchor?.getBoundingClientRect();
-    const anchorLeft = rect ? (notch ? rect.left + (rect.width - width) / 2 : rect.left) : bounds.left;
+    const anchorLeft = rect ? (notch || state.focusVersePickerAnchor === "#footerReferencePicker" ? rect.left + (rect.width - width) / 2 : rect.left) : bounds.left;
     panel.classList.toggle("passage-picker-compact", bounds.height < 300);
     // Reserve space for choices even when the list is closed so tapping
     // another control cannot move it between pointerdown and click.
@@ -4165,7 +4169,7 @@ function positionFocusWorkspacePanel() {
   const anchorRect = anchor.getBoundingClientRect();
   const safe = safeOverlayViewport(14);
   const width = Math.min(parallelWidth || Math.min(440, Math.max(400, anchorRect.width)), safe.width);
-  const anchorLeft = notchAnchor ? anchorRect.left + anchorRect.width / 2 - width / 2 : anchorRect.left;
+  const anchorLeft = notchAnchor || state.focusVersePickerAnchor === "#footerReferencePicker" ? anchorRect.left + anchorRect.width / 2 - width / 2 : anchorRect.left;
   const left = Math.max(safe.left, Math.min(anchorLeft, safe.right - width));
   let top = anchorRect.bottom + (versePicker ? 8 : 70);
   if (versePicker) {
@@ -6163,6 +6167,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.3": [
+      "The Parallel Study footer shows every visible translation beside the current verse. Tap it to change any column or jump to another passage.",
+    ],
     "2026.12.14.2": [
       "The Parallel Study verse picker shows translations in column order. Change the left, center, or right translation without leaving your passage.",
     ],
@@ -27698,7 +27705,8 @@ function bottombar() {
     ? activeVersions()
     : [state.versions[0] || activeVersions()[0] || "BSB"];
   const footerPrimaryVersion = footerVersions[0] || "BSB";
-  const footerSecondaryVersions = footerVersions.slice(1);
+  const parallelCodes = state.mode === "parallel" && !state.isVerseOfDayActive
+    ? footerVersions.map(translationDisplayCode).join(" · ") : "";
   const footerVersionOptions = translationCodes
     .map((version) => `
       <button class="primary-version-option ${translationRecommendation(version) ? "recommended" : ""} ${version === footerPrimaryVersion ? "active" : ""}" type="button" data-footer-version-option="${version}" role="option" aria-selected="${version === footerPrimaryVersion ? "true" : "false"}">
@@ -27717,6 +27725,16 @@ function bottombar() {
         <div class="footer-center">
           <div class="fineprint">
             <div class="footer-reference">
+              ${parallelCodes ? `
+                <button class="footer-reference-label footer-inline-picker parallel-footer-picker" id="footerReferencePicker"
+                  type="button" data-passage-picker data-versions="${escapeHtml(parallelCodes)}" aria-haspopup="dialog"
+                  aria-label="Choose passage and versions, currently ${escapeHtml(referenceLabel())}, ${escapeHtml(parallelCodes)}">
+                  <span class="footer-full-reference">${escapeHtml(referenceLabel())}</span>
+                  <span class="footer-compact-reference" aria-hidden="true">${escapeHtml(compactFooterReference(referenceLabel()))}</span>
+                  <span class="footer-parallel-codes">${escapeHtml(parallelCodes)}</span>
+                  <svg class="footer-version-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 7.5 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              ` : `
               <div class="footer-version-control ${state.footerVersionMenuOpen ? "open" : ""}">
                 <button class="footer-version-toggle" id="footerVersionMenuToggle" type="button" aria-label="Change Bible version, ${translationDisplayCode(footerPrimaryVersion)}" aria-haspopup="listbox" aria-expanded="${state.footerVersionMenuOpen ? "true" : "false"}" title="Change Bible version">
                   <span>${translationDisplayCode(footerPrimaryVersion)}</span>
@@ -27726,11 +27744,11 @@ function bottombar() {
                   ${footerVersionOptions}
                 </div>
               </div>
-              ${footerSecondaryVersions.length ? `<span class="footer-secondary-versions">/ ${footerSecondaryVersions.map(translationDisplayCode).join(" / ")}</span>` : ""}
               <span class="footer-reference-divider" aria-hidden="true">·</span>
               ${["reader", "parallel"].includes(state.mode)
                 ? `<button class="footer-reference-label footer-inline-picker" id="footerReferencePicker" type="button" aria-label="Choose Bible book or chapter, currently ${escapeHtml(referenceLabel())}" title="Choose book or chapter"><span class="footer-full-reference">${escapeHtml(referenceLabel())}</span><span class="footer-compact-reference" aria-hidden="true">${escapeHtml(compactFooterReference(referenceLabel()))}</span></button>`
                 : `<span class="footer-reference-label">${referenceLabel()}</span>`}
+              `}
             </div>
           </div>
         </div>
@@ -29944,7 +29962,7 @@ function bindEvents() {
       await setPrimaryVersion(version, { preserveScroll: true, keepPresentationSettings: true });
     });
   });
-  document.getElementById("footerReferencePicker")?.addEventListener("click", () => {
+  document.querySelector("#footerReferencePicker:not([data-passage-picker])")?.addEventListener("click", () => {
     state.footerVersionMenuOpen = false;
     state.headerVersionMenuOpen = false;
     activateWorkspace("Verse");
@@ -30131,7 +30149,13 @@ function bindEvents() {
         return;
       }
       initializeFocusVersePickerDraft();
-      state.focusVersePickerAnchor = button.closest(".topbar")
+      if (button.id === "footerReferencePicker") {
+        state.focusVersePickerVerse = Number(button.dataset.verseNumber) || state.focusVersePickerVerse;
+        state.headerVersionMenuOpen = false;
+        dismissLibraryForFooterMenu();
+      }
+      state.focusVersePickerAnchor = button.id === "footerReferencePicker" ? "#footerReferencePicker"
+        : button.closest(".topbar")
         ? ".topbar [data-passage-picker]"
         : button.closest(".verse-of-day-reader")
           ? ".verse-of-day-reader [data-passage-picker]"
