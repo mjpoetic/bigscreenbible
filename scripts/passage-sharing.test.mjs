@@ -257,7 +257,7 @@ assert.deepEqual([...context.selectedVerseNumbers()], [16,17]);
 const popupContext = {
   window: { BIGSCREEN_CROSS_REFS: { refs: {} } },
   referencePreviewRequestId: 0,
-  state: { reference: 'John 3', sharedPassage: {verses:[16,17]}, isVerseOfDayActive:false },
+  state: { reference: 'John 3', versions: ['BSB'], sharedPassage: {verses:[16,17]}, isVerseOfDayActive:false },
   crossReferenceItems: () => [],
   crossReferencePopupMarkup: () => '',
   showStudyPopup: () => ({dataset:{}}),
@@ -270,11 +270,12 @@ assert.deepEqual(popupContext.state.sharedPassage.verses, [16,17]);
 assert.equal(popupContext.state.verse,17);
 
 const referenceSearch = {
+  rememberSearch() {},
   passageSearchInput: value => ({ reference: value, version: null }),
   normalizedSearchSource: value => value || 'scripture',
   state: { mode:'reader', sharedPassage:{verses:[16,17]}, isVerseOfDayActive:false },
   parseReference: () => ({key:'Proverbs 3',verse:5}),
-  parsePassageReference: () => ({key:'Proverbs 3',verse:5,verses:[5,6]}),
+  parsePassageReference: value => ({key:'Proverbs 3',verse:5,verses:[5,6],hasExplicitVerses:value.includes(':')}),
   setReferenceFromString() { this.state.reference='Proverbs 3'; this.state.sharedPassage=null; return true; },
   captureReaderReturnTarget: () => null,
   searchRequestId: 0,

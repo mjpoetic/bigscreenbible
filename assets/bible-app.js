@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.13": [
+      "Search recognizes mixed dictation like “Matthew six verse 33.” even when your device adds a final period or spaces around a colon.",
+    ],
     "2026.12.14.12": [
       "Search understands lists of spoken references, such as Matthew six verse thirty three and Proverbs twenty two verse nine.",
     ],
@@ -35684,7 +35687,7 @@ function gotoReference(value, options = {}) {
   if (!passages && options.focusedPassage) {
     const parsed = parsePassageReference(cleaned);
     state.sharedPassage = {
-      verses: cleaned.includes(":") ? [...parsed.verses] : currentChapter().verses.map((verse) => verse.n),
+      verses: parsed.hasExplicitVerses ? [...parsed.verses] : currentChapter().verses.map((verse) => verse.n),
     };
     state.mode = "reader";
     state.selectedVerses = [];
@@ -35706,7 +35709,7 @@ function gotoReference(value, options = {}) {
   state.pendingVerseFocus = !passages && (!state.sharedPassage || Boolean(options.spotlight));
   state.pendingVerseHalo = state.pendingVerseFocus
     && ["reader", "parallel"].includes(state.mode)
-    && (/:\s*\d+/.test(cleaned) || Number.isFinite(options.focusVerse));
+    && (parsePassageReference(cleaned)?.hasExplicitVerses || Number.isFinite(options.focusVerse));
   recordHistory();
   updateShareUrl();
   render();
@@ -37363,7 +37366,9 @@ function normalizePassageNumbers(value) {
     }
     return String(phrase.toLowerCase().split(/[ -]+/).reduce((sum, word) => sum + (tens[word] || numberWords.indexOf(word)), 0));
   });
-  return cleaned.replace(/\s+chapter\s+(?=\d)/gi, " ");
+  return cleaned.replace(/\s+chapter\s+(?=\d)/gi, " ")
+    .replace(/(\d)\s*:\s*(?=\d)/g, "$1:")
+    .replace(/(\d)\.$/, "$1");
 }
 
 function parsePassageReference(value) {
