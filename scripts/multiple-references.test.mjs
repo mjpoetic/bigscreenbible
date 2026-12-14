@@ -5,10 +5,10 @@ import vm from "node:vm";
 const source = readFileSync(new URL("../assets/bible-app.js", import.meta.url), "utf8");
 const chapter = (...numbers) => ({ verses: numbers.map(n => ({ n })) });
 const context = vm.createContext({
-  translations: ["BSB", "NIV", "KJV"].map(code => ({ code })),
-  books: ["Matthew", "Proverbs", "1 John"],
+  translations: ["BSB", "NIV", "KJV"].map(code => ({ code, name: code === "NIV" ? "New International Version" : code })),
+  books: ["Matthew", "Proverbs", "1 John", "Song of Songs"],
   bookAliases: {},
-  bibleData: { "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
+  bibleData: { "Song of Songs 2": chapter(1), "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
 });
 for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "parsePassageReference", "passageSearchInput", "parseReference"]) {
   const start = source.indexOf("function " + name + "(");
@@ -29,4 +29,15 @@ assert.equal(context.parseReference("Mat 25:40,41").verse, 40);
 assert.equal(context.parseReference("Matthew 25, verse 40").verse, 40);
 assert.equal(context.parseReference("Mat 25:40, Pro 99:1"), null);
 assert.equal(context.parseReference("faith, hope, love"), null);
+for (const separator of [" ", "   ", "\n", "\t", "; ", ";", " / ", "|", "+", " & ", " and ", " • ", "；", "，"]) {
+  assert.deepEqual(list("Mat 25:40 NIV" + separator + "Pro 22:9 BSB"),
+    [["Matthew 25", [40], "NIV"], ["Proverbs 22", [9], "BSB"]], JSON.stringify(separator));
+}
+assert.deepEqual(list("Mat 25:40 Pro 22:9; 1 John 3:16,18 KJV | Song of Songs 2:1"), [
+  ["Matthew 25", [40], null], ["Proverbs 22", [9], null], ["1 John 3", [16, 18], "KJV"], ["Song of Songs 2", [1], null],
+]);
+assert.deepEqual(list("Mat 25:40-41 New International Version 1 John 3:16 BSB"),
+  [["Matthew 25", [40, 41], "NIV"], ["1 John 3", [16], "BSB"]]);
+assert.equal(context.parseReference("1 John 3:16 and 18").verse, 16);
+assert.equal(context.parseReference("Mat 25:40 faith and love"), null);
 console.log("Ordered passage searches and per-passage translations passed");

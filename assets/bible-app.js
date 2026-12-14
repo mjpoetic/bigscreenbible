@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.11": [
+      "Separate Bible references with spaces, semicolons, commas, or line breaks in Search. Try Mat 25:40 NIV Pro 22:9 BSB.",
+    ],
     "2026.12.14.10": [
       "Enter multiple references in Search, such as Mat 25:40 NIV, Pro 22:9 BSB, to read them in order. Leave off a translation to use your current Bible.",
     ],
@@ -35650,14 +35653,14 @@ async function exitFullscreen() {
 function gotoReference(value, options = {}) {
   const cleaned = value.trim().replace(/\s+/g, " ");
   const input = passageSearchInput(cleaned);
-  if (input.version && parseReference(input.reference)) {
+  const passages = parseReference(cleaned)?.passages;
+  if (!passages && input.version && parseReference(input.reference)) {
     const navigated = gotoReference(input.reference, { ...options, searchQuery: options.searchQuery || cleaned });
     if (navigated) void setPrimaryVersion(input.version);
     return navigated;
   }
   const shouldTrackReturn = options.returnNavigation !== false;
   const returnTarget = shouldTrackReturn ? captureReaderReturnTarget() : null;
-  const passages = input.parts && parseReference(cleaned)?.passages;
   if (!setReferenceFromString(passages ? passages[0].key : cleaned)) return false;
   if (options.recordSearch) rememberSearch({ query: options.searchQuery || cleaned, source: "passage" });
   if (passages) {
@@ -37265,20 +37268,35 @@ function referenceExists(ref) {
 }
 
 function parseReference(value) {
-  const { reference, parts } = passageSearchInput(value);
-  if (parts) {
-    const passages = parts.map(part => {
-      const input = passageSearchInput(part);
-      const parsed = parsePassageReference(input.reference);
-      return parsed && { ...parsed, version: input.version };
-    });
+  const cleaned = String(value || "").trim().replace(/\s+/g, " ");
+  const parsePart = part => {
+    const input = passageSearchInput(part);
+    const parsed = parsePassageReference(input.reference);
+    return parsed && { ...parsed, version: input.version };
+  };
+  // A space is a boundary only after a complete passage and before a book.
+  // This keeps numbered books, multiword names and version suffixes intact.
+  const passages = [];
+  let start = 0;
+  const separator = /(?:\s*[,;；，|/+&•·]+\s*|\s+and\s+|\s+)(?=((?:[1-3]\s*)?[a-z.]+(?:\s+[a-z.]+){0,4})\s+\d)/gi;
+  for (const match of cleaned.matchAll(separator)) {
+    const part = cleaned.slice(start, match.index);
+    if (!/\d/.test(part) || /^verses?$/i.test(match[1])) continue;
+    if (match[0].trim() === "" && !normalizeBookName(match[1])) continue;
+    const parsed = parsePart(part);
+    if (!parsed) continue;
+    passages.push(parsed);
+    start = match.index + match[0].length;
+  }
+  const parsed = parsePart(cleaned.slice(start));
+  if (passages.length) {
+    passages.push(parsed);
     if (passages.some(item => !item || !bibleData[item.key]?.verses.length)) return null;
     for (const item of passages) {
       if (!item.hasExplicitVerses) item.verses = bibleData[item.key].verses.map(verse => verse.n);
     }
     return { key: passages[0].key, verse: passages[0].verse, passages };
   }
-  const parsed = parsePassageReference(reference);
   return parsed ? { key: parsed.key, verse: parsed.verse } : null;
 }
 
@@ -37288,9 +37306,6 @@ function firstVerseFromReference(value) {
 
 function passageSearchInput(value) {
   const cleaned = String(value || "").trim().replace(/\s+/g, " ");
-  // Split only before another book, preserving verse lists and numbered books.
-  const parts = cleaned.split(/,\s*(?!verses?\b)(?=(?:[1-3]\s*)?[a-z][a-z. ]*\s+\d)/i);
-  if (parts.length > 1) return { reference: cleaned, version: null, parts };
   const aliases = translations.flatMap(({ code, displayCode, name }) => {
     const names = [code, displayCode, name, name?.replace(/ 2020$/, "")];
     if (code === "NASB2020") names.push("NASB");
