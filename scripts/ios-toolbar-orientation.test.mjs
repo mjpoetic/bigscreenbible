@@ -40,3 +40,18 @@ for (const native of [true, false]) {
   assert.equal(markup.includes('rail-position-toggle'), !native);
   assert.ok(markup.includes('data-rail="Verse"'));
 }
+
+// The footer swipe reads the rendered shell side. Portrait always draws the rail on the left.
+vm.runInContext(extract('isShortLandscapeScreen') + '\n' + extract('renderedSideToolbarPosition'), context);
+context.window.bsbIOSCameraSide = 'none';
+for (const [width, height, side] of [[440, 956, 'left'], [956, 440, 'right'], [800, 600, 'right'], [440, 956, 'left']]) {
+  context.window.matchMedia = query => ({
+    matches: width > height && width <= Number(query.match(/max-width: (\d+)/)[1])
+      && height <= Number(query.match(/max-height: (\d+)/)?.[1] ?? Infinity),
+  });
+  assert.equal(context.renderedSideToolbarPosition(), side);
+  assert.equal(context.state.sideToolbarPosition, 'right');
+}
+assert.match(source, /const sideToolbarPosition = renderedSideToolbarPosition\(\)/);
+assert.match(extract('focusPanelHandles'), /renderedSideToolbarPosition\(\)/);
+assert.match(extract('bindFocusPanelSwipes'), /shell.dataset.sideToolbarPosition/);

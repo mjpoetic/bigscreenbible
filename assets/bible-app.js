@@ -1863,6 +1863,13 @@ function currentSafeAreaInsets() {
 
 let iosToolbarManualCameraSide = null;
 
+function renderedSideToolbarPosition() {
+  // Only these landscape layouts can place the rail on the right (see .main-grid).
+  const supportsRight = isShortLandscapeScreen()
+    || window.matchMedia?.("(orientation: landscape) and (max-width: 840px)")?.matches;
+  return supportsRight ? effectiveSideToolbarPosition() : "left";
+}
+
 function effectiveSideToolbarPosition() {
   if (!isSideToolbarToggleEnabled()) return state.sideToolbarPosition;
   const cameraSide = window.bsbIOSCameraSide;
@@ -2159,7 +2166,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     label: readingFocus.getAttribute("aria-label"),
     verse: document.activeElement.closest("[data-verse]")?.dataset?.verse,
   } : null;
-  const sideToolbarPosition = effectiveSideToolbarPosition();
+  const sideToolbarPosition = renderedSideToolbarPosition();
   const selectionToolsCollapsedClass = returnSelectionToolsCollapsed() ? "selection-tools-collapsed" : "";
   if (state.startupApplied && !dataLoading && !dataError) {
     syncModeUrl();
@@ -6167,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.7": [
+      "Swiping the bottom panel away in portrait now slides the sidebar off the left edge and brings it back from the same side.",
+    ],
     "2026.12.14.6": [
       "In landscape Parallel Study, Scripture now fills more of the space between the side toolbar and the phone cutout.",
     ],
@@ -37503,7 +37513,7 @@ function focusPanelSwipeEnabled() {
 
 function focusPanelHandles() {
   if (!focusPanelSwipeEnabled() || !state.focusMode || !["reader", "parallel"].includes(state.mode) || state.sharedPassage || window.BSBImportedReader?.isActive()) return "";
-  const right = effectiveSideToolbarPosition() === "right";
+  const right = renderedSideToolbarPosition() === "right";
   return `
     <button class="focus-panel-handle focus-panel-side" type="button" aria-label="Restore panels from the sidebar" data-focus-handle="side">${right ? icons.chevronLeft : icons.chevron}</button>
     ${state.mode === "parallel" || state.footerCollapsed ? "" : '<button class="focus-panel-handle focus-panel-bottom" type="button" aria-label="Restore Reader panels from the footer" data-focus-handle="bottom"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>'}
