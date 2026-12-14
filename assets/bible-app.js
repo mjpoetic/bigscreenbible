@@ -6147,6 +6147,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.1": [
+      "In landscape Parallel Study, the verse picker follows the header as you hide or show it without waiting for a scroll.",
+    ],
     "2026.12.13.12": [
       "Big Screen Mode keeps a steady text size when you pinch to enlarge a verse or reach the maximum size.",
     ],
@@ -10971,7 +10974,15 @@ function resetFocusToolSurfaces() {
   state.focusWorkspacePanel = "";
 }
 
+let parallelPickerObserver;
 function bindMobileSettingsVisibility(keepIdleControls) {
+  parallelPickerObserver?.disconnect();
+  parallelPickerObserver = null;
+  // The grid resizes during both header swipes and transitions, even without a scroll.
+  if (state.mode === "parallel" && document.getElementById("focusPassageNotch")) {
+    parallelPickerObserver = new ResizeObserver(updateFocusPassageNotch);
+    parallelPickerObserver.observe(document.querySelector(".main-grid"));
+  }
   updateFocusPassageNotch();
   document.querySelector(".scripture")?.addEventListener("scroll", scheduleFocusPassageNotch, { passive: true });
   if (!keepIdleControls) revealMobileSettingsButton();

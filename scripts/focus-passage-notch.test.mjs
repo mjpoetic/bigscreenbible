@@ -67,6 +67,42 @@ assert.equal(notch.hidden, false, 'An open picker keeps its anchor visible');
 assert.equal(notch.style['--notch-reveal'], '1', 'An open picker fully reveals the anchor even at the top');
 console.log('Focus passage notch visibility, placement, and reference checks passed.');
 
+// Simulate grid resize notifications without dispatching a Scripture scroll.
+{
+  const originalDocument = context.document;
+  let bottom = 72;
+  let resize;
+  let disconnected = false;
+  const grid = {};
+  context.state.mode = 'parallel';
+  context.state.focusWorkspacePanel = '';
+  scripture.scrollTop = 120;
+  scripture.addEventListener = () => {};
+  context.document = {
+    getElementById: () => notch,
+    querySelector: selector => selector === '.main-grid' ? grid : selector === '.scripture' ? scripture :
+      { getBoundingClientRect: () => ({ bottom }) },
+    querySelectorAll: () => [],
+  };
+  context.scheduleFocusPassageNotch = () => {};
+  context.ResizeObserver = class {
+    constructor(callback) { resize = callback; }
+    observe(target) { assert.equal(target, grid); }
+    disconnect() { disconnected = true; }
+  };
+  vm.runInContext(source.slice(source.indexOf('let parallelPickerObserver'), source.indexOf('function activeAutoScrollSpeed()')), context);
+  context.bindMobileSettingsVisibility(true);
+  for (bottom of [36, 0, 18, 72]) {
+    resize();
+    assert.equal(notch.style.top, `${bottom}px`);
+    assert.equal(scripture.style['--focus-notch-bottom'], `${bottom + 44}px`);
+  }
+  context.state.mode = 'reader';
+  context.bindMobileSettingsVisibility(true);
+  assert.ok(disconnected);
+  context.document = originalDocument;
+}
+
 const full = {}, compact = {};
 const footer = {
   querySelector: selector => selector === '.footer-full-reference' ? full : compact,
