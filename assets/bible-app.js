@@ -6167,6 +6167,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.5": [
+      "Show header and Hide header stay clear of the right toolbar in Parallel Study. The iOS and Android apps now hide the manual toolbar arrow and keep automatic placement.",
+    ],
     "2026.12.14.4": [
       "Reader and Parallel Study show the passage before the translations on one footer line. In iPhone landscape, the side toolbar uses the space opposite the Dynamic Island.",
     ],
@@ -11642,7 +11645,7 @@ function rail() {
       ${["reader", "parallel"].includes(state.mode) && readerControlsFadeInRail() ? readerControlsFadeButton() : ""}
       <button id="railSettingsToggle" type="button" aria-label="Settings" data-tooltip="Settings">${icons.settings}</button>
     </div>
-    <button class="rail-position-toggle rail-position-toggle-${nextSide}" type="button" data-side-toolbar-position="${nextSide}" aria-label="${sideToggleLabel}" data-tooltip="${sideToggleLabel}"${sideToggleDisabledAttrs}>${sideToggleIcon}</button>
+    ${window.Capacitor?.isNativePlatform?.() ? "" : `<button class="rail-position-toggle rail-position-toggle-${nextSide}" type="button" data-side-toolbar-position="${nextSide}" aria-label="${sideToggleLabel}" data-tooltip="${sideToggleLabel}"${sideToggleDisabledAttrs}>${sideToggleIcon}</button>`}
   </aside>`;
 }
 

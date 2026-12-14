@@ -28,3 +28,15 @@ assert.equal(effective(), 'right', 'next rotation resets override');
 vm.runInContext("window.bsbIOSCameraSide = undefined", context);
 assert.equal(effective(), 'right', 'web retains existing behavior');
 console.log('iOS toolbar rotation and manual override checks passed');
+
+Object.assign(context, {
+  icons: {}, readerControlsFadeInRail: () => false, isSideToolbarAutoPositioned: () => false,
+});
+context.state.mode = 'parallel';
+vm.runInContext(extract('rail'), context);
+for (const native of [true, false]) {
+  context.window.Capacitor = { isNativePlatform: () => native };
+  const markup = context.rail();
+  assert.equal(markup.includes('rail-position-toggle'), !native);
+  assert.ok(markup.includes('data-rail="Verse"'));
+}

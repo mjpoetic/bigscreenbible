@@ -30482,6 +30482,15 @@ html[data-reader-toolbar-colors="off"] .toolbar-customizer-glyph { color: var(--
     font-size: 12px;
     cursor: pointer;
   }
+  /* End the tab at the reading pane when the toolbar occupies the right edge. */
+  .app-shell[data-side-toolbar-position="right"]:has(> .main-grid:not(.focus-mode) > .rail) > .parallel-header-toggle {
+    right: calc(var(--rail-width) + var(--header-tab-safe-right));
+    width: 112px;
+    padding-right: 12px;
+  }
+  .app-shell[data-camera-side="left"][data-side-toolbar-position="right"]:has(> .main-grid:not(.focus-mode) > .rail) > .parallel-header-toggle {
+    --header-tab-safe-right: 0px;
+  }
   /* Leave the adjacent bookmark reachable without overlapping the edge tab. */
   .app-shell:has(.parallel-header-toggle) .reader-bookmark-marker {
     right: calc(124px + var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
