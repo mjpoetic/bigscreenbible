@@ -10,7 +10,9 @@ const context = vm.createContext({
   bookAliases: {},
   bibleData: { "Matthew 6": chapter(33, 34), "Song of Songs 2": chapter(1), "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
 });
-for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "normalizePassageNumbers", "parsePassageReference", "passageSearchInput", "parseReference", "setReferenceFromString", "gotoReference"]) {
+for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "normalizePassageNumbers", "parsePassageReference", "passageSearchInput", "parseReference", "setReferenceFromString", "gotoReference",
+  "searchHistoryStorageKey", "readSearchHistory", "searchHistoryIdentity", "rememberSearch",
+  "resolveSearchHistoryEntry", "recentSearchEntries", "replaySearchHistoryEntry"]) {
   const start = source.indexOf("function " + name + "(");
   assert.ok(start >= 0, name);
   vm.runInContext(source.slice(start, source.indexOf("\n}", start) + 2), context);
@@ -73,3 +75,21 @@ assert.deepEqual(list("Matthew six verses thirty three through thirty four First
 assert.deepEqual(list("Pro 22:9; Matthew six verse thirty three, 1 John 3:16"),
   [["Proverbs 22", [9], null], ["Matthew 6", [33], null], ["1 John 3", [16], null]]);
 console.log("Ordered passage searches and per-passage translations passed");
+
+// A legacy All Bible result can sit directly above the same Passage result.
+const query = "mat 25:40, pro 22:9";
+const legacy = { query, source: "scripture", scope: "all" };
+let saved = JSON.stringify([legacy, { query, source: "passage" }, { query, source: "notes" },
+  { query, source: "strongs" }, { ...legacy, query: "faith and love" }]);
+Object.assign(context, {
+  searchSourceCodes: ["scripture", "notes", "strongs"], searchHistoryLimit: 30,
+  localStorage: { getItem: () => saved, setItem: (_, value) => { saved = value; } },
+  captureReaderReturnTarget: () => null,
+});
+const recent = context.recentSearchEntries(context.searchHistoryStorageKey());
+assert.deepEqual(Array.from(recent, item => item.source), ["passage", "notes", "strongs", "scripture"]);
+context.replaySearchHistoryEntry(legacy);
+assert.deepEqual(Array.from(context.state.sharedPassage.passages, item => [item.key, item.verse]),
+  [["Matthew 25", 40], ["Proverbs 22", 9]]);
+assert.deepEqual(JSON.parse(saved).map(item => item.source), ["passage", "notes", "strongs", "scripture"]);
+console.log("Legacy Scripture history opens ordered passages and preserves other sources");

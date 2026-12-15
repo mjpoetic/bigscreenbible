@@ -41,7 +41,7 @@ const navigation = {
   bibleData: { "John 3": { verses: [{ n: 16 }, { n: 17 }] } },
   parseReference: () => true,
   parsePassageReference: (value) => ({
-    key: "John 3", verse: 16, verses: value.includes("-17") ? [16, 17] : [16],
+    key: "John 3", verse: 16, hasExplicitVerses: value.includes(":"), verses: value.includes("-17") ? [16, 17] : [16],
   }),
   normalizedSearchSource: () => "scripture",
   canFindInChapter: () => false,
@@ -62,6 +62,7 @@ vm.runInContext(`
   ${extractFunction("gotoReference")}
   ${extractFunction("runReferenceOrPhraseSearch")}
   ${extractFunction("submitFocusReference")}
+  ${extractFunction("resolveSearchHistoryEntry")}
   ${extractFunction("replaySearchHistoryEntry")}
 `, navigation);
 for (const mode of ["big", "reader"]) {
@@ -498,6 +499,7 @@ console.log("Search button focuses the field synchronously across screen sizes")
 const translationCalls = [];
 let finishMeaningSearch;
 const progressiveSearch = vm.createContext({
+  parseReference: () => null,
   rememberSearch() {},
   searchRequestId: 0,
   state: { versions: ["BSB"], mode: "reader" },
@@ -523,7 +525,7 @@ const progressiveSearch = vm.createContext({
   searchSemanticBible: () => new Promise((resolve) => { finishMeaningSearch = resolve; }),
 });
 vm.runInContext([
-  "runPhraseSearch", "searchScriptureTranslation", "loadScriptureMeaningMatches", "expandScriptureSearch", "replaySearchHistoryEntry",
+  "runPhraseSearch", "searchScriptureTranslation", "loadScriptureMeaningMatches", "expandScriptureSearch", "resolveSearchHistoryEntry", "replaySearchHistoryEntry",
 ].map(extractFunction).join("\n"), progressiveSearch);
 await progressiveSearch.runPhraseSearch("What about wisdom?", { scope: "book", chapter: "Proverbs 1" });
 assert.deepEqual(translationCalls, ["BSB"]);
@@ -573,7 +575,7 @@ for (const mode of ["reader", "parallel"]) {
       normalizedSearchSource: () => "scripture",
       normalizedSearchScope: () => "all",
       normalizedSearchChapter: reference => reference,
-      captureReaderScroll: () => ({ scriptureTop: scrollTop }),
+      captureReaderScroll: () => ({ mode, scriptureTop: scrollTop }),
       render() { scrollTop = 0; },
       restoreReaderScroll(scrollState) { scrollTop = scrollState.scriptureTop; },
       requestAnimationFrame: callback => callback(),

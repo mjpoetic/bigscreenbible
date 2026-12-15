@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.14": [
+      "Tap a reference in Search history to open it directly, even if an earlier search saved it under All Bible. Duplicate passage entries now appear once.",
+    ],
     "2026.12.14.13": [
       "Search recognizes mixed dictation like “Matthew six verse 33.” even when your device adds a final period or spaces around a colon.",
     ],
@@ -35765,7 +35768,11 @@ function searchHistoryIdentity({ query, source, scope, chapter }) {
 function rememberSearch(entry) {
   const key = searchHistoryStorageKey();
   const identity = searchHistoryIdentity(entry);
-  const entries = readSearchHistory(key).filter((saved) => searchHistoryIdentity(saved) !== identity);
+  const entries = readSearchHistory(key).filter(saved => {
+    if (entry.source === "passage" && saved.source === "scripture"
+      && entry.query.toLowerCase() === saved.query.toLowerCase()) return false;
+    return searchHistoryIdentity(saved) !== identity;
+  });
   try {
     localStorage.setItem(key, JSON.stringify([entry, ...entries].slice(0, searchHistoryLimit)));
   } catch {
@@ -35784,13 +35791,31 @@ function searchHistoryEntryLabel({ source, scope, chapter }) {
   return searchScopeLabel(scope, chapter);
 }
 
+function resolveSearchHistoryEntry(entry) {
+  // Older Scripture searches may predate support for lists or dictation.
+  if (entry.source === "scripture" && parseReference(entry.query)) {
+    return { query: entry.query, source: "passage" };
+  }
+  return entry;
+}
+
+function recentSearchEntries(key) {
+  const seen = new Set();
+  return readSearchHistory(key).map(resolveSearchHistoryEntry).filter(entry => {
+    const identity = searchHistoryIdentity(entry);
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+}
+
 function openSearchHistory() {
   const key = searchHistoryStorageKey();
   const dialog = document.createElement("dialog");
   dialog.className = "quick-action-search-dialog search-history-dialog";
   dialog.setAttribute("aria-labelledby", "searchHistoryTitle");
   const paint = () => {
-    const entries = readSearchHistory(key);
+    const entries = recentSearchEntries(key);
     const available = entries.filter(({ source }) => source !== "notes" || noteSearchAvailable());
     dialog.innerHTML = `
       <header class="quick-action-search-form">
@@ -35835,7 +35860,8 @@ function openSearchHistory() {
   dialog.showModal();
 }
 
-function replaySearchHistoryEntry(entry) {
+function replaySearchHistoryEntry(saved) {
+  const entry = resolveSearchHistoryEntry(saved);
   state.focusReferenceOpen = false;
   state.presentationSearchOpen = false;
   if (entry.source === "passage") {
