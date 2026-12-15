@@ -6174,6 +6174,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.14.15": [
+      "If a chapter or verse doesn’t exist, Search shows the available range and keeps your reference ready to edit.",
+    ],
     "2026.12.14.14": [
       "Tap a reference in Search history to open it directly, even if an earlier search saved it under All Bible. Duplicate passage entries now appear once.",
     ],
@@ -31865,8 +31868,7 @@ function bindEvents() {
   });
   document.getElementById("presentationSearchForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (state.mode === "big") state.presentationSearchOpen = false;
-    runReferenceOrPhraseSearch(document.getElementById("presentationSearchInput")?.value || "");
+    runReferenceOrPhraseSearch(document.getElementById("presentationSearchInput")?.value || "", { sourceInputId: "presentationSearchInput" });
   });
   document.getElementById("presentation")?.addEventListener("pointermove", (event) => {
     if (event.pointerType === "mouse") revealPresentationControls();
@@ -35721,11 +35723,55 @@ function gotoReference(value, options = {}) {
   return true;
 }
 
+function showReferenceError(query, message, inputId) {
+  let input = document.getElementById(inputId);
+  if (!input || !input.getClientRects().length) {
+    openQuickActionSearch();
+    input = document.getElementById("quickActionSearchInput");
+  }
+  if (!input) return showToast(message);
+  input.value = query;
+  input.focus({ preventScroll: true });
+  const id = input.id + "Error";
+  const existing = document.getElementById(id);
+  if (existing) {
+    existing.textContent = message;
+    return;
+  }
+  const notice = document.createElement("div");
+  notice.id = id;
+  notice.className = "search-reference-error";
+  notice.setAttribute("role", "alert");
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", id);
+  const row = input.closest(".quick-action-search-row");
+  if (row) {
+    row.after(notice);
+  } else {
+    // Compact toolbars have no room for a second line.
+    notice.setAttribute("popover", "manual");
+    input.after(notice);
+    notice.showPopover?.();
+    const rect = input.getBoundingClientRect();
+    notice.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - notice.offsetWidth - 8)) + "px";
+    notice.style.top = rect.bottom + 6 + "px";
+  }
+  notice.textContent = message;
+  input.addEventListener("input", () => {
+    notice.remove();
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  }, { once: true });
+}
+
 function submitFocusReference(value, options = {}) {
   const cleaned = value.trim().replace(/\s+/g, " ");
   if (!cleaned) return;
   const source = normalizedSearchSource(options.source ?? state.searchSource);
-  if (source !== "strongs" && !(source === "notes" && focusSearchPortrait.matches) && parseReference(cleaned)) {
+  const reference = source !== "strongs" && !(source === "notes" && focusSearchPortrait.matches)
+    && parseReference(cleaned, source === "scripture");
+  if (reference?.error) return showReferenceError(cleaned, reference.error, "mobileFocusPassageInput");
+  if (reference) {
     state.focusReferenceOpen = false;
     gotoReference(cleaned, {
       focusedPassage: Boolean(state.sharedPassage || state.isVerseOfDayActive),
@@ -35862,6 +35908,13 @@ function openSearchHistory() {
 
 function replaySearchHistoryEntry(saved) {
   const entry = resolveSearchHistoryEntry(saved);
+  if (entry.source === "passage" || entry.source === "scripture") {
+    const invalid = parseReference(entry.query, true)?.error;
+    if (invalid) {
+      const id = state.mode === "big" ? "presentationSearchInput" : state.focusMode ? "mobileFocusPassageInput" : "referenceInput";
+      return showReferenceError(entry.query, invalid, id);
+    }
+  }
   state.focusReferenceOpen = false;
   state.presentationSearchOpen = false;
   if (entry.source === "passage") {
@@ -35885,7 +35938,11 @@ function replaySearchHistoryEntry(saved) {
 async function runReferenceOrPhraseSearch(value, options = {}) {
   const cleaned = value.trim().replace(/\s+/g, " ");
   if (!cleaned) return;
-  if (normalizedSearchSource(options.source ?? state.searchSource) !== "strongs" && parseReference(cleaned)) {
+  const source = normalizedSearchSource(options.source ?? state.searchSource);
+  const reference = source !== "strongs" && parseReference(cleaned, source === "scripture");
+  if (reference?.error) return showReferenceError(cleaned, reference.error, options.sourceInputId || "referenceInput");
+  if (state.mode === "big") state.presentationSearchOpen = false;
+  if (reference) {
     gotoReference(cleaned, {
       focusedPassage: state.mode !== "big" && Boolean(state.sharedPassage || state.isVerseOfDayActive),
       recordSearch: true,
@@ -37299,12 +37356,12 @@ function referenceExists(ref) {
   return parsed.verses.every((verse) => available.has(verse));
 }
 
-function parseReference(value) {
+function parseReference(value, validate = false) {
   // Convert spoken numbers before looking for the next book and chapter.
   const cleaned = normalizePassageNumbers(value);
   const parsePart = part => {
     const input = passageSearchInput(part);
-    const parsed = parsePassageReference(input.reference);
+    const parsed = parsePassageReference(input.reference, validate);
     return parsed && { ...parsed, version: input.version };
   };
   // A space is a boundary only after a complete passage and before a book.
@@ -37322,6 +37379,10 @@ function parseReference(value) {
     start = match.index + match[0].length;
   }
   const parsed = parsePart(cleaned.slice(start));
+  if (validate) {
+    const invalid = passages.find(item => item.error) || (parsed?.error && parsed);
+    if (invalid) return invalid;
+  }
   if (passages.length) {
     passages.push(parsed);
     if (passages.some(item => !item || !bibleData[item.key]?.verses.length)) return null;
@@ -37397,7 +37458,7 @@ function normalizePassageNumbers(value) {
     .replace(/(\d)\.$/, "$1");
 }
 
-function parsePassageReference(value) {
+function parsePassageReference(value, validate = false) {
   let cleaned = normalizePassageNumbers(value)
     .replace(/,?\s+verses?\s+/i, ":")
     .replace(/\s+(?:through|to)\s+/gi, "-")
@@ -37408,8 +37469,28 @@ function parsePassageReference(value) {
   if (!match) return null;
   const book = normalizeBookName(match[1]);
   if (!book) return null;
-  const key = `${book} ${match[2]}`;
+  const key = `${book} ${Number(match[2])}`;
   const available = bibleData[key]?.verses.map((verse) => verse.n) || [];
+  // Search must not silently trim a range or navigate to part of a list.
+  if (validate) {
+    const chapterCount = bookDefinitions.find(([name]) => name === book)?.[1];
+    if (Number(match[2]) < 1 || Number(match[2]) > chapterCount) {
+      return { error: `${book} has ${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"}. Try a different chapter.` };
+    }
+    if (available.length && match[3]) {
+      const last = Math.max(...available);
+      for (const token of match[3].split(",")) {
+        const range = token.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+        if (!range) return { error: `Check the verse numbers for ${key}. Try ${key}:${available[0]}.` };
+        for (const number of range.slice(1).filter(Boolean).map(Number)) {
+          if (number < 1 || number > last) {
+            return { error: `${key} has no verse ${number}. Choose a verse from 1 to ${last}.` };
+          }
+          if (!available.includes(number)) return { error: `${key}:${number} is unavailable. Try another verse.` };
+        }
+      }
+    }
+  }
   if (!available.length) return { key, verse: Number(match[3] || 1), verses: [Number(match[3] || 1)], hasExplicitVerses: Boolean(match[3]) };
   const verses = match[3] ? parseVerseList(match[3], available) : [available[0]];
   if (!verses.length) return null;
@@ -37425,8 +37506,8 @@ function parseVerseList(value, availableVerses) {
     const range = token.match(/^(\d+)\s*-\s*(\d+)$/);
     if (range) {
       const [start, end] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b);
-      for (let verse = start; verse <= end; verse += 1) {
-        if (available.has(verse)) verses.push(verse);
+      for (const verse of available) {
+        if (verse >= start && verse <= end) verses.push(verse);
       }
       return;
     }
@@ -43384,6 +43465,8 @@ function openQuickActionSearch() {
     event.preventDefault();
     const query = dialog.querySelector("input").value.trim();
     if (!query) return;
+    const invalid = parseReference(query, true)?.error;
+    if (invalid) return showReferenceError(query, invalid, "quickActionSearchInput");
     dialog.close();
     submitQuickActionSearch(query);
   });

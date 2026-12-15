@@ -85,6 +85,7 @@ const dialog = {
 };
 const events = { addEventListener(type, fn) { viewportListeners.set(type, fn); }, removeEventListener(type) { viewportListeners.delete(type); } };
 const popupContext = vm.createContext({
+  parseReference: () => ({ key: "John 3", verse: 16 }),
   icons: { search: '<svg></svg>' },
   document: { getElementById() { return mounted; }, createElement() { return dialog; }, body: { append(node) { mounted = node; } } },
   window: { ...events, visualViewport: events },

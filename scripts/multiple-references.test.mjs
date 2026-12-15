@@ -6,6 +6,7 @@ const source = readFileSync(new URL("../assets/bible-app.js", import.meta.url), 
 const chapter = (...numbers) => ({ verses: numbers.map(n => ({ n })) });
 const context = vm.createContext({
   translations: ["BSB", "NIV", "KJV"].map(code => ({ code, name: code === "NIV" ? "New International Version" : code })),
+  bookDefinitions: [["Matthew", 28], ["Proverbs", 31], ["1 John", 5]],
   books: ["Matthew", "Proverbs", "1 John", "Song of Songs"],
   bookAliases: {},
   bibleData: { "Matthew 6": chapter(33, 34), "Song of Songs 2": chapter(1), "Matthew 25": chapter(40, 41), "Proverbs 22": chapter(9), "1 John 3": chapter(16, 17, 18) },
@@ -93,3 +94,16 @@ assert.deepEqual(Array.from(context.state.sharedPassage.passages, item => [item.
   [["Matthew 25", 40], ["Proverbs 22", 9]]);
 assert.deepEqual(JSON.parse(saved).map(item => item.source), ["passage", "notes", "strongs", "scripture"]);
 console.log("Legacy Scripture history opens ordered passages and preserves other sources");
+
+for (const query of [
+  "Matthew 6 verse 36", "Matthew six verse thirty six", "Mat 6:36 NIV",
+  "Matthew 6:33-36", "Matthew 6:33,36", "Matthew 6:36; Proverbs 22:9",
+  "Pro 22:9 KJV and Matthew six verse 36 BSB",
+]) {
+  assert.match(context.parseReference(query, true).error, /Matthew 6 has no verse 36.*1 to 34/, query);
+}
+assert.match(context.parseReference("Matthew 29:1", true).error, /Matthew has 28 chapters/);
+assert.match(context.parseReference("Matthew 6:0", true).error, /no verse 0/);
+assert.equal(context.parseReference("Matthew 6:34", true).verse, 34);
+assert.equal(context.parseReference("faith and love", true), null);
+console.log("Invalid chapters, verses, ranges and lists provide correction guidance");

@@ -24753,6 +24753,28 @@ svg {
   gap: 10px;
   align-items: center;
 }
+.search-reference-error {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 0;
+  border-inline-start: 3px solid #d58032;
+  border-radius: 8px;
+  color: var(--ink);
+  background: color-mix(in srgb, #d58032 12%, var(--panel));
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+}
+.search-reference-error[popover] {
+  position: fixed;
+  inset: auto;
+  z-index: 500;
+  margin: 0;
+  width: min(330px, 100vw - 16px);
+  box-shadow: 0 4px 18px #0003;
+}
 .quick-action-search-form > label { font-size: 14px; font-weight: 650; }
 .quick-action-search-close {
   display: grid;
