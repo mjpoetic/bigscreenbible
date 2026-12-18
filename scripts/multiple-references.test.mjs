@@ -13,7 +13,7 @@ const context = vm.createContext({
 });
 for (const name of ["escapeRegExp", "normalizeBookName", "parseVerseList", "normalizePassageNumbers", "parsePassageReference", "passageSearchInput", "parseReference", "setReferenceFromString", "gotoReference",
   "searchHistoryStorageKey", "readSearchHistory", "searchHistoryIdentity", "rememberSearch",
-  "resolveSearchHistoryEntry", "recentSearchEntries", "replaySearchHistoryEntry"]) {
+  "deleteSearchHistoryEntry", "resolveSearchHistoryEntry", "recentSearchEntries", "replaySearchHistoryEntry"]) {
   const start = source.indexOf("function " + name + "(");
   assert.ok(start >= 0, name);
   vm.runInContext(source.slice(start, source.indexOf("\n}", start) + 2), context);
@@ -89,6 +89,10 @@ Object.assign(context, {
 });
 const recent = context.recentSearchEntries(context.searchHistoryStorageKey());
 assert.deepEqual(Array.from(recent, item => item.source), ["passage", "notes", "strongs", "scripture"]);
+const originalHistory = saved;
+context.deleteSearchHistoryEntry(context.searchHistoryStorageKey(), recent[0]);
+assert.deepEqual(JSON.parse(saved), JSON.parse(originalHistory).slice(2));
+saved = originalHistory;
 context.replaySearchHistoryEntry(legacy);
 assert.deepEqual(Array.from(context.state.sharedPassage.passages, item => [item.key, item.verse]),
   [["Matthew 25", 40], ["Proverbs 22", 9]]);

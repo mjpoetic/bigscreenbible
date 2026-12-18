@@ -5550,6 +5550,12 @@ function readingSettings(prefix = "", options = {}) {
   return settingsDisclosure("reading", "Reading & navigation", `
     <div class="setting-group">
       <label class="setting-checkbox">
+        <input type="checkbox" id="${controlId("SearchHistoryConfirmToggle")}" data-search-history-confirm ${confirmSearchDeletion() ? "checked" : ""} />
+        <span>Ask before deleting a search history item</span>
+      </label>
+    </div>
+    <div class="setting-group">
+      <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("FocusPanelSwipeToggle")}" data-focus-panel-swipe ${focusPanelSwipeEnabled() ? "checked" : ""} />
         <span>Swipe for Focus Mode</span>
       </label>
@@ -6174,6 +6180,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.18.1": [
+      "Swipe left or hover over a search to delete it from Search history. Turn confirmations back on in Reading & navigation.",
+    ],
     "2026.12.14.15": [
       "If a chapter or verse doesn’t exist, Search shows the available range and keeps your reference ready to edit.",
     ],
@@ -8675,6 +8684,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "SectionHeadingsToggle", "Section headings", "Scripture & Reading", "scripture display")}
       ${result("reading", "RedLettersToggle", "Words of Jesus in red", "Scripture & Reading", "red letters")}
       ${result("reading", "StrongNumbersToggle", "Strong's number lookups", "Scripture & Reading", "Strong numbers")}
+      ${result("reading", "SearchHistoryConfirmToggle", "Ask before deleting a search history item", "Reading & navigation", "confirm confirmation delete remove don’t ask again")}
       ${result("reading", "FocusPanelSwipeToggle", "Swipe for Focus Mode", "Reading & navigation", "gesture sidebar footer hide restore panel handle")}
       ${result("reading", "FooterChapterArrowsToggle", "Show chapter arrows in footer", "Scripture & Reading", "footer arrows previous next hide remove navigation")}
       ${result("reading", "TouchTextDragToggle", "Drag to select text on touchscreens", "Scripture & Reading", "touch text selection double tap swipe copy")}
@@ -30542,6 +30552,9 @@ function bindEvents() {
       });
     });
   });
+  document.querySelectorAll("[data-search-history-confirm]").forEach((input) => {
+    input.addEventListener("change", () => setSearchDeletionConfirmation(input.checked));
+  });
   document.querySelectorAll("[data-focus-panel-swipe]").forEach((input) => {
     input.addEventListener("change", () => {
       localStorage.setItem("lw_focus_panel_swipe", String(input.checked));
@@ -35855,6 +35868,59 @@ function recentSearchEntries(key) {
   });
 }
 
+function confirmSearchDeletion() {
+  return localStorage.getItem(searchHistoryStorageKey() + "_confirm_delete") !== "false";
+}
+
+function setSearchDeletionConfirmation(enabled) {
+  localStorage.setItem(searchHistoryStorageKey() + "_confirm_delete", String(enabled));
+  document.querySelectorAll("[data-search-history-confirm]").forEach(input => {
+    input.checked = enabled;
+  });
+}
+
+function deleteSearchHistoryEntry(key, entry) {
+  const identity = searchHistoryIdentity(entry);
+  const remaining = readSearchHistory(key).filter(saved =>
+    searchHistoryIdentity(resolveSearchHistoryEntry(saved)) !== identity);
+  localStorage.setItem(key, JSON.stringify(remaining));
+}
+
+function bindSearchHistorySwipe(list) {
+  let start;
+  const reset = () => {
+    start?.row.style.removeProperty("transform");
+    start = null;
+  };
+  list.addEventListener("touchstart", event => {
+    reset();
+    const row = event.target.closest("li");
+    if (!row || event.touches.length !== 1) return;
+    const { clientX: x, clientY: y } = event.touches[0];
+    start = { row, x, y };
+  }, { passive: true });
+  list.addEventListener("touchmove", event => {
+    if (!start) return;
+    const dx = start.x - event.touches[0].clientX;
+    if (Math.abs(start.y - event.touches[0].clientY) > Math.max(10, dx)) return reset();
+    if (dx > 10 && event.cancelable) {
+      event.preventDefault();
+      start.row.style.transform = `translateX(-${Math.min(dx, 88)}px)`;
+    }
+  }, { passive: false });
+  list.addEventListener("touchcancel", reset);
+  list.addEventListener("touchend", event => {
+    if (!start) return;
+    const { row, x, y } = start;
+    reset();
+    const touch = event.changedTouches[0];
+    const dx = x - touch.clientX;
+    if (dx < 60 || dx < 2 * Math.abs(y - touch.clientY)) return;
+    event.preventDefault();
+    row.querySelector("[data-delete-search]").click();
+  }, { passive: false });
+}
+
 function openSearchHistory() {
   const key = searchHistoryStorageKey();
   const dialog = document.createElement("dialog");
@@ -35873,17 +35939,72 @@ function openSearchHistory() {
           ${available.map((entry, index) => `<li><button type="button" data-replay-search="${index}">
             <span>${escapeHtml(entry.query)}</span>
             <small>${escapeHtml(searchHistoryEntryLabel(entry))}</small>
-          </button></li>`).join("")}
+          </button>
+          <button type="button" data-delete-search="${index}" aria-label="Delete search ${escapeHtml(entry.query)}">Delete</button></li>`).join("")}
         </ul>` : '<p class="search-history-empty">No recent searches here.</p>'}
       ${entries.length ? '<button class="search-filter-chip" type="button" data-clear-search-history>Clear history</button>' : ""}
     `;
+    const list = dialog.querySelector(".search-history-list");
+    if (list) bindSearchHistorySwipe(list);
     return available;
   };
   let available = paint();
-  dialog.addEventListener("keydown", (event) => event.stopPropagation());
+  let pending = null;
+  const dismiss = () => {
+    dialog.querySelector(".search-delete-toast")?.remove();
+    dialog.querySelector("[data-clear-search-history]").hidden = false;
+    dialog.querySelector(`[data-replay-search="${pending}"]`)?.focus({ preventScroll: true });
+    pending = null;
+  };
+  const remove = (index, skip = false) => {
+    if (key !== searchHistoryStorageKey()) return dialog.close();
+    const scroll = dialog.querySelector(".search-history-list").scrollTop;
+    try {
+      deleteSearchHistoryEntry(key, available[index]);
+    } catch {
+      dialog.querySelector(".search-delete-toast")?.remove();
+      dialog.insertAdjacentHTML("beforeend", '<p class="search-delete-toast" role="alert">Could not delete this search.</p>');
+      return;
+    }
+    pending = null;
+    available = paint();
+    const list = dialog.querySelector(".search-history-list");
+    if (list) list.scrollTop = scroll;
+    const next = dialog.querySelector(`[data-replay-search="${Math.min(index, available.length - 1)}"]`);
+    (next || dialog.querySelector(".quick-action-search-close")).focus({ preventScroll: true });
+    if (skip) setSearchDeletionConfirmation(false);
+  };
+  dialog.addEventListener("keydown", event => event.stopPropagation());
+  dialog.addEventListener("cancel", event => {
+    if (pending === null) return;
+    event.preventDefault();
+    dismiss();
+  });
   dialog.addEventListener("click", (event) => {
     event.stopPropagation();
     const button = event.target.closest("button");
+    if (button?.matches("[data-delete-search]")) {
+      const index = Number(button.dataset.deleteSearch);
+      if (key !== searchHistoryStorageKey()) return dialog.close();
+      if (!confirmSearchDeletion()) return remove(index);
+      if (pending !== null) dismiss();
+      pending = index;
+      const entry = available[index];
+      dialog.querySelector("[data-clear-search-history]").hidden = true;
+      dialog.insertAdjacentHTML("beforeend", `
+        <div class="search-delete-toast" role="alert" tabindex="-1">
+          <strong>Delete “${escapeHtml(entry.query)}” (${escapeHtml(searchHistoryEntryLabel(entry))}) from search history?</strong>
+          <label class="setting-checkbox"><input type="checkbox"> Don’t ask again</label>
+          <button class="search-filter-chip" type="button" data-cancel-delete>Cancel</button>
+          <button class="search-filter-chip" type="button" data-confirm-delete>Delete</button>
+        </div>`);
+      dialog.querySelector(".search-delete-toast").focus();
+      return;
+    }
+    if (button?.matches("[data-cancel-delete]")) return dismiss();
+    if (button?.matches("[data-confirm-delete]")) {
+      return remove(pending, dialog.querySelector(".search-delete-toast input").checked);
+    }
     if (button?.matches(".quick-action-search-close")) dialog.close();
     if (button?.matches("[data-clear-search-history]")) {
       try {
