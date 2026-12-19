@@ -5,6 +5,8 @@ import vm from "node:vm";
 const read = file => readFileSync(new URL("../assets/" + file, import.meta.url), "utf8");
 const context = { window: {} };
 vm.runInNewContext(read("audio-chapters.js"), context);
+vm.runInNewContext(read("audio-sync.js"), context);
+vm.runInNewContext(read("kjv-audio.js"), context);
 const catalog = context.window.bibleAudioFiles;
 const definitions = JSON.parse(read("bible-app.js").match(/const bookDefinitions = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
 const files = new Set();
@@ -24,14 +26,14 @@ assert.match(catalog["2 Thessalonians 3"][1], /Three/);
 console.log("Both audio catalogs cover 1,189 chapters.");
 
 const source = read("bible-app.js");
-const button = source.slice(source.indexOf("function audioBibleAvailable()"), source.indexOf("function openAudioBible()"));
+const button = source.slice(source.indexOf("function audioBibleAvailable("), source.indexOf("function openAudioBible()"));
 context.state = { reference: "John 3", focusMode: true, versions: ["BSB"] };
 vm.runInNewContext(button, context);
 assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
 assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 2);
-context.state.versions = ["KJV", "WEB"];
+context.state.versions = ["NKJV", "WEB"];
 assert.equal(context.audioBibleButton(), "");
-for (const version of ["WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
+for (const version of ["KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
   context.state.versions = [version];
   assert.match(context.audioBibleButton(), /Audio Bible/);
 }
@@ -91,6 +93,7 @@ console.log("Audio session routing, Follow audio default and independent visibil
 assert.match(source, /const seek = panel\.querySelector\("\[data-audio-seek\]"\)/);
 assert.match(source, /<input type="range"[^>]*data-audio-seek[^>]*aria-label="Seek in chapter"/);
 const scrub = {
+  window: context.window,
   audio: {
     duration: 400, currentTime: 60, paused: false,
     pause() { this.paused = true; },
@@ -113,6 +116,7 @@ const scrub = {
     getBoundingClientRect: () => ({ top: 0, bottom: 800 }),
   },
 };
+scrub.clock = scrub.audio;
 scrub.panel.getBoundingClientRect = () => ({ top: 400 });
 const audioPlayer = source.slice(source.indexOf("function openAudioBible("));
 vm.runInNewContext(

@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const context = { window: {}, setTimeout, clearTimeout };
+for (const file of ["audio-sync", "kjv-audio", "bibles/KJV"]) {
+  vm.runInNewContext(readFileSync(new URL("../assets/" + file + ".js", import.meta.url), "utf8"), context);
+}
+const { BibleAudioSync: sync, kjvAudio, BIGSCREEN_BIBLE_KJV: bible } = context.window;
+const catalog = Object.entries(kjvAudio.chapters);
+const omissions = [];
+const lastEnd = new Map();
+for (const [reference, row] of catalog) {
+  const part = sync.chapter(kjvAudio, reference);
+  assert.ok(part, reference);
+  assert.ok(part.start >= (lastEnd.get(row[0]) || 0), reference);
+  lastEnd.set(row[0], part.end);
+  if (part.supplement) {
+    assert.ok(part.supplement.reader && part.supplement.book);
+    assert.equal(part.url, "https://archive.org/download/" + part.supplement.url);
+  } else {
+    assert.ok(Number.isInteger(row[0]) && row[0] > 0 && row[0] <= 127);
+  }
+  assert.equal(row.length, bible.chapters[reference].verses.length + 2, reference);
+  assert.equal(part.timings[0][1], 0);
+  assert.match(part.url, /^https:\/\/archive\.org\/download\/[a-z0-9_]+_librivox\/[a-z0-9_-]+_64kb\.mp3$/);
+  let last = -1;
+  for (const [n, start] of part.timings) {
+    assert.equal(bible.chapters[reference].verses[n - 1].n, n, reference);
+    assert.ok(start > last && start < part.end - part.start, reference + ":" + n);
+    last = start;
+  }
+  for (const n of part.missing) omissions.push(reference + ":" + n);
+}
+assert.deepEqual(Object.keys(kjvAudio.chapters), Object.keys(bible.chapters));
+assert.equal(sync.chapter(kjvAudio, "Exodus 22").supplement.reader, "Darren L. Slider");
+assert.equal(catalog.length, 1189);
+assert.deepEqual(omissions, []);
+assert.equal(catalog.reduce((sum, [, row]) => sum + row.length - 2, 0), 31102);
+assert.equal(sync.chapter(kjvAudio, "2 Timothy 4").supplement.reader, "David Lawrence");
+assert.equal(sync.chapter(kjvAudio, "Unknown 1"), null);
+const john = sync.chapter(kjvAudio, "John 3");
+assert.ok(Math.abs(john.start + john.timings[15][1] - 889.48) < .3);
+console.log("KJV chapter order, verse alignment, omissions and recording coverage passed.");
+
+const audio = Object.assign(new EventTarget(), {
+  readyState: 0, currentTime: 0, duration: 700, paused: true, playbackRate: 1,
+  pause() { this.paused = true; this.dispatchEvent(new Event("pause")); },
+});
+let advances = 0;
+const clock = sync.createClock(audio, () => advances++);
+const fire = name => audio.dispatchEvent(new Event(name));
+try {
+  clock.setSegment({ start: 110, end: 200 });
+  assert.equal(clock.duration, 90);
+  assert.equal(clock.currentTime, 0);
+  audio.readyState = 1;
+  fire("loadedmetadata");
+  assert.equal(audio.currentTime, 110);
+  clock.currentTime = 35;
+  assert.equal(audio.currentTime, 145);
+  assert.equal(clock.currentTime, 35);
+  fire("loadedmetadata");
+  assert.equal(audio.currentTime, 145, "Late metadata must not undo Play from here");
+  audio.paused = false;
+  fire("play");
+  audio.currentTime = 201;
+  fire("timeupdate");
+  fire("timeupdate");
+  assert.equal(clock.currentTime, 90);
+  assert.equal(advances, 1);
+  assert.equal(audio.paused, true);
+  audio.paused = false;
+  fire("play");
+  assert.equal(audio.currentTime, 110, "Replay the same chapter");
+  clock.setSegment({ start: 210, end: 270 });
+  fire("loadedmetadata");
+  assert.equal(audio.currentTime, 210);
+  clock.setSegment(null);
+  assert.equal(clock.duration, 700);
+  clock.currentTime = 7;
+  assert.equal(audio.currentTime, 7);
+  assert.equal(clock.currentTime, 7);
+} finally {
+  clock.dispose();
+}
+console.log("Chapter-relative clock, seek, replay, automatic advance and source switching passed.");

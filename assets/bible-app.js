@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.13": [
+      "Listen to the King James Bible read by Michael Armenta and other LibriVox readers, with synced verse previews and Play from here.",
+    ],
     "2026.12.19.12": [
       "Choose Play from here in the verse toolbar to start Audio Bible at that verse. Recordings without verse timings use an estimated starting point.",
     ],
@@ -19582,8 +19585,11 @@ async function syncNowAccount() {
   }
 }
 
-function audioBibleAvailable() {
-  return ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(state.versions[0]) && !!window.bibleAudioFiles?.[state.reference]
+function audioBibleAvailable(verse) {
+  const edition = state.versions[0];
+  const supported = edition === "KJV" ? window.kjvAudio?.chapters[state.reference]?.[verse || 1] != null
+    : ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(edition);
+  return supported && !!window.bibleAudioFiles?.[state.reference]
     && !state.sharedPassage && !state.isVerseOfDayActive;
 }
 
@@ -19632,11 +19638,12 @@ function openAudioBible() {
     <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
     <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
     <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
-    <span role="status"></span><button type="button" data-retry hidden>Retry</button>
+    <span data-audio-status role="status"></span><button type="button" data-retry hidden>Retry</button>
     <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
   const audio = panel.querySelector("audio");
+  const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
   const keepVisible = panel.querySelector("[data-keep-visible]");
   keepVisible.checked = localStorage.getItem("bsbAudioKeepVisible") !== "off";
@@ -19717,7 +19724,7 @@ function openAudioBible() {
   function updateProgress() {
     if (scrubbing) return;
     if (pendingVerse != null) {
-      if (!audio.readyState || !Number.isFinite(audio.duration) || !audio.duration) return;
+      if (!audio.readyState || !Number.isFinite(clock.duration) || !clock.duration) return;
       const start = verseStartTime(pendingVerse);
       pendingVerse = null;
       if (start == null) {
@@ -19725,12 +19732,12 @@ function openAudioBible() {
         showToast("This verse is unavailable in the recording.");
         return false;
       }
-      audio.currentTime = start;
+      clock.currentTime = start;
     }
-    seek.max = Number.isFinite(audio.duration) ? audio.duration : 0;
-    seek.disabled = !Number(seek.max);
-    seek.value = audio.currentTime;
-    displayPosition(audio.currentTime);
+    seek.max = Number.isFinite(clock.duration) ? clock.duration : 0;
+    seek.disabled = !Number(seek.max) || audio.readyState === 0;
+    seek.value = clock.currentTime;
+    displayPosition(clock.currentTime);
     followPlayback();
   }
   seek.oninput = () => {
@@ -19748,7 +19755,7 @@ function openAudioBible() {
   function finishSeek(commit) {
     if (!scrubbing) return;
     scrubbing = false;
-    if (commit) audio.currentTime = Number(seek.value);
+    if (commit) clock.currentTime = Number(seek.value);
     currentRow?.classList.remove("audio-preview-row");
     if (!commit) resetFollow();
     else if (!follow.checked) clearAudioRow();
@@ -19761,7 +19768,7 @@ function openAudioBible() {
   const size = panel.querySelector("[data-size]");
   const miniPlay = panel.querySelector("[data-mini-play]");
   const manual = panel.querySelector("[data-manual] input");
-  const status = panel.querySelector("[role=status]");
+  const status = panel.querySelector("[data-audio-status]");
   const follow = panel.querySelector("[data-follow]");
   function updateListening() {
     const playing = !audio.paused && !audio.ended;
@@ -19927,24 +19934,15 @@ function openAudioBible() {
     followFrame = requestAnimationFrame(step);
   }
   function estimatedTimings() {
-    // Use the same word counts for following and starting at a verse.
-    let words = 0;
-    const starts = [];
-    for (const verse of currentChapter().verses) {
-      const text = verse[edition]?.trim();
-      if (!text) continue;
-      starts.push([verse.n, words]);
-      words += text.split(/\s+/).length;
-    }
-    return starts.map(([n, start]) => [n, start * audio.duration / words]);
+    return window.BibleAudioSync.estimate(currentChapter().verses, edition, clock.duration);
   }
   function verseStartTime(number) {
     const exact = chapterTimings?.find(([n]) => n === number);
-    if (exact) return exact[1];
+    if (exact || edition === "KJV") return exact?.[1];
     return estimatedTimings().find(([n]) => n === number)?.[1];
   }
-  function followPlayback(seconds = audio.currentTime) {
-    if ((!follow.checked && !scrubbing) || !Number.isFinite(audio.duration) || !audio.duration) return;
+  function followPlayback(seconds = clock.currentTime) {
+    if ((!follow.checked && !scrubbing) || !Number.isFinite(clock.duration) || !clock.duration) return;
     if (state.autoScrollActive && !scrubbing) {
       follow.checked = false;
       updateListening();
@@ -19958,7 +19956,7 @@ function openAudioBible() {
         row => [Number(row.dataset.verse), row]));
       timeline = (chapterTimings || estimatedTimings()).map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
     }
-    const position = seconds + offset;
+    const position = seconds + offset + 0.001; // Allow for media clock rounding after a seek.
     const row = timeline.findLast(item => item.start <= position)?.row;
     if (!row) {
       cancelAnimationFrame(followFrame);
@@ -19987,7 +19985,7 @@ function openAudioBible() {
     const shift = Number(event.target.dataset.shift);
     const index = timeline.findIndex(item => item.row === currentRow);
     if (!shift || index < 0 || !timeline[index + shift]) return;
-    offset = timeline[index + shift].start - audio.currentTime + 0.001;
+    offset = timeline[index + shift].start - clock.currentTime + 0.001;
     followPlayback();
   };
   audio.ontimeupdate = audio.onseeked = audio.ondurationchange = audio.onloadedmetadata = updateProgress;
@@ -20032,8 +20030,11 @@ function openAudioBible() {
     const [bsb, web] = window.bibleAudioFiles[reference];
     const bsbOptions = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
     const localBSB = edition === "BSB" && choice !== "hays";
-    const remote = !localBSB && edition !== "WEB";
+    const segment = edition === "KJV" ? window.BibleAudioSync.chapter(window.kjvAudio, reference) : null;
+    clock.setSegment(segment);
+    const remote = !localBSB && edition !== "WEB" && !segment;
     if (edition === "BSB") narratorChoices(localBSB ? "souer" : "hays", bsbOptions);
+    else if (segment) narratorChoices("armenta", [{ label: segment.supplement?.reader || "Michael Armenta" }]);
     else if (edition === "WEB") narratorChoices("web", [{ label: "Winfred W. Henson" }]);
     else if (availableNarrators.length) narratorChoices(choice, availableNarrators);
     else narrator.textContent = translationDisplayCode(edition);
@@ -20049,7 +20050,18 @@ function openAudioBible() {
     let url = localBSB ? "https://openbible.com/audio/souer/" + bsb : "https://ebible.org/eng-web/audio/" + web;
     status.textContent = localBSB ? "Streams from OpenBible.com" : "Streams from eBible.org";
     let hasSoundtrack = false;
-    if (remote) {
+    if (segment) {
+      url = segment.url;
+      chapterTimings = segment.timings;
+      const book = segment.supplement?.book || "bible-complete-king-james-version";
+      status.innerHTML = `Audio from <a href="https://librivox.org/${book}/" target="_blank" rel="noopener">LibriVox</a>`;
+      if (segment.missing.length) {
+        const label = segment.missing.length === 1 ? "verse" : "verses";
+        status.append(" · Recording skips " + label + " " + segment.missing.join(", ") + ".");
+      }
+      credits.querySelector("div").textContent = "King James Version. LibriVox recording in the U.S. public domain, streamed from the Internet Archive. Verse timings are automatically aligned and may vary.";
+      credits.hidden = false;
+    } else if (remote) {
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
@@ -20094,7 +20106,13 @@ function openAudioBible() {
     panel.querySelector("[data-follow-label]").textContent = chapterTimings ? "Follow audio" : "Follow audio (estimated)";
     updateListening();
     panel.syncScrollTools();
-    audio.src = url;
+    // Adjacent chapters often share a track. Preserve the buffered media.
+    if (segment && audio.src === url && audio.readyState && !audio.error) {
+      clock.currentTime = 0;
+      updateProgress();
+    } else {
+      audio.src = url;
+    }
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     if (play || pendingVerse != null) audio.play().catch(error => {
       if (request.signal.aborted || !audio.paused) return;
@@ -20108,6 +20126,7 @@ function openAudioBible() {
     document.removeEventListener("pointerdown", outsideMenu, true);
     clearTimeout(dimTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    clock.dispose();
     background?.dispose();
     setNarrationSession(false);
     layoutObserver.disconnect();
@@ -20150,7 +20169,7 @@ function openAudioBible() {
     resetFollow();
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
-  audio.onended = () => {
+  function advanceChapter() {
     const next = adjacentChapterReference(1);
     if (!advance.checked || !window.bibleAudioFiles[next]) return;
     if (chime.checked && cueContext?.state === "running") {
@@ -20161,7 +20180,8 @@ function openAudioBible() {
     reference = next;
     applyChapterMove(1, next);
     load(true);
-  };
+  }
+  audio.onended = advanceChapter;
   panel.syncReader = () => {
     requestAnimationFrame(observeControls);
     if (!["reader","parallel"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
@@ -27844,7 +27864,7 @@ function openVerseActionMenu(anchor) {
   actions.innerHTML = `
     <button type="button" data-menu-select aria-label="Select ${state.reference}:${verseNumber}">${icons.plus}</button>
     <button type="button" data-menu-copy aria-label="Copy ${state.reference}:${verseNumber}">${icons.copy}</button>
-    ${audioBibleAvailable() && ["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive() ? `<button type="button" data-menu-play-from-here aria-label="Play from here" data-tooltip="Play from here">${audioHeadphonesIcon()}</button>` : ""}
+    ${audioBibleAvailable(verseNumber) && ["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive() ? `<button type="button" data-menu-play-from-here aria-label="Play from here" data-tooltip="Play from here">${audioHeadphonesIcon()}</button>` : ""}
     <button type="button" data-menu-original-languages aria-label="Original Languages">${icons.languages}</button>
     <button type="button" data-menu-cross-ref data-cross-ref-verse="${verseNumber}" aria-label="Cross references for ${state.reference}:${verseNumber}">${icons.layers}</button>
     <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.noteSaved : icons.noteAdd}</button>

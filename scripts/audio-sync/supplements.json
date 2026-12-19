@@ -1,0 +1,375 @@
+{
+  "01g": {
+    "first": "Genesis 32",
+    "last": "Genesis 36",
+    "use": [
+      "Genesis 35"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_01g_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "02d": {
+    "first": "Exodus 17",
+    "last": "Exodus 22",
+    "use": [
+      "Exodus 17",
+      "Exodus 18",
+      "Exodus 20",
+      "Exodus 22"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_02d_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "02e": {
+    "first": "Exodus 23",
+    "last": "Exodus 27",
+    "use": [
+      "Exodus 27"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_02e_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "cor": {
+    "first": "1 Corinthians 11",
+    "last": "1 Corinthians 12",
+    "use": [
+      "1 Corinthians 12"
+    ],
+    "url": "1corinthians_kjv_1103_librivox/1corinthians_6_kjv_64kb.mp3",
+    "reader": "Rick Tabisz",
+    "book": "1-corinthians-king-james-version"
+  },
+  "tim": {
+    "first": "2 Timothy 1",
+    "last": "2 Timothy 4",
+    "use": [
+      "2 Timothy 4"
+    ],
+    "url": "bible_2timothy_kjv_1009_librivox/2_timothy_01_kjv_64kb.mp3",
+    "reader": "David Lawrence",
+    "book": "2-timothy-by-king-james-version"
+  },
+  "num": {
+    "first": "Numbers 15",
+    "last": "Numbers 17",
+    "use": [
+      "Numbers 16"
+    ],
+    "url": "numbers_kjv_1108_librivox/numbers_07_kjv_64kb.mp3",
+    "reader": "theunknownchristian",
+    "book": "numbers-king-james-version"
+  },
+  "03d": {
+    "first": "Leviticus 15",
+    "last": "Leviticus 19",
+    "use": [
+      "Leviticus 19"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_03d_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "num09": {
+    "first": "Numbers 21",
+    "last": "Numbers 22",
+    "use": [
+      "Numbers 21"
+    ],
+    "url": "numbers_kjv_1108_librivox/numbers_09_kjv_64kb.mp3",
+    "reader": "theunknownchristian",
+    "book": "numbers-king-james-version"
+  },
+  "num14": {
+    "first": "Numbers 33",
+    "last": "Numbers 36",
+    "use": [
+      "Numbers 33"
+    ],
+    "url": "numbers_kjv_1108_librivox/numbers_14_kjv_64kb.mp3",
+    "reader": "Michael Packard",
+    "book": "numbers-king-james-version"
+  },
+  "sam26": {
+    "first": "1 Samuel 26",
+    "last": "1 Samuel 26",
+    "use": [
+      "1 Samuel 26"
+    ],
+    "url": "bible_1samuel_kjv_0903_librivox/1samuel_26_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "book-of-1-samuel-from-king-james-version"
+  },
+  "s214": {
+    "first": "2 Samuel 14",
+    "last": "2 Samuel 14",
+    "use": [
+      "2 Samuel 14"
+    ],
+    "url": "bible_2samuel_kjv_jc_librivox/2samuel_14_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "book-of-2-samuel-kjv"
+  },
+  "s216": {
+    "first": "2 Samuel 16",
+    "last": "2 Samuel 16",
+    "use": [
+      "2 Samuel 16"
+    ],
+    "url": "bible_2samuel_kjv_jc_librivox/2samuel_16_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "book-of-2-samuel-kjv"
+  },
+  "s219": {
+    "first": "2 Samuel 19",
+    "last": "2 Samuel 19",
+    "use": [
+      "2 Samuel 19"
+    ],
+    "url": "bible_2samuel_kjv_jc_librivox/2samuel_19_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "book-of-2-samuel-kjv"
+  },
+  "king08": {
+    "first": "1 Kings 8",
+    "last": "1 Kings 8",
+    "use": [
+      "1 Kings 8"
+    ],
+    "url": "bible_kjv_11_1king_0909_librivox/1kings_08_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "1-kings-by-king-james-version"
+  },
+  "chr04": {
+    "first": "2 Chronicles 4",
+    "last": "2 Chronicles 4",
+    "use": [
+      "2 Chronicles 4"
+    ],
+    "url": "2chronicleskjv_1403_librivox/2chronicles_04_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "2-chronicles-king-james-version-2"
+  },
+  "chr08": {
+    "first": "2 Chronicles 8",
+    "last": "2 Chronicles 8",
+    "use": [
+      "2 Chronicles 8"
+    ],
+    "url": "2chronicleskjv_1403_librivox/2chronicles_08_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "2-chronicles-king-james-version-2"
+  },
+  "job8": {
+    "first": "Job 8",
+    "last": "Job 8",
+    "use": [
+      "Job 8"
+    ],
+    "url": "bible_kjv_18_job_version_2_1507_librivox/bookofjob_08_kjv_64kb.mp3",
+    "reader": "Peter Tucker",
+    "book": "bible-kjv-18-job-version-2-by-king-james-version-kjv"
+  },
+  "job14": {
+    "first": "Job 14",
+    "last": "Job 14",
+    "use": [
+      "Job 14"
+    ],
+    "url": "bible_kjv_18_job_version_2_1507_librivox/bookofjob_14_kjv_64kb.mp3",
+    "reader": "Peter Tucker",
+    "book": "bible-kjv-18-job-version-2-by-king-james-version-kjv"
+  },
+  "job20": {
+    "first": "Job 20",
+    "last": "Job 20",
+    "use": [
+      "Job 20"
+    ],
+    "url": "bible_kjv_18_job_version_2_1507_librivox/bookofjob_20_kjv_64kb.mp3",
+    "reader": "Peter Tucker",
+    "book": "bible-kjv-18-job-version-2-by-king-james-version-kjv"
+  },
+  "job22": {
+    "first": "Job 22",
+    "last": "Job 22",
+    "use": [
+      "Job 22"
+    ],
+    "url": "bible_kjv_18_job_version_2_1507_librivox/bookofjob_22_kjv_64kb.mp3",
+    "reader": "Peter Tucker",
+    "book": "bible-kjv-18-job-version-2-by-king-james-version-kjv"
+  },
+  "ps02": {
+    "first": "Psalm 6",
+    "last": "Psalm 7",
+    "use": [
+      "Psalm 7"
+    ],
+    "url": "bible_kjv_19_psalms_1207_librivox/psalms_02_kjv_64kb.mp3",
+    "reader": "peaceuntoyou",
+    "book": "psalms-kjv-v-2-by-king-james-version"
+  },
+  "ps12": {
+    "first": "Psalm 37",
+    "last": "Psalm 38",
+    "use": [
+      "Psalm 38"
+    ],
+    "url": "bible_kjv_19_psalms_1207_librivox/psalms_12_kjv_64kb.mp3",
+    "reader": "peaceuntoyou",
+    "book": "psalms-kjv-v-2-by-king-james-version"
+  },
+  "c114": {
+    "first": "1 Chronicles 14",
+    "last": "1 Chronicles 14",
+    "use": [
+      "1 Chronicles 14"
+    ],
+    "url": "1chronicles_jc_librivox/1chronicles_14_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "1-chronicles-by-king-james-version"
+  },
+  "isa40": {
+    "first": "Isaiah 40",
+    "last": "Isaiah 42",
+    "use": [
+      "Isaiah 40"
+    ],
+    "url": "isaiah_kjv_1107_librivox/isaiah_14_kjv_64kb.mp3",
+    "reader": "Sundiata",
+    "book": "isaiah-king-james-version"
+  },
+  "sam25": {
+    "first": "1 Samuel 25",
+    "last": "1 Samuel 25",
+    "use": [
+      "1 Samuel 25"
+    ],
+    "url": "bible_1samuel_kjv_0903_librivox/1samuel_25_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "book-of-1-samuel-from-king-james-version"
+  },
+  "jer29": {
+    "first": "Jeremiah 28",
+    "last": "Jeremiah 30",
+    "use": [
+      "Jeremiah 29"
+    ],
+    "url": "jeremiah_kjv_1201_librivox/jeremiah_08_kjv_64kb.mp3",
+    "reader": "Abigail Rasmussen",
+    "book": "jeremiah-king-james-version"
+  },
+  "ez20": {
+    "first": "Ezekiel 17",
+    "last": "Ezekiel 20",
+    "use": [
+      "Ezekiel 20"
+    ],
+    "url": "ezekiel_kjv_jr_librivox/ezekiel_05_kjv_64kb.mp3",
+    "reader": "J L Raimundo",
+    "book": "ezekiel-king-james-version"
+  },
+  "ez36": {
+    "first": "Ezekiel 33",
+    "last": "Ezekiel 36",
+    "use": [
+      "Ezekiel 36"
+    ],
+    "url": "ezekiel_kjv_jr_librivox/ezekiel_09_kjv_64kb.mp3",
+    "reader": "J L Raimundo",
+    "book": "ezekiel-king-james-version"
+  },
+  "matt13": {
+    "first": "Matthew 13",
+    "last": "Matthew 13",
+    "use": [
+      "Matthew 13"
+    ],
+    "url": "matthew_kjv_mp_librivox/matthew_13_kjv_64kb.mp3",
+    "reader": "Michael Packard",
+    "book": "matthew-king-james-version"
+  },
+  "mark4": {
+    "first": "Mark 3",
+    "last": "Mark 4",
+    "use": [
+      "Mark 4"
+    ],
+    "url": "mark_kjv_sw_librivox/gospelofmark_02_kjv_64kb.mp3",
+    "reader": "Sundiata",
+    "book": "gospel-of-mark-king-james-version"
+  },
+  "luke17": {
+    "first": "Luke 17",
+    "last": "Luke 18",
+    "use": [
+      "Luke 17"
+    ],
+    "url": "bible_kjv_nt_03_luke_0812_librivox/luke_17-18_kjv_64kb.mp3",
+    "reader": "Fr. Richard Zeile of Detroit",
+    "book": "bible-kjv-nt-03-luke"
+  },
+  "num7": {
+    "first": "Numbers 7",
+    "last": "Numbers 8",
+    "use": [
+      "Numbers 7"
+    ],
+    "url": "numbers_kjv_1108_librivox/numbers_04_kjv_64kb.mp3",
+    "reader": "Sundiata",
+    "book": "numbers-king-james-version"
+  },
+  "isa8": {
+    "first": "Isaiah 7",
+    "last": "Isaiah 9",
+    "use": [
+      "Isaiah 8"
+    ],
+    "url": "isaiah_kjv_1107_librivox/isaiah_03_kjv_64kb.mp3",
+    "reader": "Sundiata",
+    "book": "isaiah-king-james-version"
+  },
+  "02f": {
+    "first": "Exodus 28",
+    "last": "Exodus 31",
+    "use": [
+      "Exodus 30"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_02f_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "02h": {
+    "first": "Exodus 36",
+    "last": "Exodus 40",
+    "use": [
+      "Exodus 36"
+    ],
+    "url": "bible_kjv_01_02_03_0908_librivox/bible_02h_kjv_64kb.mp3",
+    "reader": "Darren L. Slider",
+    "book": "bible-kjv-01-03-genesis-exodus-and-leviticus"
+  },
+  "prov11": {
+    "first": "Proverbs 11",
+    "last": "Proverbs 11",
+    "use": [
+      "Proverbs 11"
+    ],
+    "url": "proverbs_kjv_mp_librivox/proverbs_11_kjv_64kb.mp3",
+    "reader": "Michael Packard",
+    "book": "proverbs-king-james-version"
+  },
+  "josh12": {
+    "first": "Joshua 12",
+    "last": "Joshua 12",
+    "use": [
+      "Joshua 12"
+    ],
+    "url": "bible_kjv_joshua_jc_librivox/joshua_12_kjv_64kb.mp3",
+    "reader": "Joy Chan",
+    "book": "joshua-king-james-version"
+  }
+}
