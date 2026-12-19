@@ -181,6 +181,7 @@ You can create the access token in Supabase from Account settings → Access Tok
 - `supabase/functions/esv-passage/index.ts`
 - `supabase/functions/api-bible-passage/index.ts`
 - `supabase/functions/youversion-passage/index.ts`
+- `supabase/functions/bible-audio/index.ts`
 - `supabase/functions/verse-of-the-day/index.ts`
 - `supabase/functions/push-subscriptions/index.ts`
 - `supabase/functions/send-push-notifications/index.ts`
@@ -200,6 +201,7 @@ supabase secrets set YOUVERSION_APP_KEY=YOUR_YOUVERSION_PLATFORM_APP_KEY
 supabase functions deploy esv-passage --no-verify-jwt
 supabase functions deploy api-bible-passage --no-verify-jwt
 supabase functions deploy youversion-passage --no-verify-jwt
+supabase functions deploy bible-audio --no-verify-jwt
 supabase functions deploy verse-of-the-day --no-verify-jwt
 supabase functions deploy push-subscriptions --no-verify-jwt
 supabase functions deploy send-push-notifications --no-verify-jwt
@@ -261,6 +263,14 @@ https://YOUR_PROJECT.supabase.co/functions/v1/youversion-passage?action=bibles
 Send the public Supabase publishable/anon key in the `apikey` and bearer authorization headers, just as the website does. These responses contain Bible IDs and metadata, never `API_BIBLE_KEY` or `YOUVERSION_APP_KEY`.
 
 The website only contains the public Supabase publishable/anon key. Provider secrets stay in Supabase and are never committed to GitHub or exposed in browser code.
+
+### Audio Bible
+
+The `bible-audio` function uses the existing ESV and YouVersion secrets. The reader sends the project publishable key in the `apikey` header, which the function checks against Supabase’s `SUPABASE_PUBLISHABLE_KEYS`. This public key identifies the app and does not authenticate individual readers.
+
+Request a single chapter with `GET /functions/v1/bible-audio?version=NIV&ref=John%204`. Supported versions are ESV, NIV, NASB1995, NASB2020 and BSB (Barry Hays). For multi-recording YouVersion editions, pass the selected stable ID as `recording`. Each call resolves a fresh provider route ID. Keep playback links temporary and private. Do not log or persist them. Crossway supplies audio without verse times, so the reader estimates ESV verse positions.
+
+Run `deno test --allow-env supabase/functions/bible-audio/handler.test.ts` for mocked provider checks and `node scripts/audio-bible.test.mjs` for reader checks.
 
 ### Semantic Bible search
 

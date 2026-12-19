@@ -36,3 +36,6 @@ enable_confirmations = true
 [auth.email.template.confirmation]
 subject = "Confirm your email address"
 content_path = "./supabase/templates/confirmation.html"
+
+[functions.bible-audio]
+verify_jwt = false

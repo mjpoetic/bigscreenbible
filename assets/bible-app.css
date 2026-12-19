@@ -32093,3 +32093,10 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 #audioBible [data-soundscape-panel] .settings-choice-toggle { width: 100%; padding: 8px 12px; }
 #audioBible [data-ambient-status] { display: block; margin: 8px 0; }
 #audioBible [data-soundscape-panel] output { min-width: 4ch; text-align: right; }
+
+#audioBible [data-narrator] .settings-choice { width: 100%; margin-top: 5px; }
+#audioBible [data-narrator] .settings-choice-toggle { width: 100%; padding: 8px 12px; }
+#audioBible [data-audio-credit] { font-size: 12px; font-weight: 400; }
+#audioBible [data-audio-credit] summary { cursor: pointer; padding-block: 5px; }
+#audioBible [data-audio-credit] div { white-space: pre-line; overflow-wrap: anywhere; }
+#audioBible [role=status] a { color: inherit; text-decoration: underline; }

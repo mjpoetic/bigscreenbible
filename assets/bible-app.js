@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.6": [
+      "Listen to ESV, NIV, NASB95 and NASB20. Choose a recording for NIV, NASB20 or BSB, including Barry Hays alongside Bob Souer. ESV verse following is estimated.",
+    ],
     "2026.12.19.5": [
       "Audio Bible starts with Peaceful piano at 30% and rain at 15%. Your last mix and Background sounds choice are remembered on this device.",
     ],
@@ -19562,7 +19565,7 @@ async function syncNowAccount() {
 }
 
 function audioBibleAvailable() {
-  return ["BSB", "WEB"].includes(state.versions[0]) && !!window.bibleAudioFiles?.[state.reference]
+  return ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(state.versions[0]) && !!window.bibleAudioFiles?.[state.reference]
     && !state.sharedPassage && !state.isVerseOfDayActive;
 }
 
@@ -19594,7 +19597,7 @@ function openAudioBible() {
       <button type="button" data-mini-scroll></button>
       <label>Scroll speed <input type="range" min="0.25" max="3" step="0.05" data-mini-scroll-speed><output></output></label>
     </section>
-    <span data-narrator></span>
+    <section data-narrator></section>
     <audio preload="none"></audio>
     <div class="audio-transport">
       <button type="button" data-play aria-label="Play">▶︎</button>
@@ -19612,6 +19615,7 @@ function openAudioBible() {
     <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
     <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
     <span role="status"></span><button type="button" data-retry hidden>Retry</button>
+    <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
   const audio = panel.querySelector("audio");
@@ -19645,6 +19649,12 @@ function openAudioBible() {
   });
   const background = window.bsbAmbient?.bindNarration(panel, audio);
   let edition = state.versions[0];
+  let chapterTimings = null;
+  let pendingChapter;
+  let playAfterLoad = false;
+  let availableNarrators = [];
+  const narrator = panel.querySelector("[data-narrator]");
+  const credits = panel.querySelector("[data-audio-credit]");
   let speed = 1;
   const playButton = panel.querySelector("[data-play]");
   const seek = panel.querySelector("[type=range]");
@@ -19692,7 +19702,7 @@ function openAudioBible() {
     miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
     playButton.textContent = miniPlay.textContent;
     playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
-    adjust.hidden = !follow.checked || edition !== "WEB";
+    adjust.hidden = !follow.checked || !!chapterTimings;
     manual.parentElement.hidden = follow.checked;
     panel.classList.toggle("reading-focus", playing && !follow.checked && manual.checked);
   }
@@ -19831,7 +19841,7 @@ function openAudioBible() {
     if (!timeline[0]?.row.isConnected) {
       const rows = new Map(Array.from(surface.querySelectorAll(".verse[data-verse], .paragraph-verse[data-verse], .parallel-row[data-verse]"),
         row => [Number(row.dataset.verse), row]));
-      const timings = edition === "BSB" && window.bsbAudioTimings?.[window.bibleAudioFiles[reference][0]];
+      const timings = chapterTimings;
       if (timings) {
         timeline = timings.map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
       } else {
@@ -19881,32 +19891,110 @@ function openAudioBible() {
   };
   audio.ontimeupdate = audio.onseeked = audio.onloadedmetadata = updateProgress;
   let reference;
-  function load(play = false) {
+  function narratorChoices(selected, options) {
+    const label = translationDisplayCode(edition);
+    if (options.length === 1) {
+      narrator.textContent = label + " · " + options[0].label;
+      return;
+    }
+    narrator.innerHTML = `<span>${escapeHtml(label)} · Narrator</span>${settingsChoiceMarkup(
+      "audioBibleNarrator", selected, options, { label: "Narrator or recording", wide: true }
+    )}`;
+    bindSettingsChoiceTrigger(narrator.querySelector("[data-settings-choice-toggle]"));
+    narrator.querySelector("select").onchange = event => {
+      const choice = event.target.value;
+      try { localStorage.setItem("bsbNarrator:" + edition, choice); } catch { /* Session playback still works. */ }
+      load(!audio.paused || playAfterLoad, choice);
+    };
+  }
+  function unavailable() {
+    playAfterLoad = false;
+    setNarrationSession(false);
+    background?.stop();
+    panel.expand();
+    status.textContent = "Can’t stream this chapter. Check your connection and retry.";
+    retry.hidden = false;
+  }
+  async function load(play = false, choice) {
+    pendingChapter?.abort();
+    if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    const request = pendingChapter = new AbortController();
+    playAfterLoad = play;
     resetFollow();
     offset = 0;
     panel.dataset.hasNext = window.bibleAudioFiles[adjacentChapterReference(1)] ? "yes" : "";
     reference = state.reference;
+    if (edition !== state.versions[0]) availableNarrators = [];
     edition = state.versions[0];
-    panel.querySelector("[data-narrator]").textContent = edition === "WEB" ? "WEB · Winfred W. Henson" : "BSB · Bob Souer";
-    panel.querySelector("[data-follow-label]").textContent = edition === "WEB" || !window.bsbAudioTimings?.[window.bibleAudioFiles[reference][0]]
-      ? "Follow audio (estimated)" : "Follow audio";
-    updateListening();
+    try { choice ??= localStorage.getItem("bsbNarrator:" + edition); } catch { /* Default recording. */ }
+    const [bsb, web] = window.bibleAudioFiles[reference];
+    const bsbOptions = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
+    const localBSB = edition === "BSB" && choice !== "hays";
+    const remote = !localBSB && edition !== "WEB";
+    if (edition === "BSB") narratorChoices(localBSB ? "souer" : "hays", bsbOptions);
+    else if (edition === "WEB") narratorChoices("web", [{ label: "Winfred W. Henson" }]);
+    else if (availableNarrators.length) narratorChoices(choice, availableNarrators);
+    else narrator.textContent = translationDisplayCode(edition);
+    panel.querySelector("strong").textContent = reference;
+    credits.hidden = true;
+    credits.open = false;
+    retry.hidden = true;
     seek.value = seek.max = 0;
     time.textContent = "0:00";
-    const [bsb, web] = window.bibleAudioFiles[reference];
-    panel.querySelector("strong").textContent = reference;
-    retry.hidden = true;
-    status.textContent = edition === "WEB" ? "Streams from eBible.org" : "Streams from OpenBible.com";
-    audio.src = edition === "WEB" ? "https://ebible.org/eng-web/audio/" + web : "https://openbible.com/audio/souer/" + bsb;
+    chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb] : null;
+    let url = localBSB ? "https://openbible.com/audio/souer/" + bsb : "https://ebible.org/eng-web/audio/" + web;
+    status.textContent = localBSB ? "Streams from OpenBible.com" : "Streams from eBible.org";
+    if (remote) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      playButton.disabled = miniPlay.disabled = true;
+      status.textContent = "Loading recording…";
+      try {
+        const params = { version: edition, ref: reference, recording: choice || "" };
+        const response = await fetch(supabaseFunctionUrl("bible-audio", params), {
+          headers: { apikey: window.BigScreenBibleSupabase.anonKey },
+          cache: "no-store", signal: request.signal,
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (request.signal.aborted) return;
+        if (!data.url?.startsWith("https://")) throw new Error();
+        url = data.url;
+        chapterTimings = data.timings?.length ? data.timings : null;
+        if (edition === "ESV") {
+          narratorChoices("esv", [{ label: "Crossway" }]);
+          status.innerHTML = 'Streams from <a href="https://www.esv.org/" target="_blank" rel="noopener">ESV.org</a>';
+        } else {
+          if (edition !== "BSB") {
+            availableNarrators = data.recordings;
+            narratorChoices(data.selected, availableNarrators);
+          }
+          status.innerHTML = 'Audio provided by <a href="https://www.bible.com/" target="_blank" rel="noopener">YouVersion</a>';
+        }
+        credits.querySelector("div").textContent = data.credit;
+        credits.hidden = !data.credit;
+      } catch {
+        if (!request.signal.aborted) unavailable();
+        return;
+      }
+    }
+    playButton.disabled = miniPlay.disabled = false;
+    playAfterLoad = false;
+    panel.querySelector("[data-follow-label]").textContent = chapterTimings ? "Follow audio" : "Follow audio (estimated)";
+    updateListening();
+    panel.syncScrollTools();
+    audio.src = url;
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     if (play) audio.play().catch(error => {
-      if (!audio.paused || !panel.isConnected) return;
+      if (request.signal.aborted || !audio.paused) return;
       setNarrationSession(false);
       background?.stop();
       if (error.name === "NotAllowedError") status.textContent = "Press play to continue.";
     });
   }
   function dismiss() {
+    pendingChapter?.abort();
     document.removeEventListener("pointerdown", outsideMenu, true);
     clearTimeout(dimTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
@@ -19936,11 +20024,7 @@ function openAudioBible() {
     for (const rate of rates) rate.setAttribute("aria-pressed", String(rate === button));
   };
   audio.onerror = () => {
-    if (!panel.isConnected) return;
-    setNarrationSession(false);
-    panel.expand();
-    status.textContent = "Can’t stream this chapter. Check your connection and retry.";
-    retry.hidden = false;
+    if (panel.isConnected && audio.error && audio.hasAttribute("src")) unavailable();
   };
   retry.onclick = () => load(true);
   audio.onended = () => {
@@ -19959,7 +20043,7 @@ function openAudioBible() {
     requestAnimationFrame(observeControls);
     if (!["reader","parallel"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
     else if (reference !== state.reference || edition !== state.versions[0]) {
-      load(!audio.paused);
+      load(!audio.paused || playAfterLoad);
     }
   };
   load();

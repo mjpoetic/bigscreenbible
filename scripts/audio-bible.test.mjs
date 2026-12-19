@@ -31,8 +31,10 @@ assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
 assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 2);
 context.state.versions = ["KJV", "WEB"];
 assert.equal(context.audioBibleButton(), "");
-context.state.versions = ["WEB"];
-assert.match(context.audioBibleButton(), /Audio Bible/);
+for (const version of ["WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
+  context.state.versions = [version];
+  assert.match(context.audioBibleButton(), /Audio Bible/);
+}
 context.state.sharedPassage = true;
 assert.equal(context.audioBibleButton(), "");
 console.log("Audio glyph available in Focus Mode and both chapter headings.");
