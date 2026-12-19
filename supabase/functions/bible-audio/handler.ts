@@ -205,6 +205,8 @@ export async function handle(req: Request) {
       url,
       timings,
       selected: record.stable_id,
+      hasSoundtrack: record.dramatized === true ||
+        record.title === "Music Bible",
       credit: record.copyright || record.title,
       recordings: records.map((r) => ({ value: r.stable_id, label: name(r) })),
     });

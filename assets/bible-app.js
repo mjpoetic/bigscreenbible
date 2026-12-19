@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.8": [
+      "Play next chapter is on by default. Recordings with built-in music automatically turn off background sounds without changing your saved mix.",
+    ],
     "2026.12.19.7": [
       "The Focus verse picker gives NASB95 and NASB20 more room so each version fits on one line.",
     ],
@@ -19611,7 +19614,7 @@ function openAudioBible() {
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
     </div>
     ${window.bsbAmbient?.narrationControls(ambientChoiceMarkup("audioBibleSoundscape")) || ""}
-    <label><input type="checkbox" data-next> Play next chapter</label>
+    <label><input type="checkbox" data-next checked> Play next chapter</label>
     <label hidden><input type="checkbox" data-chime> Chapter chime</label>
     <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
     <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
@@ -19642,6 +19645,7 @@ function openAudioBible() {
   function claimPlayback() {
     if (follow.checked && state.autoScrollActive) pauseReaderAutoScroll();
     setNarrationSession(true);
+    prepareCue();
   }
   panel.addEventListener("click", event => {
     if (audio.paused && event.target.closest("[data-play], [data-mini-play], [data-retry]")) claimPlayback();
@@ -19675,7 +19679,12 @@ function openAudioBible() {
       cueContext.resume().catch(() => {});
     } catch { /* Playback still works without Web Audio. */ }
   }
-  advance.onchange = prepareCue;
+  advance.checked = localStorage.getItem("bsbAudioAdvance") !== "off";
+  chime.parentElement.hidden = !advance.checked;
+  advance.onchange = () => {
+    localStorage.setItem("bsbAudioAdvance", advance.checked ? "on" : "off");
+    prepareCue();
+  };
   chime.onchange = () => {
     prepareCue();
     localStorage.setItem("bsbAudioChapterChime", chime.checked ? "on" : "off");
@@ -19947,6 +19956,7 @@ function openAudioBible() {
     chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb] : null;
     let url = localBSB ? "https://openbible.com/audio/souer/" + bsb : "https://ebible.org/eng-web/audio/" + web;
     status.textContent = localBSB ? "Streams from OpenBible.com" : "Streams from eBible.org";
+    let hasSoundtrack = false;
     if (remote) {
       audio.pause();
       audio.removeAttribute("src");
@@ -19971,6 +19981,9 @@ function openAudioBible() {
         } else {
           if (edition !== "BSB") {
             availableNarrators = data.recordings;
+            const selected = availableNarrators.find(item => item.value === data.selected);
+            // Older deployments may still return just the display labels.
+            hasSoundtrack = data.hasSoundtrack ?? ["Music Bible", "Max McLean · Dramatized"].includes(selected?.label);
             narratorChoices(data.selected, availableNarrators);
           }
           status.innerHTML = 'Audio provided by <a href="https://www.bible.com/" target="_blank" rel="noopener">YouVersion</a>';
@@ -19982,6 +19995,8 @@ function openAudioBible() {
         return;
       }
     }
+    if (hasSoundtrack && panel.querySelector("[data-soundscape-panel]")?.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    background?.setSoundtrack(hasSoundtrack);
     playButton.disabled = miniPlay.disabled = false;
     playAfterLoad = false;
     panel.querySelector("[data-follow-label]").textContent = chapterTimings ? "Follow audio" : "Follow audio (estimated)";

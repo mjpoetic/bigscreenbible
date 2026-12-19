@@ -124,10 +124,11 @@ console.log("Ambient audio cancellation, mixing, sleep fade, interruption, and p
 
 // Narration only owns sounds it starts. Independent playback survives player dismissal.
 document.removeEventListener = name => { delete listeners[name]; };
-const link = { checked: false };
+const link = { checked: false, setAttribute() {}, removeAttribute() {} };
+const note = {};
 const options = {};
 const panel = {
-  querySelector: selector => selector === "[data-link-ambient]" ? link : options,
+  querySelector: selector => selector === "[data-link-ambient]" ? link : selector === "#audioSoundtrackNote" ? note : options,
   querySelectorAll: () => [],
 };
 const narrator = new EventTarget();
@@ -148,6 +149,9 @@ assert.equal(link.checked, false);
 assert.equal(options.hidden, true);
 narrator.dispatchEvent(new Event("playing"));
 assert.equal(reopened.active(), false);
+binding.setSoundtrack(true);
+binding.setSoundtrack(false);
+assert.equal(link.checked, false, "An opt-out survives a musical recording");
 binding.dispose();
 binding = player.bindNarration(panel, narrator);
 narrator.dispatchEvent(new Event("playing"));
@@ -161,12 +165,24 @@ assert.equal(player.active(), false);
 narrator.paused = false;
 narrator.dispatchEvent(new Event("playing"));
 assert.equal(player.active(), true);
+binding.setSoundtrack(true);
+assert.deepEqual([link.disabled, link.checked, options.hidden, note.hidden], [true, false, true, false]);
+narrator.dispatchEvent(new Event("playing"));
+assert.equal(player.active(), false, "Built-in soundtrack suppresses the mix");
+assert.equal(player.preferences.narration, true);
+binding.setSoundtrack(false);
+assert.deepEqual([link.disabled, link.checked, options.hidden, note.hidden], [false, true, false, true]);
+narrator.dispatchEvent(new Event("playing"));
+assert.equal(player.active(), true);
 binding.dispose();
 assert.equal(player.active(), false);
 await player.play();
 binding = player.bindNarration(panel, narrator);
 narrator.dispatchEvent(new Event("playing"));
+binding.setSoundtrack(true);
+assert.equal(master.gain.value, 0, "Standalone ambience is muted during a soundtrack");
 binding.dispose();
+assert.equal(master.gain.value, 0.8);
 assert.equal(player.active(), true);
 player.pause();
 assert.equal(JSON.parse(storage.get("bsb_ambient_preferences_v1")).narration, true);

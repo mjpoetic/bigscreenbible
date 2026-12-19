@@ -162,10 +162,11 @@
     source.start();
     voices.push({ source, gain, layer });
   }
+  let soundtrackPlaying = false;
   function scheduleVolume() {
     if (!master || !context) return;
     const now = context.currentTime;
-    const level = preferences.volume / 100;
+    const level = soundtrackPlaying ? 0 : preferences.volume / 100;
     master.gain.cancelScheduledValues(now);
     // Recompute from wall time so volume changes cannot cancel the sleep fade.
     const secondsLeft = deadline ? Math.max(0, (deadline - Date.now()) / 1000) : Infinity;
@@ -258,6 +259,7 @@
   window.addEventListener("pagehide", () => { if (active()) pause(); });
   function narrationControls(soundChoice) {
     return `<label><input type="checkbox" data-link-ambient> Background sounds</label>
+      <span id="audioSoundtrackNote" hidden>This recording includes music.</span>
       <section data-soundscape-panel hidden>
         ${soundChoice}
         <label>Volume <input type="range" min="0" max="100" step="5" data-ambient-volume aria-label="Background volume"><output data-ambient-volume-output></output></label>
@@ -269,14 +271,16 @@
   function bindNarration(panel, audio) {
     const link = panel.querySelector("[data-link-ambient]");
     const options = panel.querySelector("[data-soundscape-panel]");
-    link.checked = preferences.narration;
+    const note = panel.querySelector("#audioSoundtrackNote");
+    let enabled = preferences.narration;
+    link.checked = enabled;
     options.hidden = !link.checked;
     let owned = false;
     function refresh() {
       if (owned && !active()) {
         // A sleep timer, interruption or independent Pause must win over auto-advance.
         owned = false;
-        link.checked = false;
+        enabled = link.checked = false;
         options.hidden = true;
       }
     }
@@ -285,13 +289,31 @@
       owned = false;
       pause();
     }
+    // Mute independent ambience only while the built-in soundtrack is playing.
+    function syncSoundtrack() {
+      const muted = link.disabled && !audio.paused && !audio.ended;
+      if (soundtrackPlaying === muted) return;
+      soundtrackPlaying = muted;
+      scheduleVolume();
+    }
+    function setSoundtrack(included) {
+      link.disabled = included;
+      link.checked = !included && enabled;
+      options.hidden = !link.checked;
+      note.hidden = !included;
+      if (included) link.setAttribute("aria-describedby", note.id);
+      else link.removeAttribute("aria-describedby");
+      if (included) stop();
+      syncSoundtrack();
+    }
     function start() {
-      if (!link.checked || active() || document.hidden) return;
+      if (link.disabled || !link.checked || active() || document.hidden) return;
       owned = true;
       play();
     }
     link.onchange = () => {
-      preferences.narration = link.checked;
+      if (link.disabled) return;
+      enabled = preferences.narration = link.checked;
       save();
       options.hidden = !link.checked;
       if (!link.checked) stop();
@@ -306,6 +328,7 @@
     function paused() {
       if (audio.paused && !(audio.ended && panel.querySelector("[data-next]").checked && panel.dataset.hasNext)) stop();
     }
+    for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, syncSoundtrack);
     audio.addEventListener("playing", start);
     audio.addEventListener("pause", paused);
     audio.addEventListener("error", stop);
@@ -314,7 +337,13 @@
     refresh();
     return {
       stop,
+      setSoundtrack,
       dispose() {
+        for (const event of ["play", "pause", "ended"]) audio.removeEventListener(event, syncSoundtrack);
+        if (soundtrackPlaying) {
+          soundtrackPlaying = false;
+          scheduleVolume();
+        }
         document.removeEventListener("bsb-ambient-change", refresh);
         audio.removeEventListener("playing", start);
         audio.removeEventListener("pause", paused);

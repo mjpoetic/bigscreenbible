@@ -22,6 +22,8 @@ Deno.test("Chapter audio validates input, keeps credentials server-side and sele
       ),
     );
   let called = 0;
+  let dramatized = false;
+  let title = "Narration";
   try {
     globalThis.fetch = async (input, init) => {
       called++;
@@ -40,7 +42,12 @@ Deno.test("Chapter audio validates input, keeps credentials server-side and sele
         "Expected provider key",
       );
       if (url.pathname.endsWith("audio-bibles")) {
-        const item = { title: "Narration", coverage: "full", bible_ids: [111] };
+        const item = {
+          title,
+          dramatized,
+          coverage: "full",
+          bible_ids: [111, 2692],
+        };
         return Response.json({
           data: [{ ...item, id: "one", stable_id: "first" }, {
             ...item,
@@ -78,6 +85,12 @@ Deno.test("Chapter audio validates input, keeps credentials server-side and sele
       (await get("BSB")).status === 404,
       "Never label an unrelated voice as Barry Hays",
     );
+    check(niv.hasSoundtrack === false, "Spoken recording keeps ambience");
+    dramatized = true;
+    check((await (await get("NIV")).json()).hasSoundtrack, "Dramatized NIV");
+    dramatized = false;
+    title = "Music Bible";
+    check((await (await get("NASB2020")).json()).hasSoundtrack, "Music Bible");
     const esv = await (await get("ESV")).json();
     check(
       esv.url.endsWith("voice.mp3") && !esv.timings.length,
