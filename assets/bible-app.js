@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.12": [
+      "Choose Play from here in the verse toolbar to start Audio Bible at that verse. Recordings without verse timings use an estimated starting point.",
+    ],
     "2026.12.19.11": [
       "Scrub through Audio Bible to spotlight the verse under the slider. The reader now glides between verses during playback, too.",
     ],
@@ -19668,6 +19671,7 @@ function openAudioBible() {
   let chapterTimings = null;
   let pendingChapter;
   let playAfterLoad = false;
+  let pendingVerse = null;
   let availableNarrators = [];
   const narrator = panel.querySelector("[data-narrator]");
   const credits = panel.querySelector("[data-audio-credit]");
@@ -19712,6 +19716,17 @@ function openAudioBible() {
   }
   function updateProgress() {
     if (scrubbing) return;
+    if (pendingVerse != null) {
+      if (!audio.readyState || !Number.isFinite(audio.duration) || !audio.duration) return;
+      const start = verseStartTime(pendingVerse);
+      pendingVerse = null;
+      if (start == null) {
+        audio.pause();
+        showToast("This verse is unavailable in the recording.");
+        return false;
+      }
+      audio.currentTime = start;
+    }
     seek.max = Number.isFinite(audio.duration) ? audio.duration : 0;
     seek.disabled = !Number(seek.max);
     seek.value = audio.currentTime;
@@ -19911,6 +19926,23 @@ function openAudioBible() {
     }
     followFrame = requestAnimationFrame(step);
   }
+  function estimatedTimings() {
+    // Use the same word counts for following and starting at a verse.
+    let words = 0;
+    const starts = [];
+    for (const verse of currentChapter().verses) {
+      const text = verse[edition]?.trim();
+      if (!text) continue;
+      starts.push([verse.n, words]);
+      words += text.split(/\s+/).length;
+    }
+    return starts.map(([n, start]) => [n, start * audio.duration / words]);
+  }
+  function verseStartTime(number) {
+    const exact = chapterTimings?.find(([n]) => n === number);
+    if (exact) return exact[1];
+    return estimatedTimings().find(([n]) => n === number)?.[1];
+  }
   function followPlayback(seconds = audio.currentTime) {
     if ((!follow.checked && !scrubbing) || !Number.isFinite(audio.duration) || !audio.duration) return;
     if (state.autoScrollActive && !scrubbing) {
@@ -19924,22 +19956,7 @@ function openAudioBible() {
     if (!timeline[0]?.row.isConnected) {
       const rows = new Map(Array.from(surface.querySelectorAll(".verse[data-verse], .paragraph-verse[data-verse], .parallel-row[data-verse]"),
         row => [Number(row.dataset.verse), row]));
-      const timings = chapterTimings;
-      if (timings) {
-        timeline = timings.map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
-      } else {
-        // Exclude verse labels, footnotes and other translations from the estimate.
-        let words = 0;
-        timeline = currentChapter().verses.flatMap(verse => {
-          const row = rows.get(verse.n);
-          const text = verse[edition];
-          if (!row || !text) return [];
-          const start = words;
-          words += text.trim().split(/\s+/).length;
-          return [{ row, start }];
-        });
-        for (const item of timeline) item.start *= audio.duration / words;
-      }
+      timeline = (chapterTimings || estimatedTimings()).map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
     }
     const position = seconds + offset;
     const row = timeline.findLast(item => item.start <= position)?.row;
@@ -19999,7 +20016,8 @@ function openAudioBible() {
     status.textContent = "Can’t stream this chapter. Check your connection and retry.";
     retry.hidden = false;
   }
-  async function load(play = false, choice) {
+  async function load(play = false, choice, verse = null) {
+    pendingVerse = verse;
     pendingChapter?.abort();
     if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     const request = pendingChapter = new AbortController();
@@ -20078,7 +20096,7 @@ function openAudioBible() {
     panel.syncScrollTools();
     audio.src = url;
     audio.defaultPlaybackRate = audio.playbackRate = speed;
-    if (play) audio.play().catch(error => {
+    if (play || pendingVerse != null) audio.play().catch(error => {
       if (request.signal.aborted || !audio.paused) return;
       setNarrationSession(false);
       background?.stop();
@@ -20118,7 +20136,20 @@ function openAudioBible() {
   audio.onerror = () => {
     if (panel.isConnected && audio.error && audio.hasAttribute("src")) unavailable();
   };
-  retry.onclick = () => load(true);
+  retry.onclick = () => load(true, undefined, pendingVerse);
+  panel.playFromVerse = number => {
+    claimPlayback();
+    revealPlayer();
+    if (reference !== state.reference || edition !== state.versions[0] || !retry.hidden) {
+      load(true, undefined, number);
+      return;
+    }
+    pendingVerse = number;
+    if (playButton.disabled) return; // The narrator request is still in flight.
+    offset = 0;
+    resetFollow();
+    if (updateProgress() !== false && audio.paused) playButton.click();
+  };
   audio.onended = () => {
     const next = adjacentChapterReference(1);
     if (!advance.checked || !window.bibleAudioFiles[next]) return;
@@ -20141,6 +20172,7 @@ function openAudioBible() {
   load();
   updateListening();
   playButton.focus({ preventScroll: true });
+  return panel;
 }
 
 document.addEventListener("click", event => {
@@ -27812,6 +27844,7 @@ function openVerseActionMenu(anchor) {
   actions.innerHTML = `
     <button type="button" data-menu-select aria-label="Select ${state.reference}:${verseNumber}">${icons.plus}</button>
     <button type="button" data-menu-copy aria-label="Copy ${state.reference}:${verseNumber}">${icons.copy}</button>
+    ${audioBibleAvailable() && ["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive() ? `<button type="button" data-menu-play-from-here aria-label="Play from here" data-tooltip="Play from here">${audioHeadphonesIcon()}</button>` : ""}
     <button type="button" data-menu-original-languages aria-label="Original Languages">${icons.languages}</button>
     <button type="button" data-menu-cross-ref data-cross-ref-verse="${verseNumber}" aria-label="Cross references for ${state.reference}:${verseNumber}">${icons.layers}</button>
     <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.noteSaved : icons.noteAdd}</button>
@@ -27844,6 +27877,12 @@ function openVerseActionMenu(anchor) {
     event.stopPropagation();
     copySpecificVerses([verseNumber]);
     closeVerseActionMenu();
+  });
+  menu.querySelector("[data-menu-play-from-here]")?.addEventListener("click", event => {
+    event.stopPropagation();
+    closeVerseActionMenu(true);
+    const player = document.getElementById("audioBible") || openAudioBible();
+    player.playFromVerse(verseNumber);
   });
   menu.querySelector("[data-menu-original-languages]")?.addEventListener("click", (event) => {
     event.stopPropagation();

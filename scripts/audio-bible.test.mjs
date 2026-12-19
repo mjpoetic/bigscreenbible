@@ -98,7 +98,7 @@ const scrub = {
   },
   panel: { querySelector: () => scrub.title },
   title: {}, time: {}, seek: { setAttribute() {} }, reference: "Matthew 6",
-  follow: { checked: true }, chapterTimings: [[1, 0], [2, 60], [3, 90]],
+  pendingVerse: null, follow: { checked: true }, chapterTimings: [[1, 0], [2, 60], [3, 90]],
   state: {}, offset: 0, matchMedia: () => ({ matches: false }),
   performance: { now: () => 0 },
   requestAnimationFrame(step) { scrub.frame = step; return 1; },
@@ -159,3 +159,21 @@ assert.equal(scrub.seek.value, 90);
 assert.equal(scrub.audio.paused, true);
 assert.equal(scrub.follow.checked, false);
 console.log("Audio seek preview, release and cancellation passed.");
+
+scrub.pendingVerse = 2;
+scrub.updateProgress();
+assert.equal(scrub.pendingVerse, 2, "Wait for recording metadata before seeking");
+scrub.audio.readyState = 1;
+scrub.updateProgress();
+assert.equal(scrub.audio.currentTime, 60);
+assert.equal(scrub.pendingVerse, null);
+scrub.audio.currentTime = 63;
+scrub.updateProgress();
+assert.equal(scrub.audio.currentTime, 63, "Apply a toolbar seek only once");
+scrub.chapterTimings = null;
+scrub.edition = "WEB";
+scrub.currentChapter = () => ({ verses: [{ n: 1, WEB: "one two" }, { n: 2, WEB: "three four" }] });
+scrub.pendingVerse = 2;
+scrub.updateProgress();
+assert.equal(scrub.audio.currentTime, 200, "Untimed recordings use the Follow audio estimate");
+console.log("Play from here timing and metadata handling passed.");
