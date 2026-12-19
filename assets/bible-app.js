@@ -6181,6 +6181,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.18.3": [
+      "Tap the headphones beside a chapter title, including in Focus Mode. Minimize the player to keep listening, follow highlighted verses, or scroll freely with Reading focus.",
+    ],
     "2026.12.18.2": [
       "Open Audio Bible (Beta) under the chapter title to listen to BSB or WEB. Follow audio estimates the verse as you listen.",
     ],
@@ -19533,10 +19536,10 @@ async function syncNowAccount() {
 }
 
 function audioBibleButton() {
-  if (!window.bibleAudioFiles?.[state.reference] || state.sharedPassage || state.focusMode) return "";
-  return `<button type="button" class="audio-bible-open" data-audio-bible>
+  if (!window.bibleAudioFiles?.[state.reference] || state.sharedPassage) return "";
+  return `<button type="button" class="audio-bible-open" data-audio-bible aria-label="Audio Bible (Beta)" title="Audio Bible (Beta)">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/></svg>
-    Audio Bible <small>Beta</small></button>`;
+    </button>`;
 }
 
 // Keep the media element outside #app so ordinary reader renders don't interrupt playback.
@@ -19545,8 +19548,9 @@ function openAudioBible() {
   panel.id = "audioBible";
   panel.setAttribute("aria-label", "Audio Bible Beta");
   panel.innerHTML = `<div><strong></strong><small>Beta</small>
-    <button type="button" aria-label="Close Audio Bible">×</button></div>
-    <div><select aria-label="Audio translation and narrator">
+    <button type="button" data-mini-play aria-label="Play">▶︎</button>
+    <button type="button" data-size aria-label="Minimize Audio Bible">−</button></div>
+    <div class="audio-options"><select aria-label="Audio translation and narrator">
       <option value="BSB">BSB · Bob Souer</option>
       <option value="WEB">WEB · Winfred W. Henson</option>
     </select>
@@ -19554,15 +19558,48 @@ function openAudioBible() {
     <audio controls preload="none"></audio>
     <label><input type="checkbox"> Play next chapter</label>
     <label><input type="checkbox" data-follow> Follow audio (estimated)</label>
-    <span role="status"></span><button type="button" hidden>Retry</button>`;
+    <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
+    <span role="status"></span><button type="button" data-retry hidden>Retry</button>
+    <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
   const audio = panel.querySelector("audio");
   const [edition, speed] = panel.querySelectorAll("select");
-  const [close, retry] = panel.querySelectorAll("button");
+  const retry = panel.querySelector("[data-retry]");
+  const size = panel.querySelector("[data-size]");
+  const miniPlay = panel.querySelector("[data-mini-play]");
+  const manual = panel.querySelector("[data-manual] input");
   const status = panel.querySelector("[role=status]");
   edition.value = activeVersions().find(code => ["BSB","WEB"].includes(code)) || "BSB";
   speed.value = "1";
   const follow = panel.querySelector("[data-follow]");
+  function updateListening() {
+    const playing = !audio.paused && !audio.ended;
+    miniPlay.textContent = playing ? "Ⅱ" : "▶︎";
+    miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
+    manual.parentElement.hidden = follow.checked;
+    panel.classList.toggle("reading-focus", playing && !follow.checked && manual.checked);
+  }
+  manual.onchange = audio.onplay = audio.onpause = updateListening;
+  miniPlay.onclick = () => {
+    if (!audio.paused) audio.pause();
+    else audio.play().catch(() => panel.expand());
+  };
+  function setMini(mini) {
+    panel.classList.toggle("mini", mini);
+    size.textContent = mini ? "↗" : "−";
+    size.setAttribute("aria-label", mini ? "Expand Audio Bible" : "Minimize Audio Bible");
+    size.focus({ preventScroll: true });
+  }
+  panel.expand = () => setMini(false);
+  size.onclick = () => setMini(!panel.classList.contains("mini"));
+  function positionPlayer() {
+    if (!panel.isConnected) return;
+    const footer = document.querySelector("#footerBar:not([inert])")?.getBoundingClientRect();
+    const inset = footer?.height ? Math.max(0, innerHeight - footer.top) : 0;
+    panel.style.setProperty("--audio-footer", inset + "px");
+  }
+  window.addEventListener("resize", positionPlayer);
+  positionPlayer();
   let timeline = [];
   let currentRow;
   function resetFollow() {
@@ -19574,6 +19611,7 @@ function openAudioBible() {
     if (!follow.checked || !Number.isFinite(audio.duration) || !audio.duration) return;
     if (state.autoScrollActive) {
       follow.checked = false;
+      updateListening();
       resetFollow();
       return;
     }
@@ -19600,6 +19638,7 @@ function openAudioBible() {
     surface.scrollBy({ top: distance, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
   follow.onchange = () => {
+    updateListening();
     resetFollow();
     if (follow.checked) {
       pauseReaderAutoScroll();
@@ -19622,6 +19661,7 @@ function openAudioBible() {
     });
   }
   function dismiss() {
+    window.removeEventListener("resize", positionPlayer);
     follow.checked = false;
     resetFollow();
     audio.pause();
@@ -19629,13 +19669,14 @@ function openAudioBible() {
     audio.load();
     panel.remove();
   }
-  close.onclick = () => {
+  panel.querySelector("[data-stop]").onclick = () => {
     dismiss();
     document.querySelector("[data-audio-bible]")?.focus({ preventScroll: true });
   };
   edition.onchange = () => load(!audio.paused);
   speed.onchange = () => { audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value); };
   audio.onerror = () => {
+    if (panel.isConnected) panel.expand();
     status.textContent = "Can’t stream this chapter. Check your connection or try the other recording.";
     retry.hidden = false;
   };
@@ -19648,6 +19689,7 @@ function openAudioBible() {
     load(true);
   };
   panel.syncReader = () => {
+    requestAnimationFrame(positionPlayer);
     if (!["reader","parallel"].includes(state.mode) || state.sharedPassage || state.isVerseOfDayActive) dismiss();
     else if (reference !== state.reference) {
       if (window.bibleAudioFiles[state.reference]) load(!audio.paused);
@@ -19655,13 +19697,14 @@ function openAudioBible() {
     }
   };
   load();
+  updateListening();
   audio.focus();
 }
 
 document.addEventListener("click", event => {
   if (!event.target.closest?.("[data-audio-bible]")) return;
   const player = document.getElementById("audioBible");
-  if (player) player.querySelector("audio").focus();
+  if (player) player.expand();
   else openAudioBible();
 });
 
@@ -19677,8 +19720,7 @@ function readerView() {
   const chapter = currentChapter();
   const useParagraphs = shouldUseParagraphLayout(version, chapter);
   return `
-    <h1 class="section-title">${chapter.title}</h1>
-    ${audioBibleButton()}
+    <h1 class="section-title">${chapter.title}${audioBibleButton()}</h1>
     ${selectionBar()}
       ${useParagraphs ? paragraphReaderView(chapter.verses, version, bookmarkStarts) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
       ${sectionHeadingsMarkup(verse, version)}
@@ -26120,8 +26162,7 @@ function parallelView() {
   const versions = activeVersions();
   const chapter = currentChapter();
   return `
-    <h1 class="section-title">${escapeHtml(chapter.title)}</h1>
-    ${audioBibleButton()}
+    <h1 class="section-title">${escapeHtml(chapter.title)}${audioBibleButton()}</h1>
     ${selectionBar()}
     <div class="parallel-mobile-versions" style="--version-count: ${versions.length}" aria-label="Parallel Bible versions">
       ${versions.map((version, index) => parallelVersionSelectorMarkup(version, index, { mobile: true })).join("")}

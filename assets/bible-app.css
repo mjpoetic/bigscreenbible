@@ -31938,35 +31938,34 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   }
 }
 
-.audio-bible-open, #audioBible {
+.section-title .audio-bible-open {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 -6px 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--gold);
+  background: transparent;
+}
+.audio-bible-open:hover, .audio-bible-open:focus-visible {
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+#audioBible {
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  font: 600 14px/1.35 system-ui, sans-serif;
-}
-.audio-bible-open, #audioBible > div, #audioBible label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.audio-bible-open {
-  padding: 8px 14px;
-  border-radius: 24px;
-  margin: 0 0 18px;
-}
-.audio-bible-open small, #audioBible small {
-  border-radius: 6px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  padding: 2px 6px;
-}
-#audioBible {
+  font: 500 14px/1.35 system-ui, sans-serif;
   position: fixed;
   z-index: 100;
   right: max(12px, env(safe-area-inset-right));
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(10px + max(var(--audio-footer, 0px), env(safe-area-inset-bottom)));
   width: min(360px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   box-sizing: border-box;
-  max-height: 80dvh;
+  max-height: min(80dvh, calc(100dvh - var(--audio-footer, 0px) - env(safe-area-inset-top) - 24px));
   overflow: auto;
   padding: 12px 16px;
   border-radius: 20px;
@@ -31975,7 +31974,13 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   gap: 8px;
   grid-template-columns: minmax(0, 1fr);
 }
-#audioBible strong { font-size: 17px; }
+#audioBible > div, #audioBible label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#audioBible strong { font-size: 17px; margin-right: auto; }
+#audioBible small { color: var(--gold); font-weight: 700; }
 #audioBible button, #audioBible select {
   color: inherit;
   font: inherit;
@@ -31983,20 +31988,41 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   border: 1px solid var(--line);
   border-radius: 10px;
   min-width: 0;
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px;
 }
-#audioBible select:first-child { flex: 1; }
-#audioBible div button { margin-left: auto; width: 36px; font-size: 20px; }
+#audioBible .audio-options { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; }
+#audioBible select { width: 100%; box-sizing: border-box; }
+#audioBible div button { flex: 0 0 40px; font-size: 20px; }
 #audioBible audio { width: 100%; }
 #audioBible [role=status] { font-size: 12px; font-weight: 400; }
-body:has(#audioBible) .scripture { padding-bottom: 290px; }
+#audioBible [hidden], #audioBible:not(.mini) [data-mini-play],
+#audioBible.mini > :not(:first-child), #audioBible.mini small { display: none; }
+#audioBible.mini { width: fit-content; max-width: calc(100vw - 24px); padding: 5px 6px 5px 15px; }
+#audioBible.mini strong { font-size: 14px; }
+#audioBible.mini button { border-radius: 50%; }
+body:has(#audioBible) .scripture { padding-bottom: 370px; }
+body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
+@media (max-width: 375px) {
+  #audioBible .audio-options { grid-template-columns: minmax(0, 1fr); }
+}
 @media print {
   .audio-bible-open, #audioBible { display: none; }
 }
-.scripture .audio-follow-row {
-  background-color: color-mix(in srgb, #e6ab24 21%, transparent);
-  border-radius: 5px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+@media screen {
+  body:has(#audioBible.reading-focus) .reader:not(.focus-reading-active) > .scripture {
+    -webkit-mask-image: linear-gradient(#0008, #000 18%, #000 52%, #0007 84%);
+    mask-image: linear-gradient(#0008, #000 18%, #000 52%, #0007 84%);
+  }
+  .scripture .audio-follow-row {
+    background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 65%, transparent);
+    border-radius: 5px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .scripture:has(.audio-follow-row) :is(.verse, .paragraph-verse, .parallel-row):not(.audio-follow-row) {
+    opacity: .52;
+  }
+  .reader:has(.audio-follow-row) .focus-reading-guide { visibility: hidden; }
 }

@@ -22,3 +22,13 @@ assert.equal(files.size, 2378);
 assert.match(catalog["Isaiah 16"][1], /Sixteen/);
 assert.match(catalog["2 Thessalonians 3"][1], /Three/);
 console.log("Both audio catalogs cover 1,189 chapters.");
+
+const source = read("bible-app.js");
+const button = source.slice(source.indexOf("function audioBibleButton()"), source.indexOf("function openAudioBible()"));
+context.state = { reference: "John 3", focusMode: true };
+vm.runInNewContext(button, context);
+assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
+assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 2);
+context.state.sharedPassage = true;
+assert.equal(context.audioBibleButton(), "");
+console.log("Audio glyph available in Focus Mode and both chapter headings.");
