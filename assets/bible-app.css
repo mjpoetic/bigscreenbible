@@ -31981,7 +31981,7 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 }
 #audioBible strong { font-size: 17px; margin-right: auto; }
 #audioBible small { color: var(--gold); font-weight: 700; }
-#audioBible button, #audioBible select {
+#audioBible button {
   color: inherit;
   font: inherit;
   background: var(--panel);
@@ -31991,21 +31991,26 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   min-height: 40px;
   padding: 4px;
 }
-#audioBible .audio-options { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; }
-#audioBible select { width: 100%; box-sizing: border-box; }
-#audioBible div button { flex: 0 0 40px; font-size: 20px; }
-#audioBible audio { width: 100%; }
+#audioBible .audio-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#audioBible .audio-options button { padding: 0; font-size: 13px; }
+#audioBible button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--gold) 22%, var(--paper));
+  border-color: var(--gold);
+}
+#audioBible :is([data-play], [data-mini-play], [data-size]) { flex: 0 0 40px; font-size: 18px; }
+#audioBible [data-adjust] button { flex: 1; }
+#audioBible input { accent-color: var(--gold); }
+#audioBible input[type=range] { min-width: 0; flex: 1; height: 36px; padding: 0; }
+#audioBible [data-time] { font-variant-numeric: tabular-nums; }
+#audioBible audio { display: none; }
 #audioBible [role=status] { font-size: 12px; font-weight: 400; }
 #audioBible [hidden], #audioBible:not(.mini) [data-mini-play],
 #audioBible.mini > :not(:first-child), #audioBible.mini small { display: none; }
 #audioBible.mini { width: fit-content; max-width: calc(100vw - 24px); padding: 5px 6px 5px 15px; }
 #audioBible.mini strong { font-size: 14px; }
 #audioBible.mini button { border-radius: 50%; }
-body:has(#audioBible) .scripture { padding-bottom: 370px; }
+body:has(#audioBible) .scripture { padding-bottom: min(85dvh, 520px); }
 body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
-@media (max-width: 375px) {
-  #audioBible .audio-options { grid-template-columns: minmax(0, 1fr); }
-}
 @media print {
   .audio-bible-open, #audioBible { display: none; }
 }

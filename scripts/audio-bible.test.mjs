@@ -24,11 +24,30 @@ assert.match(catalog["2 Thessalonians 3"][1], /Three/);
 console.log("Both audio catalogs cover 1,189 chapters.");
 
 const source = read("bible-app.js");
-const button = source.slice(source.indexOf("function audioBibleButton()"), source.indexOf("function openAudioBible()"));
-context.state = { reference: "John 3", focusMode: true };
+const button = source.slice(source.indexOf("function audioBibleAvailable()"), source.indexOf("function openAudioBible()"));
+context.state = { reference: "John 3", focusMode: true, versions: ["BSB"] };
 vm.runInNewContext(button, context);
 assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
 assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 2);
+context.state.versions = ["KJV", "WEB"];
+assert.equal(context.audioBibleButton(), "");
+context.state.versions = ["WEB"];
+assert.match(context.audioBibleButton(), /Audio Bible/);
 context.state.sharedPassage = true;
 assert.equal(context.audioBibleButton(), "");
 console.log("Audio glyph available in Focus Mode and both chapter headings.");
+
+vm.runInNewContext(read("audio-timings.js"), context);
+const timings = context.window.bsbAudioTimings;
+for (const [file] of Object.values(catalog)) {
+  const rows = timings[file];
+  assert.ok(rows?.length, file);
+  let lastVerse = 0, lastTime = -1;
+  for (const [verse, start] of rows) {
+    assert.ok(verse > lastVerse && Number.isFinite(start) && start >= lastTime && start >= 0, file);
+    lastVerse = verse;
+    lastTime = start;
+  }
+}
+assert.equal(timings[catalog["John 4"][0]].findLast(([n, start]) => start <= 60)[0], 10);
+console.log("Verified BSB timing coverage, ordering and John 4 playback position.");
