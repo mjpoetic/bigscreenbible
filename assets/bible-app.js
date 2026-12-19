@@ -6181,6 +6181,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.2": [
+      "Turn on Background sounds in Audio Bible to mix narration with rain, waves or music. Try Still Waters, First Light and Evening Stars.",
+    ],
     "2026.12.19.1": [
       "Audio Bible matches your primary translation. BSB follows recorded verse times, WEB has adjustable estimates, and automatic chapter changes can play a chime.",
     ],
@@ -8711,7 +8714,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "SideToolbarPositionLabel", "Landscape toolbar position", "Scripture & Reading", "left right side")}
       ${result("sounds", "PassageScrollSoundsToggle", "Verse picker scroll sounds", "Sounds", "audible tick book chapter verse scrolling")}
       ${result("sounds", "ModeTransitionSoundsToggle", "Mode transition sounds", "Sounds", "audio cue")}
-      ${result("sounds", "AmbientSoundSelect", "Ambient Sounds", "Sounds", "rain ocean white pink brown noise peaceful piano hymn Amazing Grace spiritual lo-fi music sleep timer")}
+      ${result("sounds", "AmbientSoundSelect", "Ambient Sounds", "Sounds", "still waters first light evening stars background soundscapes rain ocean white pink brown noise peaceful piano hymn Amazing Grace spiritual lo-fi music sleep timer")}
       ${result("sounds", "ModeTransitionVolume", "Mode transition volume", "Sounds", "audio loudness")}
       ${result("sounds", "GameMusicToggle", "Game music and result sounds", "Sounds", "audio")}
       ${result("sounds", "GameVolume", "Game volume", "Sounds", "music result feedback countdown loudness")}
@@ -8787,7 +8790,7 @@ function mainSettingsRootMarkup(prefix = "") {
       ${window.Capacitor?.isNativePlatform?.() ? settingsDestinationRow("widgets", "Widgets", "Content · Appearance", "widgets home screen lock screen favorite passage daily verse content appearance custom background color") : ""}
       ${settingsDestinationRow("accessibility", "Accessibility", `Screen reading ${state.scriptureScreenReading ? "on" : "off"}`, "accessibility screen reading screen reader Siri Speak Screen VoiceOver selection interface text popup size")}
       ${settingsDestinationRow("reading", "Scripture & Reading", `${Math.round(state.textScale * 100)}% · ${state.paragraphLayout ? "Paragraph" : "Verse-by-verse"}`, "scripture display reading paragraph headings red letters words of Jesus Strong numbers chapter navigation page speed auto scroll landscape toolbar")}
-      ${settingsDestinationRow("sounds", "Sounds", `Transitions ${state.modeTransitionSounds ? "on" : "off"} · Games ${state.gameVolume}%`, "sounds ambient rain ocean white pink brown noise peaceful piano hymn lo-fi sleep timer audio volume transition game music result feedback word search")}
+      ${settingsDestinationRow("sounds", "Sounds", `Transitions ${state.modeTransitionSounds ? "on" : "off"} · Games ${state.gameVolume}%`, "sounds ambient still waters first light evening stars background soundscapes rain ocean white pink brown noise peaceful piano hymn lo-fi sleep timer audio volume transition game music result feedback word search")}
       ${settingsDestinationRow("sharing", "Sharing & Printing", `${selectedShareFormat} · ${selectedPrintLayout}`, "copy sharing share format printing print layout verse numbers version name")}
       ${settingsDestinationRow("startup", "Startup & Notifications", startupSummary, "startup reminders notifications morning evening friend requests game challenges streak quiet mode verse of the day")}
       ${window.bsbOffline ? settingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device", "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
@@ -19568,6 +19571,7 @@ function openAudioBible() {
     <div class="audio-options" role="group" aria-label="Playback speed">
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
     </div>
+    ${window.bsbAmbient?.narrationControls() || ""}
     <label><input type="checkbox" data-next> Play next chapter</label>
     <label hidden><input type="checkbox" data-chime> Chapter chime</label>
     <label><input type="checkbox" data-follow> <span data-follow-label></span></label>
@@ -19577,6 +19581,7 @@ function openAudioBible() {
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
   const audio = panel.querySelector("audio");
+  const background = window.bsbAmbient?.bindNarration(panel, audio);
   let edition = state.versions[0];
   let speed = 1;
   const playButton = panel.querySelector("[data-play]");
@@ -19632,7 +19637,7 @@ function openAudioBible() {
   manual.onchange = audio.onplay = audio.onpause = updateListening;
   playButton.onclick = miniPlay.onclick = () => {
     if (!audio.paused) audio.pause();
-    else audio.play().catch(() => panel.expand());
+    else audio.play().catch(() => { background?.stop(); panel.expand(); });
   };
   function setMini(mini) {
     panel.classList.toggle("mini", mini);
@@ -19749,6 +19754,7 @@ function openAudioBible() {
   function load(play = false) {
     resetFollow();
     offset = 0;
+    panel.dataset.hasNext = window.bibleAudioFiles[adjacentChapterReference(1)] ? "yes" : "";
     reference = state.reference;
     edition = state.versions[0];
     panel.querySelector("[data-narrator]").textContent = edition === "WEB" ? "WEB · Winfred W. Henson" : "BSB · Bob Souer";
@@ -19764,10 +19770,12 @@ function openAudioBible() {
     audio.src = edition === "WEB" ? "https://ebible.org/eng-web/audio/" + web : "https://openbible.com/audio/souer/" + bsb;
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     if (play) audio.play().catch(error => {
+      background?.stop();
       if (error.name === "NotAllowedError") status.textContent = "Press play to continue.";
     });
   }
   function dismiss() {
+    background?.dispose();
     layoutObserver.disconnect();
     cueContext?.close().catch(() => {});
     window.removeEventListener("resize", positionPlayer);

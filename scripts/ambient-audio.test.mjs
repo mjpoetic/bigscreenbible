@@ -116,3 +116,35 @@ const app = readFileSync(new URL("../assets/bible-app.js", import.meta.url), "ut
 assert.match(app, /state\.gameMusicEnabled\s*&& !window\.bsbAmbient\?\.active\(\)/, "Game music yields to ambient audio");
 assert.ok(stops.length >= 5);
 console.log("Ambient audio cancellation, mixing, sleep fade, interruption, and persistence tests passed");
+
+// Narration only owns sounds it starts. Independent playback survives player dismissal.
+document.removeEventListener = name => { delete listeners[name]; };
+const link = { checked: false };
+const options = {};
+const panel = {
+  querySelector: selector => selector === "[data-link-ambient]" ? link : options,
+  querySelectorAll: () => [],
+};
+const narrator = new EventTarget();
+narrator.paused = false;
+let binding = player.bindNarration(panel, narrator);
+narrator.dispatchEvent(new Event("playing"));
+assert.equal(player.active(), false);
+link.checked = true;
+link.onchange();
+assert.equal(player.active(), true);
+narrator.paused = true;
+narrator.dispatchEvent(new Event("pause"));
+assert.equal(player.active(), false);
+narrator.paused = false;
+narrator.dispatchEvent(new Event("playing"));
+assert.equal(player.active(), true);
+binding.dispose();
+assert.equal(player.active(), false);
+await player.play();
+binding = player.bindNarration(panel, narrator);
+narrator.dispatchEvent(new Event("playing"));
+binding.dispose();
+assert.equal(player.active(), true);
+player.pause();
+console.log("Narration opt-in, pause, resume, dismissal and independent playback passed");

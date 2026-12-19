@@ -52,3 +52,8 @@ node scripts/generate-ambient-audio.mjs --rain /path/to/1.mp3 --ocean /path/to/o
 
 Without input arguments, only the original music is regenerated. The player excludes
 encoder padding from its loop clock and applies a short boundary smoothing window.
+
+## Still Waters, First Light and Evening Stars
+
+Original 64-second stereo loops synthesized for Big Screen Bible. No samples or
+third-party recordings. Regenerate with `node scripts/generate-ambient-audio.mjs --soundscapes-only`.

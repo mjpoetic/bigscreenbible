@@ -32031,3 +32031,24 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
   }
   .reader:has(.audio-follow-row) .focus-reading-guide { visibility: hidden; }
 }
+
+#audioBible [data-soundscape-panel] {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 10px;
+}
+#audioBible summary { cursor: pointer; padding: 10px 0; }
+#audioBible .soundscape-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+#audioBible [data-ambient-status] { display: block; margin: 8px 0; }
+#audioBible [data-soundscape-panel] output { min-width: 4ch; text-align: right; }
+#audioBible:has(details[open]):not(.mini) > div:first-child {
+  position: sticky;
+  top: -12px;
+  background: var(--paper);
+  z-index: 1;
+}

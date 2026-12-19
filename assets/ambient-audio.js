@@ -7,6 +7,9 @@
     { key: "brown", name: "Brown noise", credit: "A deep, soft noise generated on your device" },
     { key: "pink", name: "Pink noise", credit: "A balanced noise generated on your device" },
     { key: "white", name: "White noise", credit: "A brighter noise generated on your device" },
+    { key: "still-waters", name: "Still Waters", src: "./assets/audio/ambient/still-waters.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
+    { key: "first-light", name: "First Light", src: "./assets/audio/ambient/first-light.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
+    { key: "evening-stars", name: "Evening Stars", src: "./assets/audio/ambient/evening-stars.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "piano", name: "Peaceful piano", src: "./assets/audio/ambient/peaceful-piano.mp3", seconds: 96, music: true, credit: "Original instrumental for Big Screen Bible" },
     { key: "grace", name: "Amazing Grace · Lo-fi", src: "./assets/audio/ambient/grace-lofi.mp3", seconds: 87.27271875, music: true, credit: "Original arrangement of the traditional hymn tune NEW BRITAIN" },
   ]);
@@ -44,6 +47,10 @@
         }
       });
     }
+    document.querySelectorAll("[data-selected-sound]").forEach(node => { node.textContent = selected().name; });
+    document.querySelectorAll("[data-soundscape]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.soundscape === preferences.sound));
+    });
     document.querySelectorAll("[data-ambient-play]").forEach(button => {
       button.textContent = active() ? (loading ? "Cancel" : "Pause") : "Play";
       button.setAttribute("aria-label", `${active() ? "Pause" : "Play"} ambient sounds`);
@@ -227,13 +234,14 @@
     if (event.target.closest?.("[data-ambient-play]")) { if (active()) pause(); else play(); }
     if (event.target.closest?.("[data-ambient-quick-pause]")) pause();
   });
+  function choose(key) {
+    if (preferences.sound === key || !catalog.some(s => s.key === key)) return;
+    preferences.sound = key;
+    save();
+    if (active()) play(true); else syncControls();
+  }
   document.addEventListener("change", event => {
-    if (event.target.matches?.("[data-ambient-sound]")) {
-      if (!catalog.some(s => s.key === event.target.value)) return;
-      preferences.sound = event.target.value;
-      save();
-      if (active()) play(true); else syncControls();
-    }
+    if (event.target.matches?.("[data-ambient-sound]")) choose(event.target.value);
     if (event.target.matches?.("[data-ambient-timer]")) {
       const value = Number(event.target.value);
       preferences.minutes = [0, 15, 30, 60].includes(value) ? value : 0;
@@ -251,7 +259,78 @@
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && active()) pause("Paused while away · press Play to resume"); });
   window.addEventListener("pagehide", () => { if (active()) pause(); });
+  function narrationControls() {
+    return `<label><input type="checkbox" data-link-ambient> Background sounds</label>
+      <details data-soundscape-panel hidden>
+        <summary>Soundscape · <span data-selected-sound></span></summary>
+        <label>Volume <input type="range" min="0" max="100" step="5" data-ambient-volume aria-label="Background volume"><output data-ambient-volume-output></output></label>
+        <label data-ambient-rain-group>Rain <input type="range" min="0" max="100" step="5" data-ambient-rain aria-label="Rain mix"><output data-ambient-rain-output></output></label>
+        <div class="soundscape-choices">${catalog.map(sound =>
+          `<button type="button" data-soundscape="${sound.key}">${sound.name}</button>`).join("")}</div>
+        <span data-ambient-status role="status"></span>
+      </details>`;
+  }
+
+  function bindNarration(panel, audio) {
+    const link = panel.querySelector("[data-link-ambient]");
+    const options = panel.querySelector("[data-soundscape-panel]");
+    let owned = false;
+    function refresh() {
+      if (owned && !active()) {
+        // A sleep timer, interruption or independent Pause must win over auto-advance.
+        owned = false;
+        link.checked = false;
+        options.hidden = true;
+      }
+    }
+    function stop() {
+      if (!owned) return;
+      owned = false;
+      pause();
+    }
+    function start() {
+      if (!link.checked || active() || document.hidden) return;
+      owned = true;
+      play();
+    }
+    link.onchange = () => {
+      options.hidden = !link.checked;
+      options.open = link.checked;
+      if (!link.checked) stop();
+      else if (!audio.paused) start();
+      refresh();
+    };
+    options.onclick = event => {
+      const button = event.target.closest("[data-soundscape]");
+      if (button) choose(button.dataset.soundscape);
+    };
+    // Unlock Web Audio in the same gesture as the narrator, including on iOS.
+    function prime() {
+      if (audio.paused) start();
+    }
+    panel.querySelectorAll("[data-play], [data-mini-play]").forEach(button => button.addEventListener("click", prime, true));
+    function paused() {
+      if (audio.paused && !(audio.ended && panel.querySelector("[data-next]").checked && panel.dataset.hasNext)) stop();
+    }
+    audio.addEventListener("playing", start);
+    audio.addEventListener("pause", paused);
+    audio.addEventListener("error", stop);
+    document.addEventListener("bsb-ambient-change", refresh);
+    syncControls();
+    refresh();
+    return {
+      stop,
+      dispose() {
+        document.removeEventListener("bsb-ambient-change", refresh);
+        audio.removeEventListener("playing", start);
+        audio.removeEventListener("pause", paused);
+        audio.removeEventListener("error", stop);
+        stop();
+      },
+    };
+  }
   window.bsbAmbient = Object.freeze({
+    narrationControls, bindNarration,
     catalog, preferences, selected, active, play, pause, syncControls,
     configure(options) { getContext = options.getContext; },
   });
