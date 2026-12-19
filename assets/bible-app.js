@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.7": [
+      "The Focus verse picker gives NASB95 and NASB20 more room so each version fits on one line.",
+    ],
     "2026.12.19.6": [
       "Listen to ESV, NIV, NASB95 and NASB20. Choose a recording for NIV, NASB20 or BSB, including Barry Hays alongside Bob Souer. ESV verse following is estimated.",
     ],
