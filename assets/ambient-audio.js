@@ -1,4 +1,4 @@
-/* Ambient playback is opt-in and independent of Scripture rerenders. */
+/* Ambient playback starts with a user action and survives Scripture rerenders. */
 (() => {
   "use strict";
   const catalog = Object.freeze([
@@ -18,9 +18,10 @@
   let stored = {};
   try { stored = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch { /* Use defaults. */ }
   const preferences = {
-    sound: catalog.some(s => s.key === stored.sound) ? stored.sound : "rain",
-    volume: percent(stored.volume ?? 35, 35),
-    rain: percent(stored.rain ?? 0, 0),
+    sound: catalog.some(s => s.key === stored.sound) ? stored.sound : "piano",
+    volume: percent(stored.volume ?? 30, 30),
+    rain: percent(stored.rain ?? 15, 15),
+    narration: stored.narration !== false,
     minutes: [0, 15, 30, 60].includes(stored.minutes) ? stored.minutes : 0,
   };
   let context = null, getContext = null, master = null;
@@ -268,6 +269,8 @@
   function bindNarration(panel, audio) {
     const link = panel.querySelector("[data-link-ambient]");
     const options = panel.querySelector("[data-soundscape-panel]");
+    link.checked = preferences.narration;
+    options.hidden = !link.checked;
     let owned = false;
     function refresh() {
       if (owned && !active()) {
@@ -288,6 +291,8 @@
       play();
     }
     link.onchange = () => {
+      preferences.narration = link.checked;
+      save();
       options.hidden = !link.checked;
       if (!link.checked) stop();
       else if (!audio.paused) start();

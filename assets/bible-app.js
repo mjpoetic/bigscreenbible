@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.5": [
+      "Audio Bible starts with Peaceful piano at 30% and rain at 15%. Your last mix and Background sounds choice are remembered on this device.",
+    ],
     "2026.12.19.4": [
       "Audio Bible starts with Follow audio on. Keep the mini player visible or let it dim gently, and pick a soundscape from the dropdown.",
     ],
