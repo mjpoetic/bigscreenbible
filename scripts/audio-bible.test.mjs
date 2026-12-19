@@ -87,3 +87,54 @@ routing.setNarrationSession(false);
 assert.match(source, /type="checkbox" data-follow checked/);
 assert.doesNotMatch(source.slice(source.indexOf("function focusFloatingControls()"), source.indexOf("function focusControlsInUse()")), /#audioBible/);
 console.log("Audio session routing, Follow audio default and independent visibility passed.");
+
+assert.match(source, /const seek = panel\.querySelector\("\[data-audio-seek\]"\)/);
+assert.match(source, /<input type="range"[^>]*data-audio-seek[^>]*aria-label="Seek in chapter"/);
+const scrub = {
+  audio: {
+    duration: 400, currentTime: 60, paused: false,
+    pause() { this.paused = true; },
+    async play() { this.paused = false; },
+  },
+  panel: { querySelector: () => scrub.title },
+  title: {}, time: {}, seek: { setAttribute() {} }, reference: "Matthew 6",
+  follow: { checked: true }, chapterTimings: [[1, 0], [2, 60], [3, 90]],
+  state: {}, offset: 0, matchMedia: () => ({ matches: false }),
+  readerAutoScrollSurface: () => ({
+    querySelectorAll: () => [1, 2, 3].map(verse => ({
+      dataset: { verse }, isConnected: true, classList: { add() {}, remove() {} },
+      getBoundingClientRect: () => ({ top: verse * 100 }),
+    })),
+    getBoundingClientRect: () => ({ top: 0, bottom: 800 }),
+    scrollBy: options => { scrub.scroll = options; },
+  }),
+};
+scrub.panel.getBoundingClientRect = () => ({ top: 400 });
+const audioPlayer = source.slice(source.indexOf("function openAudioBible("));
+vm.runInNewContext(
+  audioPlayer.slice(audioPlayer.indexOf("  function clockLabel("), audioPlayer.indexOf("  const retry = panel.querySelector")) +
+  audioPlayer.slice(audioPlayer.indexOf("  let timeline = [];"), audioPlayer.indexOf("  follow.onchange = ")),
+  scrub,
+);
+scrub.updateProgress();
+assert.equal(scrub.seek.value, 60);
+scrub.seek.value = 90;
+scrub.seek.oninput();
+scrub.updateProgress();
+assert.equal(scrub.title.textContent, "Matthew 6:3");
+assert.equal(scrub.scroll.behavior, "instant");
+assert.equal(scrub.audio.currentTime, 60);
+assert.equal(scrub.audio.paused, true);
+scrub.seek.onchange();
+assert.equal(scrub.audio.currentTime, 90);
+assert.equal(scrub.audio.paused, false);
+scrub.audio.pause();
+scrub.follow.checked = false;
+scrub.seek.value = 30;
+scrub.seek.oninput();
+assert.equal(scrub.title.textContent, "Matthew 6:1");
+scrub.seek.onpointercancel();
+assert.equal(scrub.seek.value, 90);
+assert.equal(scrub.audio.paused, true);
+assert.equal(scrub.follow.checked, false);
+console.log("Audio seek preview, release and cancellation passed.");

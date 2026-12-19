@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.9": [
+      "Drag the Audio Bible slider to preview verses in the reader, then release to listen from that spot.",
+    ],
     "2026.12.19.8": [
       "Play next chapter is on by default. Recordings with built-in music automatically turn off background sounds without changing your saved mix.",
     ],
@@ -19604,10 +19607,10 @@ function openAudioBible() {
       <label>Scroll speed <input type="range" min="0.25" max="3" step="0.05" data-mini-scroll-speed><output></output></label>
     </section>
     <section data-narrator></section>
-    <audio preload="none"></audio>
+    <audio preload="metadata"></audio>
     <div class="audio-transport">
       <button type="button" data-play aria-label="Play">▶︎</button>
-      <input type="range" min="0" max="0" step="0.1" value="0" aria-label="Seek in chapter">
+      <input type="range" min="0" max="0" step="0.1" value="0" data-audio-seek disabled aria-label="Seek in chapter">
       <span data-time>0:00</span>
     </div>
     <div class="audio-options" id="audioSpeedChoices" role="group" aria-label="Playback speed">
@@ -19664,7 +19667,7 @@ function openAudioBible() {
   const credits = panel.querySelector("[data-audio-credit]");
   let speed = 1;
   const playButton = panel.querySelector("[data-play]");
-  const seek = panel.querySelector("[type=range]");
+  const seek = panel.querySelector("[data-audio-seek]");
   const time = panel.querySelector("[data-time]");
   const advance = panel.querySelector("[data-next]");
   const chime = panel.querySelector("[data-chime]");
@@ -19692,16 +19695,45 @@ function openAudioBible() {
   function clockLabel(seconds) {
     return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
   }
+  const heading = panel.querySelector("strong");
+  let scrubbing = false;
+  let resumeAfterSeek = false;
+  function displayPosition(seconds, verse) {
+    time.textContent = clockLabel(seconds);
+    const target = verse ? reference + ":" + verse + (chapterTimings ? "" : " (estimated)") : reference;
+    if (heading.textContent !== target) heading.textContent = target;
+    seek.setAttribute("aria-valuetext", time.textContent + " of " + clockLabel(Number(seek.max)) + ", " + target);
+  }
   function updateProgress() {
+    if (scrubbing) return;
     seek.max = Number.isFinite(audio.duration) ? audio.duration : 0;
+    seek.disabled = !Number(seek.max);
     seek.value = audio.currentTime;
-    time.textContent = clockLabel(audio.currentTime);
-    seek.setAttribute("aria-valuetext", time.textContent + " of " + clockLabel(Number(seek.max)));
+    displayPosition(audio.currentTime);
     followPlayback();
   }
   seek.oninput = () => {
-    if (Number(seek.max)) audio.currentTime = Number(seek.value);
+    if (seek.disabled) return;
+    if (!scrubbing) {
+      scrubbing = true;
+      resumeAfterSeek = !audio.paused;
+      if (resumeAfterSeek) audio.pause();
+      resetFollow();
+    }
+    const seconds = Number(seek.value);
+    followPlayback(seconds);
+    displayPosition(seconds, currentRow?.dataset.verse);
   };
+  function finishSeek(commit) {
+    if (!scrubbing) return;
+    scrubbing = false;
+    if (commit) audio.currentTime = Number(seek.value);
+    if (!follow.checked || !commit) resetFollow();
+    updateProgress();
+    if (resumeAfterSeek) audio.play().catch(() => { status.textContent = "Press play to continue."; });
+  }
+  seek.onchange = seek.onpointerup = () => finishSeek(true);
+  seek.onpointercancel = () => finishSeek(false);
   const retry = panel.querySelector("[data-retry]");
   const size = panel.querySelector("[data-size]");
   const miniPlay = panel.querySelector("[data-mini-play]");
@@ -19840,9 +19872,9 @@ function openAudioBible() {
     currentRow = null;
     timeline = [];
   }
-  function followPlayback() {
-    if (!follow.checked || !Number.isFinite(audio.duration) || !audio.duration) return;
-    if (state.autoScrollActive) {
+  function followPlayback(seconds = audio.currentTime) {
+    if ((!follow.checked && !scrubbing) || !Number.isFinite(audio.duration) || !audio.duration) return;
+    if (state.autoScrollActive && !scrubbing) {
       follow.checked = false;
       updateListening();
       resetFollow();
@@ -19870,7 +19902,7 @@ function openAudioBible() {
         for (const item of timeline) item.start *= audio.duration / words;
       }
     }
-    const position = audio.currentTime + offset;
+    const position = seconds + offset;
     const row = timeline.findLast(item => item.start <= position)?.row;
     if (!row) {
       currentRow?.classList.remove("audio-follow-row");
@@ -19884,7 +19916,7 @@ function openAudioBible() {
     const bounds = surface.getBoundingClientRect();
     const visible = Math.min(bounds.bottom, panel.getBoundingClientRect().top) - bounds.top;
     const distance = row.getBoundingClientRect().top - bounds.top - Math.max(12, visible * 0.25);
-    surface.scrollBy({ top: distance, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    surface.scrollBy({ top: distance, behavior: scrubbing || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
   follow.onchange = () => {
     updateListening();
@@ -19901,7 +19933,7 @@ function openAudioBible() {
     offset = timeline[index + shift].start - audio.currentTime + 0.001;
     followPlayback();
   };
-  audio.ontimeupdate = audio.onseeked = audio.onloadedmetadata = updateProgress;
+  audio.ontimeupdate = audio.onseeked = audio.ondurationchange = audio.onloadedmetadata = updateProgress;
   let reference;
   function narratorChoices(selected, options) {
     const label = translationDisplayCode(edition);
@@ -19951,6 +19983,8 @@ function openAudioBible() {
     credits.hidden = true;
     credits.open = false;
     retry.hidden = true;
+    scrubbing = false;
+    seek.disabled = true;
     seek.value = seek.max = 0;
     time.textContent = "0:00";
     chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb] : null;

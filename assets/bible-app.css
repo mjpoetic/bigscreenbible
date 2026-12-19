@@ -32102,3 +32102,4 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 #audioBible [role=status] a { color: inherit; text-decoration: underline; }
 #audioBible label:has([data-link-ambient]:disabled) { opacity: .55; cursor: not-allowed; }
 #audioBible #audioSoundtrackNote { font-size: 12px; font-weight: 400; }
+#audioBible input[data-audio-seek] { touch-action: none; height: 44px; }
