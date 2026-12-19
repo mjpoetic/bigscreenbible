@@ -70,3 +70,18 @@ for (const scriptureScreenReading of [true, false]) {
   }
 }
 console.log("Mini player respects independent Scripture reader and Auto Scroll settings.");
+
+const sessions = source.slice(source.indexOf("let narrationSessionActive ="), source.indexOf("function ensureGameMusicAudio()"));
+const routing = { navigator: { audioSession: { type: "ambient" } } };
+vm.runInNewContext(sessions, routing);
+routing.setNarrationSession(true);
+routing.configureAmbientGameAudioSession();
+assert.equal(routing.navigator.audioSession.type, "playback", "Mixer initialization must preserve narration routing");
+routing.setNarrationSession(false);
+assert.equal(routing.navigator.audioSession.type, "ambient", "Games return to ambient routing");
+delete routing.navigator.audioSession;
+routing.setNarrationSession(true);
+routing.setNarrationSession(false);
+assert.match(source, /type="checkbox" data-follow checked/);
+assert.doesNotMatch(source.slice(source.indexOf("function focusFloatingControls()"), source.indexOf("function focusControlsInUse()")), /#audioBible/);
+console.log("Audio session routing, Follow audio default and independent visibility passed.");

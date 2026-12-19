@@ -47,10 +47,6 @@
         }
       });
     }
-    document.querySelectorAll("[data-selected-sound]").forEach(node => { node.textContent = selected().name; });
-    document.querySelectorAll("[data-soundscape]").forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.soundscape === preferences.sound));
-    });
     document.querySelectorAll("[data-ambient-play]").forEach(button => {
       button.textContent = active() ? (loading ? "Cancel" : "Pause") : "Play";
       button.setAttribute("aria-label", `${active() ? "Pause" : "Play"} ambient sounds`);
@@ -259,16 +255,14 @@
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && active()) pause("Paused while away · press Play to resume"); });
   window.addEventListener("pagehide", () => { if (active()) pause(); });
-  function narrationControls() {
+  function narrationControls(soundChoice) {
     return `<label><input type="checkbox" data-link-ambient> Background sounds</label>
-      <details data-soundscape-panel hidden>
-        <summary>Soundscape · <span data-selected-sound></span></summary>
+      <section data-soundscape-panel hidden>
+        ${soundChoice}
         <label>Volume <input type="range" min="0" max="100" step="5" data-ambient-volume aria-label="Background volume"><output data-ambient-volume-output></output></label>
         <label data-ambient-rain-group>Rain <input type="range" min="0" max="100" step="5" data-ambient-rain aria-label="Rain mix"><output data-ambient-rain-output></output></label>
-        <div class="soundscape-choices">${catalog.map(sound =>
-          `<button type="button" data-soundscape="${sound.key}">${sound.name}</button>`).join("")}</div>
         <span data-ambient-status role="status"></span>
-      </details>`;
+      </section>`;
   }
 
   function bindNarration(panel, audio) {
@@ -295,14 +289,9 @@
     }
     link.onchange = () => {
       options.hidden = !link.checked;
-      options.open = link.checked;
       if (!link.checked) stop();
       else if (!audio.paused) start();
       refresh();
-    };
-    options.onclick = event => {
-      const button = event.target.closest("[data-soundscape]");
-      if (button) choose(button.dataset.soundscape);
     };
     // Unlock Web Audio in the same gesture as the narrator, including on iOS.
     function prime() {

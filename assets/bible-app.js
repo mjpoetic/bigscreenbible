@@ -5288,14 +5288,18 @@ function bindSettingsChoiceMenus() {
       group.addEventListener("toggle", resetScrollFeedback);
     });
   }
-  document.querySelectorAll("[data-settings-choice-toggle]").forEach((trigger) => {
-    trigger.addEventListener("click", () => openSettingsChoiceMenu(trigger));
-    trigger.addEventListener("keydown", (event) => {
-      if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      openSettingsChoiceMenu(trigger);
-    });
+  document.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
+}
+
+function bindSettingsChoiceTrigger(trigger) {
+  if (trigger.dataset.choiceBound) return;
+  trigger.dataset.choiceBound = "true";
+  trigger.addEventListener("click", () => openSettingsChoiceMenu(trigger));
+  trigger.addEventListener("keydown", (event) => {
+    if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openSettingsChoiceMenu(trigger);
   });
 }
 
@@ -5457,16 +5461,22 @@ function handleControlHaptic(event) {
   playControlHaptic();
 }
 
+function ambientChoiceMarkup(id) {
+  const ambient = window.bsbAmbient;
+  const choices = ambient.catalog.map(sound => ({ value: sound.key, label: sound.name, group: sound.music ? "Music" : "Nature & noise" }));
+  return settingsChoiceMarkup(id, ambient.preferences.sound, choices, { label: "Ambient sound", wide: true })
+    .replace("<select ", "<select data-ambient-sound ");
+}
+
 function ambientSoundsMarkup(prefix = "") {
   const ambient = window.bsbAmbient;
   if (!ambient) return "";
   const id = (name) => settingsControlId(prefix, name);
-  const choices = ambient.catalog.map(sound => ({ value: sound.key, label: sound.name, group: sound.music ? "Music" : "Nature & noise" }));
   const timers = [0, 15, 30, 60].map(minutes => ({ value: String(minutes), label: minutes ? `${minutes} minutes` : "No timer" }));
   return `<div class="ambient-settings setting-group" aria-label="Ambient Sounds">
     <div class="ambient-heading"><strong id="${id("AmbientSoundSelectLabel")}">Ambient Sounds</strong><button class="ghost-btn ambient-play" type="button" data-ambient-play aria-pressed="${ambient.active()}">${ambient.active() ? "Pause" : "Play"}</button></div>
     <p class="setting-help">A peaceful background for reading, study, or prayer.</p>
-    ${settingsChoiceMarkup(id("AmbientSoundSelect"), ambient.preferences.sound, choices, { label: "Ambient sound", wide: true }).replace("<select ", "<select data-ambient-sound ")}
+    ${ambientChoiceMarkup(id("AmbientSoundSelect"))}
     <p class="ambient-status setting-help" data-ambient-status role="status">Ready when you are</p>
     <div class="sound-volume-control">
       <div class="sound-volume-heading"><label class="setting-label" for="${id("AmbientVolume")}">Ambient volume</label><output for="${id("AmbientVolume")}" data-ambient-volume-output>${ambient.preferences.volume}%</output></div>
@@ -6181,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.4": [
+      "Audio Bible starts with Follow audio on. Keep the mini player visible or let it dim gently, and pick a soundscape from the dropdown.",
+    ],
     "2026.12.19.3": [
       "The minimized Audio Bible now shares the bottom-center controls with Auto Scroll. Tap the headphones to reopen it or the chevron for scrolling and Follow audio.",
     ],
@@ -10982,12 +10995,12 @@ function floatingControlsFadeEnabled() {
 }
 
 function focusFloatingControls() {
-  if (!state.focusMode) return [...document.querySelectorAll(".reader-page-button, #audioBible.mini, #readerAutoScrollButton, .beside-auto-scroll .scroll-speed-toggle, .reader-return-button, .scripture-reader-launcher, .search-return-action")];
-  return [...document.querySelectorAll("#mobileFloatingSettings, #audioBible.mini, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, #desktopFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
+  if (!state.focusMode) return [...document.querySelectorAll(".reader-page-button, #readerAutoScrollButton, .beside-auto-scroll .scroll-speed-toggle, .reader-return-button, .scripture-reader-launcher, .search-return-action")];
+  return [...document.querySelectorAll("#mobileFloatingSettings, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, #desktopFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
 }
 
 function focusControlsInUse() {
-  return Boolean(document.querySelector("#audioBible.mini [aria-expanded=true], .scroll-speed-popover:popover-open, #readerControlsFadePopover:popover-open")) || state.settingsOpen || state.focusReferenceOpen || state.focusSearchResultsOpen || state.focusToolsOpen || state.focusWorkspacePanel || state.tutorialActive || Boolean(activeSettingsChoiceMenu?.trigger?.closest(".focus-reading-controls"));
+  return Boolean(document.querySelector(".scroll-speed-popover:popover-open, #readerControlsFadePopover:popover-open")) || state.settingsOpen || state.focusReferenceOpen || state.focusSearchResultsOpen || state.focusToolsOpen || state.focusWorkspacePanel || state.tutorialActive || Boolean(activeSettingsChoiceMenu?.trigger?.closest(".focus-reading-controls"));
 }
 
 function dimFloatingControls(className, { fadeNow = false } = {}) {
@@ -19588,16 +19601,45 @@ function openAudioBible() {
     <div class="audio-options" id="audioSpeedChoices" role="group" aria-label="Playback speed">
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
     </div>
-    ${window.bsbAmbient?.narrationControls() || ""}
+    ${window.bsbAmbient?.narrationControls(ambientChoiceMarkup("audioBibleSoundscape")) || ""}
     <label><input type="checkbox" data-next> Play next chapter</label>
     <label hidden><input type="checkbox" data-chime> Chapter chime</label>
-    <label><input type="checkbox" data-follow> <span data-follow-label></span></label>
+    <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
     <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
     <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
+    <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
     <span role="status"></span><button type="button" data-retry hidden>Retry</button>
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
   const audio = panel.querySelector("audio");
+  panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
+  const keepVisible = panel.querySelector("[data-keep-visible]");
+  keepVisible.checked = localStorage.getItem("bsbAudioKeepVisible") !== "off";
+  let dimTimer;
+  function revealPlayer() {
+    clearTimeout(dimTimer);
+    panel.classList.remove("audio-dim");
+    if (keepVisible.checked || !panel.classList.contains("mini") || panel.querySelector("[aria-expanded=true]")) return;
+    dimTimer = setTimeout(() => panel.classList.add("audio-dim"), 3000);
+  }
+  keepVisible.onchange = () => {
+    localStorage.setItem("bsbAudioKeepVisible", keepVisible.checked ? "on" : "off");
+    revealPlayer();
+  };
+  for (const event of ["pointerdown", "pointerenter", "focusin"]) panel.addEventListener(event, revealPlayer);
+  // The ambient mixer can initialize the shared game context on the Play gesture.
+  // Claim media routing first so that initialization cannot silence narration.
+  function claimPlayback() {
+    if (follow.checked && state.autoScrollActive) pauseReaderAutoScroll();
+    setNarrationSession(true);
+  }
+  panel.addEventListener("click", event => {
+    if (audio.paused && event.target.closest("[data-play], [data-mini-play], [data-retry]")) claimPlayback();
+  }, true);
+  audio.addEventListener("play", claimPlayback);
+  audio.addEventListener("pause", () => {
+    if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);
+  });
   const background = window.bsbAmbient?.bindNarration(panel, audio);
   let edition = state.versions[0];
   let speed = 1;
@@ -19654,7 +19696,12 @@ function openAudioBible() {
   manual.onchange = audio.onplay = audio.onpause = updateListening;
   playButton.onclick = miniPlay.onclick = () => {
     if (!audio.paused) audio.pause();
-    else audio.play().catch(() => { background?.stop(); panel.expand(); });
+    else audio.play().catch(() => {
+      if (!audio.paused || !panel.isConnected) return;
+      setNarrationSession(false);
+      background?.stop();
+      panel.expand();
+    });
   };
   const readerButton = panel.querySelector("[data-mini-reader]");
   readerButton.onclick = () => openScriptureReadingView(false, readerButton);
@@ -19682,7 +19729,7 @@ function openAudioBible() {
     scrollTools.hidden = !(open && button === tools);
     panel.classList.toggle("show-rates", open && button === rateToggle);
     panel.syncScrollTools();
-    if (panel.classList.contains("mini")) revealMobileSettingsButton();
+    revealPlayer();
   }
   tools.onclick = () => showMiniMenu(tools);
   rateToggle.onclick = () => showMiniMenu(rateToggle);
@@ -19718,7 +19765,7 @@ function openAudioBible() {
   });
   function setMini(mini) {
     panel.classList.toggle("mini", mini);
-    panel.classList.remove("focus-control-hidden", "focus-control-faded", "focus-control-fade-now");
+    if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     document.querySelector("#readerScrollSpeedPopover:popover-open")?.hidePopover();
     showMiniMenu();
     positionPlayer();
@@ -19850,13 +19897,18 @@ function openAudioBible() {
     audio.src = edition === "WEB" ? "https://ebible.org/eng-web/audio/" + web : "https://openbible.com/audio/souer/" + bsb;
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     if (play) audio.play().catch(error => {
+      if (!audio.paused || !panel.isConnected) return;
+      setNarrationSession(false);
       background?.stop();
       if (error.name === "NotAllowedError") status.textContent = "Press play to continue.";
     });
   }
   function dismiss() {
     document.removeEventListener("pointerdown", outsideMenu, true);
+    clearTimeout(dimTimer);
+    if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     background?.dispose();
+    setNarrationSession(false);
     layoutObserver.disconnect();
     cueContext?.close().catch(() => {});
     window.removeEventListener("resize", positionPlayer);
@@ -19881,7 +19933,9 @@ function openAudioBible() {
     for (const rate of rates) rate.setAttribute("aria-pressed", String(rate === button));
   };
   audio.onerror = () => {
-    if (panel.isConnected) panel.expand();
+    if (!panel.isConnected) return;
+    setNarrationSession(false);
+    panel.expand();
     status.textContent = "Can’t stream this chapter. Check your connection and retry.";
     retry.hidden = false;
   };
@@ -22811,7 +22865,21 @@ function gameMusicToggleMarkup(controlId) {
   `;
 }
 
+let narrationSessionActive = false;
+
+function setNarrationSession(active) {
+  if (narrationSessionActive === active) return;
+  narrationSessionActive = active;
+  if (!active) return configureAmbientGameAudioSession();
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch {
+    // Older web views use the media element's default audio route.
+  }
+}
+
 function configureAmbientGameAudioSession() {
+  if (narrationSessionActive) return;
   if (!("audioSession" in navigator) || !navigator.audioSession) return;
   try {
     navigator.audioSession.type = "ambient";

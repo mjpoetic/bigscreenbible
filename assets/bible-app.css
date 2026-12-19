@@ -32060,9 +32060,7 @@ body:has(#audioBible.mini) .reader > :is(#readerAutoScrollButton, .beside-auto-s
   border: 1px solid var(--line);
   box-shadow: 0 4px 20px #0003;
 }
-#audioBible.mini.focus-control-faded:not(:has(:focus-visible)) { opacity: var(--reading-faded-opacity, .18); }
-#audioBible.mini.focus-control-hidden:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
-#audioBible.mini.focus-control-fade-now { transition: none; }
+#audioBible.mini.audio-dim:not(:has(:focus-visible)):not(:active) { opacity: .72; }
 body:has(#audioBible) .scripture { padding-bottom: min(85dvh, 520px); }
 body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 @media print {
@@ -32091,18 +32089,7 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
   border-radius: 12px;
   padding: 0 10px;
 }
-#audioBible summary { cursor: pointer; padding: 10px 0; }
-#audioBible .soundscape-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 6px 0;
-}
+#audioBible [data-soundscape-panel] .settings-choice { margin: 8px 0; width: 100%; }
+#audioBible [data-soundscape-panel] .settings-choice-toggle { width: 100%; padding: 8px 12px; }
 #audioBible [data-ambient-status] { display: block; margin: 8px 0; }
 #audioBible [data-soundscape-panel] output { min-width: 4ch; text-align: right; }
-#audioBible:has(details[open]):not(.mini) > div:first-child {
-  position: sticky;
-  top: -12px;
-  background: var(--paper);
-  z-index: 1;
-}
