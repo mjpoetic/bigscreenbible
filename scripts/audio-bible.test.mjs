@@ -100,14 +100,18 @@ const scrub = {
   title: {}, time: {}, seek: { setAttribute() {} }, reference: "Matthew 6",
   follow: { checked: true }, chapterTimings: [[1, 0], [2, 60], [3, 90]],
   state: {}, offset: 0, matchMedia: () => ({ matches: false }),
-  readerAutoScrollSurface: () => ({
+  performance: { now: () => 0 },
+  requestAnimationFrame(step) { scrub.frame = step; return 1; },
+  cancelAnimationFrame() { scrub.frame = null; },
+  readerAutoScrollSurface: () => scrub.surface,
+  surface: {
+    isConnected: true, scrollTop: 0, scrollHeight: 1400, clientHeight: 800,
     querySelectorAll: () => [1, 2, 3].map(verse => ({
-      dataset: { verse }, isConnected: true, classList: { add() {}, remove() {} },
-      getBoundingClientRect: () => ({ top: verse * 100 }),
+      dataset: { verse }, isConnected: true, classList: { add(name) { if (name === "audio-preview-row") scrub.preview = verse; }, remove() {} },
+      getBoundingClientRect: () => ({ top: verse * 100 - scrub.surface.scrollTop }),
     })),
     getBoundingClientRect: () => ({ top: 0, bottom: 800 }),
-    scrollBy: options => { scrub.scroll = options; },
-  }),
+  },
 };
 scrub.panel.getBoundingClientRect = () => ({ top: 400 });
 const audioPlayer = source.slice(source.indexOf("function openAudioBible("));
@@ -118,21 +122,38 @@ vm.runInNewContext(
 );
 scrub.updateProgress();
 assert.equal(scrub.seek.value, 60);
+scrub.frame(300);
+assert.equal(scrub.surface.scrollTop, 50, "Playback eases through the midpoint");
+scrub.frame(600);
+assert.equal(scrub.surface.scrollTop, 100);
 scrub.seek.value = 90;
 scrub.seek.oninput();
 scrub.updateProgress();
 assert.equal(scrub.title.textContent, "Matthew 6:3");
-assert.equal(scrub.scroll.behavior, "instant");
+assert.equal(scrub.preview, 3);
+scrub.frame(130);
+assert.ok(scrub.surface.scrollTop > 100 && scrub.surface.scrollTop < 200);
+scrub.seek.value = 30;
+scrub.seek.oninput();
+scrub.frame(260);
+assert.equal(scrub.surface.scrollTop, 0, "Reversing a drag replaces the previous target");
+scrub.seek.value = 90;
+scrub.seek.oninput();
+scrub.frame(260);
+assert.equal(scrub.surface.scrollTop, 200);
 assert.equal(scrub.audio.currentTime, 60);
 assert.equal(scrub.audio.paused, true);
 scrub.seek.onchange();
 assert.equal(scrub.audio.currentTime, 90);
 assert.equal(scrub.audio.paused, false);
 scrub.audio.pause();
+scrub.matchMedia = () => ({ matches: true });
 scrub.follow.checked = false;
 scrub.seek.value = 30;
 scrub.seek.oninput();
 assert.equal(scrub.title.textContent, "Matthew 6:1");
+assert.equal(scrub.surface.scrollTop, 0, "Reduced motion skips the glide");
+assert.equal(scrub.frame, null);
 scrub.seek.onpointercancel();
 assert.equal(scrub.seek.value, 90);
 assert.equal(scrub.audio.paused, true);

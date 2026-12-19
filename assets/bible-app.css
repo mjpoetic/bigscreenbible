@@ -32071,6 +32071,14 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
     -webkit-mask-image: linear-gradient(#0008, #000 18%, #000 52%, #0007 84%);
     mask-image: linear-gradient(#0008, #000 18%, #000 52%, #0007 84%);
   }
+  @media (prefers-reduced-motion: no-preference) {
+    body:has(#audioBible) .scripture :is(.verse, .paragraph-verse, .parallel-row) {
+      transition: opacity 240ms ease, background-color 240ms ease, box-shadow 240ms ease;
+    }
+    body:has(#audioBible) .scripture:has(.audio-preview-row) :is(.verse, .paragraph-verse, .parallel-row) {
+      transition-duration: 130ms;
+    }
+  }
   .scripture .audio-follow-row {
     background-color: color-mix(in srgb, var(--gold) 28%, transparent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 65%, transparent);
@@ -32080,6 +32088,15 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
   }
   .scripture:has(.audio-follow-row) :is(.verse, .paragraph-verse, .parallel-row):not(.audio-follow-row) {
     opacity: .52;
+  }
+  #scriptureReadingRegion .audio-preview-row {
+    opacity: 1;
+    filter: none;
+    background-color: color-mix(in srgb, var(--gold) 38%, transparent);
+    box-shadow: 0 0 0 2px var(--gold), 0 0 16px color-mix(in srgb, var(--gold) 35%, transparent);
+  }
+  .scripture:has(.audio-preview-row) :is(.verse, .paragraph-verse, .parallel-row):not(.audio-preview-row) {
+    opacity: .32;
   }
   .reader:has(.audio-follow-row) .focus-reading-guide { visibility: hidden; }
 }

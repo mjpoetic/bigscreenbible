@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.11": [
+      "Scrub through Audio Bible to spotlight the verse under the slider. The reader now glides between verses during playback, too.",
+    ],
     "2026.12.19.10": [
       "The Audio Bible player now folds smoothly into its compact controls when minimized.",
     ],
@@ -19731,7 +19734,9 @@ function openAudioBible() {
     if (!scrubbing) return;
     scrubbing = false;
     if (commit) audio.currentTime = Number(seek.value);
-    if (!follow.checked || !commit) resetFollow();
+    currentRow?.classList.remove("audio-preview-row");
+    if (!commit) resetFollow();
+    else if (!follow.checked) clearAudioRow();
     updateProgress();
     if (resumeAfterSeek) audio.play().catch(() => { status.textContent = "Press play to continue."; });
   }
@@ -19873,10 +19878,38 @@ function openAudioBible() {
   let offset = 0;
   let timeline = [];
   let currentRow;
-  function resetFollow() {
-    currentRow?.classList.remove("audio-follow-row");
+  let followFrame;
+  function clearAudioRow() {
+    currentRow?.classList.remove("audio-follow-row", "audio-preview-row");
     currentRow = null;
+  }
+  function resetFollow() {
+    cancelAnimationFrame(followFrame);
+    clearAudioRow();
     timeline = [];
+  }
+  function glideToVerse(surface, distance) {
+    // Retarget from the displayed position, never queue intermediate verses.
+    cancelAnimationFrame(followFrame);
+    const start = surface.scrollTop;
+    const end = Math.max(0, Math.min(start + distance, surface.scrollHeight - surface.clientHeight));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(end - start) < 2) {
+      surface.scrollTop = end;
+      return;
+    }
+    const preview = scrubbing;
+    const started = performance.now();
+    let previous = start;
+    function step(now) {
+      // Yield immediately when the reader scrolls independently.
+      if (!surface.isConnected || Math.abs(surface.scrollTop - previous) > 2) return;
+      const t = Math.max(0, Math.min(1, (now - started) / (preview ? 260 : 600)));
+      const eased = preview ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t);
+      previous = start + (end - start) * eased;
+      surface.scrollTop = previous;
+      if (t < 1) followFrame = requestAnimationFrame(step);
+    }
+    followFrame = requestAnimationFrame(step);
   }
   function followPlayback(seconds = audio.currentTime) {
     if ((!follow.checked && !scrubbing) || !Number.isFinite(audio.duration) || !audio.duration) return;
@@ -19911,18 +19944,19 @@ function openAudioBible() {
     const position = seconds + offset;
     const row = timeline.findLast(item => item.start <= position)?.row;
     if (!row) {
-      currentRow?.classList.remove("audio-follow-row");
-      currentRow = null;
+      cancelAnimationFrame(followFrame);
+      clearAudioRow();
       return;
     }
     if (row === currentRow) return;
-    currentRow?.classList.remove("audio-follow-row");
+    clearAudioRow();
     currentRow = row;
     row.classList.add("audio-follow-row");
+    if (scrubbing) row.classList.add("audio-preview-row");
     const bounds = surface.getBoundingClientRect();
     const visible = Math.min(bounds.bottom, panel.getBoundingClientRect().top) - bounds.top;
     const distance = row.getBoundingClientRect().top - bounds.top - Math.max(12, visible * 0.25);
-    surface.scrollBy({ top: distance, behavior: scrubbing || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    glideToVerse(surface, distance);
   }
   follow.onchange = () => {
     updateListening();
