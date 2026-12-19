@@ -51,3 +51,22 @@ for (const [file] of Object.values(catalog)) {
 }
 assert.equal(timings[catalog["John 4"][0]].findLast(([n, start]) => start <= 60)[0], 10);
 console.log("Verified BSB timing coverage, ordering and John 4 playback position.");
+
+const dock = source.slice(source.indexOf("  panel.syncScrollTools ="), source.indexOf("  function showMiniMenu("));
+const controls = {
+  panel: { querySelector: () => ({ textContent: "Follow audio" }) },
+  readerButton: {}, scrollButton: { setAttribute() {} }, scrollSpeed: { parentElement: {} },
+  scrollTools: { querySelector: () => ({}) }, miniFollow: { setAttribute() {} }, follow: {},
+  readerAutoScrollSpeedLabel: () => "1×", activeAutoScrollSpeed: () => ({ pixelsPerSecond: 24 }),
+  state: {},
+};
+vm.runInNewContext(dock, controls);
+for (const scriptureScreenReading of [true, false]) {
+  for (const autoScrollEnabled of [false, true]) {
+    Object.assign(controls.state, { scriptureScreenReading, autoScrollEnabled });
+    controls.panel.syncScrollTools();
+    assert.equal(controls.readerButton.hidden, !scriptureScreenReading);
+    assert.equal(controls.scrollSpeed.parentElement.hidden, !autoScrollEnabled);
+  }
+}
+console.log("Mini player respects independent Scripture reader and Auto Scroll settings.");

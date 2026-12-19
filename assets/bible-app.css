@@ -32004,11 +32004,65 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 #audioBible [data-time] { font-variant-numeric: tabular-nums; }
 #audioBible audio { display: none; }
 #audioBible [role=status] { font-size: 12px; font-weight: 400; }
-#audioBible [hidden], #audioBible:not(.mini) [data-mini-play],
-#audioBible.mini > :not(:first-child), #audioBible.mini small { display: none; }
-#audioBible.mini { width: fit-content; max-width: calc(100vw - 24px); padding: 5px 6px 5px 15px; }
-#audioBible.mini strong { font-size: 14px; }
-#audioBible.mini button { border-radius: 50%; }
+#audioBible [hidden],
+#audioBible:not(.mini) :is([data-mini-reader], [data-expand], [data-mini-play], [data-mini-rate], [data-tools]),
+#audioBible.mini > :not(:first-child, #audioScrollTools, #audioSpeedChoices),
+#audioBible.mini:not(.show-rates) #audioSpeedChoices,
+#audioBible.mini :is(strong, small, [data-size]),
+body:has(#audioBible.mini) .reader > :is(#readerAutoScrollButton, .beside-auto-scroll, .scripture-reader-launcher) {
+  display: none !important;
+}
+#audioBible.mini {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  padding: 3px;
+  overflow: visible;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 3px 14px #0002;
+  transition: opacity .22s ease;
+}
+#audioBible.mini > div:first-child { gap: 0; }
+#audioBible.mini > div:first-child button {
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+#audioBible.mini [data-expand] { color: var(--gold); }
+#audioBible.mini [data-mini-reader] svg { width: 22px; height: 22px; }
+#audioBible.mini [data-tools] svg { width: 18px; height: 18px; transform: rotate(90deg); }
+#audioBible.mini [data-tools][aria-expanded=true] svg { transform: rotate(-90deg); }
+#audioBible.mini > div:first-child button:is(:active, [aria-expanded=true]) {
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+}
+#audioBible.mini :is(#audioScrollTools, #audioSpeedChoices) {
+  display: grid;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(290px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--audio-footer, 0px) - 90px - env(safe-area-inset-top));
+  overflow: auto;
+  gap: 6px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  background: var(--paper);
+  padding: 10px;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 20px #0003;
+}
+#audioBible.mini.focus-control-faded:not(:has(:focus-visible)) { opacity: var(--reading-faded-opacity, .18); }
+#audioBible.mini.focus-control-hidden:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+#audioBible.mini.focus-control-fade-now { transition: none; }
 body:has(#audioBible) .scripture { padding-bottom: min(85dvh, 520px); }
 body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 @media print {

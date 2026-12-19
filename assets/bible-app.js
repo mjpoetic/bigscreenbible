@@ -6181,6 +6181,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.3": [
+      "The minimized Audio Bible now shares the bottom-center controls with Auto Scroll. Tap the headphones to reopen it or the chevron for scrolling and Follow audio.",
+    ],
     "2026.12.19.2": [
       "Turn on Background sounds in Audio Bible to mix narration with rain, waves or music. Try Still Waters, First Light and Evening Stars.",
     ],
@@ -10979,12 +10982,12 @@ function floatingControlsFadeEnabled() {
 }
 
 function focusFloatingControls() {
-  if (!state.focusMode) return [...document.querySelectorAll(".reader-page-button, #readerAutoScrollButton, .beside-auto-scroll .scroll-speed-toggle, .reader-return-button, .scripture-reader-launcher, .search-return-action")];
-  return [...document.querySelectorAll("#mobileFloatingSettings, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, #desktopFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
+  if (!state.focusMode) return [...document.querySelectorAll(".reader-page-button, #audioBible.mini, #readerAutoScrollButton, .beside-auto-scroll .scroll-speed-toggle, .reader-return-button, .scripture-reader-launcher, .search-return-action")];
+  return [...document.querySelectorAll("#mobileFloatingSettings, #audioBible.mini, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, #desktopFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
 }
 
 function focusControlsInUse() {
-  return Boolean(document.querySelector(".scroll-speed-popover:popover-open, #readerControlsFadePopover:popover-open")) || state.settingsOpen || state.focusReferenceOpen || state.focusSearchResultsOpen || state.focusToolsOpen || state.focusWorkspacePanel || state.tutorialActive || Boolean(activeSettingsChoiceMenu?.trigger?.closest(".focus-reading-controls"));
+  return Boolean(document.querySelector("#audioBible.mini [aria-expanded=true], .scroll-speed-popover:popover-open, #readerControlsFadePopover:popover-open")) || state.settingsOpen || state.focusReferenceOpen || state.focusSearchResultsOpen || state.focusToolsOpen || state.focusWorkspacePanel || state.tutorialActive || Boolean(activeSettingsChoiceMenu?.trigger?.closest(".focus-reading-controls"));
 }
 
 function dimFloatingControls(className, { fadeNow = false } = {}) {
@@ -11096,6 +11099,7 @@ function readerAutoScrollSurface() {
 }
 
 function updateReaderAutoScrollControl() {
+  document.getElementById("audioBible")?.syncScrollTools();
   const button = document.getElementById("readerAutoScrollButton");
   if (!button) return;
   const speed = activeAutoScrollSpeed();
@@ -19546,10 +19550,14 @@ function audioBibleAvailable() {
     && !state.sharedPassage && !state.isVerseOfDayActive;
 }
 
+function audioHeadphonesIcon() {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/></svg>`;
+}
+
 function audioBibleButton() {
   if (!audioBibleAvailable()) return "";
   return `<button type="button" class="audio-bible-open" data-audio-bible aria-label="Audio Bible (Beta)" title="Audio Bible (Beta)">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/></svg>
+    ${audioHeadphonesIcon()}
     </button>`;
 }
 
@@ -19559,8 +19567,17 @@ function openAudioBible() {
   panel.id = "audioBible";
   panel.setAttribute("aria-label", "Audio Bible Beta");
   panel.innerHTML = `<div><strong></strong><small>Beta</small>
+    <button type="button" data-mini-reader hidden aria-label="Open Scripture reader" aria-haspopup="dialog" aria-keyshortcuts="Shift+I">${icons.scriptureReader}</button>
+    <button type="button" data-expand aria-label="Expand Audio Bible">${audioHeadphonesIcon()}</button>
     <button type="button" data-mini-play aria-label="Play">▶︎</button>
+    <button type="button" data-mini-rate aria-label="Playback speed, 1×" aria-expanded="false" aria-controls="audioSpeedChoices">1×</button>
+    <button type="button" data-tools aria-label="Scrolling and Follow audio" aria-expanded="false" aria-controls="audioScrollTools">${icons.chevron}</button>
     <button type="button" data-size aria-label="Minimize Audio Bible">−</button></div>
+    <section id="audioScrollTools" hidden>
+      <button type="button" data-mini-follow></button>
+      <button type="button" data-mini-scroll></button>
+      <label>Scroll speed <input type="range" min="0.25" max="3" step="0.05" data-mini-scroll-speed><output></output></label>
+    </section>
     <span data-narrator></span>
     <audio preload="none"></audio>
     <div class="audio-transport">
@@ -19568,7 +19585,7 @@ function openAudioBible() {
       <input type="range" min="0" max="0" step="0.1" value="0" aria-label="Seek in chapter">
       <span data-time>0:00</span>
     </div>
-    <div class="audio-options" role="group" aria-label="Playback speed">
+    <div class="audio-options" id="audioSpeedChoices" role="group" aria-label="Playback speed">
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
     </div>
     ${window.bsbAmbient?.narrationControls() || ""}
@@ -19639,15 +19656,77 @@ function openAudioBible() {
     if (!audio.paused) audio.pause();
     else audio.play().catch(() => { background?.stop(); panel.expand(); });
   };
+  const readerButton = panel.querySelector("[data-mini-reader]");
+  readerButton.onclick = () => openScriptureReadingView(false, readerButton);
+  const expand = panel.querySelector("[data-expand]");
+  const rateToggle = panel.querySelector("[data-mini-rate]");
+  const tools = panel.querySelector("[data-tools]");
+  const scrollTools = panel.querySelector("#audioScrollTools");
+  const scrollButton = panel.querySelector("[data-mini-scroll]");
+  const scrollSpeed = panel.querySelector("[data-mini-scroll-speed]");
+  const miniFollow = panel.querySelector("[data-mini-follow]");
+  panel.syncScrollTools = () => {
+    readerButton.hidden = !state.scriptureScreenReading;
+    const enabled = state.autoScrollEnabled || (state.focusMode && state.focusReading);
+    scrollButton.textContent = !enabled ? "Enable Auto Scroll" : state.autoScrollActive ? "Pause Auto Scroll" : "Start Auto Scroll";
+    scrollButton.setAttribute("aria-pressed", String(state.autoScrollActive));
+    scrollSpeed.parentElement.hidden = !enabled;
+    scrollSpeed.value = activeAutoScrollSpeed().pixelsPerSecond / 24;
+    scrollTools.querySelector("output").textContent = readerAutoScrollSpeedLabel();
+    miniFollow.textContent = panel.querySelector("[data-follow-label]").textContent;
+    miniFollow.setAttribute("aria-pressed", String(follow.checked));
+  };
+  function showMiniMenu(button) {
+    const open = button?.getAttribute("aria-expanded") === "false";
+    for (const toggle of [rateToggle, tools]) toggle.setAttribute("aria-expanded", String(open && toggle === button));
+    scrollTools.hidden = !(open && button === tools);
+    panel.classList.toggle("show-rates", open && button === rateToggle);
+    panel.syncScrollTools();
+    if (panel.classList.contains("mini")) revealMobileSettingsButton();
+  }
+  tools.onclick = () => showMiniMenu(tools);
+  rateToggle.onclick = () => showMiniMenu(rateToggle);
+  miniFollow.onclick = () => {
+    follow.click();
+    showMiniMenu();
+  };
+  scrollButton.onclick = () => {
+    if (!state.autoScrollEnabled && !(state.focusMode && state.focusReading)) {
+      setReaderAutoScrollEnabled(true);
+      panel.syncScrollTools();
+      return;
+    }
+    if (follow.checked) follow.click();
+    toggleReaderAutoScroll();
+    showMiniMenu();
+  };
+  scrollSpeed.oninput = () => {
+    setReaderAutoScrollSpeed(scrollSpeed.value, { live: true });
+    const original = document.getElementById("readerScrollSpeed");
+    if (original) original.value = scrollSpeed.value;
+  };
+  function outsideMenu(event) {
+    if (!panel.contains(event.target) && panel.querySelector("[aria-expanded=true]")) showMiniMenu();
+  }
+  document.addEventListener("pointerdown", outsideMenu, true);
+  panel.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !panel.classList.contains("mini")) return;
+    event.stopPropagation();
+    const toggle = panel.querySelector("[aria-expanded=true]");
+    showMiniMenu();
+    toggle?.focus();
+  });
   function setMini(mini) {
     panel.classList.toggle("mini", mini);
-    size.textContent = mini ? "↗" : "−";
-    size.setAttribute("aria-label", mini ? "Expand Audio Bible" : "Minimize Audio Bible");
+    panel.classList.remove("focus-control-hidden", "focus-control-faded", "focus-control-fade-now");
+    document.querySelector("#readerScrollSpeedPopover:popover-open")?.hidePopover();
+    showMiniMenu();
     positionPlayer();
-    size.focus({ preventScroll: true });
+    (mini ? expand : size).focus({ preventScroll: true });
   }
   panel.expand = () => setMini(false);
-  size.onclick = () => setMini(!panel.classList.contains("mini"));
+  expand.onclick = panel.expand;
+  size.onclick = () => setMini(true);
   function positionPlayer() {
     if (!panel.isConnected) return;
     const footer = document.querySelector("#footerBar:not([inert])")?.getBoundingClientRect();
@@ -19674,6 +19753,7 @@ function openAudioBible() {
   function observeControls() {
     layoutObserver.disconnect();
     if (!panel.isConnected) return;
+    panel.syncScrollTools();
     layoutObserver.observe(panel);
     document.querySelectorAll(readingDimmingSurfaceSelector + ", #footerBar").forEach(el => layoutObserver.observe(el));
     positionPlayer();
@@ -19775,6 +19855,7 @@ function openAudioBible() {
     });
   }
   function dismiss() {
+    document.removeEventListener("pointerdown", outsideMenu, true);
     background?.dispose();
     layoutObserver.disconnect();
     cueContext?.close().catch(() => {});
@@ -19793,6 +19874,9 @@ function openAudioBible() {
   const rates = panel.querySelectorAll("[data-rate]");
   for (const button of rates) button.onclick = () => {
     speed = Number(button.dataset.rate);
+    rateToggle.textContent = button.textContent;
+    rateToggle.setAttribute("aria-label", `Playback speed, ${speed}×`);
+    if (panel.classList.contains("mini")) showMiniMenu();
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     for (const rate of rates) rate.setAttribute("aria-pressed", String(rate === button));
   };
