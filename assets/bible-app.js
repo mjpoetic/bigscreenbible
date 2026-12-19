@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.10": [
+      "The Audio Bible player now folds smoothly into its compact controls when minimized.",
+    ],
     "2026.12.19.9": [
       "Drag the Audio Bible slider to preview verses in the reader, then release to listen from that spot.",
     ],
@@ -19830,7 +19833,10 @@ function openAudioBible() {
   }
   panel.expand = () => setMini(false);
   expand.onclick = panel.expand;
-  size.onclick = () => setMini(true);
+  size.onclick = () => {
+    if (!modeViewTransitionAvailable()) return setMini(true);
+    runLayoutViewTransition("audio-minimize", () => setMini(true));
+  };
   function positionPlayer() {
     if (!panel.isConnected) return;
     const footer = document.querySelector("#footerBar:not([inert])")?.getBoundingClientRect();
