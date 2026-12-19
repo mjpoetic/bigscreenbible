@@ -2205,6 +2205,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const wasSearchCollapsed = previousShell?.classList.contains("portrait-search-collapsed");
   const animateSearchRow = previousShell?.querySelector(".topbar") && wasSearchCollapsed !== searchCollapsed
     && window.matchMedia("(max-width: 840px) and (orientation: portrait) and (prefers-reduced-motion: no-preference)").matches;
+  document.getElementById("audioBible")?.syncReader();
   app.innerHTML = `
     <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
       ${state.scriptureScreenReading && state.mode !== "trivia" ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
@@ -6180,6 +6181,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.18.2": [
+      "Open Audio Bible (Beta) under the chapter title to listen to BSB or WEB. Follow audio estimates the verse as you listen.",
+    ],
     "2026.12.18.1": [
       "Swipe left or hover over a search to delete it from Search history. Turn confirmations back on in Reading & navigation.",
     ],
@@ -19528,6 +19532,139 @@ async function syncNowAccount() {
   }
 }
 
+function audioBibleButton() {
+  if (!window.bibleAudioFiles?.[state.reference] || state.sharedPassage || state.focusMode) return "";
+  return `<button type="button" class="audio-bible-open" data-audio-bible>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/></svg>
+    Audio Bible <small>Beta</small></button>`;
+}
+
+// Keep the media element outside #app so ordinary reader renders don't interrupt playback.
+function openAudioBible() {
+  const panel = document.createElement("aside");
+  panel.id = "audioBible";
+  panel.setAttribute("aria-label", "Audio Bible Beta");
+  panel.innerHTML = `<div><strong></strong><small>Beta</small>
+    <button type="button" aria-label="Close Audio Bible">×</button></div>
+    <div><select aria-label="Audio translation and narrator">
+      <option value="BSB">BSB · Bob Souer</option>
+      <option value="WEB">WEB · Winfred W. Henson</option>
+    </select>
+    <select aria-label="Playback speed">${[0.75,1,1.25,1.5,2].map(rate => `<option value="${rate}">${rate}×</option>`).join("")}</select></div>
+    <audio controls preload="none"></audio>
+    <label><input type="checkbox"> Play next chapter</label>
+    <label><input type="checkbox" data-follow> Follow audio (estimated)</label>
+    <span role="status"></span><button type="button" hidden>Retry</button>`;
+  document.body.append(panel);
+  const audio = panel.querySelector("audio");
+  const [edition, speed] = panel.querySelectorAll("select");
+  const [close, retry] = panel.querySelectorAll("button");
+  const status = panel.querySelector("[role=status]");
+  edition.value = activeVersions().find(code => ["BSB","WEB"].includes(code)) || "BSB";
+  speed.value = "1";
+  const follow = panel.querySelector("[data-follow]");
+  let timeline = [];
+  let currentRow;
+  function resetFollow() {
+    currentRow?.classList.remove("audio-follow-row");
+    currentRow = null;
+    timeline = [];
+  }
+  function followPlayback() {
+    if (!follow.checked || !Number.isFinite(audio.duration) || !audio.duration) return;
+    if (state.autoScrollActive) {
+      follow.checked = false;
+      resetFollow();
+      return;
+    }
+    const surface = readerAutoScrollSurface();
+    if (!surface) return;
+    // Estimate boundaries from the displayed text. Rebuild after a reader render.
+    if (!timeline[0]?.row.isConnected) {
+      let words = 0;
+      timeline = Array.from(surface.querySelectorAll(".verse[data-verse], .paragraph-verse[data-verse], .parallel-row[data-verse]"), row => {
+        words += row.textContent.trim().split(/\s+/).length;
+        return { row, end: words };
+      });
+      if (!timeline.length) return;
+    }
+    const position = audio.currentTime / audio.duration * timeline.at(-1).end;
+    const row = (timeline.find(item => item.end > position) || timeline.at(-1)).row;
+    if (row === currentRow) return;
+    currentRow?.classList.remove("audio-follow-row");
+    currentRow = row;
+    row.classList.add("audio-follow-row");
+    const bounds = surface.getBoundingClientRect();
+    const visible = Math.min(bounds.bottom, panel.getBoundingClientRect().top) - bounds.top;
+    const distance = row.getBoundingClientRect().top - bounds.top - Math.max(12, visible * 0.25);
+    surface.scrollBy({ top: distance, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+  follow.onchange = () => {
+    resetFollow();
+    if (follow.checked) {
+      pauseReaderAutoScroll();
+      followPlayback();
+    }
+  };
+  audio.ontimeupdate = audio.onseeked = followPlayback;
+  let reference;
+  function load(play = false) {
+    resetFollow();
+    reference = state.reference;
+    const [bsb, web] = window.bibleAudioFiles[reference];
+    panel.querySelector("strong").textContent = reference;
+    retry.hidden = true;
+    status.textContent = edition.value === "WEB" ? "Streams from eBible.org" : "Streams from OpenBible.com";
+    audio.src = edition.value === "WEB" ? "https://ebible.org/eng-web/audio/" + web : "https://openbible.com/audio/souer/" + bsb;
+    audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value);
+    if (play) audio.play().catch(error => {
+      if (error.name === "NotAllowedError") status.textContent = "Press play to continue.";
+    });
+  }
+  function dismiss() {
+    follow.checked = false;
+    resetFollow();
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    panel.remove();
+  }
+  close.onclick = () => {
+    dismiss();
+    document.querySelector("[data-audio-bible]")?.focus({ preventScroll: true });
+  };
+  edition.onchange = () => load(!audio.paused);
+  speed.onchange = () => { audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value); };
+  audio.onerror = () => {
+    status.textContent = "Can’t stream this chapter. Check your connection or try the other recording.";
+    retry.hidden = false;
+  };
+  retry.onclick = () => load(true);
+  audio.onended = () => {
+    const next = adjacentChapterReference(1);
+    if (!panel.querySelector("input").checked || !window.bibleAudioFiles[next]) return;
+    reference = next;
+    applyChapterMove(1, next);
+    load(true);
+  };
+  panel.syncReader = () => {
+    if (!["reader","parallel"].includes(state.mode) || state.sharedPassage || state.isVerseOfDayActive) dismiss();
+    else if (reference !== state.reference) {
+      if (window.bibleAudioFiles[state.reference]) load(!audio.paused);
+      else dismiss();
+    }
+  };
+  load();
+  audio.focus();
+}
+
+document.addEventListener("click", event => {
+  if (!event.target.closest?.("[data-audio-bible]")) return;
+  const player = document.getElementById("audioBible");
+  if (player) player.querySelector("audio").focus();
+  else openAudioBible();
+});
+
 function readerView() {
   const bookmarkStarts = chapterBookmarkStarts();
   if (window.BSBImportedReader?.isActive()) return window.BSBImportedReader.markup();
@@ -19541,6 +19678,7 @@ function readerView() {
   const useParagraphs = shouldUseParagraphLayout(version, chapter);
   return `
     <h1 class="section-title">${chapter.title}</h1>
+    ${audioBibleButton()}
     ${selectionBar()}
       ${useParagraphs ? paragraphReaderView(chapter.verses, version, bookmarkStarts) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
       ${sectionHeadingsMarkup(verse, version)}
@@ -25983,6 +26121,7 @@ function parallelView() {
   const chapter = currentChapter();
   return `
     <h1 class="section-title">${escapeHtml(chapter.title)}</h1>
+    ${audioBibleButton()}
     ${selectionBar()}
     <div class="parallel-mobile-versions" style="--version-count: ${versions.length}" aria-label="Parallel Bible versions">
       ${versions.map((version, index) => parallelVersionSelectorMarkup(version, index, { mobile: true })).join("")}
