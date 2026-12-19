@@ -293,6 +293,7 @@ class BSBBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BSBAppleAuthPlugin())
         bridge?.registerPluginInstance(BSBHapticsPlugin())
         bridge?.registerPluginInstance(BSBVoiceRecallPlugin())
+        bridge?.registerPluginInstance(BSBNarrationMixPlugin())
         offlineStore.controller = self
         if bridge?.config.appStartServerURL.host == "bigscreenbible.com" {
             offlineStore.startMonitoring()

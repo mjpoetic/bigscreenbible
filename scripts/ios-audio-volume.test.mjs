@@ -34,7 +34,7 @@ const audio = {
   pause() { this.paused = true; },
 };
 const context = vm.createContext({
-  window: { AudioContext }, navigator: {}, audio, document: { hidden: false },
+  window: { AudioContext }, navigator: { audioSession: { type: "ambient" } }, audio, document: { hidden: false },
   performance: { now: () => 0 },
   requestAnimationFrame: (callback) => { frame = callback; return 1; },
   cancelAnimationFrame() {},
@@ -57,10 +57,14 @@ vm.runInContext(`
   const soundVolumeScalar = (value) => value / 100;
   let modeTransitionAudioContext = null;
   let modeTransitionAudioResumePromise = null;
-  ${["ensureGameAudioContext", "configureAmbientGameAudioSession", "primeGameMusicAudio", "setGameMusicOutputVolume", "syncActiveGameAudioVolume", "pauseGameMusic", "stopGameMusicLoop", "cancelGameMusicFade", "primeModeTransitionAudio", "primeWordSearchAudio", "primeBookSprintAudio", "primeReferenceRushAudio"].map(extract).join("\n")}
+  ${source.slice(source.indexOf("let narrationSessionActive ="), source.indexOf("function ensureGameMusicAudio()"))}
+  ${["ensureGameAudioContext", "primeGameMusicAudio", "setGameMusicOutputVolume", "syncActiveGameAudioVolume", "pauseGameMusic", "stopGameMusicLoop", "cancelGameMusicFade", "primeModeTransitionAudio", "primeWordSearchAudio", "primeBookSprintAudio", "primeReferenceRushAudio"].map(extract).join("\n")}
 `, context);
 const run = (code) => vm.runInContext(code, context);
-run("primeGameMusicAudio(); syncActiveGameAudioVolume()");
+run("setNarrationSession(true); primeGameMusicAudio(); syncActiveGameAudioVolume()");
+assert.equal(context.navigator.audioSession.type, "playback", "Shared Web Audio must preserve background narration");
+run("setNarrationSession(false)");
+assert.equal(context.navigator.audioSession.type, "ambient");
 assert.equal(resumes, 1, "Interrupted music context resumes");
 assert.equal(run("gameMusicGain.gain.value"), 0.6);
 run("state.gameVolume = 25; syncActiveGameAudioVolume()");

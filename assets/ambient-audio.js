@@ -27,6 +27,22 @@
   let context = null, getContext = null, master = null;
   let playing = false, loading = false, request = 0, deadline = 0, ticker = 0;
   let message = "Ready when you are";
+  let linkedAudio = null, nativeMix = null, usingNative = false;
+  const canPlay = () => !document.hidden || (linkedAudio && !linkedAudio.paused && !linkedAudio.ended);
+  const mixLevels = () => ({ volume: preferences.volume / 100, rain: preferences.rain / 100, deadline });
+  function narrationMixer() {
+    const cap = window.Capacitor;
+    if (!nativeMix && cap?.getPlatform?.() === "ios" && cap.isPluginAvailable?.("BSBNarrationMix")) {
+      nativeMix = cap.Plugins?.BSBNarrationMix || cap.registerPlugin?.("BSBNarrationMix");
+      nativeMix?.addListener("expired", () => {
+        if (usingNative && deadline && Date.now() >= deadline) pause("Sleep timer finished");
+      });
+      nativeMix?.addListener("interrupted", () => {
+        if (usingNative) pause("Audio interrupted · press Play to resume");
+      });
+    }
+    return nativeMix;
+  }
   const buffers = new Map();
   const voices = [];
   const selected = () => catalog.find(s => s.key === preferences.sound);
@@ -73,6 +89,10 @@
     }
   }
   function clearVoices(fade = 0.18) {
+    if (usingNative) {
+      usingNative = false;
+      nativeMix.stop().catch(() => {});
+    }
     const now = context?.currentTime || 0;
     for (const voice of voices.splice(0)) {
       voice.gain.gain.cancelScheduledValues(now);
@@ -84,6 +104,7 @@
   }
   function pause(reason = "Paused") {
     request++;
+    linkedAudio = null;
     playing = false;
     loading = false;
     deadline = 0;
@@ -164,6 +185,10 @@
   }
   let soundtrackPlaying = false;
   function scheduleVolume() {
+    if (usingNative) {
+      nativeMix.update(mixLevels()).catch(() => {});
+      return;
+    }
     if (!master || !context) return;
     const now = context.currentTime;
     const level = soundtrackPlaying ? 0 : preferences.volume / 100;
@@ -185,8 +210,42 @@
     scheduleVolume();
     syncControls();
   }
+  function resumeLinkedContext() {
+    if (!linkedAudio || !canPlay() || usingNative || !context || context.state === "running") return;
+    if (context.state === "closed") {
+      pause("Audio interrupted · press Play to resume");
+      return;
+    }
+    // A hidden web view may defer resume until it returns to the foreground.
+    // Keep the looping sources intact instead of turning off the user's mix.
+    context.resume().catch(() => {});
+  }
+  async function startWebMix(token, sound) {
+    if (!context || context.state === "closed") {
+      const Constructor = window.AudioContext || window.webkitAudioContext;
+      context = getContext?.() || (Constructor ? new Constructor() : null);
+      if (!context) throw new Error("Audio is unavailable");
+      master = context.createGain();
+      master.connect(context.destination);
+      context.addEventListener("statechange", () => {
+        if (usingNative || !active() || context.state === "running") return;
+        if (linkedAudio) resumeLinkedContext();
+        else if (playing) pause("Audio interrupted · press Play to resume");
+      });
+    }
+    await context.resume();
+    if (token !== request) return;
+    const [primary, rain] = await Promise.all([
+      bufferFor(sound), sound.music ? bufferFor(catalog[0]) : Promise.resolve(null),
+    ]);
+    if (token !== request) return;
+    if (!canPlay() || (context.state !== "running" && !linkedAudio)) throw new Error("Audio interrupted");
+    addVoice(primary, "primary", 1);
+    if (rain) addVoice(rain, "rain", preferences.rain / 100);
+    resumeLinkedContext();
+  }
   async function play(keepTimer = false) {
-    if (document.hidden) return;
+    if (!canPlay()) return;
     const previousDeadline = keepTimer ? deadline : 0;
     const token = ++request;
     clearVoices();
@@ -194,28 +253,22 @@
     loading = true;
     publish();
     try {
-      if (!context || context.state === "closed") {
-        const Constructor = window.AudioContext || window.webkitAudioContext;
-        context = getContext?.() || (Constructor ? new Constructor() : null);
-        if (!context) throw new Error("Audio is unavailable");
-        master = context.createGain();
-        master.connect(context.destination);
-        context.addEventListener("statechange", () => {
-          if (playing && context.state !== "running") pause("Audio interrupted · press Play to resume");
-        });
-      }
-      // Resume immediately inside the initiating user gesture, before loading files.
-      await context.resume();
       const sound = selected();
-      const [primary, rain] = await Promise.all([
-        bufferFor(sound), sound.music ? bufferFor(catalog[0]) : Promise.resolve(null),
-      ]);
-      if (token !== request || document.hidden) return;
-      if (context.state !== "running") throw new Error("Audio interrupted");
+      const mixer = linkedAudio && narrationMixer();
+      if (mixer) {
+        usingNative = true;
+        try {
+          await mixer.start({ sound: sound.key, music: !!sound.music, ...mixLevels() });
+        } catch {
+          if (token !== request) return;
+          // Older app bundles may lack a newly added soundscape.
+          usingNative = false;
+        }
+      }
+      if (!usingNative && token === request) await startWebMix(token, sound);
+      if (token !== request) return;
       playing = true;
       loading = false;
-      addVoice(primary, "primary", 1);
-      if (rain) addVoice(rain, "rain", preferences.rain / 100);
       if (previousDeadline) { deadline = previousDeadline; scheduleVolume(); }
       else resetTimer();
       clearInterval(ticker);
@@ -255,7 +308,12 @@
       syncControls();
     }
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && active()) pause("Paused while away · press Play to resume"); });
+  document.addEventListener("visibilitychange", () => {
+    if (!active()) return;
+    if (deadline && Date.now() >= deadline) pause("Sleep timer finished");
+    else if (document.hidden && !linkedAudio) pause("Paused while away · press Play to resume");
+    else if (!document.hidden) resumeLinkedContext();
+  });
   window.addEventListener("pagehide", () => { if (active()) pause(); });
   function narrationControls(soundChoice) {
     return `<label><input type="checkbox" data-link-ambient> Background sounds</label>
@@ -307,8 +365,13 @@
       syncSoundtrack();
     }
     function start() {
-      if (link.disabled || !link.checked || active() || document.hidden) return;
+      if (link.disabled || !link.checked || (document.hidden && audio.paused)) return;
+      if (active()) {
+        if (owned) resumeLinkedContext();
+        return;
+      }
       owned = true;
+      linkedAudio = audio;
       play();
     }
     link.onchange = () => {
@@ -322,7 +385,7 @@
     };
     // Unlock Web Audio in the same gesture as the narrator, including on iOS.
     function prime() {
-      if (audio.paused) start();
+      if (audio.paused && !narrationMixer()) start();
     }
     panel.querySelectorAll("[data-play], [data-mini-play]").forEach(button => button.addEventListener("click", prime, true));
     function paused() {

@@ -187,3 +187,98 @@ assert.equal(player.active(), true);
 player.pause();
 assert.equal(JSON.parse(storage.get("bsb_ambient_preferences_v1")).narration, true);
 console.log("Narration defaults, saved choices, pause, resume, dismissal and independent playback passed");
+
+// Web and installed app builds without a native mixer should retain their
+// existing loops even when the screen locks partway through decoding.
+document.dispatchEvent = event => listeners[event.type]?.();
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const newBinding = () => {
+  link.disabled = false;
+  vm.runInContext(script, sandbox);
+  const mix = sandbox.window.bsbAmbient;
+  const owner = mix.bindNarration(panel, narrator);
+  return { mix, owner };
+};
+storage.clear();
+narrator.paused = false;
+const web = newBinding();
+change("sound", "ocean");
+pendingFetch = true;
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+document.hidden = true;
+listeners.visibilitychange();
+assert.equal(web.mix.active(), true, "A linked mix survives lock during loading");
+web.owner.dispose();
+pendingFetch = false;
+resolveLoad();
+await flush();
+assert.equal(web.mix.active(), false, "Dismissal cancels a pending mix");
+storage.clear();
+
+const hiddenWeb = newBinding();
+const before = starts.length;
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(starts.length, before + 2, "Background narration starts music and rain");
+audioContext.state = "interrupted";
+audioContext.onStateChange();
+await flush();
+assert.equal(audioContext.state, "running");
+document.hidden = false;
+listeners.visibilitychange();
+assert.ok(link.checked && hiddenWeb.mix.active());
+assert.equal(starts.length, before + 2, "Returning does not duplicate the loops");
+hiddenWeb.owner.dispose();
+
+const calls = [], events = {};
+let rejectNative = false;
+sandbox.window.Capacitor = {
+  getPlatform: () => "ios",
+  isPluginAvailable: name => name === "BSBNarrationMix",
+  Plugins: { BSBNarrationMix: {
+    addListener(name, listener) { events[name] = listener; },
+    async start(data) {
+      if (rejectNative) throw new Error("Not bundled");
+      calls.push(["start", data]);
+    },
+    async update(data) { calls.push(["update", data]); },
+    async stop() { calls.push(["stop"]); },
+  } },
+};
+const native = newBinding();
+const nativeStart = starts.length;
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(calls[0][1].sound, "piano");
+assert.equal(calls[0][1].rain, .15);
+document.hidden = true;
+listeners.visibilitychange();
+assert.equal(calls.filter(([k]) => k === "stop").length, 0);
+assert.equal(starts.length, nativeStart, "Native playback never doubles the web mix");
+narrator.paused = true;
+narrator.dispatchEvent(new Event("pause"));
+assert.equal(calls.at(-1)[0], "stop", "Lock-screen pause stops both layers");
+narrator.paused = false;
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(calls.filter(([k]) => k === "start").length, 2);
+document.hidden = false;
+listeners.visibilitychange();
+change("rain", 20, "input");
+assert.equal(calls.at(-1)[1].rain, .2);
+change("timer", 15);
+assert.equal(calls.at(-1)[1].deadline, now + 900000);
+now += 900001;
+events.expired();
+assert.equal(native.mix.active(), false);
+assert.equal(link.checked, false);
+native.owner.dispose();
+
+rejectNative = true;
+const fallback = newBinding();
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(starts.length, nativeStart + 2, "Missing bundled sounds fall back to Web Audio");
+fallback.owner.dispose();
+console.log("Linked background playback, hidden pause/resume, iOS mixing, timer and fallback passed");

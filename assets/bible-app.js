@@ -6191,6 +6191,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.19.14": [
+      "Audio Bible keeps linked soundscapes active when you switch apps or lock the screen. The updated iPhone app also plays these sounds through its native audio mixer.",
+    ],
     "2026.12.19.13": [
       "Listen to the King James Bible read by Michael Armenta and other LibriVox readers, with synced verse previews and Play from here.",
     ],

@@ -16,6 +16,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		504EC3191FED79650016851F /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC31A1FED79650016851F /* SceneDelegate.swift */; };
 		B5B12100000000000000000B /* App/BSBVoiceRecallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B121000000000000000001 /* App/BSBVoiceRecallPlugin.swift */; };
+		B5B12200000000000000000B /* App/BSBNarrationMixPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B122000000000000000001 /* App/BSBNarrationMixPlugin.swift */; };
 		B5B02500000000000000000B /* App/BSBWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000001 /* App/BSBWidgetPlugin.swift */; };
 		B5B02500000000000000000C /* WidgetShared/WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000002 /* WidgetShared/WidgetData.swift */; };
 		B5B02500000000000000000D /* WidgetShared/WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000002 /* WidgetShared/WidgetData.swift */; };
@@ -72,6 +73,7 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		B5B121000000000000000001 /* App/BSBVoiceRecallPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BSBVoiceRecallPlugin.swift; sourceTree = SOURCE_ROOT; };
+		B5B122000000000000000001 /* App/BSBNarrationMixPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BSBNarrationMixPlugin.swift; sourceTree = SOURCE_ROOT; };
 		B5B025000000000000000001 /* App/BSBWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BSBWidgetPlugin.swift; sourceTree = SOURCE_ROOT; };
 		B5B025000000000000000002 /* WidgetShared/WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetShared/WidgetData.swift; sourceTree = SOURCE_ROOT; };
 		B5B025000000000000000003 /* WidgetShared/widget-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "WidgetShared/widget-catalog.json"; sourceTree = SOURCE_ROOT; };
@@ -153,6 +155,7 @@
 				B5B031000000000000000002 /* Fonts */,
 				B5B025000000000000000028 /* WidgetShared/PrivacyInfo.xcprivacy */,
 				B5B121000000000000000001 /* App/BSBVoiceRecallPlugin.swift */,
+				B5B122000000000000000001 /* App/BSBNarrationMixPlugin.swift */,
 				B5B025000000000000000001 /* App/BSBWidgetPlugin.swift */,
 				B5B025000000000000000002 /* WidgetShared/WidgetData.swift */,
 				B5B025000000000000000003 /* WidgetShared/widget-catalog.json */,
@@ -305,6 +308,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B5B12100000000000000000B /* App/BSBVoiceRecallPlugin.swift in Sources */,
+				B5B12200000000000000000B /* App/BSBNarrationMixPlugin.swift in Sources */,
 				B5B02500000000000000000B /* App/BSBWidgetPlugin.swift in Sources */,
 				B5B02500000000000000000C /* WidgetShared/WidgetData.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
