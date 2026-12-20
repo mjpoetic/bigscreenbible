@@ -32191,11 +32191,43 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
   .reader:has(.reader-header-toggle) .reader-bookmark-marker {
     right: calc(44px + var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
   }
-  #app .app-shell:has(.reader-header-toggle[aria-expanded="false"]) {
+  @property --reader-safe-top {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+  }
+  .app-shell:has(.reader-header-toggle) {
+    --reader-safe-top: var(--app-safe-area-top, env(safe-area-inset-top, 0px));
+  }
+  #app .app-shell.reader-header-moving {
+    height: 100dvh;
+    --topbar-height: calc(var(--reader-open-height) - var(--reader-header-offset));
+    grid-template-rows: var(--topbar-height) minmax(0, 1fr) var(--reader-footer-space);
+    background: var(--paper);
+    transition: none;
+  }
+  #app .app-shell.reader-header-moving > .main-grid {
+    height: calc(100dvh - var(--topbar-height) - var(--reader-footer-space));
+    transition: none;
+  }
+  #app .app-shell.reader-header-moving > .topbar {
+    position: relative;
+    top: calc(-1 * var(--reader-header-offset));
+    height: var(--reader-open-height);
+    min-height: 0;
+    clip-path: inset(calc(var(--reader-safe-top) + var(--reader-header-offset)) 0 0);
+  }
+  #app .app-shell.reader-header-at-start .reader > .scripture {
+    padding-top: calc(4px + (var(--reader-open-padding) - 4px) * var(--reader-header-open));
+  }
+  #app .app-shell.reader-header-at-start .reader > .scripture > .section-title {
+    margin-top: calc(var(--reader-open-margin) * var(--reader-header-open));
+  }
+  #app .app-shell:not(.reader-header-moving, .reader-header-measuring):has(.reader-header-toggle[aria-expanded="false"]) {
     --topbar-height: var(--app-safe-area-top, env(safe-area-inset-top, 0px));
     background: var(--paper);
   }
-  #app .app-shell:has(.reader-header-toggle[aria-expanded="false"]) > .topbar {
+  #app .app-shell:not(.reader-header-moving, .reader-header-measuring):has(.reader-header-toggle[aria-expanded="false"]) > .topbar {
     height: var(--topbar-height);
     min-height: 0;
     padding: 0;
@@ -32204,10 +32236,10 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
     visibility: hidden;
     pointer-events: none;
   }
-  #app .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture {
+  #app .app-shell:where(:not(.reader-header-at-start, .reader-header-measuring)) .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture {
     padding-top: 4px;
   }
-  #app .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture > .section-title {
+  #app .app-shell:where(:not(.reader-header-at-start, .reader-header-measuring)) .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture > .section-title {
     margin-top: 0;
     padding-right: 36px;
   }

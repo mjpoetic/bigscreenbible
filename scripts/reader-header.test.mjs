@@ -8,6 +8,9 @@ const bind = source.slice(source.indexOf("function bindReadingHeader()"), source
 for (const focusMode of [false, true]) {
   const state = { mode: "reader", focusMode, readerHeaderCollapsed: false, parallelHeaderCollapsed: true };
   let enabled = true;
+  let reduced = true;
+  let frame;
+  const properties = new Map();
   const phone = { matches: true };
   const surface = () => {
     const listeners = {};
@@ -27,17 +30,32 @@ for (const focusMode of [false, true]) {
       },
     };
   };
-  const header = { ...surface(), contains: () => false, querySelector: () => null };
+  const header = { ...surface(), getBoundingClientRect: () => ({ height: 109 }), contains: () => false, querySelector: () => null };
   const scripture = {
     scrollTop: 500, getBoundingClientRect: () => ({ top: 0 }),
     querySelector: () => ({ getBoundingClientRect: () => ({
       bottom: (toggle["aria-expanded"] === "false" ? 40 : 80) - scripture.scrollTop,
     }) }),
   };
-  const shell = { classList: { remove() {} }, querySelector: () => scripture };
+  const shell = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ bottom: 844 }),
+    classList: { add() {}, remove() {} },
+    style: {
+      setProperty: (name, value) => properties.set(name, value),
+      removeProperty: name => properties.delete(name),
+    },
+    querySelector: selector => selector === ".main-grid"
+      ? { getBoundingClientRect: () => ({ bottom: 799 }) } : scripture,
+  };
   const toggle = { ...surface(), closest: () => shell, setAttribute(name, value) { this[name] = value; } };
   vm.runInNewContext(bind + "\nbindReadingHeader()", {
-    state, window: { innerHeight: 844, matchMedia: () => phone },
+    getComputedStyle: () => ({ getPropertyValue: () => "54px" }),
+    performance: { now: () => 0 },
+    requestAnimationFrame: callback => { frame = callback; },
+    cancelAnimationFrame: () => { frame = null; },
+    scheduleFocusPassageNotch() {},
+    state, window: { innerHeight: 844, matchMedia: query => query.includes("reduced-motion") ? { get matches() { return reduced; } } : phone },
     document: { getElementById: id => id === "readerHeaderToggle" ? toggle : header },
     closePortraitNavigation() {}, updateFocusPassageNotch() {}, focusPanelSwipeEnabled: () => enabled,
   });
@@ -68,5 +86,33 @@ for (const focusMode of [false, true]) {
   swipe(header, 90, 30);
   assert.equal(state.readerHeaderCollapsed, false);
   assert.equal(state.parallelHeaderCollapsed, true);
+
+  phone.matches = true;
+  reduced = false;
+  const offset = () => parseFloat(properties.get("--reader-header-offset"));
+  header.fire("pointerdown", 95);
+  header.fire("pointermove", 75);
+  assert.equal(offset(), 20);
+  header.fire("pointermove", 45);
+  const resisted = offset();
+  assert.ok(resisted > 27.5 && resisted < 50);
+  header.fire("pointercancel", 45);
+  frame(120);
+  assert.ok(offset() > 0 && offset() < resisted);
+  frame(240);
+  assert.equal(properties.size, 0);
+  assert.equal(state.readerHeaderCollapsed, false);
+  swipe(header, 95, 45);
+  frame(120);
+  assert.ok(offset() > resisted && offset() < 55);
+  frame(240);
+  assert.equal(state.readerHeaderCollapsed, true);
+  toggle.fire("pointerdown", 70);
+  toggle.fire("click");
+  frame(120);
+  assert.ok(offset() > 0 && offset() < 55);
+  frame(240);
+  assert.equal(properties.size, 0);
+  assert.equal(state.readerHeaderCollapsed, false);
 }
 console.log("Reader and Focus header gestures, recovery, and passage position passed.");

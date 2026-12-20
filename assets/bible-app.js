@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.20.2": [
+      "The Reader and Focus headers now follow your swipe, gently resist near the edge, and glide into place as Scripture expands or contracts.",
+    ],
     "2026.12.20.1": [
       "On phones, swipe up on the Reader or Focus header to give Scripture more room. Tap the gold chevron or swipe down on it to bring the controls back.",
     ],
@@ -38621,6 +38624,65 @@ function bindReadingHeader() {
   let gesture;
   let suppressClick = false;
 
+  // Portrait can have one or two rows. Measure the open bar for each gesture
+  // so rotation and search changes never leave a stale travel distance.
+  let motion;
+  function beginReaderMotion() {
+    if (motion) {
+      cancelAnimationFrame(motion.frame);
+      return motion;
+    }
+    const scripture = shell.querySelector(".reader > .scripture");
+    const grid = shell.querySelector(".main-grid");
+    const footer = shell.getBoundingClientRect().bottom - grid.getBoundingClientRect().bottom;
+    shell.classList.add("reader-header-measuring");
+    const height = header.getBoundingClientRect().height;
+    const safe = parseFloat(getComputedStyle(shell).getPropertyValue("--reader-safe-top")) || 0;
+    const range = Math.max(1, height - safe);
+    const title = scripture.querySelector(":scope > .section-title");
+    if (title && !scripture.scrollTop && !scripture.closest(".focus-reading-active")) {
+      shell.style.setProperty("--reader-open-padding", getComputedStyle(scripture).paddingTop);
+      shell.style.setProperty("--reader-open-margin", getComputedStyle(title).marginTop);
+      shell.classList.add("reader-header-at-start");
+    }
+    shell.classList.remove("reader-header-measuring");
+    shell.style.setProperty("--reader-open-height", height + "px");
+    shell.style.setProperty("--reader-footer-space", footer + "px");
+    shell.classList.add("reader-header-moving");
+    motion = { range, offset: state[key] ? range : 0 };
+    drawReaderMotion(motion.offset);
+    return motion;
+  }
+
+  function drawReaderMotion(offset) {
+    motion.offset = offset;
+    shell.style.setProperty("--reader-header-offset", offset + "px");
+    shell.style.setProperty("--reader-header-open", String(1 - offset / motion.range));
+    scheduleFocusPassageNotch();
+  }
+
+  function settleReaderMotion() {
+    const start = motion.offset;
+    const end = state[key] ? motion.range : 0;
+    const time = performance.now();
+    function step(now) {
+      if (!shell.isConnected) return;
+      const progress = Math.min(1, Math.max(0, now - time) / 240);
+      if (progress < 1 && phone.matches && !reducedMotion.matches && start !== end) {
+        drawReaderMotion(end + (start - end) * (1 - progress) ** 3);
+        motion.frame = requestAnimationFrame(step);
+        return;
+      }
+      shell.classList.remove("reader-header-moving", "reader-header-at-start");
+      for (const name of ["open-height", "footer-space", "open-padding", "open-margin", "header-offset", "header-open"]) {
+        shell.style.removeProperty("--reader-" + name);
+      }
+      motion = null;
+      scheduleFocusPassageNotch();
+    }
+    motion.frame = requestAnimationFrame(step);
+  }
+
   function setCollapsed(collapsed) {
     state[key] = collapsed;
     state.headerVersionMenuOpen = false;
@@ -38661,6 +38723,7 @@ function bindReadingHeader() {
     if (commit && phone.matches && drag.distance >= drag.threshold) {
       setCollapsed(!drag.collapsed);
     }
+    if (motion) settleReaderMotion();
     if (!reader) shell.style.removeProperty("--parallel-header-drag-offset");
   }
 
@@ -38694,7 +38757,11 @@ function bindReadingHeader() {
         drag.height = header.offsetHeight;
         suppressClick = true;
         surface.setPointerCapture(event.pointerId);
-        if (!reader && !reducedMotion.matches) {
+        if (reader && !reducedMotion.matches) {
+          const current = beginReaderMotion();
+          drag.startOffset = current.offset;
+          drag.height = current.range;
+        } else if (!reducedMotion.matches) {
           drag.startOffset = parseFloat(getComputedStyle(shell).getPropertyValue("--parallel-header-offset")) || 0;
           shell.classList.add("parallel-header-dragging");
         }
@@ -38707,7 +38774,9 @@ function bindReadingHeader() {
       const travel = Math.max(0, distance);
       const offset = travel <= resistance || !resistance ? Math.min(range, travel)
         : range - resistance * Math.exp(-(travel - resistance) / resistance);
-      shell.style.setProperty("--parallel-header-drag-offset", `${drag.startOffset + (drag.collapsed ? -offset : offset)}px`);
+      const next = drag.startOffset + (drag.collapsed ? -offset : offset);
+      if (reader) drawReaderMotion(next);
+      else shell.style.setProperty("--parallel-header-drag-offset", `${next}px`);
     });
     surface.addEventListener("pointerup", event => finish(event, true));
     surface.addEventListener("pointercancel", event => finish(event));
@@ -38721,7 +38790,11 @@ function bindReadingHeader() {
       event.stopImmediatePropagation();
     }, true);
   }
-  toggle.addEventListener("click", () => setCollapsed(!state[key]));
+  toggle.addEventListener("click", () => {
+    if (reader && phone.matches && !reducedMotion.matches) beginReaderMotion();
+    setCollapsed(!state[key]);
+    if (motion) settleReaderMotion();
+  });
 }
 
 function bindFocusPanelSwipes() {
