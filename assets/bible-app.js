@@ -837,6 +837,7 @@ const state = {
   focusControlsHideSeconds: normalizedFocusControlsHideSeconds(localStorage.getItem("lw_focus_controls_hide_seconds")),
   verseNavCollapsed: localStorage.getItem("lw_verse_nav_collapsed") !== "false",
   parallelHeaderCollapsed: false,
+  readerHeaderCollapsed: false,
   portraitSearchCollapsed: localStorage.getItem("lw_portrait_search_collapsed") !== "false",
   footerCollapsed: localStorage.getItem("lw_footer_collapsed") === "true",
   footerChapterArrows: localStorage.getItem("lw_footer_chapter_arrows") !== "false",
@@ -2155,6 +2156,10 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     state.socialProfileScrollTop = 0;
   }
   const accountFormDraft = captureAccountFormDraft();
+  // Keyboard shortcuts and floating tools can open a header panel while it is tucked away.
+  if (state.mode === "reader" && (state.settingsOpen || state.accountOpen || state.headerVersionMenuOpen)) {
+    state.readerHeaderCollapsed = false;
+  }
   const settingsPanelRerender = Boolean(settingsScrollState);
   const accountPanelRerender = Boolean(accountScrollState);
   closeMobileVerseNavMenu();
@@ -6191,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.20.1": [
+      "On phones, swipe up on the Reader or Focus header to give Scripture more room. Tap the gold chevron or swipe down on it to bring the controls back.",
+    ],
     "2026.12.19.14": [
       "Audio Bible keeps linked soundscapes active when you switch apps or lock the screen. The updated iPhone app also plays these sounds through its native audio mixer.",
     ],
@@ -13959,6 +13967,11 @@ function reader(chapterChange = null) {
     : null;
   return `
     <section class="reader ${focusReadingActive ? "focus-reading-active" : ""} ${focusReadingActive && focusReadingByVerse() ? "focus-reading-verses" : ""} ${state.sharedPassage || window.BSBImportedReader?.isActive() ? "shared-passage-active" : ""}">
+      ${state.mode === "reader" && !state.sharedPassage && !window.BSBImportedReader?.isActive() ? `
+        <button class="reader-header-toggle" id="readerHeaderToggle" type="button" aria-controls="appHeader"
+          aria-expanded="${!state.readerHeaderCollapsed}" aria-label="${state.readerHeaderCollapsed ? "Show" : "Hide"} header">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>` : ""}
       ${readerBookmarkMarker()}
       ${focusReadingControls()}
       ${LEGACY_VERSE_SELECTOR_ENABLED ? `<div class="chapter-tools-region ${state.verseNavCollapsed ? "collapsed" : ""}">
@@ -31649,7 +31662,7 @@ function bindEvents() {
   document.getElementById("tutorialBack")?.addEventListener("click", retreatTutorial);
   document.getElementById("tutorialSkip")?.addEventListener("click", finishTutorial);
   document.getElementById("focusToggle")?.addEventListener("click", toggleFocusMode);
-  bindParallelHeader();
+  bindReadingHeader();
   document.getElementById("portraitSearchCollapseToggle")?.addEventListener("click", () => {
     state.portraitSearchCollapsed = !portraitSearchRowCollapsed();
     localStorage.setItem("lw_portrait_search_collapsed", String(state.portraitSearchCollapsed));
@@ -38595,18 +38608,21 @@ function bindFocusRailDoubleTap(rail) {
   });
 }
 
-function bindParallelHeader() {
-  const toggle = document.getElementById("parallelHeaderToggle");
+function bindReadingHeader() {
+  const reader = state.mode === "reader";
+  const toggle = document.getElementById(reader ? "readerHeaderToggle" : "parallelHeaderToggle");
+  const key = reader ? "readerHeaderCollapsed" : "parallelHeaderCollapsed";
   if (!toggle) return;
   const header = document.getElementById("appHeader");
   const shell = toggle.closest(".app-shell");
-  const landscape = window.matchMedia("(orientation: landscape) and (max-width: 1024px) and (max-height: 560px)");
+  const phone = window.matchMedia((reader ? "(orientation: portrait) and (max-width: 560px), " : "")
+    + "(orientation: landscape) and (max-width: 1024px) and (max-height: 560px)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let gesture;
   let suppressClick = false;
 
   function setCollapsed(collapsed) {
-    state.parallelHeaderCollapsed = collapsed;
+    state[key] = collapsed;
     state.headerVersionMenuOpen = false;
     header.querySelector("#headerVersionControl")?.classList.remove("open");
     header.querySelector("#versionMenuToggle")?.setAttribute("aria-expanded", "false");
@@ -38615,12 +38631,22 @@ function bindParallelHeader() {
     state.mobileControlsOpen = false;
     shell.classList.remove("mobile-controls-open");
 
+    const scripture = reader && shell.querySelector(".reader > .scripture");
+    const title = scripture && scripture.querySelector(":scope > .section-title");
+    // Keep the same line at the top when the chapter heading's spacing changes.
+    const titleOffset = () => title.getBoundingClientRect().bottom - scripture.getBoundingClientRect().top;
+    const anchor = title && scripture.scrollTop > 0 ? titleOffset() : null;
+    if (header.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     const action = collapsed ? "Show header" : "Hide header";
     toggle.setAttribute("aria-expanded", String(!collapsed));
     toggle.setAttribute("aria-label", action);
+    if (reader) {
+      if (anchor !== null) scripture.scrollTop += titleOffset() - anchor;
+      updateFocusPassageNotch();
+      return;
+    }
     toggle.firstElementChild.textContent = collapsed ? "⌄" : "⌃";
     toggle.lastChild.textContent = ` ${action}`;
-    if (header.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     shell.classList.toggle("parallel-header-collapsed", collapsed);
   }
 
@@ -38631,20 +38657,21 @@ function bindParallelHeader() {
     if (!drag.active) return;
 
     // Restore the transition before changing the destination and removing the drag offset.
-    shell.classList.remove("parallel-header-dragging");
-    if (commit && landscape.matches && drag.distance >= drag.threshold) {
+    if (!reader) shell.classList.remove("parallel-header-dragging");
+    if (commit && phone.matches && drag.distance >= drag.threshold) {
       setCollapsed(!drag.collapsed);
     }
-    shell.style.removeProperty("--parallel-header-drag-offset");
+    if (!reader) shell.style.removeProperty("--parallel-header-drag-offset");
   }
 
   for (const surface of [header, toggle]) {
     surface.addEventListener("pointerdown", event => {
       if (gesture || !event.isPrimary) return;
       suppressClick = false;
-      if (event.pointerType !== "touch" || !landscape.matches
+      if (event.pointerType !== "touch" || !phone.matches
         || event.target.closest("input, textarea, select, [contenteditable], [role='dialog'], [role='listbox'], .mode-tabs")) return;
-      const collapsed = state.parallelHeaderCollapsed;
+      if (reader && !focusPanelSwipeEnabled()) return;
+      const collapsed = state[key];
       const available = collapsed ? window.innerHeight - event.clientY : event.clientY;
       gesture = {
         id: event.pointerId, x: event.clientX, y: event.clientY, collapsed,
@@ -38653,7 +38680,7 @@ function bindParallelHeader() {
     });
     surface.addEventListener("pointermove", event => {
       if (gesture?.id !== event.pointerId) return;
-      if (!landscape.matches) return finish(event);
+      if (!phone.matches) return finish(event);
       const drag = gesture;
       const distance = (event.clientY - drag.y) * (drag.collapsed ? 1 : -1);
       const sideways = Math.abs(event.clientX - drag.x);
@@ -38667,7 +38694,7 @@ function bindParallelHeader() {
         drag.height = header.offsetHeight;
         suppressClick = true;
         surface.setPointerCapture(event.pointerId);
-        if (!reducedMotion.matches) {
+        if (!reader && !reducedMotion.matches) {
           drag.startOffset = parseFloat(getComputedStyle(shell).getPropertyValue("--parallel-header-offset")) || 0;
           shell.classList.add("parallel-header-dragging");
         }
@@ -38694,7 +38721,7 @@ function bindParallelHeader() {
       event.stopImmediatePropagation();
     }, true);
   }
-  toggle.addEventListener("click", () => setCollapsed(!state.parallelHeaderCollapsed));
+  toggle.addEventListener("click", () => setCollapsed(!state[key]));
 }
 
 function bindFocusPanelSwipes() {
@@ -42687,7 +42714,7 @@ function dismissSelectionBarOnOutsideClick(event) {
   // Navigation may have just selected a range and queued its arrival scroll.
   // Let that click finish without rerendering and restoring the old position.
   if (target.closest("[data-goto]")) return;
-  if (target.closest(".selection-bar, .reader-selection-tools-button, [data-selection-action], .study-popup, .scripture-word-handle, .cross-ref-popup, .strong-popup, .note-composer, .portrait-navigation, .mobile-focus-workspace, .settings-choice-menu, .toolbar-customizer, [data-passage-picker]")) return;
+  if (target.closest(".reader-header-toggle, .selection-bar, .reader-selection-tools-button, [data-selection-action], .study-popup, .scripture-word-handle, .cross-ref-popup, .strong-popup, .note-composer, .portrait-navigation, .mobile-focus-workspace, .settings-choice-menu, .toolbar-customizer, [data-passage-picker]")) return;
   state.selectedVerses = [];
   renderPreservingReaderScroll();
 }

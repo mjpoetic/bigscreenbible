@@ -32162,3 +32162,57 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
   90% { opacity: 1; transform: scale(1.025, .94); }
   100% { opacity: 1; transform: scale(1); }
 }
+
+/* Keep the recovery target in the reading pane, independent of the rail and footer. */
+.reader-header-toggle { display: none; }
+@media (orientation: portrait) and (max-width: 560px),
+       (orientation: landscape) and (max-width: 1024px) and (max-height: 560px) {
+  .app-shell:has(.reader-header-toggle) > .topbar { touch-action: pan-x pinch-zoom; }
+  /* A tall rail must not push the last line of Scripture behind the footer. */
+  .app-shell:has(.reader-header-toggle) > .main-grid { grid-template-rows: minmax(0, 1fr); }
+  .reader > .reader-header-toggle {
+    position: absolute;
+    z-index: 13;
+    display: grid;
+    place-items: center;
+    top: 0;
+    right: var(--app-safe-area-right, env(safe-area-inset-right, 0px));
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--gold, #b88932);
+    touch-action: none;
+    cursor: pointer;
+  }
+  .reader-header-toggle svg { width: 20px; height: 20px; pointer-events: none; }
+  .reader-header-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+  .reader:has(.reader-header-toggle) .reader-bookmark-marker {
+    right: calc(44px + var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
+  }
+  #app .app-shell:has(.reader-header-toggle[aria-expanded="false"]) {
+    --topbar-height: var(--app-safe-area-top, env(safe-area-inset-top, 0px));
+    background: var(--paper);
+  }
+  #app .app-shell:has(.reader-header-toggle[aria-expanded="false"]) > .topbar {
+    height: var(--topbar-height);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #app .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture {
+    padding-top: 4px;
+  }
+  #app .reader:has(.reader-header-toggle[aria-expanded="false"]):not(.focus-reading-active) > .scripture > .section-title {
+    margin-top: 0;
+    padding-right: 36px;
+  }
+  .reader:has(.reader-header-toggle[aria-expanded="false"]) .reader-bookmark-marker { display: none; }
+  .app-shell:has(.reader-header-toggle) .focus-passage-notch {
+    max-width: calc(100vw - 96px - var(--app-safe-area-left, 0px) - var(--app-safe-area-right, 0px));
+  }
+}
