@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.1": [
+      "Listen in Big Screen with synchronized verses, Manual browsing, or an Immersive view. Switch between Reader and Big Screen without restarting narration.",
+    ],
     "2026.12.20.2": [
       "The Reader and Focus headers now follow your swipe, gently resist near the edge, and glide into place as Scripture expands or contracts.",
     ],
@@ -14057,9 +14060,9 @@ function reader(chapterChange = null) {
   `;
 }
 
-function adjacentChapterReference(direction) {
+function adjacentChapterReference(direction, reference = state.reference) {
   const keys = Object.keys(bibleData);
-  const index = keys.indexOf(state.reference);
+  const index = keys.indexOf(reference);
   if (index < 0) return "";
   return keys[index + (direction > 0 ? 1 : -1)] || "";
 }
@@ -19652,6 +19655,12 @@ function openAudioBible() {
     </div>
     ${window.bsbAmbient?.narrationControls(ambientChoiceMarkup("audioBibleSoundscape")) || ""}
     <label><input type="checkbox" data-next checked> Play next chapter</label>
+    <div data-big-listening role="group" aria-label="Big Screen playback">
+      <button type="button" data-listen="follow">Follow audio</button>
+      <button type="button" data-listen="manual">Manual</button>
+      <button type="button" data-listen="immersive">Immersive</button>
+    </div>
+    <button type="button" data-big-start>Play from here</button>
     <label hidden><input type="checkbox" data-chime> Chapter chime</label>
     <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
     <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
@@ -19666,11 +19675,15 @@ function openAudioBible() {
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
   const keepVisible = panel.querySelector("[data-keep-visible]");
   keepVisible.checked = localStorage.getItem("bsbAudioKeepVisible") !== "off";
+  let bigMode = "follow";
+  let readerFollow = true;
+  const bigStart = panel.querySelector("[data-big-start]");
+  const listeningButtons = panel.querySelectorAll("[data-listen]");
   let dimTimer;
   function revealPlayer() {
     clearTimeout(dimTimer);
     panel.classList.remove("audio-dim");
-    if (keepVisible.checked || !panel.classList.contains("mini") || panel.querySelector("[aria-expanded=true]")) return;
+    if ((state.mode === "big" ? audio.paused : keepVisible.checked) || !panel.classList.contains("mini") || panel.querySelector("[aria-expanded=true]")) return;
     dimTimer = setTimeout(() => panel.classList.add("audio-dim"), 3000);
   }
   keepVisible.onchange = () => {
@@ -19769,12 +19782,19 @@ function openAudioBible() {
     }
     const seconds = Number(seek.value);
     followPlayback(seconds);
-    displayPosition(seconds, currentRow?.dataset.verse);
+    displayPosition(seconds, state.mode === "big" ? previewVerse : currentRow?.dataset.verse);
   };
   function finishSeek(commit) {
     if (!scrubbing) return;
     scrubbing = false;
     if (commit) clock.currentTime = Number(seek.value);
+    if (state.mode === "big" && previewOrigin) {
+      if (!commit && !follow.checked) {
+        Object.assign(state, previewOrigin);
+        render();
+      }
+      previewOrigin = null;
+    }
     currentRow?.classList.remove("audio-preview-row");
     if (!commit) resetFollow();
     else if (!follow.checked) clearAudioRow();
@@ -19797,7 +19817,8 @@ function openAudioBible() {
     playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
     adjust.hidden = !follow.checked || !!chapterTimings;
     manual.parentElement.hidden = follow.checked;
-    panel.classList.toggle("reading-focus", playing && !follow.checked && manual.checked);
+    if (state.mode === "big") revealPlayer();
+    panel.classList.toggle("reading-focus", state.mode !== "big" && playing && !follow.checked && manual.checked);
   }
   manual.onchange = audio.onplay = audio.onpause = updateListening;
   playButton.onclick = miniPlay.onclick = () => {
@@ -19885,6 +19906,12 @@ function openAudioBible() {
   };
   function positionPlayer() {
     if (!panel.isConnected) return;
+    if (state.mode === "big") {
+      const bar = document.querySelector(".presentation.open .presentation-bottom");
+      const inset = panel.classList.contains("mini") && bar ? innerHeight - bar.getBoundingClientRect().top : 0;
+      panel.style.setProperty("--audio-footer", Math.max(0, inset) + "px");
+      return;
+    }
     const footer = document.querySelector("#footerBar:not([inert])")?.getBoundingClientRect();
     const inset = footer?.height ? Math.max(0, innerHeight - footer.top) : 0;
     let bottom = inset;
@@ -19913,10 +19940,13 @@ function openAudioBible() {
     layoutObserver.observe(panel);
     document.querySelectorAll(readingDimmingSurfaceSelector + ", #footerBar").forEach(el => layoutObserver.observe(el));
     positionPlayer();
-    followPlayback();
+    if (!scrubbing) followPlayback();
   }
   requestAnimationFrame(observeControls);
   let offset = 0;
+  let previewVerse;
+  let previewOrigin;
+  let lastSlide;
   let timeline = [];
   let currentRow;
   let followFrame;
@@ -19928,6 +19958,7 @@ function openAudioBible() {
     cancelAnimationFrame(followFrame);
     clearAudioRow();
     timeline = [];
+    lastSlide = null;
   }
   function glideToVerse(surface, distance) {
     // Retarget from the displayed position, never queue intermediate verses.
@@ -19953,15 +19984,43 @@ function openAudioBible() {
     followFrame = requestAnimationFrame(step);
   }
   function estimatedTimings() {
-    return window.BibleAudioSync.estimate(currentChapter().verses, edition, clock.duration);
+    return window.BibleAudioSync.estimate((state.mode === "big" ? bibleData[reference] : currentChapter()).verses, edition, clock.duration);
   }
   function verseStartTime(number) {
     const exact = chapterTimings?.find(([n]) => n === number);
     if (exact || edition === "KJV") return exact?.[1];
     return estimatedTimings().find(([n]) => n === number)?.[1];
   }
+  function followPresentation(seconds) {
+    if (pendingVerse != null || playButton.disabled || !panel.isConnected) return;
+    if (scrubbing && !previewOrigin) previewOrigin = { reference: state.reference, verse: state.verse, presentationPart: state.presentationPart };
+    const starts = chapterTimings || estimatedTimings();
+    const target = window.BibleAudioSync.presentationPosition(starts, seconds + offset + 0.001, clock.duration, n => {
+      const verse = bibleData[reference].verses.find(item => item.n === n);
+      return verse ? presentationTextParts(verse[edition] || getVerseText(verse, edition, reference)) : [];
+    });
+    previewVerse = target?.verse;
+    if (!target || state.presentationSearchOpen || state.presentationSearchResultsOpen ||
+        state.presentationSettingsOpen || state.accountOpen || state.presentationVersionMenuOpen ||
+        state.presentationReferenceMenuOpen) return;
+    const { verse, part } = target;
+    const slide = reference + ":" + verse + ":" + part;
+    if (lastSlide === slide && !scrubbing) return;
+    lastSlide = slide;
+    if (state.reference === reference && state.verse === verse && state.presentationPart === part) return;
+    state.reference = reference;
+    state.verse = verse;
+    state.presentationPart = part;
+    render();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelector(".presentation.open .presentation-copy")?.animate(
+        [{ opacity: 0, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0)" }],
+        { duration: scrubbing ? 140 : 430, easing: "ease-out" });
+    }
+  }
   function followPlayback(seconds = clock.currentTime) {
     if ((!follow.checked && !scrubbing) || !Number.isFinite(clock.duration) || !clock.duration) return;
+    if (state.mode === "big") return followPresentation(seconds);
     if (state.autoScrollActive && !scrubbing) {
       follow.checked = false;
       updateListening();
@@ -20002,6 +20061,15 @@ function openAudioBible() {
   };
   adjust.onclick = event => {
     const shift = Number(event.target.dataset.shift);
+    if (state.mode === "big") {
+      const starts = estimatedTimings();
+      const index = starts.findIndex(([n]) => n === previewVerse);
+      if (index >= 0 && starts[index + shift]) {
+        offset = starts[index + shift][1] - clock.currentTime;
+        followPlayback();
+      }
+      return;
+    }
     const index = timeline.findIndex(item => item.row === currentRow);
     if (!shift || index < 0 || !timeline[index + shift]) return;
     offset = timeline[index + shift].start - clock.currentTime + 0.001;
@@ -20022,7 +20090,7 @@ function openAudioBible() {
     narrator.querySelector("select").onchange = event => {
       const choice = event.target.value;
       try { localStorage.setItem("bsbNarrator:" + edition, choice); } catch { /* Session playback still works. */ }
-      load(!audio.paused || playAfterLoad, choice);
+      load(!audio.paused || playAfterLoad, choice, state.mode === "big" ? previewVerse ?? state.verse : null, reference);
     };
   }
   function unavailable() {
@@ -20033,7 +20101,7 @@ function openAudioBible() {
     status.textContent = "Can’t stream this chapter. Check your connection and retry.";
     retry.hidden = false;
   }
-  async function load(play = false, choice, verse = null) {
+  async function load(play = false, choice, verse = null, chapter = state.reference) {
     pendingVerse = verse;
     pendingChapter?.abort();
     if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
@@ -20041,8 +20109,10 @@ function openAudioBible() {
     playAfterLoad = play;
     resetFollow();
     offset = 0;
-    panel.dataset.hasNext = window.bibleAudioFiles[adjacentChapterReference(1)] ? "yes" : "";
-    reference = state.reference;
+    previewVerse = null;
+    previewOrigin = null;
+    panel.dataset.hasNext = window.bibleAudioFiles[adjacentChapterReference(1, chapter)] ? "yes" : "";
+    reference = chapter;
     if (edition !== state.versions[0]) availableNarrators = [];
     edition = state.versions[0];
     try { choice ??= localStorage.getItem("bsbNarrator:" + edition); } catch { /* Default recording. */ }
@@ -20121,7 +20191,9 @@ function openAudioBible() {
     if (hasSoundtrack && panel.querySelector("[data-soundscape-panel]")?.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     background?.setSoundtrack(hasSoundtrack);
     playButton.disabled = miniPlay.disabled = false;
+    const shouldPlay = playAfterLoad;
     playAfterLoad = false;
+    panel.querySelector('[data-listen="follow"]').textContent = chapterTimings ? "Follow audio" : "Follow (estimated)";
     panel.querySelector("[data-follow-label]").textContent = chapterTimings ? "Follow audio" : "Follow audio (estimated)";
     updateListening();
     panel.syncScrollTools();
@@ -20133,16 +20205,20 @@ function openAudioBible() {
       audio.src = url;
     }
     audio.defaultPlaybackRate = audio.playbackRate = speed;
-    if (play || pendingVerse != null) audio.play().catch(error => {
+    if (shouldPlay) audio.play().catch(error => {
       if (request.signal.aborted || !audio.paused) return;
       setNarrationSession(false);
       background?.stop();
-      if (error.name === "NotAllowedError") status.textContent = "Press play to continue.";
+      if (error.name === "NotAllowedError") {
+        status.textContent = "Press play to continue.";
+        if (state.mode === "big") panel.expand();
+      }
     });
   }
   function dismiss() {
     pendingChapter?.abort();
     document.removeEventListener("pointerdown", outsideMenu, true);
+    for (const event of wakeEvents) document.removeEventListener(event, wakePlayer, true);
     clearTimeout(dimTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     clock.dispose();
@@ -20160,7 +20236,7 @@ function openAudioBible() {
   }
   panel.querySelector("[data-stop]").onclick = () => {
     dismiss();
-    document.querySelector("[data-audio-bible]")?.focus({ preventScroll: true });
+    document.querySelector(state.mode === "big" ? ".presentation.open [data-audio-bible]" : "[data-audio-bible]")?.focus({ preventScroll: true });
   };
   const rates = panel.querySelectorAll("[data-rate]");
   for (const button of rates) button.onclick = () => {
@@ -20174,7 +20250,7 @@ function openAudioBible() {
   audio.onerror = () => {
     if (panel.isConnected && audio.error && audio.hasAttribute("src")) unavailable();
   };
-  retry.onclick = () => load(true, undefined, pendingVerse);
+  retry.onclick = () => load(true, undefined, pendingVerse, reference);
   panel.playFromVerse = number => {
     claimPlayback();
     revealPlayer();
@@ -20183,34 +20259,86 @@ function openAudioBible() {
       return;
     }
     pendingVerse = number;
-    if (playButton.disabled) return; // The narrator request is still in flight.
+    if (playButton.disabled) {
+      playAfterLoad = true; // The narrator request is still in flight.
+      return;
+    }
     offset = 0;
     resetFollow();
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
   function advanceChapter() {
-    const next = adjacentChapterReference(1);
+    const next = adjacentChapterReference(1, reference);
     if (!advance.checked || !window.bibleAudioFiles[next]) return;
     if (chime.checked && cueContext?.state === "running") {
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
         startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.055,
       }));
     }
+    if (state.mode === "big" && bigMode === "manual") return load(true, undefined, null, next);
     reference = next;
     applyChapterMove(1, next);
     load(true);
   }
   audio.onended = advanceChapter;
+  const wakeEvents = ["pointerdown", "pointermove", "keydown"];
+  function wakePlayer(event) {
+    if (state.mode !== "big") return;
+    panel.classList.toggle("keyboard-active", event.type === "keydown");
+    revealPlayer();
+  }
+  for (const event of wakeEvents) document.addEventListener(event, wakePlayer, true);
+  function syncPresentation() {
+    const big = state.mode === "big";
+    if (big !== panel.classList.contains("big-audio")) {
+      previewOrigin = null;
+      if (big) readerFollow = follow.checked;
+      else if (bigMode === "manual" && ["reader", "parallel"].includes(state.mode) && edition === state.versions[0] && reference !== state.reference) {
+        state.reference = reference;
+        state.verse = (chapterTimings || estimatedTimings()).findLast(([, start]) => start <= clock.currentTime)?.[0] ?? 1;
+      }
+      panel.classList.toggle("big-audio", big);
+      follow.checked = big ? bigMode !== "manual" : readerFollow;
+      resetFollow();
+      showMiniMenu();
+      updateListening();
+      revealPlayer();
+    }
+    panel.classList.toggle("immersive", big && bigMode === "immersive");
+    for (const button of listeningButtons) button.setAttribute("aria-pressed", String(button.dataset.listen === bigMode));
+    if (big) bigStart.textContent = "Play from here · " + state.reference + ":" + state.verse;
+  }
+  for (const button of listeningButtons) button.onclick = () => {
+    bigMode = button.dataset.listen;
+    syncPresentation();
+    follow.checked = bigMode !== "manual";
+    follow.onchange();
+    if (bigMode === "immersive") size.click();
+  };
+  bigStart.onclick = () => {
+    panel.playFromVerse(state.verse);
+    if (state.presentationPart) {
+      state.presentationPart = 0;
+      render();
+    }
+    size.click();
+  };
   panel.syncReader = () => {
+    syncPresentation();
     requestAnimationFrame(observeControls);
-    if (!["reader","parallel"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
-    else if (reference !== state.reference || edition !== state.versions[0]) {
-      load(!audio.paused || playAfterLoad);
+    if (!["reader","parallel","big"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
+    else if (edition !== state.versions[0] || (reference !== state.reference && !(state.mode === "big" && bigMode === "manual"))) {
+      load(!audio.paused || playAfterLoad, undefined, state.mode === "big" ? state.verse : null);
     }
   };
+  syncPresentation();
   load();
+  if (state.mode === "big") {
+    panel.playFromVerse(state.verse);
+    setMini(true);
+  }
   updateListening();
-  playButton.focus({ preventScroll: true });
+  if (state.mode !== "big") playButton.focus({ preventScroll: true });
   return panel;
 }
 
@@ -30067,6 +30195,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
             <span class="presentation-reference-colon" aria-hidden="true">:</span>
             ${presentationReferencePicker("verse", verses, state.verse)}
             ${presentationProgress}
+            ${state.mode === "big" ? audioBibleButton() : ""}
             <button class="ghost-btn presentation-reference-share presentation-reference-share-inline" id="presentationShare" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
           </div>
           ${presentationVersionPicker("title", version)}

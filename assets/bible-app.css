@@ -31938,6 +31938,7 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   }
 }
 
+.presentation-reference-controls .audio-bible-open,
 .section-title .audio-bible-open {
   display: inline-grid;
   place-items: center;
@@ -32247,4 +32248,45 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
   .app-shell:has(.reader-header-toggle) .focus-passage-notch {
     max-width: calc(100vw - 96px - var(--app-safe-area-left, 0px) - var(--app-safe-area-right, 0px));
   }
+}
+
+/* Big Screen keeps playback independent of the replacement passage DOM. */
+#audioBible.big-audio { z-index: 110; }
+#audioBible:not(.big-audio) :is([data-big-start], [data-big-listening]),
+#audioBible.big-audio.mini > div:first-child button:is([data-mini-reader], [data-tools], [data-mini-rate]),
+#audioBible.big-audio [data-manual],
+#audioBible.big-audio label:has([data-follow], [data-keep-visible]),
+body:has(.presentation.open.no-buttons) #audioBible.big-audio.mini { display: none; }
+#audioBible.big-audio:not(.mini) [data-big-listening] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#audioBible [data-listen] { min-width: 0; padding: 4px; font-size: 13px; }
+#audioBible [data-listen][aria-pressed="true"] {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+}
+#audioBible.big-audio.mini.audio-dim:not(:active):not(.keyboard-active) { opacity: .72; }
+#audioBible.big-audio.immersive.mini.audio-dim:not(:active):not(.keyboard-active) {
+  opacity: 0;
+  pointer-events: none;
+}
+body:has(#audioBible.immersive) .presentation.open:not(.controls-visible) .audio-bible-open:not(:focus-visible) { opacity: 0; }
+body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion))::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 30% 35%, #4887ce38, transparent 55%),
+              radial-gradient(ellipse at 70% 65%, #cb943827, transparent 48%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion))::before {
+    animation: listening-drift 24s ease-in-out infinite alternate;
+  }
+}
+@keyframes listening-drift {
+  from { transform: translate(-8%, -5%); }
+  to { transform: translate(8%, 5%); }
 }

@@ -88,5 +88,20 @@ window.BibleAudioSync = (() => {
     return starts.map(([n, start]) => [n, start * duration / words]);
   }
 
-  return { chapter, createClock, estimate };
+  // Recordings mark verses. Estimate page breaks within a verse by word count.
+  function presentationPosition(starts, seconds, duration, pagesFor) {
+    const index = starts.findLastIndex(([, start]) => start <= seconds);
+    if (index < 0) return null;
+    const [verse, start] = starts[index];
+    const end = starts[index + 1]?.[1] ?? duration;
+    const weights = pagesFor(verse).map(text => text.trim().split(/\s+/).length);
+    let remaining = weights.reduce((sum, count) => sum + count, 0) * (seconds - start);
+    let part = 0;
+    while (part + 1 < weights.length && remaining >= weights[part] * (end - start)) {
+      remaining -= weights[part++] * (end - start);
+    }
+    return { verse, part };
+  }
+
+  return { chapter, createClock, estimate, presentationPosition };
 })();

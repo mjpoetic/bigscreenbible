@@ -85,3 +85,14 @@ try {
   clock.dispose();
 }
 console.log("Chapter-relative clock, seek, replay, automatic advance and source switching passed.");
+
+const starts = [[1, 3], [2, 15]];
+const position = seconds => sync.presentationPosition(starts, seconds, 24, () => ["One two", "three"]);
+assert.equal(position(2), null);
+assert.equal(position(3).verse, 1);
+assert.equal(position(10.99).part, 0);
+assert.equal(position(11).part, 1);
+assert.equal(position(15).part, 0);
+assert.equal(position(21).part, 1);
+assert.equal(position(24).verse, 2);
+console.log("Big Screen page timing and chapter boundaries passed.");
