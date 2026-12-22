@@ -700,17 +700,23 @@ const pair = vm.createContext({
   versionVerseLabel: verse => verse.n,
   escapeHtml: s => s,
 });
-for (const name of ["presentationBreakPriority", "splitVerseOfDayText", "secondPresentationVersion", "bilingualCopy"]) {
+for (const name of ["presentationBreakPriority", "splitVerseOfDayText", "secondPresentationVersion", "matchingPresentationReferences", "bilingualCopy"]) {
   vm.runInContext(extractFunction(name), pair);
 }
 assert.equal(pair.secondPresentationVersion(), "NVIES");
 const versePair = { n: 16, NVIES: "Uno dos tres cuatro cinco seis siete ocho nueve diez. Once doce trece catorce quince dieciséis." };
 const pages = [{ text: "First part" }, { text: "Second part" }];
+assert.equal(pair.matchingPresentationReferences(versePair, "BSB", "NVIES"), false);
+assert.equal(pair.matchingPresentationReferences(versePair, "BSB", "KJV"), true);
 const secondary = pages.map((page, index) => {
-  const markup = pair.bilingualCopy(page.text, "BSB", "NVIES", versePair, pages, index);
-  assert.ok(markup.includes("John 3:16 · BSB") && markup.includes(page.text));
+  const labels = ["First label", "Second label"];
+  pair.state.presentationReferencePosition = index ? "below" : "above";
+  const markup = pair.bilingualCopy(page.text, "BSB", "NVIES", versePair, pages, index, labels);
+  assert.equal(markup.indexOf(labels[0]) < markup.indexOf(page.text), !index);
   assert.ok(markup.includes('lang="es"'));
-  return markup.split("Juan 3:16 · NVI-ES</span>")[1].replace("</span>", "");
+  const text = markup.split('class="presentation-copy">')[2].split("</span>")[0];
+  assert.equal(markup.indexOf(labels[1]) < markup.indexOf(text), !index);
+  return text;
 });
 assert.equal(secondary.join(" "), versePair.NVIES);
 for (const code of ["BSB", "", "UNKNOWN"]) {

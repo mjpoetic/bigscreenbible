@@ -4863,7 +4863,7 @@ function bindBibleVersionSearch(menu) {
   const input = document.createElement("input");
   input.type = "search";
   input.className = "bible-version-search";
-  input.placeholder = "Search by name or abbreviation";
+  input.placeholder = "Search versions";
   input.setAttribute("aria-label", "Search Bible versions");
   input.autocomplete = "off";
   input.spellcheck = false;
@@ -4879,11 +4879,20 @@ function bindBibleVersionSearch(menu) {
   for (const [key, label] of Object.entries(bibleLanguages)) language.add(new Option(label, key));
   const filters = document.createElement("div");
   filters.className = "bible-version-filters";
-  filters.append(language, input);
+  const globe = document.createElement("span");
+  globe.className = "bible-language-picker";
+  globe.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>';
+  language.title = "Filter by language";
+  globe.append(language);
+  filters.append(input, globe);
   menu.append(filters, recent, list, empty);
   const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s.-]+/g, "");
   const terms = code => [code, translationDisplayCode(code), translationLookup[code].name].map(normalize);
-  language.addEventListener("change", () => input.dispatchEvent(new Event("input")));
+  language.addEventListener("change", () => {
+    globe.dataset.language = language.value.toUpperCase();
+    language.title = bibleLanguages[language.value] || "Filter by language";
+    input.dispatchEvent(new Event("input"));
+  });
   input.addEventListener("input", () => {
     const query = normalize(input.value);
     for (const [code, button] of buttons) {
@@ -6394,6 +6403,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.16": [
+      "Bilingual Big Screen shows matching references once. Choose either translation directly beside its passage and filter versions with a native language dropdown.",
+    ],
     "2026.12.22.15": [
       "Read in Spanish, Portuguese and French. Filter Bible versions by language and search for passages using local book names.",
       "Choose a second Bible in Big Screen settings to project two translations together.",
@@ -30044,6 +30056,7 @@ function presentationVersionPicker(surface, version = state.versions[0] || "BSB"
   const menuId = `presentation${surface.charAt(0).toUpperCase() + surface.slice(1)}VersionMenu`;
   const toggleId = `presentation${surface.charAt(0).toUpperCase() + surface.slice(1)}VersionToggle`;
   const options = translationCodes
+    .filter(code => code !== (surface === "second" ? state.versions[0] : secondPresentationVersion()))
     .map((code) => `
       <button class="primary-version-option ${translationRecommendation(code) ? "recommended" : ""} ${code === version ? "active" : ""}" type="button" data-presentation-version-option="${code}" data-presentation-version-surface="${surface}" role="option" aria-selected="${code === version ? "true" : "false"}">
         <span>${translationDisplayCode(code)}</span>
@@ -30064,16 +30077,18 @@ function presentationVersionPicker(surface, version = state.versions[0] || "BSB"
   `;
 }
 
-function presentationReferencePicker(type, values, selectedValue) {
+function presentationReferencePicker(type, values, selectedValue, second = "") {
   const label = type;
-  const display = value => escapeHtml(type === "book" ? localizedBook(value) : value);
+  const display = value => escapeHtml(type === "book" ? localizedBook(value, second || state.versions[0]) : value);
   const labelTitle = type.charAt(0).toUpperCase() + type.slice(1);
-  const open = state.presentationReferenceMenuOpen === type;
-  const toggleId = `presentation${labelTitle}Toggle`;
-  const menuId = `presentation${labelTitle}Menu`;
+  const key = second ? "second" + labelTitle : type;
+  const open = state.presentationReferenceMenuOpen === key;
+  const prefix = second ? "presentationSecond" : "presentation";
+  const toggleId = `${prefix}${labelTitle}Toggle`;
+  const menuId = `${prefix}${labelTitle}Menu`;
   return `
     <div class="presentation-reference-picker presentation-${type}-picker ${open ? "open" : ""}">
-      <button class="presentation-reference-toggle" id="${toggleId}" type="button" aria-label="Change ${label}, currently ${escapeHtml(selectedValue)}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${display(selectedValue)}</button>
+      <button class="presentation-reference-toggle" id="${toggleId}" data-reference-picker="${key}" type="button" aria-label="Change ${label}, currently ${display(selectedValue)}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${display(selectedValue)}</button>
       <div class="presentation-reference-menu" id="${menuId}" role="listbox" aria-label="Choose ${label}">
         ${values.map((value) => `
           <button class="presentation-reference-option ${String(value) === String(selectedValue) ? "active" : ""}" type="button" data-presentation-${type}-option="${escapeHtml(value)}" role="option" aria-selected="${String(value) === String(selectedValue) ? "true" : "false"}">${display(value)}</button>
@@ -30508,18 +30523,22 @@ function secondPresentationVersion() {
   return code !== state.versions[0] && translationCodes.includes(code) ? code : "";
 }
 
-function bilingualCopy(primaryMarkup, version, second, verse, parts, index) {
+function matchingPresentationReferences(verse, version, second) {
+  return localizedReference(state.reference, version) === localizedReference(state.reference, second)
+    && versionVerseLabel(verse, version) === versionVerseLabel(verse, second);
+}
+
+function bilingualCopy(primaryMarkup, version, second, verse, parts, index, labels) {
   const secondary = getVerseText(verse, second);
   const segments = secondary && verse[second]
     ? splitVerseOfDayText(secondary, parts.map(part => part.text.length))
     : [];
   const secondText = segments[index] ?? (secondary || (loadingVersions.has(remoteVersionLoadKey(second, state.reference)) ? "…" : "Verse unavailable"));
-  const row = (code, markup) => {
-    const reference = localizedReference(state.reference, code);
-    const label = reference + ":" + versionVerseLabel(verse, code) + " · " + translationDisplayCode(code);
-    return `<span class="bilingual-verse" lang="${translationLookup[code].language || "en"}"><span class="bilingual-label">${escapeHtml(label)}</span>${markup}</span>`;
+  const row = (code, markup, label) => {
+    const text = `<span class="presentation-copy">${markup}</span>`;
+    return `<div class="bilingual-verse" lang="${translationLookup[code]?.language || "en"}">${state.presentationReferencePosition === "below" ? text + label : label + text}</div>`;
   };
-  return row(version, primaryMarkup) + row(second, escapeHtml(secondText));
+  return row(version, primaryMarkup, labels[0]) + row(second, escapeHtml(secondText), labels[1]);
 }
 
 function presentation(accountPanelRerender = false, settingsPanelRerender = false) {
@@ -30546,9 +30565,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   );
   state.presentationPart = partIndex;
   if (verseOfDayItem) state.verse = part.verse;
-  const copyMarkup = second ? bilingualCopy(textMarkup, version, second, currentVerse(),
-    verseOfDayItem ? parts.filter(page => page.verse === part.verse) : parts,
-    verseOfDayItem ? part.versePartIndex : partIndex) : textMarkup;
+  const sharedReference = second && matchingPresentationReferences(currentVerse(), version, second);
   const paginated = parts.length > 1;
   const presentationReferenceBase = localizedReference(verseOfDayItem ? part.reference : referenceLabel());
   const presentationReference = verseOfDayItem
@@ -30591,20 +30608,24 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
     ? customScriptureFontField("presentationCustomScriptureFontInput")
     : "";
   const accountButton = accountQuickButtonContent();
-  const referenceMarkup = `
+  const primaryPicker = state.presentationNoButtons
+    ? `<span class="presentation-version-label">${escapeHtml(translationDisplayCode(version))}</span>`
+    : presentationVersionPicker("title", version);
+  const primaryReference = `
         <div class="presentation-ref ${paginated ? "paginated" : ""}">
-          ${state.presentationNoButtons ? `<span class="presentation-reference-row"><span class="presentation-reference-label">${escapeHtml(presentationReferenceBase)}</span>${presentationProgress}</span><span class="presentation-version-label">${escapeHtml(translationDisplayCode(version))}</span>` : `
+          ${state.presentationNoButtons ? `<span class="presentation-reference-row"><span class="presentation-reference-label">${escapeHtml(presentationReferenceBase)}</span>${presentationProgress}</span>${sharedReference ? "" : primaryPicker}` : `
           <div class="presentation-reference-controls" aria-label="Current passage ${escapeHtml(presentationReference)}">
             ${presentationReferencePicker("book", availableBooks, presentationBook)}
             <span class="presentation-reference-space" aria-hidden="true">&nbsp;</span>
             ${presentationReferencePicker("chapter", chapters, presentationChapter)}
             <span class="presentation-reference-colon" aria-hidden="true">:</span>
             ${presentationReferencePicker("verse", verses, state.verse)}
+            ${second && !sharedReference ? primaryPicker : ""}
             ${presentationProgress}
             ${state.mode === "big" ? audioBibleButton() : ""}
             <button class="ghost-btn presentation-reference-share presentation-reference-share-inline" id="presentationShare" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
           </div>
-          ${presentationVersionPicker("title", version)}
+          ${second ? "" : primaryPicker}
           `}
           <div class="presentation-reference-mobile-share">
             <button class="ghost-btn presentation-reference-share presentation-reference-share-mobile" id="presentationShareMobile" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
@@ -30612,6 +30633,31 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
           ${sharedVersionReturnButton("presentation")}
         </div>
   `;
+  const referenceMarkup = !second || sharedReference ? primaryReference : "";
+  let copyMarkup = `<span class="presentation-copy" lang="${translationLookup[version]?.language || "en"}">${textMarkup}</span>`;
+  if (second) {
+    const activeVerse = currentVerse();
+    const secondReference = localizedReference(state.reference, second) + ":" + versionVerseLabel(activeVerse, second);
+    const secondControls = sharedReference ? "" : state.presentationNoButtons
+      ? `<span class="presentation-reference-label">${escapeHtml(secondReference)}</span>`
+      : `<div class="presentation-reference-controls" aria-label="Current passage ${escapeHtml(secondReference)}">
+          ${presentationReferencePicker("book", availableBooks, presentationBook, second)}
+          <span aria-hidden="true">&nbsp;</span>
+          ${presentationReferencePicker("chapter", chapters, presentationChapter, second)}
+          <span aria-hidden="true">:</span>
+          ${presentationReferencePicker("verse", verses, state.verse, second)}
+        </div>`;
+    const secondPicker = state.presentationNoButtons
+      ? `<span class="presentation-version-label">${escapeHtml(translationDisplayCode(second))}</span>`
+      : presentationVersionPicker("second", second);
+    const labels = [
+      sharedReference ? `<div class="presentation-ref">${primaryPicker}</div>` : primaryReference,
+      `<div class="presentation-ref">${secondControls}${secondPicker}</div>`,
+    ];
+    copyMarkup = bilingualCopy(textMarkup, version, second, activeVerse,
+      verseOfDayItem ? parts.filter(page => page.verse === part.verse) : parts,
+      verseOfDayItem ? part.versePartIndex : partIndex, labels);
+  }
   const settingsMenu = `
     <div class="presentation-settings-menu presentation-bottom-settings-menu">
       ${scriptureReaderQuickButton("ghost-btn")}
@@ -30659,7 +30705,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
       <div class="presentation-text">
         ${previousPreview ? `<div class="presentation-swipe-preview presentation-swipe-preview-previous" aria-hidden="true"><span>Previous</span><strong>${escapeHtml(previousPreview.reference)}</strong><p>${escapeHtml(previousPreview.text)}</p></div>` : ""}
         <div class="presentation-passage">
-          <span class="presentation-copy" lang="${translationLookup[version]?.language || "en"}">${copyMarkup}</span>
+          ${copyMarkup}
           ${state.presentationReferencePosition === "below" ? referenceMarkup : ""}
           ${state.isVerseOfDayActive ? `<span class="presentation-verse-of-day-label">Verse of the Day</span>` : ""}
           ${state.isVerseOfDayActive ? verseOfDayAttributionMarkup("presentation-attribution") : ""}
@@ -32922,7 +32968,7 @@ function bindEvents() {
   document.getElementById("presentationPrev")?.addEventListener("click", () => moveVerse(-1, { animate: true }));
   document.getElementById("presentationContinueChapter")?.addEventListener("click", continuePresentationChapter);
   document.getElementById("presentationNext")?.addEventListener("click", () => moveVerse(1, { animate: true }));
-  ["title", "search"].forEach((surface) => {
+  ["title", "second", "search"].forEach((surface) => {
     const label = surface.charAt(0).toUpperCase() + surface.slice(1);
     document.getElementById(`presentation${label}VersionToggle`)?.addEventListener("click", () => {
       state.presentationVersionMenuOpen = state.presentationVersionMenuOpen === surface ? "" : surface;
@@ -32939,11 +32985,11 @@ function bindEvents() {
     button.addEventListener("click", async () => {
       const version = button.dataset.presentationVersionOption;
       state.presentationVersionMenuOpen = "";
-      await setPrimaryVersion(version);
+      if (button.dataset.presentationVersionSurface === "second") await setSecondVersion(version);
+      else await setPrimaryVersion(version);
     });
   });
-  document.getElementById("presentationSecondVersion")?.addEventListener("change", async (event) => {
-    const code = event.target.value;
+  async function setSecondVersion(code) {
     if (code && !translationCodes.includes(code)) return;
     if (code) remoteVersionErrors.delete(remoteVersionLoadKey(code, state.reference));
     state.secondVersion = code;
@@ -32954,13 +33000,14 @@ function bindEvents() {
       rebuildBibleData();
     }
     render();
-  });
+  }
+  document.getElementById("presentationSecondVersion")?.addEventListener("change", event => setSecondVersion(event.target.value));
   document.getElementById("presentationVersionSelect")?.addEventListener("change", (event) => {
     setPrimaryVersion(event.target.value);
   });
-  ["book", "chapter", "verse"].forEach((type) => {
-    const label = type.charAt(0).toUpperCase() + type.slice(1);
-    document.getElementById(`presentation${label}Toggle`)?.addEventListener("click", () => {
+  document.querySelectorAll("[data-reference-picker]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const type = button.dataset.referencePicker;
       state.presentationReferenceMenuOpen = state.presentationReferenceMenuOpen === type ? "" : type;
       state.presentationVersionMenuOpen = "";
       state.presentationControlsVisible = true;
@@ -44002,10 +44049,12 @@ function fitPresentationText(measurePinchLimit = false) {
   const width = viewport.clientWidth - parseFloat(viewportStyle.paddingLeft) - parseFloat(viewportStyle.paddingRight);
   if (!(height > 0 && width > 0)) return;
   const font = getComputedStyle(copy);
+  const secondCopy = presentation.querySelector(".bilingual-verse + .bilingual-verse .presentation-copy");
+  const scripture = copy.textContent + (secondCopy?.textContent || "");
   const key = JSON.stringify([width, height, window.innerWidth, window.innerHeight,
-    font.fontFamily, font.fontWeight, font.fontStyle, copy.style.cssText, copy.textContent]);
+    font.fontFamily, font.fontWeight, font.fontStyle, copy.style.cssText, scripture]);
   if (presentationFit?.passage !== passage || presentationFit.key !== key) {
-    const length = copy.textContent.trim().replace(/\s+/g, " ").length;
+    const length = scripture.trim().replace(/\s+/g, " ").length;
     const layout = {
       key, presentation, passage, copy, width, height, revision: 0, corrections: 0,
       lineHeight: length > 220 ? 1.06 : length > 150 ? 1.09 : 1.12,

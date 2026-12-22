@@ -717,6 +717,7 @@ html[data-control-material="glass"] .games-options-drawer :is(button, input, sel
 /* Keep the title version unframed and share's circle on its glyph only. */
 html[data-control-material="glass"] #app .presentation :is(
   .presentation-title-version-control .presentation-version-picker-toggle,
+  .presentation-second-version-control .presentation-version-picker-toggle,
   .presentation-reference-share
 ) {
   border: 0;

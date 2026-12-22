@@ -32604,7 +32604,7 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   grid-row: 3;
   grid-column: 1;
 }
-.searchable-versions > .bible-version-search {
+.searchable-versions > .bible-version-filters {
   grid-row: 1;
 }
 .searchable-versions > .recent-bible-versions {
@@ -32653,28 +32653,113 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
 
 .bible-version-filters {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  gap: 8px;
   min-width: 0;
+  padding: 3px 3px 0;
 }
-.searchable-versions .bible-language {
-  width: 100%;
-  min-width: 0;
-  padding: 6px 10px;
-  color: inherit;
-  background: transparent;
+/* Glass menus have a 20px radius and a 10px inset including the rim. */
+html[data-control-material="glass"] .bible-version-filters :is(.bible-version-search, .bible-language-picker) {
+  border-radius: 10px;
+}
+.bible-language-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  font: 500 16px/1.25 system-ui, sans-serif;
 }
-.bilingual-verse, .bilingual-label { display: block; }
-.bilingual-label {
-  margin-bottom: .3em;
-  font: 600 max(12px, .43em)/1.2 system-ui, sans-serif;
-  letter-spacing: .025em;
-  opacity: .85;
+.bible-language-picker svg { width: 22px; height: 22px; }
+.bible-language-picker:focus-within { outline: 2px solid currentColor; }
+.bible-language-picker:hover { background: var(--soft); }
+.bible-language-picker[data-language]:not([data-language=""])::after {
+  content: attr(data-language);
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--panel);
+  font: 700 10px/1.2 system-ui, sans-serif;
+  pointer-events: none;
 }
+.searchable-versions .bible-language {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+#app .presentation:has(.bilingual-verse) .presentation-top > .presentation-actions { grid-column: -2 / -1; }
+.bilingual-verse { width: 100%; min-width: 0; }
 .bilingual-verse + .bilingual-verse {
-  margin-top: .34em;
-  padding-top: .34em;
+  margin-top: clamp(6px, 1.4vh, 24px);
+  padding-top: clamp(6px, 1.4vh, 24px);
   border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
 }
+#app .presentation .bilingual-verse .presentation-ref {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0;
+  gap: 0 .45em;
+  font: 700 clamp(14px, min(2vw, 3.5vh), 36px)/1.2 system-ui, sans-serif;
+  letter-spacing: .025em;
+  color: var(--presentation-accent);
+}
+#app .presentation[data-text-alignment="left"] .bilingual-verse .presentation-ref { justify-content: flex-start; }
+#app .presentation .bilingual-verse .presentation-reference-controls {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+#app .presentation .bilingual-verse .presentation-version-picker-toggle,
+#app .presentation .bilingual-verse .presentation-version-label {
+  min-height: 28px;
+  font: inherit;
+  color: var(--presentation-accent);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  letter-spacing: inherit;
+}
+.bilingual-verse .presentation-version-picker-chevron,
+.bilingual-verse .presentation-reference-mobile-share { display: none; }
+#app .presentation .bilingual-verse .presentation-reference-share-inline {
+  display: inline-flex;
+  position: static;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: -3px 0;
+  transform: none;
+}
+#app .presentation .bilingual-verse .audio-bible-open {
+  width: 32px;
+  height: 32px;
+  margin: -2px 0;
+}
+
+.bilingual-verse .presentation-reference-controls > .presentation-version-control,
+.bilingual-verse .presentation-reference-controls + .presentation-version-control {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  flex-shrink: 0;
+}
+.bilingual-verse .presentation-reference-controls > .presentation-version-control { margin-left: .35em; }
+.bilingual-verse .presentation-reference-controls > .presentation-version-control::before,
+.bilingual-verse .presentation-reference-controls + .presentation-version-control::before { content: "·"; }
