@@ -10930,14 +10930,18 @@ select {
   background: transparent;
 }
 
-.app-shell[data-verse-selection-style="outline"] .paragraph-verse:is(.selected, .passage-selected) .verse-num {
+/* Outline checkmarks change the width of the verse number. Keep their
+   previous positions during a possible word double-click. */
+.scripture .selection-bar.verse-tap-hidden { visibility: hidden; pointer-events: none; }
+
+.app-shell[data-verse-selection-style="outline"] .paragraph-verse:is(.verse-tap-marker, .scripture:not(.verse-tap-pending) :is(.selected, .passage-selected)) .verse-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
 }
 
-.app-shell[data-verse-selection-style="outline"] :is(.verse, .parallel-row, .paragraph-verse):is(.selected, .passage-selected) .verse-num::before {
+.app-shell[data-verse-selection-style="outline"] :is(.verse, .parallel-row, .paragraph-verse):is(.verse-tap-marker, .scripture:not(.verse-tap-pending) :is(.selected, .passage-selected)) .verse-num::before {
   content: "\2713";
   display: inline-block;
   margin-inline-end: 2px;

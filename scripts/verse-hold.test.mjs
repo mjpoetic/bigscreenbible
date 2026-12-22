@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const extract = name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
-const names = ['bindReaderVerseHold', 'beginReaderVerseHold', 'startReaderVerseHoldSelection', 'interruptReaderVerseHold', 'updateReaderVerseHold', 'moveReaderVerseHold', 'hitTestReaderVerseHold', 'scrollReaderVerseHold', 'endReaderVerseHold', 'finishReaderVerseHold'];
+const names = ['beginReaderVerseTap', 'selectReaderVerse', 'toggleVerseSelection', 'bindReaderVerseHold', 'beginReaderVerseHold', 'startReaderVerseHoldSelection', 'interruptReaderVerseHold', 'updateReaderVerseHold', 'moveReaderVerseHold', 'hitTestReaderVerseHold', 'scrollReaderVerseHold', 'endReaderVerseHold', 'finishReaderVerseHold'];
 let timer, renders = 0, haptics = [], hit = null, lookups = [];
 const touchClasses = new Set();
 const taggedWord = { isConnected: true, classList: {
@@ -179,6 +179,7 @@ run('suppressReaderVerseClickUntil = 0');
 context.matchMedia = () => ({ matches: true });
 context.MouseEvent = class { constructor(type, init) { Object.assign(this, init); } };
 context.window.getSelection = () => ({ toString: () => '', removeAllRanges() {} });
+context.canUpdateReaderSelection = () => false;
 const previews = new Set(), committed = [];
 const clickVerse = number => {
   const row = { classList: { add: () => previews.add(number), remove: () => previews.delete(number) } };
@@ -201,27 +202,66 @@ assert.equal(previews.size, 0);
 assert.equal(timer, null);
 assert.deepEqual(committed, [1, 2]);
 
-// A mouse double-click must never insert the verse toolbar, even for one frame.
+// Ordinary chapter taps update the real selection before any timer fires.
 context.canUpdateReaderSelection = () => true;
-const mouseRow = { classList: { add: () => previews.add(4), remove: () => previews.delete(4) } };
+context.updateReaderSelection = () => true;
+context.state.selectedVerses = [2];
+context.state.verse = 2;
+context.state.keyboardSelectionAnchor = 2;
+const mouseRow = { isConnected: true, dataset: {verse: '4'}, classList: classes() };
 const mouseTarget = { isConnected: true, closest: selector => selector === '[data-verse]' ? mouseRow : text,
-  dispatchEvent: () => committed.push(4) };
-let suppressed = 0;
-const mouseClick = { target: mouseTarget, pointerType: 'mouse', detail: 1,
-  stopImmediatePropagation() { suppressed++; } };
+  dispatchEvent: () => assert.fail('No delayed synthetic click in ordinary chapters') };
+const mouseClick = { target: mouseTarget, pointerType: 'mouse', detail: 1, stopImmediatePropagation() {} };
 listeners.get('click')(mouseClick);
-assert.deepEqual([...previews], [4]);
+assert.deepEqual([...context.state.selectedVerses], [2, 4]);
+assert.equal(context.state.verse, 4);
 listeners.get('click')({ ...mouseClick, detail: 2 });
 listeners.get('dblclick')({ target: mouseTarget, preventDefault() {}, stopImmediatePropagation() {} });
-assert.equal(suppressed, 2);
-assert.equal(previews.size, 0);
 assert.equal(timer, null);
-assert.deepEqual(committed, [1, 2]);
+assert.deepEqual([...context.state.selectedVerses], [2]);
+assert.equal(context.state.verse, 2);
+assert.equal(context.state.keyboardSelectionAnchor, 2);
 assert.equal(selectedRanges.at(-1), range);
-listeners.get('click')(mouseClick);
+listeners.get('click')({ ...mouseClick, pointerType: 'touch' });
+assert.deepEqual([...context.state.selectedVerses], [2, 4]);
 timer();
-assert.deepEqual(committed, [1, 2, 4]);
-console.log('Mouse preview, single-click commit and stable double-click selection passed.');
+assert.deepEqual([...context.state.selectedVerses], [2, 4]);
+listeners.get('click')(mouseClick);
+assert.deepEqual([...context.state.selectedVerses], [2]);
+timer();
+console.log('Immediate mouse and touch selection, deselection and double-click rollback passed.');
+
+// A portrait toolbar can grow when its overflow arrows finish measuring.
+let height = 108, resize, activeBar;
+const hidden = new Set();
+const stickyBar = {
+  classList: { add: name => hidden.add(name), remove: name => hidden.delete(name) },
+  style: { removeProperty() { delete this.marginBottom; } },
+  getBoundingClientRect: () => ({ top: 150, bottom: 150 + height, height }),
+};
+surface.querySelector = () => activeBar;
+context.getComputedStyle = () => ({ position: 'sticky' });
+context.ResizeObserver = class {
+  constructor(callback) { resize = callback; }
+  observe() {}
+  disconnect() { resize = null; }
+};
+context.state.selectedVerses = [];
+context.updateReaderSelection = () => {
+  activeBar = context.state.selectedVerses.length ? stickyBar : null;
+  return true;
+};
+listeners.get('click')({ ...mouseClick, clientY: 200 });
+assert.ok(hidden.has('verse-tap-hidden'), 'The new toolbar cannot intercept the second click');
+assert.equal(stickyBar.style.marginBottom, '-108px');
+height = 114;
+resize();
+assert.equal(stickyBar.style.marginBottom, '-114px');
+listeners.get('dblclick')({ target: mouseTarget, preventDefault() {}, stopImmediatePropagation() {} });
+assert.equal(resize, null);
+assert.equal(activeBar, null);
+assert.equal(context.state.selectedVerses.length, 0);
+console.log('Sticky toolbar hit target, overflow resize and double-click cleanup passed.');
 
 // Opting into text drag must not turn a stationary double tap into edge scrolling.
 context.state.touchTextDragEnabled = true;

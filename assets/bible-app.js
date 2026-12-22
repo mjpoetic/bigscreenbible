@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.7": [
+      "Select verses immediately in Reader and Parallel. A second tap or click still selects a word without moving Scripture or losing the verses you had selected.",
+    ],
     "2026.12.22.6": [
       "Added two Big Screen Bible graphics to the project. This release includes the word selection and Big Screen audio fixes.",
     ],
@@ -10991,7 +10994,9 @@ function dismissStreakPopup() {
   streakPopupTimer = 0;
   animateBeforeRemoval("#streakPopup", () => {
     state.streakPopupVisible = false;
-    render();
+    // Replacing the reader here would break a double tap or active word range.
+    document.getElementById("streakPopup")?.remove();
+    syncOfflineStatus();
   }, { duration: 220 });
 }
 
@@ -32468,12 +32473,7 @@ function bindEvents() {
     row.addEventListener("click", (event) => {
       event.stopPropagation();
       if (window.getSelection()?.toString().trim()) return;
-      const verseNumber = Number(row.dataset.verse);
-      state.verse = verseNumber;
-      state.isVerseOfDayActive = false;
-      state.sharedPassage = null;
-      toggleVerseSelection(verseNumber, event.shiftKey);
-      if (!updateReaderSelection(row)) renderPreservingReaderScroll();
+      selectReaderVerse(row, event.shiftKey);
     });
   });
   document.querySelectorAll("[data-annotation-shelf]").forEach((details) => {
@@ -41217,6 +41217,57 @@ function beginReaderBlankTap(event, surface) {
   };
 }
 
+// Select immediately, but keep the hit target stable until the second click
+// window closes. A word gesture can then undo just this one verse toggle.
+function beginReaderVerseTap(surface, row, event) {
+  const previous = { verse: state.verse, selectedVerses: state.selectedVerses,
+    isVerseOfDayActive: state.isVerseOfDayActive, keyboardSelectionAnchor: state.keyboardSelectionAnchor };
+  const oldBar = surface.querySelector(".selection-bar");
+  const markers = surface.querySelectorAll("[data-verse]:is(.selected, .passage-selected)");
+  surface.classList.add("verse-tap-pending");
+  markers.forEach(item => item.classList.add("verse-tap-marker"));
+  selectReaderVerse(row, false, true);
+  const selection = state.selectedVerses;
+  const bar = surface.querySelector(".selection-bar");
+  let sizeObserver;
+  if (bar && !oldBar) {
+    // Portrait tools are sticky. Let them float at their final position
+    // before reserving any space above the passage.
+    const sticky = getComputedStyle(bar).position === "sticky";
+    const protectTap = () => {
+      const rect = bar.getBoundingClientRect();
+      if (sticky) bar.style.marginBottom = `-${rect.height}px`;
+      // Allow for finger slop and the toolbar's entrance animation.
+      if (event.clientY >= rect.top - 30 && event.clientY <= rect.bottom + 30) {
+        bar.classList.add("verse-tap-hidden");
+      }
+    };
+    protectTap();
+    // Overflow controls can change the height after the first layout.
+    sizeObserver = new ResizeObserver(protectTap);
+    sizeObserver.observe(bar);
+  }
+  return (undo) => {
+    surface.classList.remove("verse-tap-pending");
+    markers.forEach(item => item.classList.remove("verse-tap-marker"));
+    bar?.classList.remove("verse-tap-hidden");
+    sizeObserver?.disconnect();
+    const offset = bar?.style.marginBottom;
+    if (offset) bar.style.removeProperty("margin-bottom");
+    if (!row.isConnected || state.selectedVerses !== selection) return;
+    if (undo) {
+      Object.assign(state, previous);
+      updateReaderSelection(row);
+    } else if (!selection.length) {
+      bar?.remove();
+      bindSelectionTooltips();
+    } else if (offset && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      bar.animate([{ marginBottom: offset }, { marginBottom: getComputedStyle(bar).marginBottom }],
+        { duration: 160, easing: "ease-out" });
+    }
+  };
+}
+
 function bindReaderVerseHold(surface) {
   if (!surface) return;
   const native = ["ios", "android"].includes(window.Capacitor?.getPlatform?.())
@@ -41226,10 +41277,11 @@ function bindReaderVerseHold(surface) {
   let touchStart = null;
   let clickTimer;
   let pendingTap;
-  const cancelTap = () => {
+  const finishTap = (undo = false) => {
     clearTimeout(clickTimer);
-    pendingTap?.row.classList.remove("verse-tap-preview");
+    const tap = pendingTap;
     pendingTap = null;
+    tap?.finish(undo);
   };
   surface.addEventListener("touchstart", (event) => {
     if (event.touches.length !== 1) return;
@@ -41248,7 +41300,7 @@ function bindReaderVerseHold(surface) {
       const range = extending ? previous.wordRange.cloneRange() : readerWordAtPoint({ surface, text }, current.x, current.y);
       if (range) {
         touchStart = null;
-        cancelTap();
+        finishTap(true);
         closeStudyPopup(true);
         beginReaderVerseHold(event);
         const gesture = readerVerseHold;
@@ -41283,7 +41335,7 @@ function bindReaderVerseHold(surface) {
   surface.addEventListener("dblclick", (event) => {
     const text = event.target.closest?.("[data-passage-copy-text]");
     if (!text || event.altKey || event.shiftKey) return;
-    cancelTap();
+    finishTap(true);
     const gesture = { surface, text };
     const range = readerWordAtPoint(gesture, event.clientX, event.clientY);
     if (!range) return;
@@ -41307,31 +41359,30 @@ function bindReaderVerseHold(surface) {
       return;
     }
     const target = event.target;
-    // A different verse or toolbar action confirms the prior single tap.
-    if (pendingTap && pendingTap.row !== target.closest?.("[data-verse]")) pendingTap.commit();
+    const row = target.closest?.("[data-verse]");
     const text = target.closest?.("[data-passage-copy-text]");
+    if (pendingTap && (!text || pendingTap.row !== row || event.detail <= 1)) finishTap();
     if (!text || event.detail === 0 || event.altKey || event.shiftKey
       || event.metaKey || event.ctrlKey || window.getSelection()?.toString().trim()) return;
     const coarse = event.pointerType ? event.pointerType === "touch" : matchMedia("(pointer: coarse)").matches;
-    const row = target.closest?.("[data-verse]");
-    // Even a temporary verse checkmark can rewrap a paragraph under the pointer.
-    // Preview with paint only until the browser resolves the click sequence.
     event.stopImmediatePropagation();
-    cancelTap();
     if (event.detail > 1 && !coarse) return;
-    // Keep the first tap's text node in place for a possible second tap or click.
-    const commit = () => {
-      cancelTap();
-      if (target.isConnected && !window.getSelection()?.toString().trim()) {
-        target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
-          clientX: event.clientX, clientY: event.clientY }));
-      }
-    };
-    if (row) {
-      pendingTap = { row, commit };
-      row.classList.add("verse-tap-preview");
+    if (pendingTap) finishTap();
+    if (row && canUpdateReaderSelection(surface)) {
+      pendingTap = { row, finish: beginReaderVerseTap(surface, row, event) };
+    } else {
+      // Shared passages and other views that rerender must retain the text
+      // node until we know whether a word gesture is starting.
+      row?.classList.add("verse-tap-preview");
+      pendingTap = { row, finish(undo) {
+        row?.classList.remove("verse-tap-preview");
+        if (!undo && target.isConnected && !window.getSelection()?.toString().trim()) {
+          target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
+            clientX: event.clientX, clientY: event.clientY }));
+        }
+      } };
     }
-    clickTimer = setTimeout(commit, coarse ? readerDoubleTapMaxMs : 500);
+    clickTimer = setTimeout(finishTap, coarse ? readerDoubleTapMaxMs : 500);
   }, true);
 }
 
@@ -43116,15 +43167,24 @@ async function printSelectedPassage() {
 }
 
 // Only ordinary chapters can update in place. Other views have dependent panels.
+function selectReaderVerse(row, extend, pending = false) {
+  state.verse = Number(row.dataset.verse);
+  state.isVerseOfDayActive = false;
+  state.sharedPassage = null;
+  toggleVerseSelection(state.verse, extend);
+  if (!updateReaderSelection(row, pending)) renderPreservingReaderScroll();
+}
+
 function canUpdateReaderSelection(surface) {
-  return state.mode === "reader" && surface?.querySelector("h1.section-title")
+  return ["reader", "parallel"].includes(state.mode) && !state.sharedPassage && !(state.isVerseOfDayActive && state.verseOfDayItem)
+    && surface?.querySelector("h1.section-title")
     && !state.tutorialActive && !state.autoScrollActive && !state.scriptureScreenReading
     && !state.pendingVerseFocus && !currentReaderReturnTarget() && !state.searchReturnAvailable
     && !state.settingsOpen && !state.accountOpen && !state.focusWorkspacePanel
     && !document.querySelector(".toolbar-customizer, .selection-bar-exiting");
 }
 
-function updateReaderSelection(row) {
+function updateReaderSelection(row, pending = false) {
   const surface = row.closest(".scripture");
   if (!canUpdateReaderSelection(surface)) return false;
   const title = surface.querySelector("h1.section-title");
@@ -43141,7 +43201,9 @@ function updateReaderSelection(row) {
   });
 
   const bar = surface.querySelector(".selection-bar");
-  if (!selected) {
+  if (!selected && pending) {
+    bar?.classList.add("verse-tap-hidden");
+  } else if (!selected) {
     bar?.remove();
     bindSelectionTooltips();
   } else if (!bar) {
@@ -43156,7 +43218,7 @@ function updateReaderSelection(row) {
       event.stopPropagation();
       openCrossReferencePopup(event.currentTarget);
     });
-    animateSelectionBarReveal(false);
+    if (!pending) animateSelectionBarReveal(false);
   } else {
     // Preserve custom ordering, scroll offsets, listeners and overflow observers.
     const { label, shortLabel, hasNote, crossRefVerse, crossRefLabel } = selectionBarDetails();
