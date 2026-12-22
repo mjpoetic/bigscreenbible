@@ -4784,7 +4784,8 @@ function rememberBibleVersion(version) {
 function recentVersionButtons(buttons) {
   const row = document.createElement("div");
   row.className = "recent-bible-versions";
-  row.textContent = "Recent";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "Recently used Bible versions");
   for (const code of recentBibleVersions()) {
     const option = buttons.get(code);
     if (!option || option.disabled) continue;
@@ -4796,7 +4797,11 @@ function recentVersionButtons(buttons) {
     shortcut.addEventListener("click", () => option.click());
     row.appendChild(shortcut);
   }
-  if (!row.childElementCount) row.hidden = true;
+  if (row.childElementCount) {
+    row.insertAdjacentHTML("afterbegin", `<span aria-hidden="true">${icons.history}</span>`);
+  } else {
+    row.hidden = true;
+  }
   return row;
 }
 
@@ -6328,6 +6333,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.13": [
+      "Look for the history icon in Bible version pickers to quickly reopen recent translations with compact buttons.",
+    ],
     "2026.12.22.12": [
       "Search Bible version menus by name or abbreviation and quickly return to your three most recent translations.",
       "Type a translation abbreviation or full name in the verse picker’s Version field to find a Bible quickly.",
