@@ -32522,3 +32522,38 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
     margin: 0;
   }
 }
+
+/* Preserve sticky toolbar space and the verse selection while marking words. */
+#app .scripture.word-drag-selection .selection-bar,
+#app .app-shell:has(.scripture.word-drag-selection) .reader-selection-tools-button {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* The player lives outside the isolated Big Screen layer (z-index 100). */
+body:has(.presentation.open :is([role="dialog"]:not([aria-hidden="true"]), [aria-haspopup][aria-expanded="true"]),
+  .presentation.open.search-active, .app-shell[data-view="big"] :is(.study-popup, .settings-choice-menu, [aria-modal="true"].open, dialog[open]))
+  #audioBible.big-audio.mini {
+  z-index: 99;
+  pointer-events: none;
+}
+
+#audioBible.big-audio {
+  --panel: var(--audio-fill);
+  --paper: var(--audio-fill);
+  --ink: var(--audio-ink);
+  --muted: var(--audio-muted);
+  --line: var(--audio-edge);
+  --gold: var(--audio-accent);
+  --presentation-button-border: var(--line);
+  --presentation-accent: var(--gold);
+  background: var(--audio-reflection) var(--panel);
+  -webkit-backdrop-filter: var(--audio-blur);
+  backdrop-filter: var(--audio-blur);
+  color-scheme: dark;
+}
+html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) #audioBible.big-audio {
+  color-scheme: light;
+}

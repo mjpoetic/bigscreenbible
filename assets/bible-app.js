@@ -2253,6 +2253,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     </main>
   `;
   const shell = app.querySelector(".app-shell");
+  if (state.mode === "big") document.getElementById("audioBible")?.syncPresentationPalette();
   if (animateSearchRow) {
     // Establish the old grid before transitioning the newly rendered header.
     shell.classList.toggle("portrait-search-opening", !searchCollapsed);
@@ -4843,9 +4844,10 @@ function openSettingsChoiceMenu(trigger, optionContent) {
   menu.id = `${select.id}Menu`;
   menu.setAttribute("role", "listbox");
   menu.setAttribute("aria-label", select.getAttribute("aria-label") || "Choose an option");
-  if (trigger.closest(".presentation-settings-popover")) {
+  const presentationPanel = trigger.closest(".presentation-settings-popover, #audioBible.big-audio");
+  if (presentationPanel) {
     menu.classList.add("presentation-settings-choice-menu");
-    const popupStyle = getComputedStyle(trigger.closest(".presentation-settings-popover"));
+    const popupStyle = getComputedStyle(presentationPanel);
     menu.style.setProperty("--settings-choice-menu-bg", popupStyle.backgroundColor);
     menu.style.setProperty("--settings-choice-menu-color", popupStyle.color);
     menu.style.setProperty("--settings-choice-menu-border", popupStyle.getPropertyValue("--presentation-button-border"));
@@ -6203,6 +6205,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.5": [
+      "In Big Screen Mode, the Audio Bible player matches your presentation theme and its pill stays behind menus and dialogs.",
+      "Double-click or double-tap a word without moving Scripture. The word toolbar temporarily hides verse tools, and edge scrolling waits for a drag.",
+    ],
     "2026.12.22.4": [
       "Preview and print selected Scripture with optional highlights, underlines, circles, bookmarks and notes. Export annotations to Word, Markdown or CSV, or save and restore a Big Screen Bible JSON backup.",
     ],
@@ -19725,6 +19731,26 @@ function openAudioBible() {
     <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
+  // Keep playback outside the rerendered app, but use the actual Settings
+  // surface so Classic, Glass and accessibility overrides all match.
+  panel.syncPresentationPalette = () => {
+    const settings = document.getElementById("presentationSettingsPopover");
+    if (!settings) return;
+    const style = getComputedStyle(settings);
+    const palette = {
+      fill: style.backgroundColor,
+      reflection: style.backgroundImage,
+      ink: style.color,
+      edge: style.borderTopColor,
+      accent: style.getPropertyValue("--presentation-accent"),
+      muted: style.getPropertyValue("--presentation-muted"),
+      blur: style.backdropFilter || style.webkitBackdropFilter || "none",
+    };
+    for (const [name, value] of Object.entries(palette)) {
+      panel.style.setProperty("--audio-" + name, value);
+    }
+  };
+  if (state.mode === "big") panel.syncPresentationPalette();
   const audio = window.BibleAudioSync.narrationTransport(panel.querySelector("audio"));
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
@@ -28372,7 +28398,7 @@ function closeStudyPopup(immediate = false, restoreFocus = false) {
   anchor?.setAttribute("aria-expanded", "false");
   anchor?.removeAttribute("aria-controls");
   if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
-  if (immediate) {
+  if (immediate || popup.readerWordGesture) {
     popup.remove();
     return;
   }
@@ -40606,7 +40632,9 @@ function resetReaderChapterSwipe({ animate = true, swipe = readerChapterTouchSta
   if (!surface) return;
   surface.classList.remove("reader-chapter-swiping");
   surface.style.setProperty("--reader-swipe-x", "0px");
-  if (!animate) {
+  // A zero-distance transform still relocates fixed descendants (the verse
+  // toolbar) between touchend and the compatibility click on a plain tap.
+  if (!animate || !swipe?.active) {
     surface.classList.remove("reader-chapter-swipe-settling");
     surface.style.removeProperty("--reader-swipe-x");
     return;
@@ -40825,6 +40853,11 @@ function settleReaderChapterPull(pull = readerChapterPull) {
   resetReaderChapterPullIndicators();
   const surface = pull?.surface;
   if (!surface) return;
+  if (!pull.active) {
+    surface.classList.remove("reader-chapter-pull-settling");
+    surface.style.removeProperty("--reader-pull-offset");
+    return;
+  }
   surface.classList.remove("reader-chapter-pulling");
   surface.classList.add("reader-chapter-pull-settling");
   surface.style.setProperty("--reader-pull-offset", "0px");
@@ -41190,7 +41223,6 @@ function bindReaderVerseHold(surface) {
   let touchStart = null;
   let clickTimer;
   let pendingTap;
-  let mouseSelection;
   const cancelTap = () => {
     clearTimeout(clickTimer);
     pendingTap?.row.classList.remove("verse-tap-preview");
@@ -41229,7 +41261,6 @@ function bindReaderVerseHold(surface) {
           cancelReaderTouchGesture();
           surface.classList.add("word-drag-selection");
           paintReaderWordRange(gesture);
-          if (state.touchTextDragEnabled) gesture.frame = requestAnimationFrame(scrollReaderVerseHold);
           return;
         }
       }
@@ -41253,14 +41284,6 @@ function bindReaderVerseHold(surface) {
     const gesture = { surface, text };
     const range = readerWordAtPoint(gesture, event.clientX, event.clientY);
     if (!range) return;
-    // The first click already selected a verse. A word double-click supersedes it.
-    if (mouseSelection?.text === text && mouseSelection.row.isConnected
-      && state.verse === Number(mouseSelection.row.dataset.verse)) {
-      const { row, previous } = mouseSelection;
-      Object.assign(state, previous);
-      updateReaderSelection(row);
-    }
-    mouseSelection = null;
     event.preventDefault();
     event.stopImmediatePropagation();
     closeStudyPopup(true);
@@ -41288,18 +41311,8 @@ function bindReaderVerseHold(surface) {
       || event.metaKey || event.ctrlKey || window.getSelection()?.toString().trim()) return;
     const coarse = event.pointerType ? event.pointerType === "touch" : matchMedia("(pointer: coarse)").matches;
     const row = target.closest?.("[data-verse]");
-    if (!coarse && row && canUpdateReaderSelection(surface)) {
-      if (event.detail > 1 && mouseSelection?.text === text) {
-        event.stopImmediatePropagation();
-        return;
-      }
-      // Let the normal row listener run synchronously. Keep its prior state
-      // only for a native dblclick on this same text.
-      const previous = { verse: state.verse, selectedVerses: state.selectedVerses,
-        keyboardSelectionAnchor: state.keyboardSelectionAnchor };
-      mouseSelection = { row, text, previous };
-      return;
-    }
+    // Even a temporary verse checkmark can rewrap a paragraph under the pointer.
+    // Preview with paint only until the browser resolves the click sequence.
     event.stopImmediatePropagation();
     cancelTap();
     if (event.detail > 1 && !coarse) return;
@@ -41311,7 +41324,7 @@ function bindReaderVerseHold(surface) {
           clientX: event.clientX, clientY: event.clientY }));
       }
     };
-    if (coarse && row) {
+    if (row) {
       pendingTap = { row, commit };
       row.classList.add("verse-tap-preview");
     }
@@ -41468,7 +41481,10 @@ function moveReaderVerseHold(event) {
   if (event.cancelable) event.preventDefault();
   event.stopImmediatePropagation();
   if (gesture.wordAnchor) {
-    if (state.touchTextDragEnabled) updateReaderWordDrag(gesture);
+    if (!state.touchTextDragEnabled) return;
+    if (gesture.initialWordRange && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) < 6) return;
+    if (!gesture.frame) gesture.frame = requestAnimationFrame(scrollReaderVerseHold);
+    updateReaderWordDrag(gesture);
     return;
   }
   if (!gesture.selecting) {
@@ -41808,10 +41824,11 @@ function positionSelectedTextPopup(popup) {
   if (popup.hidden) return;
   const { surface, wordRange } = popup.readerWordGesture;
   const bounds = surface.getBoundingClientRect();
-  const rect = readerWordSpotlightRanges(popup.readerWordGesture, wordRange)
+  const visible = readerWordSpotlightRanges(popup.readerWordGesture, wordRange)
     .flatMap(range => [...range.getClientRects()])
-    .find(rect => rect.width && rect.height && rect.bottom > Math.max(bounds.top, 0)
+    .filter(rect => rect.width && rect.height && rect.bottom > Math.max(bounds.top, 0)
       && rect.top < Math.min(bounds.bottom, window.innerHeight));
+  const rect = visible[0];
   popup.classList.toggle("selected-text-popup-offscreen", !rect);
   if (!rect) return;
   const safe = safeOverlayViewport();
@@ -41819,10 +41836,13 @@ function positionSelectedTextPopup(popup) {
   popup.style.maxHeight = `${safe.height}px`;
   const { offsetWidth: width, offsetHeight: height } = popup;
   const centeredLeft = rect.left + (rect.width - width) / 2;
+  // Clear the entire visible phrase and its end handle when opening below.
+  const lastBottom = visible.at(-1).bottom;
   const below = rect.top - height - 8 < safe.top && rect.bottom + height + 24 <= safe.bottom;
+  const belowTop = lastBottom + height + 24 <= safe.bottom ? lastBottom + 24 : rect.bottom + 24;
   popup.dataset.placement = below ? "below" : "above";
   popup.style.left = `${Math.max(safe.left, Math.min(centeredLeft, safe.right - width))}px`;
-  popup.style.top = `${Math.max(safe.top, Math.min(below ? rect.bottom + 24 : rect.top - height - 8, safe.bottom - height))}px`;
+  popup.style.top = `${Math.max(safe.top, Math.min(below ? belowTop : rect.top - height - 8, safe.bottom - height))}px`;
 }
 
 function attachReaderWordHandles(gesture, popup) {

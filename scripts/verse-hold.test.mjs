@@ -201,29 +201,52 @@ assert.equal(previews.size, 0);
 assert.equal(timer, null);
 assert.deepEqual(committed, [1, 2]);
 
-// Mouse clicks reach the row immediately, even on a touch-capable laptop.
+// A mouse double-click must never insert the verse toolbar, even for one frame.
 context.canUpdateReaderSelection = () => true;
-const mouseRow = { isConnected: true, dataset: { verse: '4' } };
-const mouseTarget = { closest: selector => selector === '[data-verse]' ? mouseRow : text };
+const mouseRow = { classList: { add: () => previews.add(4), remove: () => previews.delete(4) } };
+const mouseTarget = { isConnected: true, closest: selector => selector === '[data-verse]' ? mouseRow : text,
+  dispatchEvent: () => committed.push(4) };
+let suppressed = 0;
 const mouseClick = { target: mouseTarget, pointerType: 'mouse', detail: 1,
-  stopImmediatePropagation() { assert.fail('The first mouse click should reach the row'); } };
-context.state.verse = 2;
-context.state.selectedVerses = [2];
-context.state.keyboardSelectionAnchor = 2;
+  stopImmediatePropagation() { suppressed++; } };
 listeners.get('click')(mouseClick);
-assert.equal(timer, null);
-context.state.verse = 4;
-context.state.selectedVerses = [2, 4];
-context.state.keyboardSelectionAnchor = null;
-let suppressed = false;
-listeners.get('click')({ ...mouseClick, detail: 2, stopImmediatePropagation() { suppressed = true; } });
-assert.equal(suppressed, true);
-let restored;
-context.updateReaderSelection = row => { restored = row; };
+assert.deepEqual([...previews], [4]);
+listeners.get('click')({ ...mouseClick, detail: 2 });
 listeners.get('dblclick')({ target: mouseTarget, preventDefault() {}, stopImmediatePropagation() {} });
-assert.equal(restored, mouseRow);
-assert.deepEqual(context.state.selectedVerses, [2]);
-assert.equal(context.state.verse, 2);
-assert.equal(context.state.keyboardSelectionAnchor, 2);
+assert.equal(suppressed, 2);
+assert.equal(previews.size, 0);
+assert.equal(timer, null);
+assert.deepEqual(committed, [1, 2]);
 assert.equal(selectedRanges.at(-1), range);
-console.log('Immediate Reader mouse selection and double-click restoration passed.');
+listeners.get('click')(mouseClick);
+timer();
+assert.deepEqual(committed, [1, 2, 4]);
+console.log('Mouse preview, single-click commit and stable double-click selection passed.');
+
+// Opting into text drag must not turn a stationary double tap into edge scrolling.
+context.state.touchTextDragEnabled = true;
+tap.touches[0].clientY = 595;
+listeners.get('touchstart')(tap);
+listeners.get('touchend')(tap);
+listeners.get('touchstart')(tap);
+assert.equal(run('readerVerseHold.frame'), undefined);
+move(101, 594);
+assert.equal(run('readerVerseHold.frame'), undefined);
+move(120, 595);
+assert.equal(run('readerVerseHold.frame'), 1);
+run(release);
+
+// A transform, even translateX(0), moves the fixed highlighter bar on touchend.
+const settling = new Set();
+surface.classList.add = name => settling.add(name);
+surface.classList.remove = name => settling.delete(name);
+surface.style = { setProperty() {}, removeProperty() {} };
+context.resetReaderChapterSwipeIndicators = context.resetReaderChapterPullIndicators = () => {};
+vm.runInContext(`let readerChapterPull, readerChapterPullSettleTimer;
+  ${extract('resetReaderChapterSwipe')}
+  ${extract('settleReaderChapterPull')}`, context);
+run('resetReaderChapterSwipe({swipe:{surface,active:false}}); settleReaderChapterPull({surface,active:false})');
+assert.equal(settling.size, 0);
+run('resetReaderChapterSwipe({swipe:{surface,active:true}}); settleReaderChapterPull({surface,active:true})');
+assert.equal(settling.size, 2);
+console.log('Edge drag threshold and tap versus chapter gesture settling passed.');
