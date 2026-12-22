@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.6": [
+      "Added two Big Screen Bible graphics to the project. This release includes the word selection and Big Screen audio fixes.",
+    ],
     "2026.12.22.5": [
       "In Big Screen Mode, the Audio Bible player matches your presentation theme and its pill stays behind menus and dialogs.",
       "Double-click or double-tap a word without moving Scripture. The word toolbar temporarily hides verse tools, and edge scrolling waits for a drag.",
