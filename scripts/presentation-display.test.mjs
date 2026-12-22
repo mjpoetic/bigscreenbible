@@ -700,7 +700,7 @@ const pair = vm.createContext({
   versionVerseLabel: verse => verse.n,
   escapeHtml: s => s,
 });
-for (const name of ["presentationBreakPriority", "splitVerseOfDayText", "secondPresentationVersion", "matchingPresentationReferences", "bilingualCopy"]) {
+for (const name of ["presentationBreakPriority", "splitPairedVerse", "presentationTextPartsWithOffsets", "secondPresentationVersion", "matchingPresentationReferences", "bilingualCopy"]) {
   vm.runInContext(extractFunction(name), pair);
 }
 assert.equal(pair.secondPresentationVersion(), "NVIES");
@@ -723,3 +723,14 @@ for (const code of ["BSB", "", "UNKNOWN"]) {
   pair.state.secondVersion = code;
   assert.equal(pair.secondPresentationVersion(), "");
 }
+
+pair.presentationTextBudget = () => 100;
+const longTranslation = "long translation ".repeat(22).trim();
+const shortTranslation = "One short sentence with just enough words.";
+const primaryPages = pair.presentationTextPartsWithOffsets(shortTranslation, longTranslation);
+assert.equal(primaryPages.length, 4);
+assert.equal(primaryPages.map(p => p.text).join(" "), shortTranslation);
+assert.equal(pair.splitPairedVerse(longTranslation, primaryPages.length).join(" "), longTranslation);
+assert.ok(primaryPages.every(p => shortTranslation.slice(p.start, p.end) === p.text));
+assert.match(presentationSettingsPanelSource, /settingsChoiceMarkup\("presentationBilingualVersion"/);
+assert.doesNotMatch(presentationSettingsPanelSource, /settingsChoiceMarkup\("presentationSecondVersion"/);

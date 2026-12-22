@@ -153,3 +153,21 @@ context.window.location.search = "?ref=Matthew+28+verse+19+NIV&version=KJV";
 assert.equal(context.requestedVersionFromUrl(), "KJV", "Explicit version takes precedence over spoken version");
 assert.equal(context.passageSearchInput("Matthew 28 verse 19 in the Unknown Bible").version, null);
 console.log("All translation names and codes work through spoken shortcut startup and version URLs");
+
+// Publisher headings mix prose, abbreviated books, continuations and verse lists.
+vm.runInContext(`
+  ${source.slice(source.indexOf("const footnoteBookPattern ="), source.indexOf("const bibleProviders ="))}
+  ${source.slice(source.indexOf("const headingBookAliases ="), source.indexOf("function verseCopyButton("))}
+  const translationLookup = { LSG: { language: "fr" }, HFA: { language: "de" } };
+  const escapeHtml = value => value.replaceAll("<", "&lt;");
+  globalThis.heading = scriptureHeadingTextMarkup;
+`, context);
+context.state.reference = "2 Thessalonians 3";
+const french = "V. 1-5: cf. (Col 4:3, 4. Ro 15:30-32.) 1 Co 1:8, 9. Ja 5:7, 8.";
+const links = (text, version = "LSG") => [...context.heading(text, { version }).matchAll(/data-heading-reference="([^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(links(french), ["2 Thessalonians 3:1-5", "Colossians 4:3, 4", "Romans 15:30-32", "1 Corinthians 1:8, 9", "James 5:7, 8"]);
+assert.deepEqual(links("1 Th 2:9, 10; 4:1, 11, 12."), ["1 Thessalonians 2:9, 10", "1 Thessalonians 4:1, 11, 12"]);
+assert.deepEqual(links("vgl. 1. Kor 1,8", "HFA"), ["1 Corinthians 1:8"]);
+assert.deepEqual(links("(Psalm 23)", "BSB"), ["Psalm 23"]);
+assert.deepEqual(links("Saying 20"), []);
+assert.equal(context.heading(french, { linkReferences: false }), french);

@@ -49,7 +49,6 @@ const context = {
 vm.createContext(context);
 vm.runInContext(`
   ${extractFunction("presentationBreakPriority")}
-  ${extractFunction("splitVerseOfDayText")}
   ${extractFunction("verseOfDayVerseEntries")}
   ${extractFunction("verseOfDayPresentationPages")}
   ${extractFunction("selectVerseOfDayReference")}

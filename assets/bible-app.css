@@ -32712,7 +32712,9 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   min-height: 0;
   margin: 0;
   gap: 0 .45em;
-  font: 700 clamp(14px, min(2vw, 3.5vh), 36px)/1.2 system-ui, sans-serif;
+  /* Use the same trial scale as the Scripture fitter so both rows are measured together. */
+  font: 700 clamp(12px, min(2vw, 3.5vh) * var(--presentation-fit-scale, 1), 36px)/1.2 system-ui, sans-serif;
+  padding-block: .22em;
   letter-spacing: .025em;
   color: var(--presentation-accent);
 }
@@ -32724,7 +32726,7 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
 }
 #app .presentation .bilingual-verse .presentation-version-picker-toggle,
 #app .presentation .bilingual-verse .presentation-version-label {
-  min-height: 28px;
+  min-height: max(24px, 1.2em);
   font: inherit;
   color: var(--presentation-accent);
   padding: 0;
@@ -32763,3 +32765,18 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
 .bilingual-verse .presentation-reference-controls > .presentation-version-control { margin-left: .35em; }
 .bilingual-verse .presentation-reference-controls > .presentation-version-control::before,
 .bilingual-verse .presentation-reference-controls + .presentation-version-control::before { content: "·"; }
+
+#app .presentation .bilingual-verse .presentation-book-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#app .presentation .bilingual-verse .presentation-book-picker .presentation-reference-toggle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+#app .presentation .bilingual-verse .presentation-reference-controls {
+  flex-wrap: wrap;
+  row-gap: .25em;
+}
+#app .presentation .bilingual-verse .presentation-version-control { flex-shrink: 0; }

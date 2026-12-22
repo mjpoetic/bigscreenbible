@@ -24,6 +24,8 @@ function extractFunction(name) {
 }
 
 const context = {
+  state: { versions: ["BSB"] },
+  localizedReference: text => text,
   bibleData: {
     "Ezekiel 36": {
       verses: [
@@ -130,7 +132,9 @@ assert.match(extractFunction("bindReferencePreviewBack"), /event\.preventDefault
 assert.match(extractFunction("bindReferencePreviewBack"), /event\.stopPropagation\(\)/);
 assert.match(extractFunction("dismissSelectionBarOnOutsideClick"), /\.study-popup/);
 assert.doesNotMatch(extractFunction("verseTextAtReference"), /getVerseText/);
-assert.match(extractFunction("verseTextAtReference"), /verse\[version\] \|\| verse\.BSB/);
+vm.runInContext(extractFunction("verseTextAtReference"), context);
+assert.equal(context.verseTextAtReference("Ezekiel 36:16", "LSG"), "", "No English snippet for an unloaded French passage");
+assert.equal(context.verseTextAtReference("Ezekiel 36:16", "BSB"), context.bibleData["Ezekiel 36"].verses[0].BSB);
 assert.match(extractFunction("setStudyPopupContent"), /options\.className/);
 assert.match(extractFunction("showStudyPopup"), /aria-expanded", "true"/);
 assert.match(extractFunction("showStudyPopup"), /studyPopupAnchorRect/);
@@ -272,3 +276,24 @@ context.icons = { layers: "" };
 vm.runInContext(`${extractFunction("crossReferencesPanel")}; globalThis.panel = crossReferencesPanel;`, context);
 assert.match(context.panel(), /data-goto="Ezekiel 36:16-17"/);
 console.log("Cross-reference navigation preserves full passage ranges");
+
+// Reuse the canonical OpenBible index, even when a translation combines verses.
+const multilingual = vm.createContext({
+  window: { BIGSCREEN_CROSS_REFS: { refs: {
+    "John 3:1": ["Romans 8:1"],
+    "John 3:2": ["Romans 8:1", "Romans 8:2"],
+  } } },
+  state: { versions: ["BSB"] },
+  bibleData: {
+    "John 3": { verses: [{ n: 2, verseRanges: { TSI: { start: 1, end: 2 } } }] },
+    "Romans 8": { verses: [{ n: 1, BSB: "English", TSI: "Indonesian" }, { n: 2, BSB: "English" }] },
+  },
+  parsePassageReference: () => ({ key: "John 3", hasExplicitVerses: true, verses: [2] }),
+});
+for (const name of ["expandedVersionVerseNumbers", "truncatePreview", "verseTextAtReference", "crossReferencePreview", "normalizeCrossReference", "crossReferenceItems"]) {
+  vm.runInContext(extractFunction(name), multilingual);
+}
+const targets = multilingual.crossReferenceItems("John 3:2", "TSI");
+assert.deepEqual(Array.from(targets, ref => ref.label), ["Romans 8:1", "Romans 8:2"]);
+assert.equal(targets[0].preview, "Indonesian");
+assert.doesNotMatch(targets[1].preview, /English/);

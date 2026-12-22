@@ -6421,6 +6421,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.18": [
+      "Choose a second Bible in Big Screen settings again. Both translations now guide pagination, and their labels scale with the text.",
+      "Preview references inside localized Scripture headings and see cross-reference titles in your Bible’s language.",
+    ],
     "2026.12.22.17": [
       "Read nine more Bibles in Tagalog, German and Indonesian. Search with local book names and pair translations in Big Screen.",
     ],
@@ -12143,10 +12147,10 @@ function crossReferencesPanel() {
   }
   return `
     <section class="study-section panel-section" id="crossRefsSection">
-      <div class="study-heading">${icons.layers} ${escapeHtml(referenceLabel())}</div>
+      <div class="study-heading">${icons.layers} ${escapeHtml(localizedReference(referenceLabel()))}</div>
       <div class="ref-list">
         ${refs.length
-          ? refs.map((ref) => `<button class="ref-item" data-goto="${escapeHtml(parsePassageReference(ref.label) ? ref.label : ref.goto)}" data-link-navigation="true"><div class="ref-title">${escapeHtml(ref.label)}</div><div class="ref-copy">${escapeHtml(ref.preview)}</div></button>`).join("")
+          ? refs.map((ref) => `<button class="ref-item" data-goto="${escapeHtml(parsePassageReference(ref.label) ? ref.label : ref.goto)}" data-link-navigation="true"><div class="ref-title">${escapeHtml(localizedReference(ref.label))}</div><div class="ref-copy">${escapeHtml(ref.preview)}</div></button>`).join("")
           : crossReferenceStatus(referenceLabel(), { retry: true })}
       </div>
       <div class="source-note">
@@ -20337,7 +20341,7 @@ function openAudioBible() {
     const starts = chapterTimings || estimatedTimings();
     const target = window.BibleAudioSync.presentationPosition(starts, seconds + offset + 0.001, clock.duration, n => {
       const verse = bibleData[reference].verses.find(item => item.n === n);
-      return verse ? presentationTextParts(verse[edition] || getVerseText(verse, edition, reference)) : [];
+      return verse ? presentationTextParts(verse[edition] || getVerseText(verse, edition, reference), verse[secondPresentationVersion()]) : [];
     });
     previewVerse = target?.verse;
     if (!target || state.presentationSearchOpen || state.presentationSearchResultsOpen ||
@@ -20862,33 +20866,67 @@ function sectionHeadingsMarkup(verse, version, className = "") {
     .map((group) => `
       <div class="${classes}" data-heading-verse="${verse.n}">
         ${group.map((heading) => `
-          <h2 class="scripture-heading scripture-heading-level-${heading.level}">${scriptureHeadingTextMarkup(heading.text, { linkReferences })}</h2>
+          <h2 class="scripture-heading scripture-heading-level-${heading.level}">${scriptureHeadingTextMarkup(heading.text, { linkReferences, version })}</h2>
         `).join("")}
       </div>
     `)
     .join("");
 }
 
-function scriptureHeadingTextMarkup(text, options = {}) {
-  const referenceParts = options.linkReferences === false ? null : scriptureHeadingReferenceParts(text);
-  if (!referenceParts) return escapeHtml(text);
-  return `(${referenceParts
-    .map((part) => `<button class="scripture-heading-reference-link" type="button" data-heading-reference="${escapeHtml(part.reference)}" aria-label="Preview ${escapeHtml(part.display)}" aria-haspopup="dialog" aria-expanded="false">${escapeHtml(part.display)}</button>`)
-    .join('<span class="scripture-heading-reference-separator">; </span>')})`;
-}
+// Publisher abbreviations can be ambiguous across languages. Keep these
+// scoped to the heading language, separate from global passage aliases.
+const headingBookAliases = {
+  fr: { ja: "James", jac: "James", jn: "John", jé: "Jeremiah", jg: "Judges", jos: "Joshua",
+    és: "Isaiah", es: "Isaiah", éz: "Ezekiel", ex: "Exodus", lé: "Leviticus", no: "Numbers",
+    pr: "Proverbs", lu: "Luke", mc: "Mark", ga: "Galatians", ép: "Ephesians", ph: "Philippians",
+    hé: "Hebrews", ap: "Revelation", "1 pi": "1 Peter", "2 pi": "2 Peter" },
+  es: { juan: "John", stg: "James", sant: "James", hch: "Acts", ap: "Revelation", lc: "Luke" },
+  pt: { jo: "John", tg: "James", at: "Acts", ap: "Revelation", lc: "Luke" },
+  de: { joh: "John", jak: "James", apg: "Acts", röm: "Romans", offb: "Revelation", "1 kor": "1 Corinthians", "2 kor": "2 Corinthians" },
+  id: { yoh: "John", yak: "James", kis: "Acts", why: "Revelation", "1 kor": "1 Corinthians", "2 kor": "2 Corinthians" },
+  tl: { ju: "John", san: "James", gaw: "Acts", pah: "Revelation" },
+};
+const headingPatterns = new Map();
 
-function scriptureHeadingReferenceParts(text) {
-  const match = String(text || "").trim().match(/^\((.+)\)$/);
-  if (!match) return null;
-  const parts = match[1]
-    .split(";")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((display) => {
-      const reference = normalizeHeadingReference(display);
-      return parsePassageReference(reference) ? { display, reference } : null;
-    });
-  return parts.length && parts.every(Boolean) ? parts : null;
+function scriptureHeadingTextMarkup(text, options = {}) {
+  if (options.linkReferences === false || !/\d/.test(text)) return escapeHtml(text);
+  const language = translationLookup[options.version]?.language || "en";
+  const aliases = headingBookAliases[language] || {};
+  if (!headingPatterns.has(language)) {
+    const local = Object.keys(aliases).map(escapeRegExp).join("|");
+    const names = (local ? local + "|" + footnoteBookPattern : footnoteBookPattern)
+      .replace(/(^|\|)([1-5])(?:\\s\*)?/g, "$1$2\\.?\\s*");
+    const verses = String.raw`\d{1,3}(?:\s*[-–—]\s*\d{1,3})?(?:,\s*\d{1,3}(?![\d:]))*`;
+    const chapter = language === "de" ? "[:,]" : ":";
+    headingPatterns.set(language, new RegExp(
+      String.raw`(?<![\p{L}\p{N}])(?:((?:${names})\.?)\s+(\d{1,3})${chapter}\s*(${verses})|(V\.)\s*(${verses})|(?<=;\s)(\d{1,3}):(${verses}))(?![\p{L}\p{N}])`, "giu",
+    ));
+  }
+  const link = (reference, display) => `<button class="scripture-heading-reference-link" type="button" data-heading-reference="${escapeHtml(reference)}" data-heading-version="${escapeHtml(options.version || "")}" aria-label="Preview ${escapeHtml(display)}" aria-haspopup="dialog" aria-expanded="false">${escapeHtml(display)}</button>`;
+  // Preserve chapter-only citations and semicolon groups in older editions.
+  if (/^\(.+\)$/.test(text)) {
+    const parts = text.slice(1, -1).split(";");
+    const refs = parts.map(part => normalizeHeadingReference(part));
+    if (refs.every(ref => parsePassageReference(ref, true)?.key)) {
+      return "(" + parts.map((part, i) => link(refs[i], part.trim())).join("; ") + ")";
+    }
+  }
+  let previousBook = "";
+  let output = "";
+  let cursor = 0;
+  for (const match of text.matchAll(headingPatterns.get(language))) {
+    const key = match[1] && normalizeAliasKey(match[1]);
+    const book = key ? aliases[key] || normalizeBookName(key) : previousBook;
+    if (!match[4] && !book) continue;
+    const chapter = match[4] ? state.reference : book + " " + (match[2] || match[6]);
+    const reference = normalizeHeadingReference(chapter + ":" + (match[3] || match[5] || match[7]));
+    if (!parsePassageReference(reference, true)?.key) continue;
+    previousBook = book;
+    output += escapeHtml(text.slice(cursor, match.index));
+    output += link(reference, match[0]);
+    cursor = match.index + match[0].length;
+  }
+  return output + escapeHtml(text.slice(cursor));
 }
 
 function normalizeHeadingReference(value) {
@@ -27418,9 +27456,21 @@ function crossReferenceStatus(reference, { retry = false } = {}) {
   return `<div class="empty-state">No cross references are bundled for ${escapeHtml(reference)}.</div>`;
 }
 
-function crossReferenceItems(reference = referenceLabel()) {
-  const sourceRefs = window.BIGSCREEN_CROSS_REFS?.refs?.[reference] || [];
-  return sourceRefs.map(normalizeCrossReference).filter(Boolean);
+function crossReferenceItems(reference = referenceLabel(), version = state.versions[0]) {
+  const index = window.BIGSCREEN_CROSS_REFS?.refs;
+  if (!index) return [];
+  const parsed = parsePassageReference(reference);
+  const keys = parsed?.hasExplicitVerses
+    ? expandedVersionVerseNumbers(parsed.key, parsed.verses, version).map(n => parsed.key + ":" + n)
+    : [reference];
+  const results = new Map();
+  for (const key of keys) {
+    for (const entry of index[key] || []) {
+      const ref = normalizeCrossReference(entry, version);
+      if (ref) results.set(ref.label, ref);
+    }
+  }
+  return [...results.values()];
 }
 
 // Keep annotation payloads compatible with existing clients; dates sync in settings.
@@ -28030,12 +28080,13 @@ function openCrossReferencePopup(anchor) {
   const verseNumber = Number(anchor.dataset.crossRefVerse || anchor.dataset.crossRefHold);
   const reference = `${state.reference}:${verseNumber}`;
   const pending = window.BIGSCREEN_CROSS_REFS ? null : loadCrossReferences();
-  const refs = crossReferenceItems(reference);
+  const version = anchor.dataset.verseVersion || state.versions[0];
+  const refs = crossReferenceItems(reference, version);
   state.verse = verseNumber;
   if (!state.sharedPassage) state.isVerseOfDayActive = false;
-  const popup = showStudyPopup(anchor, crossReferencePopupMarkup(reference, refs), "Cross references");
+  const popup = showStudyPopup(anchor, crossReferencePopupMarkup(reference, refs, version), "Cross references");
   popup.dataset.crossRefVerse = String(verseNumber);
-  popup.crossReferenceVersion = anchor.dataset.verseVersion || state.versions[0];
+  popup.crossReferenceVersion = version;
   bindCrossReferencePreviewLinks(popup);
   const requestId = referencePreviewRequestId;
   pending?.then(() => {
@@ -28043,7 +28094,7 @@ function openCrossReferencePopup(anchor) {
     const insightsLink = popup.querySelector("[data-study-insights]");
     if (requestId !== referencePreviewRequestId && !insightsLink) return;
     const restoreInsightsFocus = document.activeElement === insightsLink;
-    setStudyPopupContent(popup, crossReferencePopupMarkup(reference), "Cross references");
+    setStudyPopupContent(popup, crossReferencePopupMarkup(reference, undefined, popup.crossReferenceVersion), "Cross references");
     bindCrossReferencePreviewLinks(popup);
     positionStudyPopup(anchor, popup);
     if (restoreInsightsFocus) popup.querySelector("[data-study-insights]")?.focus({ preventScroll: true });
@@ -28124,16 +28175,17 @@ function suppressCrossReferenceContextMenu(event) {
   event.preventDefault();
 }
 
-function crossReferencePopupMarkup(reference, refs = crossReferenceItems(reference)) {
+function crossReferencePopupMarkup(reference, refs, version = state.versions[0]) {
+  refs ??= crossReferenceItems(reference, version);
   return `
-    <div class="ref-title">${escapeHtml(reference)} cross references</div>
+    <div class="ref-title">${escapeHtml(localizedReference(reference, version))} cross references</div>
     <div class="cross-reference-study-actions">
       <button class="reference-preview-back study-insights-link" type="button" data-original-languages>Original Languages</button>
       <button class="reference-preview-back study-insights-link" type="button" data-study-insights>Study Insights</button>
     </div>
     <div class="popup-ref-list">
       ${refs.length
-        ? refs.map((ref) => `<button class="ref-item" type="button" data-popup-preview="${escapeHtml(ref.label)}" data-popup-navigation="${escapeHtml(ref.goto)}" aria-label="Preview ${escapeHtml(ref.label)}" aria-haspopup="dialog"><div class="ref-title">${escapeHtml(ref.label)}</div><div class="ref-copy">${escapeHtml(ref.preview)}</div></button>`).join("")
+        ? refs.map((ref) => `<button class="ref-item" type="button" data-popup-preview="${escapeHtml(ref.label)}" data-popup-navigation="${escapeHtml(ref.goto)}" aria-label="Preview ${escapeHtml(localizedReference(ref.label, version))}" aria-haspopup="dialog"><div class="ref-title">${escapeHtml(localizedReference(ref.label, version))}</div><div class="ref-copy">${escapeHtml(ref.preview)}</div></button>`).join("")
         : crossReferenceStatus(reference)}
     </div>
     <div class="source-note">Cross references from OpenBible.info, CC-BY.</div>
@@ -28163,6 +28215,7 @@ function bindCrossReferencePreviewLinks(popup) {
         button.dataset.popupPreview || "",
         {
           popup,
+          version: popup.crossReferenceVersion,
           returnToCrossReferences: true,
           goToReference: button.dataset.popupNavigation || button.dataset.popupPreview || "",
         },
@@ -28252,7 +28305,7 @@ function restoreCrossReferencePopup(popup) {
   const returnState = popup.crossReferenceReturnState;
   referencePreviewRequestId += 1;
   const reference = `${state.reference}:${verseNumber}`;
-  setStudyPopupContent(popup, crossReferencePopupMarkup(reference), "Cross references");
+  setStudyPopupContent(popup, crossReferencePopupMarkup(reference, undefined, popup.crossReferenceVersion), "Cross references");
   bindCrossReferencePreviewLinks(popup);
   positionStudyPopup(popup.studyPopupAnchor, popup);
   const previewButtons = [...popup.querySelectorAll("[data-popup-preview]")];
@@ -28295,7 +28348,7 @@ function referencePreviewPassageMarkup(reference, requestedVersion, options = {}
   const goToReference = parsed.verses.length > 1 ? reference : (options.goToReference || reference);
   return `
     <div class="reference-preview-meta">
-      <strong>${escapeHtml(reference)}</strong>
+      <strong>${escapeHtml(localizedReference(reference, version))}</strong>
       <span>${escapeHtml(translationDisplayCode(version))}</span>
     </div>
     ${fallbackNotice}
@@ -28809,31 +28862,30 @@ function highlightSearchTerms(text, query) {
   return safeText.replace(pattern, "<mark>$1</mark>");
 }
 
-function normalizeCrossReference(ref) {
+function normalizeCrossReference(ref, version) {
   const label = Array.isArray(ref) ? ref[0] : ref;
   const goto = Array.isArray(ref) ? ref[1] : ref;
   if (!label || !goto) return null;
   return {
     label,
     goto,
-    preview: crossReferencePreview(label, goto),
+    preview: crossReferencePreview(label, goto, version),
   };
 }
 
-function crossReferencePreview(label, goto) {
-  const text = verseTextAtReference(goto);
+function crossReferencePreview(label, goto, version) {
+  const text = verseTextAtReference(goto, version);
   if (!text) return "Open passage";
   return truncatePreview(label === goto ? text : `${text} ...`);
 }
 
-function verseTextAtReference(ref) {
+function verseTextAtReference(ref, version = state.versions[0] || "BSB") {
   const match = String(ref).match(/^(.+?)\s+(\d+):(\d+)$/);
   if (!match) return "";
   const key = `${match[1]} ${match[2]}`;
   const verse = bibleData[key]?.verses.find((item) => item.n === Number(match[3]));
   if (!verse) return "";
-  const version = state.versions[0] || "BSB";
-  return verse[version] || verse.BSB || verse.KJV || verse.WEB || verse.ASV || verse.BBE || "";
+  return verse[version] || "";
 }
 
 function truncatePreview(value) {
@@ -29911,13 +29963,27 @@ function presentationBreakPriority(text, index) {
   return 1;
 }
 
-function presentationTextParts(value) {
-  return presentationTextPartsWithOffsets(value).map((part) => part.text);
+function presentationTextParts(value, pairedText = "") {
+  return presentationTextPartsWithOffsets(value, pairedText).map((part) => part.text);
 }
 
-function presentationTextPartsWithOffsets(value) {
+function presentationTextPartsWithOffsets(value, pairedText = "") {
   const text = String(value || "").trim().replace(/\s+/g, " ");
   const budget = presentationTextBudget();
+  if (text && pairedText) {
+    // Page both translations together. A short primary can correspond to a
+    // combined verse in the other edition. Never split a word to match it.
+    const longest = Math.max(text.length, pairedText.length);
+    const count = longest <= budget * 1.15 ? 1 : Math.ceil(longest / budget);
+    const size = Math.min(count, text.split(" ").length, pairedText.trim().split(/\s+/).length);
+    const chunks = splitPairedVerse(text, size);
+    let offset = 0;
+    return chunks.map(chunk => {
+      const start = offset;
+      offset += chunk.length + 1;
+      return { text: chunk, start, end: offset - 1 };
+    });
+  }
   if (text.length <= budget * 1.15) return [{ text, start: 0, end: text.length }];
 
   const partCount = Math.max(2, Math.ceil(text.length / budget));
@@ -29952,44 +30018,26 @@ function presentationTextPartsWithOffsets(value) {
   return parts.filter((part) => part.text);
 }
 
-function splitVerseOfDayText(value, weights) {
-  const text = String(value || "").trim().replace(/\s+/g, " ");
-  const normalizedWeights = weights.map((weight) => Math.max(1, Number(weight) || 1));
-  if (!text || normalizedWeights.length <= 1) return [text];
-  const totalWeight = normalizedWeights.reduce((total, weight) => total + weight, 0);
-  const minimumPartLength = Math.min(18, Math.max(8, Math.floor(text.length / normalizedWeights.length / 3)));
+function splitPairedVerse(value, count) {
+  const words = value.trim().split(/\s+/);
   const parts = [];
   let start = 0;
-  let consumedWeight = 0;
-
-  for (let index = 0; index < normalizedWeights.length - 1; index += 1) {
-    consumedWeight += normalizedWeights[index];
-    const ideal = Math.round(text.length * consumedWeight / totalWeight);
-    const remainingParts = normalizedWeights.length - index - 1;
-    const minimum = Math.min(text.length - remainingParts, start + minimumPartLength);
-    const maximum = Math.max(minimum, text.length - remainingParts * minimumPartLength);
-    const searchRadius = Math.max(28, Math.round(text.length / normalizedWeights.length * 0.48));
-    const searchStart = Math.max(minimum, ideal - searchRadius);
-    const searchEnd = Math.min(maximum, ideal + searchRadius);
-    const candidates = [];
-
-    for (let textIndex = searchStart; textIndex <= searchEnd; textIndex += 1) {
-      if (!/\s/.test(text[textIndex])) continue;
-      candidates.push({
-        index: textIndex,
-        score: presentationBreakPriority(text, textIndex) * 1000 - Math.abs(textIndex - ideal),
-      });
+  let remaining = words.join(" ").length;
+  for (let pages = count; pages > 1; pages--) {
+    const target = remaining / pages;
+    let length = words[start].length;
+    let end = start + 1;
+    while (end <= words.length - pages) {
+      const next = length + 1 + words[end].length;
+      if (Math.abs(next - target) >= Math.abs(length - target)) break;
+      length = next;
+      end++;
     }
-
-    const chosen = candidates.sort((a, b) => b.score - a.score)[0]?.index
-      ?? Math.max(minimum, Math.min(maximum, ideal));
-    parts.push(text.slice(start, chosen).trim());
-    start = chosen;
-    while (/\s/.test(text[start])) start += 1;
+    parts.push(words.slice(start, end).join(" "));
+    remaining -= length + 1;
+    start = end;
   }
-
-  parts.push(text.slice(start).trim());
-  return parts;
+  return [...parts, words.slice(start).join(" ")];
 }
 
 function verseOfDayVerseEntries(item = state.verseOfDayItem) {
@@ -30003,13 +30051,14 @@ function verseOfDayVerseEntries(item = state.verseOfDayItem) {
       reference: `${parsed.key}:${versionVerseLabel(verse, version)}`,
       verse: verse.n,
       text: getVerseText(verse, version, parsed.key),
+      pairedText: state.mode === "big" ? verse[secondPresentationVersion()] : "",
     }));
 }
 
 function verseOfDayPresentationPages(item = state.verseOfDayItem) {
   const entries = verseOfDayVerseEntries(item);
   return entries.flatMap((entry, verseIndex) => {
-    const parts = entry.text ? presentationTextPartsWithOffsets(entry.text) : [{ text: "", start: 0, end: 0 }];
+    const parts = entry.text ? presentationTextPartsWithOffsets(entry.text, entry.pairedText) : [{ text: "", start: 0, end: 0 }];
     return parts.map((part, versePartIndex) => ({
       ...part,
       reference: entry.reference,
@@ -30028,7 +30077,7 @@ function currentPresentationParts() {
   }
   const verse = currentVerse();
   const version = state.versions[0] || "BSB";
-  return presentationTextParts(getVerseText(verse, version));
+  return presentationTextParts(getVerseText(verse, version), verse[secondPresentationVersion()]);
 }
 
 function presentationPartSuffix(index) {
@@ -30064,7 +30113,7 @@ function adjacentPresentationContent(direction) {
   const adjacentVerse = verses[verseIndex + direction];
   if (!adjacentVerse) return null;
   const version = state.versions[0] || "BSB";
-  const adjacentParts = presentationTextParts(getVerseText(adjacentVerse, version));
+  const adjacentParts = presentationTextParts(getVerseText(adjacentVerse, version), adjacentVerse[secondPresentationVersion()]);
   const targetPartIndex = direction < 0 ? Math.max(0, adjacentParts.length - 1) : 0;
   return {
     text: adjacentParts[targetPartIndex] || "",
@@ -30287,7 +30336,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         </div>
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="bilingual presentation second language translation">
           <span>Bilingual presentation</span>
-          ${settingsChoiceMarkup("presentationSecondVersion", secondPresentationVersion(), [
+          ${settingsChoiceMarkup("presentationBilingualVersion", secondPresentationVersion(), [
             { value: "", label: "Off" },
             ...bibleVersionSettingsChoices().filter(choice => choice.value !== version),
           ], { ariaLabel: "Second Bible version", wide: true })}
@@ -30555,7 +30604,7 @@ function matchingPresentationReferences(verse, version, second) {
 function bilingualCopy(primaryMarkup, version, second, verse, parts, index, labels) {
   const secondary = getVerseText(verse, second);
   const segments = secondary && verse[second]
-    ? splitVerseOfDayText(secondary, parts.map(part => part.text.length))
+    ? splitPairedVerse(secondary, parts.length)
     : [];
   const secondText = segments[index] ?? (secondary || (loadingVersions.has(remoteVersionLoadKey(second, state.reference)) ? "…" : "Verse unavailable"));
   const row = (code, markup, label) => {
@@ -30569,10 +30618,10 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const verse = currentVerse();
   const version = state.versions[0] || "BSB";
   const verseOfDayItem = state.isVerseOfDayActive ? state.verseOfDayItem : null;
+  const second = state.mode === "big" ? secondPresentationVersion() : "";
   const parts = verseOfDayItem
     ? verseOfDayPresentationPages(verseOfDayItem)
-    : presentationTextPartsWithOffsets(getVerseText(verse, version));
-  const second = state.mode === "big" ? secondPresentationVersion() : "";
+    : presentationTextPartsWithOffsets(getVerseText(verse, version), verse[second]);
   const displayedVersions = second ? [version, second] : [version];
   const versionLoadingState = state.mode === "big"
     ? activeBibleVersionLoadingState(displayedVersions)
@@ -32748,7 +32797,7 @@ function bindEvents() {
   document.querySelectorAll("[data-heading-reference]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      openReferencePreviewPopup(button, button.dataset.headingReference || "");
+      openReferencePreviewPopup(button, button.dataset.headingReference || "", { version: button.dataset.headingVersion });
     });
   });
   document.querySelectorAll("[data-scripture-reference]").forEach((button) => {
@@ -33017,6 +33066,7 @@ function bindEvents() {
     if (code && !translationCodes.includes(code)) return;
     if (code) remoteVersionErrors.delete(remoteVersionLoadKey(code, state.reference));
     state.secondVersion = code;
+    state.presentationPart = 0;
     localStorage.setItem("lw_big_second_version", code);
     state.presentationSettingsOpen = false;
     if (code && isBundledTranslation(code) && !loadedVersionData.has(code)) {
@@ -33025,7 +33075,7 @@ function bindEvents() {
     }
     render();
   }
-  document.getElementById("presentationSecondVersion")?.addEventListener("change", event => setSecondVersion(event.target.value));
+  document.getElementById("presentationBilingualVersion")?.addEventListener("change", event => setSecondVersion(event.target.value));
   document.getElementById("presentationVersionSelect")?.addEventListener("change", (event) => {
     setPrimaryVersion(event.target.value);
   });
@@ -38927,7 +38977,7 @@ function parsePassageReference(value, validate = false) {
     .replace(/\s+(?:through|to)\s+/gi, "-")
     .replace(/\s+and\s+/gi, ",");
   // German references commonly use a comma between chapter and verse.
-  cleaned = cleaned.replace(/^(.*\s\d{1,3}),\s*(\d+(?:-\d+)?)$/, "$1:$2");
+  if (!cleaned.includes(":")) cleaned = cleaned.replace(/^(.*\s\d{1,3}),\s*(\d+(?:-\d+)?)$/, "$1:$2");
   const bookOnly = normalizeBookName(cleaned);
   if (bookOnly) cleaned = `${bookOnly} 1`;
   const match = cleaned.match(/^((?:[1-5]\.?\s*)?[A-Za-zÀ-ÿ. -]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
@@ -43952,6 +44002,15 @@ function presentationPassageBounds(passage, copy) {
   const block = passage.getBoundingClientRect();
   const lines = range.getBoundingClientRect();
   const text = lines.height ? lines : block;
+  const other = passage.querySelector?.(".bilingual-verse + .bilingual-verse .presentation-copy");
+  if (other) {
+    range.selectNodeContents(other);
+    const secondary = range.getBoundingClientRect();
+    return {
+      height: Math.max(block.bottom, text.bottom, secondary.bottom) - Math.min(block.top, text.top, secondary.top),
+      width: Math.max(block.right, text.right, secondary.right) - Math.min(block.left, text.left, secondary.left),
+    };
+  }
   return {
     height: Math.max(block.bottom, text.bottom) - Math.min(block.top, text.top),
     width: Math.max(block.right, text.right) - Math.min(block.left, text.left),
