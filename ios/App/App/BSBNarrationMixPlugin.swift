@@ -13,12 +13,14 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static let files = [
-        "piano": "peaceful-piano", "grace": "grace-lofi", "rain": "rain",
+        "rain": "rain",
         "ocean": "ocean", "still-waters": "still-waters", "first-light": "first-light",
         "evening-stars": "evening-stars"
     ]
     // The mixes carry a quarter second of circular padding on each side.
     private static let loopSeconds: [String: Double] = [
+        "peaceful-piano-leberch": 128,
+        "amazing-grace-quendel": 120,
         "lofi-cafe": 88.025,
         "lofi-daybreak": 108,
         "lofi-unwind": 87.697,

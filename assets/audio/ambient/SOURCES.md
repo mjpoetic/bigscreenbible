@@ -24,19 +24,16 @@ audio service API, or sampled commercial instrument is used.
 - Changes: first 60 seconds of the high-quality MP3 preview, four-second complementary
   overlap, volume normalization, stereo 32 kHz / 128 kbps MP3. Effective loop: 56 seconds.
 
-## Peaceful piano
+## Piano reading mixes · December 21, 2026
 
-Original synthesized instrumental created for Big Screen Bible by the repository's
-`scripts/generate-ambient-audio.mjs`. No third-party recording or sample.
-96-second chord/arpeggio cycle with circular reverb and wrapped note tails.
+Both recordings were adapted for reading under the [Pixabay Content License](https://pixabay.com/service/terms/).
+The stereo mixes use circular room reflections and 250 ms of decoding padding at each end.
 
-## Amazing Grace — Lo-fi
+- Peaceful Piano by leberch, Pixabay track 576857, source `leberch-peaceful-piano-576857.mp3`. 128-second loop with a six-second overlap.
+- Amazing Grace – William Walker Version (1835), arranged for piano by GregorQuendel, Pixabay track 239125, source `gregorquendel-amazing-grace-william-walker-version-1835-arranged-for-piano-239125.mp3`. 120-second loop with a four-second overlap.
 
-Original synthesized arrangement/recording created for Big Screen Bible by the same
-generator. Traditional public-domain NEW BRITAIN melody with original accompaniment,
-soft 3/4 pulse, and circular reverb. No modern recording or modern published setting copied.
-Composition reference: https://hymnary.org/tune/new_britain
-Effective loop: 96 beats at 66 BPM, 87.27271875 seconds at 32 kHz.
+The previous synthesized tracks are archived in `prototypes/game-music/audio/` as
+`peaceful-piano.mp3` and `grace-lofi.mp3` (original arrangement of the traditional NEW BRITAIN tune).
 
 ## White, pink, and brown noise
 

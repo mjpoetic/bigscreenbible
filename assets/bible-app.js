@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.3": [
+      "Peaceful Piano now features leberch’s recording, and Amazing Grace features GregorQuendel’s piano arrangement.",
+    ],
     "2026.12.21.2": [
       "Five new lo-fi soundscapes for reading and listening, with smoother loops and gentler fades when you stop or switch sounds.",
     ],

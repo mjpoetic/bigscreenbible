@@ -28,7 +28,7 @@ const audioContext = {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { length, sampleRate, numberOfChannels: channels, duration: length / sampleRate, getChannelData: i => data[i] };
   },
-  async decodeAudioData() { return this.createBuffer(2, 100000, 1000); },
+  async decodeAudioData() { return this.createBuffer(2, 150000, 1000); },
   createBufferSource() {
     return { connect() {}, disconnect() {}, start() { starts.push(this); }, stop(at) { stops.push(at); } };
   },
@@ -79,7 +79,7 @@ const sets = master.calls.filter(call => call[0] === "set");
 assert.equal(sets.at(-1)[1], 0.4, "Volume changes preserve a partially completed sleep fade");
 change("sound", "piano");
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(starts.at(-2).loopEnd, 96);
+assert.equal(starts.at(-2).loopEnd, 128);
 assert.equal(starts.at(-1).loopEnd, 23, "Music includes a separately adjustable rain layer");
 assert.ok(status.textContent.includes("1 min left"), "Switching sounds preserves the current timer");
 change("rain", 30, "input");
@@ -123,9 +123,13 @@ assert.ok(stops.length >= 5);
 const mixes = player.catalog.filter(sound => sound.key.startsWith("lofi-"));
 assert.equal(mixes.length, 5);
 const plugin = readFileSync(new URL("../ios/App/App/BSBNarrationMixPlugin.swift", import.meta.url), "utf8");
-for (const sound of mixes) {
+const pianoMixes = player.catalog.filter(sound => ["piano", "grace"].includes(sound.key));
+assert.deepEqual(Array.from(pianoMixes, sound => sound.seconds), [128, 120]);
+for (const sound of [...mixes, ...pianoMixes]) {
+  assert.equal(sound.lead, 0.25);
+  assert.ok(sound.src.endsWith("/" + (sound.nativeKey || sound.key) + ".mp3"));
   assert.ok(sound.music && sound.credit.includes("Pixabay"));
-  assert.ok(plugin.includes(`"${sound.key}": ${sound.seconds},`));
+  assert.ok(plugin.includes(`"${sound.nativeKey || sound.key}": ${sound.seconds},`));
 }
 assert.equal(stops.at(-1), audioContext.currentTime + 0.9);
 console.log("Ambient audio cancellation, mixing, sleep fade, interruption, and persistence tests passed");
@@ -258,7 +262,7 @@ const native = newBinding();
 const nativeStart = starts.length;
 narrator.dispatchEvent(new Event("playing"));
 await flush();
-assert.equal(calls[0][1].sound, "piano");
+assert.equal(calls[0][1].sound, "peaceful-piano-leberch");
 assert.equal(calls[0][1].rain, .15);
 document.hidden = true;
 listeners.visibilitychange();

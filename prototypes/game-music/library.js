@@ -28,14 +28,14 @@ window.openAdminPreview(() => {
       ["Hidden Voice", "hidden-voice.wav", "Who Said It?"],
     ],
     originals: [
+      ["Peaceful Piano", "./audio/peaceful-piano.mp3", "Original Big Screen Bible instrumental"],
+      ["Amazing Grace · Lo-fi", "./audio/grace-lofi.mp3", "Arrangement of NEW BRITAIN"],
       ["Still Waters", "./audio/still-waters-16bit.mp3", "Original mellow puzzle audition"],
       ["Final Run", "./audio/reference-rush-final-run.mp3", "Original timed Reference Rush audition"],
     ],
     ambient: [
       ["Gentle Rain", "rain.mp3", "Ylmir · CC0"],
       ["Ocean Waves", "ocean.mp3", "SamsterBirdies · CC0"],
-      ["Peaceful Piano", "peaceful-piano.mp3", "Original Big Screen Bible instrumental"],
-      ["Amazing Grace · Lo-fi", "grace-lofi.mp3", "Arrangement of NEW BRITAIN"],
     ],
   };
 

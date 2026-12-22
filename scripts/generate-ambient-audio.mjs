@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "assets/audio/ambient");
 mkdirSync(out, { recursive: true });
 const rate = 32000;
-function music(name, hymn = false, arrange = null) {
+function music(name, hymn = false, arrange = null, destination = out) {
   const beat = hymn ? 60 / 66 : 1;
   const beats = arrange ? 64 : 96;
   const length = Math.round(beats * beat * rate);
@@ -31,7 +31,7 @@ function music(name, hymn = false, arrange = null) {
   }
   if (arrange) arrange(note);
   else piano(note, channels, length, beat, hymn ? 3 : 4, hymn);
-  encode(name, channels, length);
+  encode(name, channels, length, destination);
 }
 
 function piano(note, channels, length, beat, bar, hymn) {
@@ -70,7 +70,7 @@ function piano(note, channels, length, beat, bar, hymn) {
   }
 }
 
-function encode(name, channels, length) {
+function encode(name, channels, length, destination) {
   // Circular reverb and note tails preserve the musical clock at the loop join.
   for (const [delay, level] of [[0.19, 0.19], [0.37, 0.13], [0.71, 0.08]]) {
     const dry = channels.map(c => c.slice());
@@ -82,16 +82,19 @@ function encode(name, channels, length) {
   const level = Math.min(0.065 / Math.sqrt(energy / (length * 2)), 0.7 / peak);
   const pcm = Buffer.alloc(length * 4);
   for (let i = 0; i < length; i++) for (let c = 0; c < 2; c++) pcm.writeInt16LE(Math.round(channels[c][i] * level * 32767), i * 4 + c * 2);
-  const temporary = path.join(out, `${name}.pcm`);
+  const temporary = path.join(destination, `${name}.pcm`);
   writeFileSync(temporary, pcm);
-  const result = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "s16le", "-ar", String(rate), "-ac", "2", "-i", temporary, "-c:a", "libmp3lame", "-b:a", "128k", path.join(out, `${name}.mp3`)], { encoding: "utf8" });
+  const result = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "s16le", "-ar", String(rate), "-ac", "2", "-i", temporary, "-c:a", "libmp3lame", "-b:a", "128k", path.join(destination, `${name}.mp3`)], { encoding: "utf8" });
   unlinkSync(temporary);
   if (result.status !== 0) throw new Error(result.stderr);
   console.log(`${name}: ${length / rate}s`);
 }
 if (!process.argv.includes("--soundscapes-only")) {
-  music("peaceful-piano");
-  music("grace-lofi", true);
+  // Keep the original arrangements in the audition library, outside the app catalog.
+  const archive = path.join(root, "prototypes/game-music/audio");
+  mkdirSync(archive, { recursive: true });
+  music("peaceful-piano", false, null, archive);
+  music("grace-lofi", true, null, archive);
 }
 
 // Overlap soft attacks across the loop boundary. Keep space between upper notes for speech.

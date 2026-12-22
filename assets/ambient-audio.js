@@ -10,8 +10,8 @@
     { key: "still-waters", name: "Still Waters", src: "./assets/audio/ambient/still-waters.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "first-light", name: "First Light", src: "./assets/audio/ambient/first-light.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "evening-stars", name: "Evening Stars", src: "./assets/audio/ambient/evening-stars.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
-    { key: "piano", name: "Peaceful piano", src: "./assets/audio/ambient/peaceful-piano.mp3", seconds: 96, music: true, credit: "Original instrumental for Big Screen Bible" },
-    { key: "grace", name: "Amazing Grace · Lo-fi", src: "./assets/audio/ambient/grace-lofi.mp3", seconds: 87.27271875, music: true, credit: "Original arrangement of the traditional hymn tune NEW BRITAIN" },
+    { key: "piano", name: "Peaceful Piano", nativeKey: "peaceful-piano-leberch", src: "./assets/audio/ambient/peaceful-piano-leberch.mp3", seconds: 128, lead: 0.25, music: true, credit: "Peaceful Piano by leberch · Pixabay" },
+    { key: "grace", name: "Amazing Grace · Piano", nativeKey: "amazing-grace-quendel", src: "./assets/audio/ambient/amazing-grace-quendel.mp3", seconds: 120, lead: 0.25, music: true, credit: "Amazing Grace · Piano arrangement by GregorQuendel · Pixabay" },
     { key: "lofi-cafe", name: "Café · Lo-fi", src: "./assets/audio/ambient/lofi-cafe.mp3", seconds: 88.025, lead: 0.25, music: true, credit: "Lofi Restaurant by alex-morgan · Pixabay" },
     { key: "lofi-daybreak", name: "Daybreak · Lo-fi", src: "./assets/audio/ambient/lofi-daybreak.mp3", seconds: 108, lead: 0.25, music: true, credit: "Lofi Background by BLESKSOUND · Pixabay" },
     { key: "lofi-unwind", name: "Unwind · Lo-fi", src: "./assets/audio/ambient/lofi-unwind.mp3", seconds: 87.697, lead: 0.25, music: true, credit: "Lofi Relaxing by VelarioMusic · Pixabay" },
@@ -277,7 +277,7 @@
       if (mixer) {
         usingNative = true;
         try {
-          await mixer.start({ sound: sound.key, music: !!sound.music, ...mixLevels() });
+          await mixer.start({ sound: sound.nativeKey || sound.key, music: !!sound.music, ...mixLevels() });
         } catch {
           if (token !== request) return;
           // Older app bundles may lack a newly added soundscape.
