@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.8": [
+      "Big Screen Mode brings rising mist to Vapor, sweeping ribbons to Flowing Light, and drifting layers of twinkling stars to Starlight.",
+    ],
     "2026.12.21.7": [
       "The Audio Bible chapter chime is louder so it’s easier to hear over music and rain.",
     ],
@@ -29795,7 +29798,7 @@ function normalizePresentationBackgroundMotion(value) {
 }
 
 function normalizePresentationStarCount(value) {
-  if (value == null || value === "" || !Number.isFinite(Number(value))) return 32;
+  if (value == null || value === "" || !Number.isFinite(Number(value))) return 120;
   return Math.round(clamp(Number(value), 8, 160));
 }
 
@@ -29857,21 +29860,56 @@ function presentationBackgroundMotionMarkup() {
     if (!state.presentationVideoUrl) return "";
     return `<div class="presentation-motion presentation-video-slot" data-motion="video" aria-hidden="true" style="--video-opacity:${1 - state.presentationVideoDim / 100};--video-blur:${state.presentationVideoBlur}px"></div>`;
   }
-  // Use a shared clock so passage/settings rerenders preserve the animation phase.
+  // Use the same clock across passage changes, including alternating cycles.
   const elapsed = performance.now() / 1000;
   const intensity = normalizePresentationMotionIntensity(state.presentationMotionIntensity);
-  const flowDuration = { subtle: 32, medium: 18, strong: 10 }[intensity];
-  const starSpeed = { subtle: 1, medium: 0.65, strong: 0.4 }[intensity];
-  const stars = state.presentationBackgroundMotion === "stars"
-    ? Array.from({ length: normalizePresentationStarCount(state.presentationStarCount) }, (_, index) => {
-      const duration = (5 + (index % 5)) * starSpeed;
-      // Favor tiny stars, with occasional slightly larger points of light.
-      // Stable sizes keep the star field consistent when settings rerender.
-      const size = (1 + 2.5 * Math.pow((index * 0.754877666 + 0.5) % 1, 1.5)).toFixed(2);
-      return `<i style="left:${((index * 61.8034 + 11) % 100).toFixed(2)}%;top:${((index * 41.4214 + 7) % 100).toFixed(2)}%;--star-size:${size}px;--star-duration:${duration}s;--star-delay:-${(elapsed + index * 1.7) % duration}s"></i>`;
-    }).join("")
-    : "";
-  return `<div class="presentation-motion" data-motion="${state.presentationBackgroundMotion}" data-intensity="${state.presentationMotionIntensity}" aria-hidden="true" style="--flow-duration:${flowDuration}s;--flow-delay:-${elapsed % flowDuration}s">${state.presentationBackgroundMotion === "vapor" ? "<b></b><b></b><b></b>" : stars}</div>${["flow", "vapor"].includes(state.presentationBackgroundMotion) ? '<div class="presentation-motion-shade" aria-hidden="true"></div>' : ""}`;
+  const duration = { subtle: 32, medium: 22, strong: 16 }[intensity];
+  const timing = (seconds, offset = 0) =>
+    `--period:${seconds}s;--phase:-${(elapsed + offset) % (seconds * 2)}s`;
+  const motion = normalizePresentationBackgroundMotion(state.presentationBackgroundMotion);
+  let layers = "";
+  if (motion === "vapor") {
+    // Displace the texture once and animate only its containing layer.
+    layers = [0, 1, 2].map(index => `
+      <svg class="presentation-mist" style="${timing(duration, duration * (index + .35) / 3)}" viewBox="0 0 800 450" preserveAspectRatio="none">
+        <defs>
+          <filter id="mist-filter-${index}" filterUnits="userSpaceOnUse" x="0" y="0" width="800" height="450">
+            <feTurbulence type="fractalNoise" baseFrequency=".006 .012" numOctaves="3" seed="${index + 1}" result="noise"/>
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="185" xChannelSelector="R" yChannelSelector="G"/>
+            <feGaussianBlur stdDeviation="5"/>
+          </filter>
+          <radialGradient id="mist-color-${index}">
+            <stop stop-color="${index === 1 ? "currentColor" : "var(--presentation-accent)"}"/>
+            <stop offset="1" stop-color="#458bc1" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g filter="url(#mist-filter-${index})" fill="url(#mist-color-${index})">
+          <ellipse cx="170" cy="260" rx="260" ry="85"/>
+          <ellipse cx="630" cy="230" rx="235" ry="98"/>
+        </g>
+      </svg>`).join("");
+  } else if (motion === "flow") {
+    layers = ["var(--presentation-accent)", "#74adff", "#ffdfac"].map((color, index) => {
+      const curve = `M-300 ${450 - index * 70} C200 ${640 - index * 120} 430 ${-180 + index * 180} 1100 ${80 + index * 75}`;
+      const travel = timing(duration / (1.6 + index * .3), 3 + index * 2);
+      return `<svg class="presentation-wave" style="${timing(duration / (3 + index), index * 3)}" viewBox="0 0 800 450" preserveAspectRatio="none">
+        ${[85, 24, 3].map(width => `<path d="${curve}" stroke="${color}" stroke-width="${width}" style="${travel};filter:blur(${width * .36}px)"/>`).join("")}
+      </svg>`;
+    }).join("");
+  } else if (motion === "stars") {
+    // Seeded positions keep existing stars in place when the count changes.
+    let seed = 123;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const sky = ["", "", ""];
+    const count = normalizePresentationStarCount(state.presentationStarCount);
+    for (let index = 0; index < count; index++) {
+      const depth = index % 5 === 0 ? 2 : index % 2;
+      const size = (depth + 1) * (.8 + random() * .7);
+      sky[depth] += `<i style="left:${random() * 100}%;top:${random() * 100}%;--star-size:${size}px;${timing(5 + random() * 10, random() * 15)}"></i>`;
+    }
+    layers = sky.map((stars, depth) => `<div class="presentation-sky" style="${timing(duration * (6 - depth * 2))}">${stars}</div>`).join("");
+  } else return "";
+  return `<div class="presentation-motion" data-motion="${motion}" data-intensity="${intensity}" aria-hidden="true">${layers}</div>${motion === "stars" ? "" : '<div class="presentation-motion-shade" aria-hidden="true"></div>'}`;
 }
 
 function presentationSettingsPanelMarkup(version, customFontField = "") {

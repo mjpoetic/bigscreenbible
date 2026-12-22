@@ -419,7 +419,8 @@ for (const invalid of [null, undefined, "unknown", "<script>"]) assert.equal(mot
 assert.equal(motionContext.motionMarkup(), "");
 motionContext.state.presentationBackgroundMotion = "stars";
 const starMarkup = motionContext.motionMarkup();
-assert.equal((starMarkup.match(/<i style=/g) || []).length, 32);
+assert.equal((starMarkup.match(/<i style=/g) || []).length, 120);
+assert.equal(starMarkup.match(/class="presentation-sky"/g).length, 3);
 assert.match(starMarkup, /aria-hidden="true"/);
 assert.equal(motionContext.motionMarkup(), starMarkup, "Same animation clock preserves phase across rerenders");
 motionContext.state.mode = "reader";
@@ -431,9 +432,17 @@ console.log("Presentation background motion tests passed");
 
 motionContext.state.mode = "big";
 motionContext.state.presentationBackgroundMotion = "flow";
-for (const [intensity, duration] of [["subtle", 32], ["medium", 18], ["strong", 10]]) {
+for (const [intensity, duration] of [["subtle", 32], ["medium", 22], ["strong", 16]]) {
   motionContext.state.presentationMotionIntensity = intensity;
-  assert.ok(motionContext.motionMarkup().includes(`--flow-duration:${duration}s`));
+  const flow = motionContext.motionMarkup();
+  assert.equal(flow.match(/class="presentation-wave"/g).length, 3);
+  assert.equal(flow.match(/<path /g).length, 9);
+  assert.ok(flow.includes(`--period:${duration / 3}s`));
+  motionContext.state.presentationBackgroundMotion = "vapor";
+  const mist = motionContext.motionMarkup();
+  assert.equal(mist.match(/<feDisplacementMap/g).length, 3);
+  assert.ok(mist.includes(`--period:${duration}s`));
+  motionContext.state.presentationBackgroundMotion = "flow";
 }
 
 const videoContext = { URL, clamp: (value, min, max) => Math.min(max, Math.max(min, value)) };
