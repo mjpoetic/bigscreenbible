@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.7": [
+      "The Audio Bible chapter chime is louder so it’s easier to hear over music and rain.",
+    ],
     "2026.12.21.6": [
       "Adjust narration, music, and rain separately in the Audio Bible mixer. Mute individual channels or reset the mix, and keep your settings between sessions.",
     ],
@@ -20288,7 +20291,7 @@ function openAudioBible() {
     if (!advance.checked || !window.bibleAudioFiles[next]) return;
     if (chime.checked && cueContext?.state === "running") {
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
-        startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.055,
+        startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.11,
       }));
     }
     if (state.mode === "big" && bigMode === "manual") return load(true, undefined, null, next);
