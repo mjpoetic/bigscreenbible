@@ -32102,7 +32102,7 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
   .reader:has(.audio-follow-row) .focus-reading-guide { visibility: hidden; }
 }
 
-#audioBible [data-soundscape-panel] {
+#audioBible [data-mixer] {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 0 10px;
@@ -32110,7 +32110,24 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 #audioBible [data-soundscape-panel] .settings-choice { margin: 8px 0; width: 100%; }
 #audioBible [data-soundscape-panel] .settings-choice-toggle { width: 100%; padding: 8px 12px; }
 #audioBible [data-ambient-status] { display: block; margin: 8px 0; }
-#audioBible [data-soundscape-panel] output { min-width: 4ch; text-align: right; }
+#audioBible [data-mixer] { min-width: 0; padding-bottom: 8px; }
+#audioBible .mix-heading { display: flex; align-items: center; justify-content: space-between; }
+#audioBible .audio-mix-row {
+  display: grid;
+  grid-template-columns: 40px 5.2em minmax(0, 1fr) 4ch;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+}
+#audioBible .audio-mix-row input { width: 100%; margin: 0; touch-action: none; }
+#audioBible .audio-mix-row output { text-align: right; font-variant-numeric: tabular-nums; }
+#audioBible .audio-mix-row:has([aria-pressed=true]) :is(input, output) { opacity: .55; }
+#audioBible :is([data-mix-reset], [data-mix-mute]) { color: var(--gold); border: 0; background: transparent; font-size: 12px; }
+#audioBible [data-mix-mute] { display: grid; place-items: center; }
+#audioBible [data-mix-mute][aria-pressed=true] .waves,
+#audioBible [data-mix-mute][aria-pressed=false] .silent { display: none; }
+#audioBible [data-mixer] small { display: block; font-weight: 400; overflow-wrap: anywhere; }
+#audioBible [data-mixer] > label { min-height: 40px; }
 
 #audioBible [data-narrator] .settings-choice { width: 100%; margin-top: 5px; }
 #audioBible [data-narrator] .settings-choice-toggle { width: 100%; padding: 8px 12px; }

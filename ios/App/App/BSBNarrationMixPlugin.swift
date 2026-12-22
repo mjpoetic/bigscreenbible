@@ -1,9 +1,9 @@
 import Accelerate
 import AVFoundation
 import Capacitor
+import MediaPlayer
 
-/// The narrator remains the web view's media element. Only its accompanying
-/// soundscape is rendered here so suspending Web Audio does not silence it.
+/// Render soundscapes independently so suspending Web Audio does not silence them.
 @objc(BSBNarrationMixPlugin)
 public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BSBNarrationMixPlugin"
@@ -28,6 +28,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         "lofi-focus": 86.155,
     ]
     private var engine: AVAudioEngine?
+    private var primary: AVAudioPlayerNode?
     private var rain: AVAudioPlayerNode?
     private var generation = 0
     private var timer: Timer?
@@ -75,9 +76,10 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                             node.scheduleBuffer(buffer, at: nil, options: [.loops])
                             nodes.append(node)
                         }
+                        self.primary = nodes.first
                         self.rain = withRain ? nodes.last : nil
+                        self.apply(call)
                         engine.mainMixerNode.outputVolume = 0
-                        self.rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0)))
                         try engine.start()
                         for node in nodes { node.play() }
                         let start = ProcessInfo.processInfo.systemUptime
@@ -90,7 +92,6 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                                 self.entrance = nil
                             }
                         }
-                        self.apply(call)
                         call.resolve()
                     } catch {
                         self.clear()
@@ -107,8 +108,11 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func apply(_ call: CAPPluginCall) {
         guard let engine else { return }
-        let volume = Float(min(1, max(0, call.getDouble("volume") ?? 0)))
-        rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0)))
+        let independent = call.getBool("independent") == true
+        let music = Float(min(1, max(0, call.getDouble("volume") ?? 0)))
+        primary?.volume = independent ? music : 1
+        rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0))) * (independent ? 0.3 : 1)
+        let volume: Float = independent ? 1 : music
         timer?.invalidate()
         let deadline = (call.getDouble("deadline") ?? 0) / 1000
         let remaining = deadline - Date().timeIntervalSince1970
@@ -156,6 +160,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             engine?.stop()
         }
         engine = nil
+        primary = nil
         rain = nil
         if fade, previous != nil {
             let token = generation
@@ -241,5 +246,138 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         return buffer
+    }
+}
+
+/// Per-recording volume on iPhones where the web media element ignores volume.
+/// All transport callbacks carry a source id so an old load cannot move a new chapter.
+@objc(BSBVoicePlayerPlugin)
+public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "BSBVoicePlayerPlugin"
+    public let jsName = "BSBVoicePlayer"
+    public let pluginMethods = ["control"].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+
+    private var player: AVPlayer?
+    private var source = ""
+    private var revision = 0
+    private var periodic: Any?
+    private var observers = [NSKeyValueObservation]()
+    private var notifications = [NSObjectProtocol]()
+    private var commands = [(MPRemoteCommand, Any)]()
+
+    @objc public func control(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let id = call.getString("id"), let action = call.getString("action") else {
+                call.reject("Missing playback command")
+                return
+            }
+            let volume = Float(max(0, min(1, call.getDouble("volume") ?? 1)))
+            if action == "load" {
+                guard let url = URL(string: call.getString("url") ?? ""), url.scheme == "https" else {
+                    call.reject("Invalid recording URL")
+                    return
+                }
+                self.open(url, id: id, volume: volume)
+            } else if id == self.source, let player = self.player {
+                switch action {
+                case "play":
+                    let session = AVAudioSession.sharedInstance()
+                    do {
+                        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                        try session.setActive(true)
+                        player.rate = Float(max(0.5, min(2, call.getDouble("rate") ?? 1)))
+                    } catch {
+                        call.reject("Unable to start playback")
+                        return
+                    }
+                case "pause": player.pause()
+                case "volume": player.volume = volume
+                case "seek":
+                    let revision = call.getInt("revision") ?? 0
+                    self.revision = revision
+                    let time = CMTime(seconds: max(0, call.getDouble("time") ?? 0), preferredTimescale: 600)
+                    player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self = self] _ in
+                        DispatchQueue.main.async {
+                            guard let self, self.source == id, self.revision == revision else { return }
+                            self.emit("seeked")
+                        }
+                    }
+                case "close": self.close()
+                default: break
+                }
+            }
+            call.resolve()
+        }
+    }
+
+    private func emit(_ type: String) {
+        guard let player else { return }
+        let time = player.currentTime().seconds
+        let duration = player.currentItem?.duration.seconds ?? 0
+        notifyListeners("transport", data: [
+            "id": source, "type": type, "revision": revision,
+            "time": time.isFinite ? time : 0, "duration": duration.isFinite ? duration : 0
+        ])
+    }
+
+    private func open(_ url: URL, id: String, volume: Float) {
+        close()
+        source = id
+        revision = 0
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        player.volume = volume
+        self.player = player
+        observers.append(item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self, self.source == id else { return }
+                if item.status == .failed { self.emit("error") }
+                if item.status == .readyToPlay { self.emit("ready") }
+            }
+        })
+        observers.append(player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            DispatchQueue.main.async {
+                guard let self, self.source == id else { return }
+                if player.timeControlStatus == .playing { self.emit("playing") }
+            }
+        })
+        periodic = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5), queue: .main) { [weak self] _ in
+            guard let self, self.source == id else { return }
+            self.emit("timeupdate")
+        }
+        let center = NotificationCenter.default
+        for (name, event) in [(AVPlayerItem.didPlayToEndTimeNotification, "ended"),
+                              (AVPlayerItem.failedToPlayToEndTimeNotification, "error")] {
+            notifications.append(center.addObserver(forName: name, object: item, queue: .main) { [weak self] _ in
+                guard self?.source == id else { return }
+                self?.emit(event)
+            })
+        }
+        notifications.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                self?.emit("pause")
+            }
+        })
+        let remote = MPRemoteCommandCenter.shared()
+        for (command, event) in [(remote.playCommand, "resume"), (remote.pauseCommand, "pause")] {
+            let handle = command.addTarget { [weak self] _ in
+                DispatchQueue.main.async { if self?.source == id { self?.emit(event) } }
+                return .success
+            }
+            commands.append((command, handle))
+        }
+    }
+
+    private func close() {
+        source = ""
+        observers.removeAll()
+        notifications.forEach { NotificationCenter.default.removeObserver($0) }
+        notifications.removeAll()
+        for (command, handle) in commands { command.removeTarget(handle) }
+        commands.removeAll()
+        if let periodic { player?.removeTimeObserver(periodic) }
+        periodic = nil
+        player?.pause()
+        player = nil
     }
 }

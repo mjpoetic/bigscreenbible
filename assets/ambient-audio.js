@@ -22,7 +22,11 @@
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
   let stored = {};
   try { stored = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch { /* Use defaults. */ }
+  const defaults = { voice: 100, volume: 30, rain: 15 };
+  const channels = Object.keys(defaults);
   const preferences = {
+    voice: percent(stored.voice ?? 100, 100),
+    muted: Object.fromEntries(channels.map(key => [key, stored.muted?.[key] === true])),
     sound: catalog.some(s => s.key === stored.sound) ? stored.sound : "piano",
     volume: percent(stored.volume ?? 30, 30),
     rain: percent(stored.rain ?? 15, 15),
@@ -34,7 +38,11 @@
   let message = "Ready when you are";
   let linkedAudio = null, nativeMix = null, usingNative = false;
   const canPlay = () => !document.hidden || (linkedAudio && !linkedAudio.paused && !linkedAudio.ended);
-  const mixLevels = () => ({ volume: preferences.volume / 100, rain: preferences.rain / 100, deadline });
+  const levelFor = key => preferences.muted[key] ? 0 : preferences[key] / 100;
+  // Preserve the old default rain balance (30% x 15%) without coupling the sliders.
+  const rainGain = () => levelFor("rain") * 0.3;
+  const mixLevels = () => ({ volume: levelFor("volume"), rain: levelFor("rain"), independent: true, deadline });
+  let syncVoice;
   function narrationMixer() {
     const cap = window.Capacitor;
     if (!nativeMix && cap?.getPlatform?.() === "ios" && cap.isPluginAvailable?.("BSBNarrationMix")) {
@@ -85,7 +93,18 @@
     document.querySelectorAll("[data-ambient-quick-pause]").forEach(node => { node.hidden = !active(); });
     document.querySelectorAll("[data-ambient-rain-group]").forEach(node => { node.hidden = !selected().music; });
     document.querySelectorAll("[data-ambient-credit]").forEach(node => { node.textContent = selected().credit; });
-    for (const kind of ["volume", "rain"]) {
+    syncVoice?.();
+    document.querySelectorAll("[data-mix-background]").forEach(node => {
+      node.textContent = selected().music ? "Music" : "Sound";
+    });
+    for (const kind of channels) {
+      document.querySelectorAll(`[data-mix-mute="${kind}"]`).forEach(button => {
+        const muted = preferences.muted[kind];
+        button.setAttribute("aria-pressed", String(muted));
+        const name = kind === "voice" ? "recording" : kind === "rain" ? "rain" : selected().music ? "music" : "sound";
+        button.title = (muted ? "Unmute " : "Mute ") + name;
+        button.setAttribute("aria-label", button.title);
+      });
       document.querySelectorAll(`[data-ambient-${kind}]`).forEach(node => {
         node.value = String(preferences[kind]);
         node.setAttribute("aria-valuetext", `${preferences[kind]} percent`);
@@ -105,7 +124,7 @@
       voice.gain.gain.setValueAtTime(level, now);
       voice.gain.gain.linearRampToValueAtTime(0, now + fade);
       voice.source.stop(now + fade);
-      voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); voice.rainTrim?.disconnect(); };
+      voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); voice.trim.disconnect(); };
     }
   }
   function pause(reason = "Paused") {
@@ -193,21 +212,17 @@
     source.loopEnd = buffer.duration;
     // Keep level automation separate from the entrance/exit envelope. Cancelling
     // a new rain ramp at t=0 could expose the GainNode default of unity.
-    const rainTrim = layer === "rain" ? context.createGain() : null;
-    if (rainTrim) {
-      rainTrim.gain.value = level;
-      source.connect(rainTrim);
-      rainTrim.connect(gain);
-    } else {
-      source.connect(gain);
-    }
+    const trim = context.createGain();
+    trim.gain.value = level;
+    source.connect(trim);
+    trim.connect(gain);
     gain.gain.value = 0;
     const now = context.currentTime;
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, now + 0.9);
     gain.connect(master);
     source.start();
-    voices.push({ source, gain, rainTrim, level });
+    voices.push({ source, gain, trim, level, layer });
   }
   let soundtrackPlaying = false;
   function scheduleVolume(transition = false) {
@@ -217,7 +232,7 @@
     }
     if (!master || !context) return;
     const now = context.currentTime;
-    const level = soundtrackPlaying ? 0 : preferences.volume / 100;
+    const level = soundtrackPlaying ? 0 : 1;
     const current = master.gain.value;
     master.gain.cancelScheduledValues(now);
     // Recompute from wall time so volume changes cannot cancel the sleep fade.
@@ -231,9 +246,10 @@
       master.gain.linearRampToValueAtTime(0, now + secondsLeft);
     }
     for (const voice of voices) {
-      if (!voice.rainTrim || voice.level === preferences.rain / 100) continue;
-      voice.level = preferences.rain / 100;
-      voice.rainTrim.gain.setTargetAtTime(voice.level, now, 0.1);
+      const next = voice.layer === "rain" ? rainGain() : levelFor("volume");
+      if (voice.level === next) continue;
+      voice.level = next;
+      voice.trim.gain.setTargetAtTime(next, now, 0.035);
     }
   }
   function resetTimer() {
@@ -271,8 +287,8 @@
     ]);
     if (token !== request) return;
     if (!canPlay() || (context.state !== "running" && !linkedAudio)) throw new Error("Audio interrupted");
-    addVoice(primary, "primary", 1);
-    if (rain) addVoice(rain, "rain", preferences.rain / 100);
+    addVoice(primary, "primary", levelFor("volume"));
+    if (rain) addVoice(rain, "rain", rainGain());
     resumeLinkedContext();
   }
   async function play(keepTimer = false) {
@@ -313,6 +329,18 @@
     }
   }
   document.addEventListener("click", event => {
+    const mute = event.target.closest?.("[data-mix-mute]")?.dataset.mixMute;
+    if (channels.includes(mute) || event.target.closest?.("[data-mix-reset]")) {
+      if (mute) preferences.muted[mute] = !preferences.muted[mute];
+      else {
+        Object.assign(preferences, defaults);
+        for (const key of channels) preferences.muted[key] = false;
+      }
+      save();
+      if (mute !== "voice") scheduleVolume();
+      syncControls();
+      return;
+    }
     if (event.target.closest?.("[data-ambient-play]")) { if (active()) pause(); else play(); }
     if (event.target.closest?.("[data-ambient-quick-pause]")) pause();
   });
@@ -332,10 +360,11 @@
     }
   });
   document.addEventListener("input", event => {
-    for (const kind of ["volume", "rain"]) if (event.target.matches?.(`[data-ambient-${kind}]`)) {
+    for (const kind of channels) if (event.target.matches?.(`[data-ambient-${kind}]`)) {
       preferences[kind] = percent(event.target.value, preferences[kind]);
+      preferences.muted[kind] = false;
       save();
-      scheduleVolume();
+      if (kind !== "voice") scheduleVolume();
       syncControls();
     }
   });
@@ -346,22 +375,54 @@
     else if (!document.hidden) resumeLinkedContext();
   });
   window.addEventListener("pagehide", () => { if (active()) pause(); });
+  function mixerRow(key, label) {
+    return `<div class="audio-mix-row" ${key === "rain" ? "data-ambient-rain-group" : ""}>
+      <button type="button" data-mix-mute="${key}" aria-label="Mute ${label}">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="silent" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <label for="mix-${key}" ${key === "volume" ? "data-mix-background" : ""}>${label}</label>
+      <input id="mix-${key}" type="range" min="0" max="100" step="5" data-ambient-${key}>
+      <output for="mix-${key}" data-ambient-${key}-output></output>
+    </div>`;
+  }
   function narrationControls(soundChoice) {
-    return `<label><input type="checkbox" data-link-ambient> Background sounds</label>
-      <span id="audioSoundtrackNote" hidden>This recording includes music.</span>
+    return `<section data-mixer aria-label="Audio mixer">
+      <div class="mix-heading"><b>Audio mixer</b><button type="button" data-mix-reset>Reset mix</button></div>
+      ${mixerRow("voice", "Narration")}
+      <small data-device-volume hidden>Use your device volume for narration.</small>
+      <label><input type="checkbox" data-link-ambient> Background sounds</label>
+      <span id="audioSoundtrackNote" hidden>Music is built into this recording. Narration adjusts both together.</span>
       <section data-soundscape-panel hidden>
         ${soundChoice}
-        <label>Volume <input type="range" min="0" max="100" step="5" data-ambient-volume aria-label="Background volume"><output data-ambient-volume-output></output></label>
-        <label data-ambient-rain-group>Rain <input type="range" min="0" max="100" step="5" data-ambient-rain aria-label="Rain mix"><output data-ambient-rain-output></output></label>
+        ${mixerRow("volume", "Music")}
+        ${mixerRow("rain", "Rain")}
         <span data-ambient-status role="status"></span>
         <small data-ambient-credit>${selected().credit}</small>
-      </section>`;
+      </section>
+    </section>`;
   }
 
   function bindNarration(panel, audio) {
     const link = panel.querySelector("[data-link-ambient]");
     const options = panel.querySelector("[data-soundscape-panel]");
     const note = panel.querySelector("#audioSoundtrackNote");
+    // Some mobile browsers expose a read-only media level. Keep mute usable there.
+    const voice = panel.querySelector("[data-ambient-voice]");
+    const deviceNote = panel.querySelector("[data-device-volume]");
+    try { audio.volume = 0.5; } catch { /* Device-controlled level. */ }
+    const adjustable = audio.volume === 0.5;
+    syncVoice = () => {
+      if (adjustable && audio.volume !== preferences.voice / 100) audio.volume = preferences.voice / 100;
+      const muted = preferences.muted.voice || (adjustable && !preferences.voice);
+      if (audio.muted !== muted) audio.muted = muted;
+      voice.disabled = !adjustable;
+      voice.hidden = !adjustable;
+      const output = panel.querySelector("[data-ambient-voice-output]");
+      output.hidden = !adjustable;
+      deviceNote.hidden = adjustable;
+    };
     let enabled = preferences.narration;
     link.checked = enabled;
     options.hidden = !link.checked;
@@ -434,6 +495,7 @@
       stop,
       setSoundtrack,
       dispose() {
+        syncVoice = null;
         for (const event of ["play", "pause", "ended"]) audio.removeEventListener(event, syncSoundtrack);
         if (soundtrackPlaying) {
           soundtrackPlaying = false;

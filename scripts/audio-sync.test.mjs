@@ -96,3 +96,45 @@ assert.equal(position(15).part, 0);
 assert.equal(position(21).part, 1);
 assert.equal(position(24).verse, 2);
 console.log("Big Screen page timing and chapter boundaries passed.");
+
+// Exercise the native volume path without depending on an iPhone audio session.
+const commands = [];
+let deliver, removed = false;
+Object.assign(context, { EventTarget, Event, crypto: { randomUUID: () => String(commands.length) } });
+const locked = { get volume() { return 1; }, set volume(value) {} };
+assert.equal(sync.narrationTransport(locked), locked);
+context.window.Capacitor = {
+  getPlatform: () => "ios", isPluginAvailable: () => true,
+  Plugins: { BSBVoicePlayer: {
+    async control(command) { commands.push(command); },
+    async addListener(name, fn) { deliver = fn; return { remove: () => { removed = true; } }; },
+  } },
+};
+const adjustable = { volume: 1 };
+assert.equal(sync.narrationTransport(adjustable), adjustable);
+const transport = sync.narrationTransport(locked);
+transport.volume = .65;
+transport.src = "https://example.org/a.mp3";
+await transport.play();
+const first = commands[0].id;
+assert.equal(commands[0].volume, .65);
+transport.onloadedmetadata = () => { transport.currentTime = 12; };
+deliver({ type: "ready", duration: 40, id: first });
+assert.deepEqual(commands.map(c => c.action), ["load", "seek", "play"]);
+deliver({ type: "timeupdate", time: 0, id: first, revision: 0 });
+assert.equal(transport.currentTime, 12);
+deliver({ type: "seeked", time: 12, id: first, revision: 1 });
+assert.equal(transport.seeking, false);
+transport.muted = true;
+assert.equal(commands.at(-1).volume, 0);
+transport.muted = false;
+assert.equal(commands.at(-1).volume, .65);
+transport.src = "https://example.org/b.mp3";
+await transport.play();
+deliver({ type: "ended", id: first });
+assert.equal(transport.paused, false);
+transport.removeAttribute("src");
+transport.dispose();
+await Promise.resolve();
+assert.ok(removed);
+console.log("Native narration gain, metadata seek and source isolation passed.");

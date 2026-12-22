@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.6": [
+      "Adjust narration, music, and rain separately in the Audio Bible mixer. Mute individual channels or reset the mix, and keep your settings between sessions.",
+    ],
     "2026.12.21.5": [
       "Background music and rain fade in gently when you start listening or switch soundscapes.",
     ],
@@ -19682,7 +19685,7 @@ function openAudioBible() {
     <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
     <button type="button" data-stop>Stop and close</button>`;
   document.body.append(panel);
-  const audio = panel.querySelector("audio");
+  const audio = window.BibleAudioSync.narrationTransport(panel.querySelector("audio"));
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
   const keepVisible = panel.querySelector("[data-keep-visible]");
@@ -20244,6 +20247,7 @@ function openAudioBible() {
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
+    audio.dispose?.();
     panel.remove();
   }
   panel.querySelector("[data-stop]").onclick = () => {
