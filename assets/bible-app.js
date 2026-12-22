@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.4": [
+      "Fixed clipped Liquid Glass borders on Settings subpage headers.",
+    ],
     "2026.12.21.3": [
       "Peaceful Piano now features leberch’s recording, and Amazing Grace features GregorQuendel’s piano arrangement.",
     ],

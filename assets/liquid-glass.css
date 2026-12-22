@@ -283,7 +283,9 @@ html[data-control-material="glass"] .annotation-shelf > summary {
   box-shadow: inset 0 1px 0 var(--glass-light), inset 3px 0 0 var(--gold);
 }
 html[data-control-material="glass"] .settings-page-titlebar {
-  /* Avoid the heavy rectangular strip in a floating Settings sheet. */
+  /* Keep the rounded edge inside the settings page's horizontal clip. */
+  margin-inline: 0;
+  border: 1px solid var(--glass-edge);
   background: linear-gradient(145deg, var(--glass-reflection), transparent 62%), color-mix(in srgb, var(--panel) 92%, transparent);
 }
 html[data-control-material="glass"] :is(.settings-page-back, .about-menu-head .icon-btn,

@@ -4,6 +4,12 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../assets/bible-app.js", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../assets/bible-app.css", import.meta.url), "utf8");
+const glassStyles = readFileSync(new URL("../assets/liquid-glass.css", import.meta.url), "utf8");
+
+// The base titlebar's negative margins would clip a rounded glass outline.
+const glassTitlebar = glassStyles.match(/html\[data-control-material="glass"\] \.settings-page-titlebar\s*\{([^}]+)\}/)?.[1] || "";
+assert.match(glassTitlebar, /margin-inline:\s*0\s*;/);
+assert.match(glassTitlebar, /border:\s*1px solid var\(--glass-edge\)\s*;/);
 
 function extractFunction(name) {
   const start = source.indexOf(`function ${name}(`);
