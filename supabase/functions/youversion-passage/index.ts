@@ -54,12 +54,17 @@ type PassageVerse = {
   footnotes?: Array<{ id: string; text: string; reference?: string }>;
 };
 
-let authorizedBibleCache:
-  | {
-    expiresAt: number;
-    bibles: Map<YouVersionTranslationCode, AuthorizedBible>;
-  }
-  | null = null;
+const catalogCache = new Map<string, {
+  expiresAt: number;
+  bibles: Map<YouVersionTranslationCode, AuthorizedBible>;
+}>();
+
+function catalogLanguage(code: string) {
+  if (["NVIES", "NBLA", "LBLA"].includes(code)) return "es";
+  if (["NVIPT", "NBVP"].includes(code)) return "pt";
+  if (["LSG", "BDS"].includes(code)) return "fr";
+  return "en";
+}
 
 let youVersionBlockedUntil = 0;
 let youVersionRateLimitReset = "";
@@ -228,14 +233,14 @@ async function youVersionRequest(path: string, appKey: string) {
   return payload;
 }
 
-async function allEnglishBibles(appKey: string) {
+async function languageBibles(appKey: string, language: string) {
   const bibles: YouVersionBibleSummary[] = [];
   let pageToken = "";
   do {
     const params = new URLSearchParams({
       page_size: "99",
     });
-    params.append("language_ranges[]", "en");
+    params.append("language_ranges[]", language);
     if (pageToken) params.set("page_token", pageToken);
     const payload = await youVersionRequest(`/v1/bibles?${params}`, appKey);
     if (Array.isArray(payload?.data)) bibles.push(...payload.data);
@@ -244,15 +249,17 @@ async function allEnglishBibles(appKey: string) {
   return bibles;
 }
 
-async function authorizedBibles(appKey: string) {
+async function authorizedBibles(appKey: string, language: string) {
+  const authorizedBibleCache = catalogCache.get(language);
   if (authorizedBibleCache && authorizedBibleCache.expiresAt > Date.now()) {
     return authorizedBibleCache.bibles;
   }
 
-  const available = await allEnglishBibles(appKey);
+  const available = await languageBibles(appKey, language);
   const bibles = new Map<YouVersionTranslationCode, AuthorizedBible>();
 
   for (const code of supportedYouVersionTranslations) {
+    if (catalogLanguage(code) !== language) continue;
     const bible = available.find((candidate) =>
       matchesYouVersionTranslation(candidate, code)
     );
@@ -277,10 +284,10 @@ async function authorizedBibles(appKey: string) {
     });
   }
 
-  authorizedBibleCache = {
+  catalogCache.set(language, {
     expiresAt: Date.now() + authorizedBibleCacheTtlMs,
     bibles,
-  };
+  });
   return bibles;
 }
 
@@ -398,23 +405,24 @@ Deno.serve(async (request) => {
 
   try {
     const url = new URL(request.url);
-    const availableBibles = await authorizedBibles(appKey);
+    const version = String(url.searchParams.get("version") || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "") as YouVersionTranslationCode;
+    const language = catalogLanguage(version);
+    const availableBibles = await authorizedBibles(appKey, language);
 
     if (url.searchParams.get("action") === "bibles") {
       return jsonResponse(
         {
           translations: [...availableBibles.values()],
           missing: supportedYouVersionTranslations
-            .filter((code) => !availableBibles.has(code)),
+            .filter((code) => catalogLanguage(code) === language && !availableBibles.has(code)),
         },
         200,
         "private, max-age=3600",
       );
     }
 
-    const version = String(url.searchParams.get("version") || "")
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "") as YouVersionTranslationCode;
     if (!supportedYouVersionTranslations.includes(version)) {
       return jsonResponse({
         error: "A supported YouVersion version is required",

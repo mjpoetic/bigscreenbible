@@ -34,7 +34,7 @@ assert.match(readerSource, /bibleVersionLoadingIndicator\(versionLoadingState\)/
 assert.match(readerSource, /versionLoadingState \? bibleVersionLoadingIndicator[\s\S]*: chapterChangeIndicator/);
 
 const presentationSource = extractFunction("presentation");
-assert.match(presentationSource, /state\.mode === "big"[\s\S]*activeBibleVersionLoadingState\(\[version\]\)/);
+assert.match(presentationSource, /state\.mode === "big"[\s\S]*activeBibleVersionLoadingState\(displayedVersions\)/);
 assert.match(presentationSource, /bible-version-loading/);
 assert.match(presentationSource, /bibleVersionLoadingIndicator\(versionLoadingState\)/);
 

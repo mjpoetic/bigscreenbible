@@ -173,7 +173,7 @@ Deno.test("preserves explicit breaks and acrostic headings", () => {
 });
 
 Deno.test("recognizes the authorized NIrV edition", () => {
-  assertEquals(supportedYouVersionTranslations, ["ESV", "AMP", "NIRV", "NIV", "NASB2020", "NASB1995"]);
+  assertEquals(supportedYouVersionTranslations, ["NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS", "ESV", "AMP", "NIRV", "NIV", "NASB2020", "NASB1995"]);
   assertEquals(
     matchesYouVersionTranslation(
       { localized_abbreviation: "NIrV" },
@@ -226,4 +226,15 @@ Deno.test("recognizes ESV in the authorized catalog", () => {
   assertEquals(matchesYouVersionTranslation({ id: 59, abbreviation: "ESV" }, "ESV"), true);
   assertEquals(matchesYouVersionTranslation({ id: 1, abbreviation: "KJV" }, "ESV"), false);
   assertEquals(matchesYouVersionTranslation({ abbreviation: "ESVUK" }, "ESV"), false);
+});
+
+Deno.test("distinguishes Spanish and Portuguese NVI from other editions", () => {
+  for (const [code, id] of [
+    ["NVIES", 128], ["NBLA", 103], ["LBLA", 89], ["NVIPT", 129],
+    ["NBVP", 1966], ["LSG", 93], ["BDS", 21],
+  ] as const) {
+    assertEquals(matchesYouVersionTranslation({ id }, code), true);
+    assertEquals(matchesYouVersionTranslation({ id: 2664, abbreviation: "NVI" }, code), false);
+  }
+  assertEquals(matchesYouVersionTranslation({ id: 129, abbreviation: "NVI" }, "NVIES"), false);
 });

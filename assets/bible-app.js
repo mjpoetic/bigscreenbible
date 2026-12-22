@@ -53,7 +53,28 @@ const searchScopeBookGroups = {
   revelation: ["Revelation"],
 };
 
+const localizedBooks = {
+  es: "Génesis|Éxodo|Levítico|Números|Deuteronomio|Josué|Jueces|Rut|1 Samuel|2 Samuel|1 Reyes|2 Reyes|1 Crónicas|2 Crónicas|Esdras|Nehemías|Ester|Job|Salmos|Proverbios|Eclesiastés|Cantares|Isaías|Jeremías|Lamentaciones|Ezequiel|Daniel|Oseas|Joel|Amós|Abdías|Jonás|Miqueas|Nahúm|Habacuc|Sofonías|Hageo|Zacarías|Malaquías|Mateo|Marcos|Lucas|Juan|Hechos|Romanos|1 Corintios|2 Corintios|Gálatas|Efesios|Filipenses|Colosenses|1 Tesalonicenses|2 Tesalonicenses|1 Timoteo|2 Timoteo|Tito|Filemón|Hebreos|Santiago|1 Pedro|2 Pedro|1 Juan|2 Juan|3 Juan|Judas|Apocalipsis".split("|"),
+  pt: "Gênesis|Êxodo|Levítico|Números|Deuteronômio|Josué|Juízes|Rute|1 Samuel|2 Samuel|1 Reis|2 Reis|1 Crônicas|2 Crônicas|Esdras|Neemias|Ester|Jó|Salmos|Provérbios|Eclesiastes|Cânticos|Isaías|Jeremias|Lamentações|Ezequiel|Daniel|Oseias|Joel|Amós|Obadias|Jonas|Miqueias|Naum|Habacuque|Sofonias|Ageu|Zacarias|Malaquias|Mateus|Marcos|Lucas|João|Atos|Romanos|1 Coríntios|2 Coríntios|Gálatas|Efésios|Filipenses|Colossenses|1 Tessalonicenses|2 Tessalonicenses|1 Timóteo|2 Timóteo|Tito|Filemom|Hebreus|Tiago|1 Pedro|2 Pedro|1 João|2 João|3 João|Judas|Apocalipse".split("|"),
+  fr: "Genèse|Exode|Lévitique|Nombres|Deutéronome|Josué|Juges|Ruth|1 Samuel|2 Samuel|1 Rois|2 Rois|1 Chroniques|2 Chroniques|Esdras|Néhémie|Esther|Job|Psaumes|Proverbes|Ecclésiaste|Cantique des cantiques|Ésaïe|Jérémie|Lamentations|Ézéchiel|Daniel|Osée|Joël|Amos|Abdias|Jonas|Michée|Nahum|Habacuc|Sophonie|Aggée|Zacharie|Malachie|Matthieu|Marc|Luc|Jean|Actes|Romains|1 Corinthiens|2 Corinthiens|Galates|Éphésiens|Philippiens|Colossiens|1 Thessaloniciens|2 Thessaloniciens|1 Timothée|2 Timothée|Tite|Philémon|Hébreux|Jacques|1 Pierre|2 Pierre|1 Jean|2 Jean|3 Jean|Jude|Apocalypse".split("|"),
+};
 const bookAliases = buildBookAliases();
+for (const names of Object.values(localizedBooks)) {
+  names.forEach((name, i) => {
+    const key = normalizeAliasKey(name);
+    bookAliases[key] = books[i];
+    if (key.length > 2) bookAliases[key.normalize("NFD").replace(/[\u0300-\u036f]/g, "")] ??= books[i];
+  });
+}
+bookAliases.salmo = bookAliases.psaume = "Psalm";
+
+function localizedBook(book, version = state.versions[0]) {
+  return localizedBooks[translationLookup[version]?.language]?.[books.indexOf(book)] || book;
+}
+
+function localizedReference(reference, version = state.versions[0]) {
+  return reference.replace(/^(.+?) (?=\d+(?::|$))/, (_, book) => localizedBook(book, version) + " ");
+}
 const footnoteBookPattern = Object.keys(bookAliases)
   .sort((a, b) => b.length - a.length)
   .map((alias) => escapeRegExp(alias).replace(/ /g, "\\s*"))
@@ -82,7 +103,15 @@ const bibleProviders = {
   },
 };
 
+const bibleLanguages = { en: "English", es: "Español", pt: "Português", fr: "Français" };
 const translations = [
+  { code: "NVIES", displayCode: "NVI-ES", name: "Nueva Versión Internacional 2025", language: "es", provider: "youVersion" },
+  { code: "NBLA", name: "Nueva Biblia de las Américas", language: "es", provider: "youVersion" },
+  { code: "LBLA", name: "La Biblia de las Américas", language: "es", provider: "youVersion" },
+  { code: "NVIPT", displayCode: "NVI-PT", name: "Nova Versão Internacional", language: "pt", provider: "youVersion" },
+  { code: "NBVP", displayCode: "NBV-P", name: "Nova Bíblia Viva", language: "pt", provider: "youVersion" },
+  { code: "LSG", name: "Louis Segond 1910", language: "fr", provider: "youVersion" },
+  { code: "BDS", name: "La Bible du Semeur", language: "fr", provider: "youVersion" },
   { code: "AMP", name: "Amplified Bible", provider: "youVersion" },
   { code: "ASV", name: "American Standard Version", provider: "local" },
   { code: "BBE", name: "Bible in Basic English", provider: "local" },
@@ -107,6 +136,12 @@ const translationRecommendation = (version) => translationLookup[version]?.recom
 const translationProvider = (version) => bibleProviders[translationLookup[version]?.provider] || bibleProviders.local;
 const isRemoteTranslation = (version) => translationProvider(version).type === "remote";
 const isBundledTranslation = (version) => translationProvider(version).type === "bundled";
+
+function initialBibleVersions() {
+  const language = navigator.language?.split("-")[0];
+  const primary = { es: "NVIES", pt: "NVIPT", fr: "LSG" }[language];
+  return primary && !window.bsbOffline?.active && navigator.onLine !== false ? [primary, "BSB"] : ["BSB", "KJV"];
+}
 
 function translationOptionDetailsMarkup(version) {
   const recommendation = translationRecommendation(version);
@@ -788,7 +823,8 @@ const state = {
   mode: "reader",
   reference: "John 3",
   verse: 16,
-  versions: JSON.parse(localStorage.getItem("lw_versions") || '["BSB","KJV"]'),
+  versions: JSON.parse(localStorage.getItem("lw_versions") || "null") || initialBibleVersions(),
+  secondVersion: localStorage.getItem("lw_big_second_version") || "",
   versionsUpdatedAt: normalizedVersionsUpdatedAt(localStorage.getItem("lw_versions_updated_at")),
   appearance: initialAppearance,
   theme: initialResolvedAppearance.theme,
@@ -1114,7 +1150,7 @@ const highlightColors = ["yellow", "blue", "pink", "green", "orange", "purple"];
 
 state.versions = state.versions.filter((version) => translationCodes.includes(version));
 if (state.versions.length === 0) state.versions = ["BSB", "KJV"];
-if (!state.versions.some(isBundledTranslation)) state.versions.unshift("BSB");
+if (!state.versions.some(isBundledTranslation)) state.versions.push("BSB");
 if (!presentationThemeCodes.includes(state.presentationTheme)) state.presentationTheme = defaultPresentationTheme;
 state.scriptureFont = normalizedScriptureFont(state.scriptureFont);
 state.presentationScriptureFont = normalizedScriptureFont(state.presentationScriptureFont);
@@ -3983,6 +4019,8 @@ function fitFocusPickerBookLabel(input, option) {
   const context = document.createElement("canvas").getContext("2d");
   if (!context) return option.label;
   context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const name = option.dataset?.choiceLabel || option.value;
+  if (name !== option.value) return context.measureText(name).width <= input.clientWidth - 4 ? name : name.slice(0, 5);
   return [option.value, focusPickerLongBookLabel(option.value)].find(
     (label) => label && context.measureText(label).width <= input.clientWidth - 4,
   ) || option.label;
@@ -4012,7 +4050,7 @@ function focusVersePickerPanel() {
       <div class="focus-mini-verse-picker-grid ${versions.length > 1 ? "parallel-picker" : showSingleVersion ? "with-version" : ""}">
         <div class="focus-picker-field">
           <span>Book</span>
-          ${settingsChoiceMarkup("focusMiniBookSelect", picker.book, picker.availableBooks.map((book) => ({ value: book, label: book, nativeLabel: focusPickerBookLabel(book) })), { ariaLabel: "Book", editable: true })}
+          ${settingsChoiceMarkup("focusMiniBookSelect", picker.book, picker.availableBooks.map((book) => ({ value: book, label: localizedBook(book), nativeLabel: focusPickerBookLabel(book) })), { ariaLabel: "Book", editable: true })}
         </div>
         <div class="focus-picker-field">
           <span>Chapter</span>
@@ -4834,15 +4872,24 @@ function bindBibleVersionSearch(menu) {
   empty.setAttribute("role", "status");
   empty.textContent = "No matching versions";
   empty.hidden = true;
-  menu.append(input, recent, list, empty);
-  const normalize = text => text.toLowerCase().replace(/[\s.]+/g, "");
+  const language = document.createElement("select");
+  language.className = "bible-language";
+  language.setAttribute("aria-label", "Filter Bible versions by language");
+  language.add(new Option("All languages", ""));
+  for (const [key, label] of Object.entries(bibleLanguages)) language.add(new Option(label, key));
+  const filters = document.createElement("div");
+  filters.className = "bible-version-filters";
+  filters.append(language, input);
+  menu.append(filters, recent, list, empty);
+  const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s.-]+/g, "");
   const terms = code => [code, translationDisplayCode(code), translationLookup[code].name].map(normalize);
+  language.addEventListener("change", () => input.dispatchEvent(new Event("input")));
   input.addEventListener("input", () => {
     const query = normalize(input.value);
     for (const [code, button] of buttons) {
-      button.hidden = !terms(code).some(text => text.includes(query));
+      button.hidden = (language.value && (translationLookup[code].language || "en") !== language.value) || !terms(code).some(text => text.includes(query));
     }
-    recent.hidden = Boolean(query) || !recent.childElementCount;
+    recent.hidden = Boolean(query || language.value) || !recent.childElementCount;
     empty.hidden = Array.from(buttons.values()).some(button => !button.hidden);
     list.scrollTop = 0;
   });
@@ -4853,7 +4900,7 @@ function bindBibleVersionSearch(menu) {
     event.preventDefault();
     const matches = Array.from(buttons.values()).filter(button => !button.hidden && !button.disabled);
     if (event.key === "Enter") {
-      const exact = Array.from(buttons).find(([code, button]) => !button.disabled && terms(code).includes(normalize(input.value)));
+      const exact = Array.from(buttons).find(([code, button]) => !button.hidden && !button.disabled && terms(code).includes(normalize(input.value)));
       (exact?.[1] || (matches.length === 1 ? matches[0] : null))?.click();
     } else matches.at(event.key === "ArrowUp" ? -1 : 0)?.focus();
   });
@@ -4963,7 +5010,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     `;
   }).join("");
   menu.style.setProperty("--custom-scripture-font", customScriptureFontStack(Boolean(trigger.closest("#presentation"))));
-  if (choices[0]?.dataset.choiceCode) bindBibleVersionSearch(menu);
+  if (choices.some(option => option.dataset.choiceCode)) bindBibleVersionSearch(menu);
   (dialog || document.body).appendChild(menu);
   if (dialog) {
     // Escape the dialog's glass filter and overflow while keeping the list in its focus scope.
@@ -5061,7 +5108,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
 function passageChoiceTerms(option) {
   return option.dataset?.choiceCode
     ? [option.dataset.choiceCode, option.dataset.choiceLabel, option.value]
-    : [option.label, option.value];
+    : [option.dataset?.choiceLabel || option.label, option.label, option.value];
 }
 
 function passageChoiceMatches(options, query) {
@@ -5820,7 +5867,7 @@ function scriptureReadingSource() {
 
 function scriptureReaderRestrictedVersions(versions, entries = []) {
   // Keep these translations visual-only until Read Aloud rights are confirmed.
-  const restricted = new Set(["NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB1995", "NASB2020", "NASB", "AMP"]);
+  const restricted = new Set(["NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS", "NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB1995", "NASB2020", "NASB", "AMP"]);
   return [...new Set([...versions, ...entries.map(entry => entry.version)]
     .map(version => String(version || "").trim().toUpperCase())
     .filter(version => restricted.has(version)))];
@@ -6126,6 +6173,7 @@ function openScriptureReadingView(fromVerse = false, trigger = document.activeEl
   dialog.setAttribute("aria-labelledby", "scriptureReadingTitle");
   const passageTitle = source.querySelector("h1")?.textContent.trim() || (state.mode === "big" ? activePassageLabel() : state.reference);
   const readingVersions = state.mode === "parallel" && !state.isVerseOfDayActive ? activeVersions() : [state.versions[0] || "BSB"];
+  if (state.mode === "big" && state.secondVersion && secondPresentationVersion()) readingVersions.push(state.secondVersion);
   const title = `${passageTitle}${fromVerse && source.querySelector("[data-verse]") ? ` — from verse ${state.verse}` : ""}`;
   const attribution = state.mode === "big"
     ? document.querySelector(".presentation-passage")
@@ -6346,6 +6394,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.15": [
+      "Read in Spanish, Portuguese and French. Filter Bible versions by language and search for passages using local book names.",
+      "Choose a second Bible in Big Screen settings to project two translations together.",
+    ],
     "2026.12.22.14": [
       "Search and recent translations stay at the top of version pickers while you scroll through the list.",
     ],
@@ -12037,7 +12089,7 @@ function versePickerPanel() {
         <details class="testament-group" ${group.some((book) => state.reference.startsWith(book)) ? "open" : ""}>
           <summary><span>${label}</span><span>${icons.chevron}</span></summary>
           <div class="testament-books">
-            ${group.map((book) => `<button class="book-row ${state.reference.startsWith(book) ? "active" : ""}" data-book="${book}">${book}</button>`).join("")}
+            ${group.map((book) => `<button class="book-row ${state.reference.startsWith(book) ? "active" : ""}" data-book="${book}">${localizedBook(book)}</button>`).join("")}
           </div>
         </details>
       `).join("")}
@@ -14208,10 +14260,10 @@ function reader(chapterChange = null) {
               <button class="icon-btn verse-nav-button verse-nav-button-double verse-nav-button-left" id="prevChapterInline" aria-label="Previous chapter" data-tooltip="Previous chapter">${icons.chevronDouble}</button>
               <button class="icon-btn verse-nav-button verse-nav-button-left" id="prevVerse" aria-label="Previous verse" data-tooltip="Previous verse">${icons.chevron}</button>
             </div>
-            <div class="compact-reference">${escapeHtml(activePassageLabel())}${state.isVerseOfDayActive && state.verseOfDayItem ? "" : ` · ${activeVersions().map(translationDisplayCode).join(" / ")}`}</div>
+            <div class="compact-reference">${escapeHtml(localizedReference(activePassageLabel()))}${state.isVerseOfDayActive && state.verseOfDayItem ? "" : ` · ${activeVersions().map(translationDisplayCode).join(" / ")}`}</div>
             <div class="mobile-verse-nav-selectors">
               <button class="verse-nav-select mobile-verse-nav-trigger mobile-verse-nav-chapter" id="mobileChapterSelectInline" type="button" aria-label="Choose chapter" aria-haspopup="listbox" aria-expanded="false">
-                <span>${escapeHtml(compactChapterLabel(state.reference))}</span>
+                <span>${escapeHtml(compactChapterLabel(localizedReference(state.reference)))}</span>
                 <span class="verse-nav-select-chevron" aria-hidden="true">${icons.chevron}</span>
               </button>
               <span class="verse-nav-divider" aria-hidden="true"></span>
@@ -19275,7 +19327,7 @@ function normalizedVersions(versions = [], fallback = ["BSB", "KJV"]) {
   const selected = normalized.length
     ? normalized
     : uniqueList(fallback).filter((version) => translationCodes.includes(version));
-  if (selected.length && !selected.some(isBundledTranslation)) selected.unshift("BSB");
+  if (selected.length && !selected.some(isBundledTranslation)) selected.push("BSB");
   return selected.length ? selected : ["BSB", "KJV"];
 }
 
@@ -20661,7 +20713,7 @@ function readerView() {
   const chapter = currentChapter();
   const useParagraphs = shouldUseParagraphLayout(version, chapter);
   return `
-    <h1 class="section-title">${chapter.title}${audioBibleButton()}</h1>
+    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}</h1>
     ${selectionBar()}
       ${useParagraphs ? paragraphReaderView(chapter.verses, version, bookmarkStarts) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
       ${sectionHeadingsMarkup(verse, version)}
@@ -20670,7 +20722,7 @@ function readerView() {
           <button class="verse-num cross-ref-trigger" data-verse-version="${escapeHtml(version)}" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${versionVerseLabel(verse, version)}</button>
           ${verseNoteIndicatorsMarkup(verse.n, bookmarkStarts)}
         </span>
-        <span class="verse-text">${chapterFindTextMarkup(verse, version)}${publisherFootnoteButtonMarkup(verse, version)}</span>
+        <span class="verse-text" lang="${translationLookup[version]?.language || "en"}">${chapterFindTextMarkup(verse, version)}${publisherFootnoteButtonMarkup(verse, version)}</span>
         ${verseCopyButton(verse.n)}
       </p>
     `).join("")}
@@ -27117,7 +27169,7 @@ function parallelView() {
   const versions = activeVersions();
   const chapter = currentChapter();
   return `
-    <h1 class="section-title">${escapeHtml(chapter.title)}${audioBibleButton()}</h1>
+    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}</h1>
     ${selectionBar()}
     <div class="parallel-mobile-versions" style="--version-count: ${versions.length}" aria-label="Parallel Bible versions">
       ${versions.map((version, index) => parallelVersionSelectorMarkup(version, index, { mobile: true })).join("")}
@@ -27131,7 +27183,7 @@ function parallelView() {
             <button class="verse-num cross-ref-trigger" data-cross-ref-verse="${verse.n}" aria-label="Show cross references for ${state.reference}:${verse.n}">${verse.n}</button>
             ${verseNoteIndicatorsMarkup(verse.n, bookmarkStarts)}
           </div>
-          ${versions.map((version) => `<div class="parallel-copy" data-version="${escapeHtml(version)}">${parallelVerseMarkup(verse, version)}</div>`).join("")}
+          ${versions.map((version) => `<div class="parallel-copy" lang="${translationLookup[version]?.language || "en"}" data-version="${escapeHtml(version)}">${parallelVerseMarkup(verse, version)}</div>`).join("")}
         </div>
       `).join("")}
     </div>
@@ -30014,16 +30066,17 @@ function presentationVersionPicker(surface, version = state.versions[0] || "BSB"
 
 function presentationReferencePicker(type, values, selectedValue) {
   const label = type;
+  const display = value => escapeHtml(type === "book" ? localizedBook(value) : value);
   const labelTitle = type.charAt(0).toUpperCase() + type.slice(1);
   const open = state.presentationReferenceMenuOpen === type;
   const toggleId = `presentation${labelTitle}Toggle`;
   const menuId = `presentation${labelTitle}Menu`;
   return `
     <div class="presentation-reference-picker presentation-${type}-picker ${open ? "open" : ""}">
-      <button class="presentation-reference-toggle" id="${toggleId}" type="button" aria-label="Change ${label}, currently ${escapeHtml(selectedValue)}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${escapeHtml(selectedValue)}</button>
+      <button class="presentation-reference-toggle" id="${toggleId}" type="button" aria-label="Change ${label}, currently ${escapeHtml(selectedValue)}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${display(selectedValue)}</button>
       <div class="presentation-reference-menu" id="${menuId}" role="listbox" aria-label="Choose ${label}">
         ${values.map((value) => `
-          <button class="presentation-reference-option ${String(value) === String(selectedValue) ? "active" : ""}" type="button" data-presentation-${type}-option="${escapeHtml(value)}" role="option" aria-selected="${String(value) === String(selectedValue) ? "true" : "false"}">${escapeHtml(value)}</button>
+          <button class="presentation-reference-option ${String(value) === String(selectedValue) ? "active" : ""}" type="button" data-presentation-${type}-option="${escapeHtml(value)}" role="option" aria-selected="${String(value) === String(selectedValue) ? "true" : "false"}">${display(value)}</button>
         `).join("")}
       </div>
     </div>
@@ -30192,6 +30245,13 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
             selectClass: "presentation-version-select",
             wide: true,
           })}
+        </div>
+        <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="bilingual presentation second language translation">
+          <span>Bilingual presentation</span>
+          ${settingsChoiceMarkup("presentationSecondVersion", secondPresentationVersion(), [
+            { value: "", label: "Off" },
+            ...bibleVersionSettingsChoices().filter(choice => choice.value !== version),
+          ], { ariaLabel: "Second Bible version", wide: true })}
         </div>
         ${settingsColorMenuMarkup("presentation", true)}
       <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Scripture font typeface typography custom Google font weight">
@@ -30443,6 +30503,25 @@ function returnToSearchResults() {
   });
 }
 
+function secondPresentationVersion() {
+  const code = state.secondVersion;
+  return code !== state.versions[0] && translationCodes.includes(code) ? code : "";
+}
+
+function bilingualCopy(primaryMarkup, version, second, verse, parts, index) {
+  const secondary = getVerseText(verse, second);
+  const segments = secondary && verse[second]
+    ? splitVerseOfDayText(secondary, parts.map(part => part.text.length))
+    : [];
+  const secondText = segments[index] ?? (secondary || (loadingVersions.has(remoteVersionLoadKey(second, state.reference)) ? "…" : "Verse unavailable"));
+  const row = (code, markup) => {
+    const reference = localizedReference(state.reference, code);
+    const label = reference + ":" + versionVerseLabel(verse, code) + " · " + translationDisplayCode(code);
+    return `<span class="bilingual-verse" lang="${translationLookup[code].language || "en"}"><span class="bilingual-label">${escapeHtml(label)}</span>${markup}</span>`;
+  };
+  return row(version, primaryMarkup) + row(second, escapeHtml(secondText));
+}
+
 function presentation(accountPanelRerender = false, settingsPanelRerender = false) {
   const verse = currentVerse();
   const version = state.versions[0] || "BSB";
@@ -30450,8 +30529,10 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const parts = verseOfDayItem
     ? verseOfDayPresentationPages(verseOfDayItem)
     : presentationTextPartsWithOffsets(getVerseText(verse, version));
+  const second = state.mode === "big" ? secondPresentationVersion() : "";
+  const displayedVersions = second ? [version, second] : [version];
   const versionLoadingState = state.mode === "big"
-    ? activeBibleVersionLoadingState([version])
+    ? activeBibleVersionLoadingState(displayedVersions)
     : null;
   const partIndex = Math.max(0, Math.min(parts.length - 1, Number(state.presentationPart) || 0));
   const part = parts[partIndex];
@@ -30465,8 +30546,11 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   );
   state.presentationPart = partIndex;
   if (verseOfDayItem) state.verse = part.verse;
+  const copyMarkup = second ? bilingualCopy(textMarkup, version, second, currentVerse(),
+    verseOfDayItem ? parts.filter(page => page.verse === part.verse) : parts,
+    verseOfDayItem ? part.versePartIndex : partIndex) : textMarkup;
   const paginated = parts.length > 1;
-  const presentationReferenceBase = verseOfDayItem ? part.reference : referenceLabel();
+  const presentationReferenceBase = localizedReference(verseOfDayItem ? part.reference : referenceLabel());
   const presentationReference = verseOfDayItem
     ? `${presentationReferenceBase} (${translationDisplayCode(state.versions[0])})`
     : presentationReferenceBase;
@@ -30575,11 +30659,11 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
       <div class="presentation-text">
         ${previousPreview ? `<div class="presentation-swipe-preview presentation-swipe-preview-previous" aria-hidden="true"><span>Previous</span><strong>${escapeHtml(previousPreview.reference)}</strong><p>${escapeHtml(previousPreview.text)}</p></div>` : ""}
         <div class="presentation-passage">
-          <span class="presentation-copy">${textMarkup}</span>
+          <span class="presentation-copy" lang="${translationLookup[version]?.language || "en"}">${copyMarkup}</span>
           ${state.presentationReferencePosition === "below" ? referenceMarkup : ""}
           ${state.isVerseOfDayActive ? `<span class="presentation-verse-of-day-label">Verse of the Day</span>` : ""}
           ${state.isVerseOfDayActive ? verseOfDayAttributionMarkup("presentation-attribution") : ""}
-          ${apiBibleAttributionMarkup([version], "presentation-attribution")}
+          ${apiBibleAttributionMarkup(displayedVersions, "presentation-attribution")}
         </div>
         ${nextPreview ? `<div class="presentation-swipe-preview presentation-swipe-preview-next" aria-hidden="true"><span>Next</span><strong>${escapeHtml(nextPreview.reference)}</strong><p>${escapeHtml(nextPreview.text)}</p></div>` : ""}
         ${bibleVersionLoadingIndicator(versionLoadingState)}
@@ -32857,6 +32941,19 @@ function bindEvents() {
       state.presentationVersionMenuOpen = "";
       await setPrimaryVersion(version);
     });
+  });
+  document.getElementById("presentationSecondVersion")?.addEventListener("change", async (event) => {
+    const code = event.target.value;
+    if (code && !translationCodes.includes(code)) return;
+    if (code) remoteVersionErrors.delete(remoteVersionLoadKey(code, state.reference));
+    state.secondVersion = code;
+    localStorage.setItem("lw_big_second_version", code);
+    state.presentationSettingsOpen = false;
+    if (code && isBundledTranslation(code) && !loadedVersionData.has(code)) {
+      await loadBibleVersion(code);
+      rebuildBibleData();
+    }
+    render();
   });
   document.getElementById("presentationVersionSelect")?.addEventListener("change", (event) => {
     setPrimaryVersion(event.target.value);
@@ -38662,7 +38759,7 @@ function parseReference(value, validate = false) {
   // This keeps numbered books, multiword names and version suffixes intact.
   const passages = [];
   let start = 0;
-  const separator = /(?:\s*[,;；，|/+&•·]+\s*|\s+and\s+|\s+)(?=((?:[1-3]\s*)?[a-z.]+(?:\s+[a-z.]+){0,4})\s+\d)/gi;
+  const separator = /(?:\s*[,;；，|/+&•·]+\s*|\s+and\s+|\s+)(?=((?:[1-3]\s*)?[a-zÀ-ÿ.]+(?:\s+[a-zÀ-ÿ.]+){0,4})\s+\d)/gi;
   for (const match of cleaned.matchAll(separator)) {
     const part = cleaned.slice(start, match.index);
     if (!/\d/.test(part) || /^verses?$/i.test(match[1])) continue;
@@ -38697,6 +38794,7 @@ function passageSearchInput(value) {
   const aliases = translations.flatMap(({ code, displayCode, name }) => {
     const names = [code, displayCode, name, name?.replace(/ 2020$/, "")];
     if (code === "NASB2020") names.push("NASB");
+    if (code === "NVIES") names.push("NVI");
     // Dictation may insert spaces or periods between abbreviation letters.
     return names.filter(Boolean).map(alias => ({ code, alias }));
   }).sort((a, b) => b.alias.length - a.alias.length);
@@ -38759,7 +38857,7 @@ function parsePassageReference(value, validate = false) {
     .replace(/\s+and\s+/gi, ",");
   const bookOnly = normalizeBookName(cleaned);
   if (bookOnly) cleaned = `${bookOnly} 1`;
-  const match = cleaned.match(/^((?:[1-3]\s*)?[A-Za-z. ]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
+  const match = cleaned.match(/^((?:[1-3]\s*)?[A-Za-zÀ-ÿ. ]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
   if (!match) return null;
   const book = normalizeBookName(match[1]);
   if (!book) return null;
@@ -44075,6 +44173,7 @@ async function initializeBibleData() {
     const bundledVersions = new Set([
       "BSB",
       ...state.versions.filter(isBundledTranslation),
+      ...(state.secondVersion && translationCodes.includes(state.secondVersion) && isBundledTranslation(state.secondVersion) ? [state.secondVersion] : []),
       ...(state.puzzleCustomVersion ? [state.puzzleCustomVersion] : []),
     ]);
     await Promise.all([
@@ -44396,6 +44495,12 @@ function apiBibleAttributionMarkup(versions, className = "", chapterKey = state.
   const seen = new Set();
   const links = new Map();
   const publishers = {
+    NVIES: ["https://www.biblica.com/", "Biblica"],
+    NVIPT: ["https://www.biblica.com/", "Biblica"],
+    NBVP: ["https://www.biblica.com/", "Biblica"],
+    BDS: ["https://www.biblica.com/", "Biblica"],
+    NBLA: ["https://www.lockman.org/", "The Lockman Foundation"],
+    LBLA: ["https://www.lockman.org/", "The Lockman Foundation"],
     NIV: ["https://www.biblica.com/", "Biblica"],
     NIRV: ["https://www.biblica.com/", "Biblica"],
     NASB1995: ["https://www.lockman.org/", "The Lockman Foundation"],

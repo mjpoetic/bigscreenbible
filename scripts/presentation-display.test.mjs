@@ -689,3 +689,31 @@ navigationContext.adjacentPresentationContent = () => null;
 navigationContext.moveVerse(1, { animate: true });
 assert.deepEqual(navigationSteps, [], "Boundary arrows leave the passage in place");
 console.log("Verse arrow transition lifecycle checks passed");
+
+const pair = vm.createContext({
+  state: { reference: "John 3", versions: ["BSB"], secondVersion: "NVIES" },
+  translationCodes: ["BSB", "NVIES"],
+  translationLookup: { BSB: {}, NVIES: { language: "es" } },
+  localizedReference: (_, code) => code === "NVIES" ? "Juan 3" : "John 3",
+  getVerseText: (verse, code) => verse[code],
+  translationDisplayCode: code => code === "NVIES" ? "NVI-ES" : code,
+  versionVerseLabel: verse => verse.n,
+  escapeHtml: s => s,
+});
+for (const name of ["presentationBreakPriority", "splitVerseOfDayText", "secondPresentationVersion", "bilingualCopy"]) {
+  vm.runInContext(extractFunction(name), pair);
+}
+assert.equal(pair.secondPresentationVersion(), "NVIES");
+const versePair = { n: 16, NVIES: "Uno dos tres cuatro cinco seis siete ocho nueve diez. Once doce trece catorce quince dieciséis." };
+const pages = [{ text: "First part" }, { text: "Second part" }];
+const secondary = pages.map((page, index) => {
+  const markup = pair.bilingualCopy(page.text, "BSB", "NVIES", versePair, pages, index);
+  assert.ok(markup.includes("John 3:16 · BSB") && markup.includes(page.text));
+  assert.ok(markup.includes('lang="es"'));
+  return markup.split("Juan 3:16 · NVI-ES</span>")[1].replace("</span>", "");
+});
+assert.equal(secondary.join(" "), versePair.NVIES);
+for (const code of ["BSB", "", "UNKNOWN"]) {
+  pair.state.secondVersion = code;
+  assert.equal(pair.secondPresentationVersion(), "");
+}

@@ -32650,3 +32650,31 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
 .recent-bible-versions button:is(:hover, :focus-visible, :active) {
   background: color-mix(in srgb, var(--settings-choice-menu-accent, var(--teal)) 26%, transparent);
 }
+
+.bible-version-filters {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.searchable-versions .bible-language {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: 500 16px/1.25 system-ui, sans-serif;
+}
+.bilingual-verse, .bilingual-label { display: block; }
+.bilingual-label {
+  margin-bottom: .3em;
+  font: 600 max(12px, .43em)/1.2 system-ui, sans-serif;
+  letter-spacing: .025em;
+  opacity: .85;
+}
+.bilingual-verse + .bilingual-verse {
+  margin-top: .34em;
+  padding-top: .34em;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}

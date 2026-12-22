@@ -40,7 +40,7 @@ const latest = (cloudSettings, localSettings) => {
 };
 
 assert.deepEqual(normalized(["ASV", "WEB"]), ["ASV", "WEB"]);
-assert.deepEqual(normalized(["NIV"]), ["BSB", "NIV"]);
+assert.deepEqual(normalized(["NIV"]), ["NIV", "BSB"]);
 assert.deepEqual(normalized([]), ["BSB", "KJV"]);
 
 const localEdit = latest(

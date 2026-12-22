@@ -29,7 +29,7 @@ vm.runInContext(`
   const books = bookDefinitions.map(([book]) => book);
   ${extractFunction("normalizeAliasKey")}
   ${extractFunction("buildBookAliases")}
-  const bookAliases = buildBookAliases();
+  ${source.slice(source.indexOf("const localizedBooks ="), source.indexOf("const footnoteBookPattern ="))}
   ${extractFunction("normalizeBookName")}
   const bibleData = {
     "Philippians 4": { verses: Array.from({ length: 23 }, (_, index) => ({ n: index + 1 })) },
@@ -44,6 +44,14 @@ vm.runInContext(`
   globalThis.parsePassage = parsePassageReference;
 `, context);
 
+vm.runInContext(`
+  for (const names of Object.values(localizedBooks)) {
+    if (names.length !== 66 || names.some((name, i) => normalizeBookName(name) !== books[i])) throw Error("Localized book mismatch");
+  }
+`, context);
+for (const book of ["Juan", "João", "Joao", "Jean"]) {
+  assert.equal(context.parsePassage(book + " 3:16").key, "John 3");
+}
 const resolveBook = context.resolveBook;
 const parsePassage = context.parsePassage;
 

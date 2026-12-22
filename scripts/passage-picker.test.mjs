@@ -300,6 +300,7 @@ const parallel = vm.createContext({
     verses: [74], verse: 74, chapterKey: 'Luke 1',
   }),
   focusPickerBookLabel: String,
+  localizedBook: String,
   bibleVersionSettingsChoices: () => ['BSB', 'KJV', 'WEB', 'ASV'].map(value => ({ value })),
   settingsChoiceMarkup: (id, selected, choices, config) => {
     if (!id.startsWith('focusMiniVersion')) return '';

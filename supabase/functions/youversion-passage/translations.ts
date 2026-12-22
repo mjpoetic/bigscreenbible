@@ -1,4 +1,17 @@
-export type YouVersionTranslationCode = "ESV" | "AMP" | "NIRV" | "NIV" | "NASB2020" | "NASB1995";
+export type YouVersionTranslationCode =
+  | "ESV"
+  | "AMP"
+  | "NIRV"
+  | "NIV"
+  | "NASB2020"
+  | "NASB1995"
+  | "NVIES"
+  | "NBLA"
+  | "LBLA"
+  | "NVIPT"
+  | "NBVP"
+  | "LSG"
+  | "BDS";
 
 export type YouVersionBibleSummary = {
   id?: number | string;
@@ -13,6 +26,13 @@ export type YouVersionBibleSummary = {
 };
 
 export const supportedYouVersionTranslations: YouVersionTranslationCode[] = [
+  "NVIES",
+  "NBLA",
+  "LBLA",
+  "NVIPT",
+  "NBVP",
+  "LSG",
+  "BDS",
   "ESV",
   "AMP",
   "NIRV",
@@ -25,6 +45,13 @@ export const fallbackYouVersionTranslationNames: Record<
   YouVersionTranslationCode,
   string
 > = {
+  NVIES: "Nueva Versión Internacional 2025",
+  NBLA: "Nueva Biblia de las Américas",
+  LBLA: "La Biblia de las Américas",
+  NVIPT: "Nova Versão Internacional",
+  NBVP: "Nova Bíblia Viva",
+  LSG: "Louis Segond 1910",
+  BDS: "La Bible du Semeur",
   ESV: "English Standard Version",
   NIV: "New International Version 2011",
   NASB1995: "New American Standard Bible 1995",
@@ -37,14 +64,26 @@ function normalizedLabel(value: unknown) {
   return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+const pinnedEditionIds: Partial<Record<YouVersionTranslationCode, number>> = {
+  NVIES: 128,
+  NBLA: 103,
+  LBLA: 89,
+  NVIPT: 129,
+  NBVP: 1966,
+  LSG: 93,
+  BDS: 21,
+  NIV: 111,
+  NASB1995: 100,
+  NASB2020: 2692,
+};
+
 export function matchesYouVersionTranslation(
   bible: YouVersionBibleSummary,
   code: YouVersionTranslationCode,
 ) {
-  // Pin the licensed editions; never select NIVUK11 or NASB1995 by title.
-  if (code === "NIV") return String(bible.id) === "111";
-  if (code === "NASB1995") return String(bible.id) === "100";
-  if (code === "NASB2020") return String(bible.id) === "2692";
+  // The two NVI languages and multiple Spanish revisions share abbreviations.
+  const pinned = pinnedEditionIds[code];
+  if (pinned) return String(bible.id) === String(pinned);
 
   const abbreviation = normalizedLabel(
     bible.localized_abbreviation || bible.abbreviation,
