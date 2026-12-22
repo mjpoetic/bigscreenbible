@@ -179,7 +179,7 @@
           ${snapshot && shownVersion !== version ? `<p class="muted imported-version-notice">${esc(translationDisplayCode(version))} is unavailable for this passage. Showing ${esc(translationDisplayCode(shownVersion))}.</p>` : ''}
           ${!snapshot ? `<p class="muted" role="status">Loading ${esc(translationDisplayCode(version))}…</p>` : verses.map(verse => {
             const ref = `${entry.key}:${verse.n}`;
-            const color = state.highlights[ref];
+            const color = state.showMarkings !== false && state.highlights[ref];
             const content = verse[shownVersion] ? renderStrongText(verse, shownVersion, entry.key) : '<span class="muted">Scripture text is unavailable for this verse.</span>';
             return `<p class="verse-of-day-copy imported-reader-verse" data-import-select-verse="${esc(ref)}" tabindex="0" aria-label="Select ${esc(ref)}"><button class="focused-verse-number" type="button" data-import-verse-menu="${esc(ref)}" aria-label="Actions for ${esc(ref)}" aria-haspopup="dialog">${versionVerseLabel(verse, shownVersion)}</button> <span class="paragraph-verse ${highlightClassForColor(color)} ${state.reference === entry.key && state.selectedVerses.includes(verse.n) ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${publisherFootnoteButtonMarkup(verse, shownVersion, entry.key)}${state.notes[ref] ? `<button class="imported-note-indicator" type="button" data-import-note="${esc(ref)}" aria-label="Edit note for ${esc(ref)}">${icons.note}</button>` : ''}</p>`;
           }).join('')}

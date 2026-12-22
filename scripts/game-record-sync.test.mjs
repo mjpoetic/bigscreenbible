@@ -45,7 +45,7 @@ const client = { from() {
 function device() {
   const storage = new Map();
   const ctx = vm.createContext({
-    console, window:{}, requestAnimationFrame() {}, document:{querySelector:()=>null}, state: { authUser: {id: 'a'}, versions: ['BSB'] }, cloudSyncTable: 'bsb_user_sync',
+    console, window:{}, requestAnimationFrame() {}, bindWordMarks() {}, document:{getElementById:()=>null,querySelector:()=>null}, state: { authUser: {id: 'a'}, versions: ['BSB'] }, cloudSyncTable: 'bsb_user_sync',
     localStorage: { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) },
     createSupabaseClient: () => client,
     authenticatedSupabaseSession: async () => ({user: {id: 'a'}}),
@@ -65,7 +65,7 @@ function device() {
     'latestReadingPosition','localAccountReadingPosition','rememberCloudReadingPosition','maybeOfferReadingResume','refreshCloudReadingPosition','saveAccountReadingPosition','canTrackAccountReading',
     'normalizedVersionsUpdatedAt','normalizeStudyToolbarColor','normalizeStudyToolbarLayout','normalizeStudyToolbarPreference','readStudyToolbarLayout','captureStudyToolbarLayouts',
     'mergeStudyToolbarLayouts','applyStudyToolbarLayouts','saveStudyToolbarLayout','studyToolbarPalette','saveStudyToolbarPalette','refreshStudyToolbarLayouts',
-    'mergeAnnotationDates','normalizedScriptureFontWeights','mergeScriptureFontWeights','mergeCloudSnapshots','uniqueList','blankLocalSnapshot','upsertCloudSnapshot']) vm.runInContext(extract(name), ctx);
+    'wordMarkKey','mergeWordMarks','mergeAnnotationDates','normalizedScriptureFontWeights','mergeScriptureFontWeights','mergeCloudSnapshots','uniqueList','blankLocalSnapshot','upsertCloudSnapshot']) vm.runInContext(extract(name), ctx);
   ctx.state.bookmarks = []; ctx.state.notes = {}; ctx.state.highlights = {}; ctx.state.history = [];
   return ctx;
 }
@@ -294,3 +294,21 @@ readingDestination.maybeOfferReadingResume();
 phoneReading.dialog.close('resume');
 assert.deepEqual(phoneReading.navigations, [['John 3:21', true]]);
 console.log('Cross-device reading position and resume tests passed');
+
+// Two offline devices can add different styles and erase one without resurrecting it.
+const inkMac = device(), inkPhone = device();
+const ink = { verse: JSON.stringify(['BSB', 'John 3', '16']), start: 4, end: 7, time: 10, color: '#458df1' };
+const line = inkMac.wordMarkKey(ink, 'underline');
+const circle = inkPhone.wordMarkKey(ink, 'circle');
+inkMac.state.wordMarks = { [line]: { ...ink, kind: 'underline' } };
+inkPhone.state.wordMarks = { [circle]: { ...ink, kind: 'circle' } };
+await inkMac.upsertCloudSnapshot();
+await inkPhone.upsertCloudSnapshot();
+assert.equal(inkPhone.state.wordMarks[line].color, ink.color);
+inkPhone.state.wordMarks[line] = { ...ink, kind: 'underline', time: 20, color: null };
+await inkPhone.upsertCloudSnapshot();
+await inkMac.upsertCloudSnapshot();
+assert.equal(inkMac.state.wordMarks[line].color, null);
+assert.equal(inkMac.state.wordMarks[circle].color, ink.color);
+assert.equal(JSON.parse(inkMac.localStorage.getItem('lw_word_marks'))[circle].color, ink.color);
+console.log('Word marking sync, combined styles and offline erasure passed');

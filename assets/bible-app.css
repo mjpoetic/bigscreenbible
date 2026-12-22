@@ -32375,3 +32375,68 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
 }
 #audioBible #sleep-options small { font-weight: 400; }
 #audioBible #sleep-options[hidden], #audioBible #sleep-options :is(form, .sleep-stops)[hidden] { display: none; }
+
+#scriptureReadingRegion:has(> .reader-ink) { position: relative; }
+#scriptureReadingRegion > .reader-ink {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.word-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: min(284px, 100%);
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 5px 18px #0003;
+}
+
+.word-tools button {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.word-tools svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.word-tools [data-ink] svg { stroke: var(--tool-color); }
+.word-tools [data-ink][aria-pressed="true"] { background: color-mix(in srgb, var(--tool-color) 23%, transparent); }
+.word-colors {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-top: 1px solid var(--line);
+}
+.word-colors button { width: 40px; height: 40px; }
+.word-colors button::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: var(--swatch);
+  border-radius: 50%;
+}
+.word-colors [aria-pressed="true"]::before { outline: 2px solid currentColor; outline-offset: 2px; }
+.word-colors input[type="color"] { width: 32px; height: 32px; padding: 2px; cursor: pointer; }

@@ -977,6 +977,8 @@ const state = {
   keyboardSelectionAnchor: null,
   noteComposerRef: "",
   noteComposerAnchor: null,
+  showMarkings: localStorage.getItem("lw_show_markings") !== "false",
+  wordMarks: mergeWordMarks(JSON.parse(localStorage.getItem("lw_word_marks") || "{}")),
   annotationDates: JSON.parse(localStorage.getItem("lw_annotation_dates") || "{}"),
   annotationSort: JSON.parse(localStorage.getItem("lw_annotation_sort") || "{}"),
   highlights: JSON.parse(localStorage.getItem("lw_highlights") || "{}"),
@@ -5552,6 +5554,10 @@ function displaySettings(prefix = "", options = {}) {
         <span>Words of Jesus in red</span>
       </label>
       <label class="setting-checkbox">
+        <input type="checkbox" id="${controlId("ShowMarkingsToggle")}" data-show-markings ${state.showMarkings ? "checked" : ""} />
+        <span>Show highlights and ink markings</span>
+      </label>
+      <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("StrongNumbersToggle")}" ${state.strongNumbers ? "checked" : ""} />
         <span>Strong's number lookups</span>
       </label>
@@ -6196,6 +6202,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.3": [
+      "Double-tap or double-click Scripture to highlight, underline or circle words. Choose a color, combine styles or tap the same style and color again to erase. Hide markings in Scripture & Reading.",
+    ],
     "2026.12.22.2": [
       "Set a sleep timer in Audio Bible, stop at a chapter or book boundary, or finish the current verse. Resume where you left off.",
     ],
@@ -8782,6 +8791,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("accessibility", "ScriptureScreenReadingToggle", "Scripture screen reading", "Accessibility", "Siri Speak Screen VoiceOver native speech reading view selection")}
       ${result("reading", "ParagraphLayoutToggle", "Paragraph layout", "Scripture & Reading", "scripture display")}
       ${result("reading", "SectionHeadingsToggle", "Section headings", "Scripture & Reading", "scripture display")}
+      ${result("reading", "ShowMarkingsToggle", "Show highlights and ink markings", "Scripture & Reading", "hide underline circle annotations")}
       ${result("reading", "RedLettersToggle", "Words of Jesus in red", "Scripture & Reading", "red letters")}
       ${result("reading", "StrongNumbersToggle", "Strong's number lookups", "Scripture & Reading", "Strong numbers")}
       ${result("reading", "SearchHistoryConfirmToggle", "Ask before deleting a search history item", "Reading & navigation", "confirm confirmation delete remove don’t ask again")}
@@ -18934,6 +18944,7 @@ async function refreshCloudReadingPosition() {
 function captureCloudSnapshot() {
   return {
     settings: {
+      wordMarks: state.wordMarks,
       annotationDates: state.annotationDates,
       gameRecords: captureGameRecords(),
       memoryPassages: captureMemoryPassages(),
@@ -19047,6 +19058,7 @@ function mergeCloudSnapshots(cloudRow, localSnapshot) {
       studyToolbarLayouts: mergeStudyToolbarLayouts(cloud.settings.studyToolbarLayouts, localSnapshot.settings.studyToolbarLayouts),
       scriptureFontWeights: mergeScriptureFontWeights(cloud.settings.scriptureFontWeights, localSnapshot.settings.scriptureFontWeights),
       presentationScriptureFontWeights: mergeScriptureFontWeights(cloud.settings.presentationScriptureFontWeights, localSnapshot.settings.presentationScriptureFontWeights),
+      wordMarks: mergeWordMarks(cloud.settings.wordMarks, localSnapshot.settings.wordMarks),
       annotationDates: mergeAnnotationDates(cloud.settings.annotationDates, localSnapshot.settings.annotationDates),
       gameRecords: mergeGameRecords(cloud.settings.gameRecords, localSnapshot.settings.gameRecords),
       memoryPassages: mergeMemoryPassages(cloud.settings.memoryPassages, localSnapshot.settings.memoryPassages),
@@ -19192,6 +19204,7 @@ function applyCloudSnapshot(snapshot) {
   const settings = migrateAppearanceSettings(snapshot.settings);
   applyStudyToolbarLayouts(settings.studyToolbarLayouts);
   state.versions = versionsWithSharedVersionOverride(settings.versions);
+  state.wordMarks = mergeWordMarks(settings.wordMarks);
   state.annotationDates = mergeAnnotationDates(settings.annotationDates);
   state.versionsUpdatedAt = normalizedVersionsUpdatedAt(settings.versionsUpdatedAt);
   applyResolvedAppearance(appearanceFromSnapshotSettings(settings));
@@ -19340,6 +19353,7 @@ function persistCloudSnapshotLocally(snapshot) {
   applyGameRecords(settings.gameRecords);
   applyMemoryPassages(mergeMemoryPassages(settings.memoryPassages));
   globalThis.window?.BSBColoring?.applyProgress(settings.coloringProgress, false, accountDataOwner());
+  localStorage.setItem("lw_word_marks", JSON.stringify(state.wordMarks));
   localStorage.setItem("lw_annotation_dates", JSON.stringify(state.annotationDates));
   persistVersions();
   if (settings.appearance && typeof settings.appearance === "object") {
@@ -19485,7 +19499,7 @@ function applyOfflineChanges(merged, base, local) {
     const before = base[field] || {};
     const after = local[field] || {};
     for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-      if (["gameRecords", "coloringProgress", "memoryPassages", "studyToolbarLayouts", "wordSearchRecentPassages", "annotationDates", "scriptureFontWeights", "presentationScriptureFontWeights"].includes(key) && field === "settings") continue;
+      if (["wordMarks", "gameRecords", "coloringProgress", "memoryPassages", "studyToolbarLayouts", "wordSearchRecentPassages", "annotationDates", "scriptureFontWeights", "presentationScriptureFontWeights"].includes(key) && field === "settings") continue;
       if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
       if (Object.hasOwn(after, key)) result[field][key] = after[key];
       else delete result[field][key];
@@ -19541,6 +19555,7 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
       studyToolbarLayouts: mergeStudyToolbarLayouts(current?.settings?.studyToolbarLayouts, snapshot.settings?.studyToolbarLayouts),
       scriptureFontWeights: mergeScriptureFontWeights(current?.settings?.scriptureFontWeights, snapshot.settings?.scriptureFontWeights),
       presentationScriptureFontWeights: mergeScriptureFontWeights(current?.settings?.presentationScriptureFontWeights, snapshot.settings?.presentationScriptureFontWeights),
+      wordMarks: mergeWordMarks(current?.settings?.wordMarks, snapshot.settings?.wordMarks),
       gameRecords: mergeGameRecords(current?.settings?.gameRecords, snapshot.settings?.gameRecords, captureGameRecords()),
       memoryPassages: mergeMemoryPassages(current?.settings?.memoryPassages, snapshot.settings?.memoryPassages, captureMemoryPassages()),
       coloringProgress: globalThis.window?.BSBColoring?.mergeProgress(
@@ -19558,6 +19573,12 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
   if (!savedSnapshot) throw new Error("Another device is syncing. Please try syncing again.");
   if (state.authUser?.id !== userId || accountDataOwner() !== userId) return;
   saveSnapshotForOwner(userId, savedSnapshot);
+  const marks = mergeWordMarks(savedSnapshot.settings.wordMarks, state.wordMarks);
+  if (JSON.stringify(marks) !== JSON.stringify(state.wordMarks || {})) {
+    state.wordMarks = marks;
+    localStorage.setItem("lw_word_marks", JSON.stringify(marks));
+    bindWordMarks(document.getElementById("scriptureReadingRegion"));
+  }
   rememberCloudReadingPosition(userId, savedSnapshot.settings.readingPosition);
   applyGameRecords(mergeGameRecords(savedSnapshot.settings.gameRecords, captureGameRecords()));
   applyStudyToolbarLayouts(mergeStudyToolbarLayouts(savedSnapshot.settings.studyToolbarLayouts, captureStudyToolbarLayouts()));
@@ -20479,9 +20500,9 @@ function bindFocusedReaderVerseSelection() {
 }
 
 function focusedReaderVerse(number, content, marker = "", footnote = "", numbers = [number], chapterKey = state.reference) {
-  const color = numbers.map((n) => state.highlights[`${chapterKey}:${n}`]).find(Boolean);
+  const color = state.showMarkings && numbers.map((n) => state.highlights[`${chapterKey}:${n}`]).find(Boolean);
   const selected = chapterKey === state.reference && state.selectedVerses.includes(number);
-  return `<p class="verse-of-day-copy imported-reader-verse" data-focused-reader-verse="${number}" tabindex="0" aria-label="Select ${escapeHtml(formatReferenceLabel(chapterKey, numbers))}">${marker}<span data-passage-copy-text class="paragraph-verse ${highlightClassForColor(color)} ${selected ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${footnote}${verseNoteIndicatorsMarkup(number, chapterBookmarkStarts(chapterKey), chapterKey)}</p>`;
+  return `<p class="verse-of-day-copy imported-reader-verse" data-focused-reader-verse="${number}" tabindex="0" aria-label="Select ${escapeHtml(formatReferenceLabel(chapterKey, numbers))}">${marker}<span data-passage-copy-text data-ink-chapter="${escapeHtml(chapterKey)}" data-ink-version="${escapeHtml(state.sharedPassage?.version || state.versions[0])}" class="paragraph-verse ${highlightClassForColor(color)} ${selected ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${footnote}${verseNoteIndicatorsMarkup(number, chapterBookmarkStarts(chapterKey), chapterKey)}</p>`;
 }
 
 function verseOfDayReaderView(interactive = false) {
@@ -27016,6 +27037,7 @@ function verseNoteIndicatorsMarkup(verseNumber, bookmarkStarts = chapterBookmark
 }
 
 function highlightClassForVerse(verseNumber) {
+  if (!state.showMarkings) return "";
   const color = state.highlights[`${state.reference}:${verseNumber}`];
   return highlightClassForColor(color);
 }
@@ -27026,6 +27048,7 @@ function highlightClassForColor(color) {
 }
 
 function highlightStyleForVerse(verseNumber) {
+  if (!state.showMarkings) return "";
   return highlightStyleForColor(state.highlights[`${state.reference}:${verseNumber}`]);
 }
 
@@ -31712,6 +31735,11 @@ function bindEvents() {
   document.getElementById("mobileSectionHeadingsToggle")?.addEventListener("change", (event) => {
     setSectionHeadings(event.target.checked);
   });
+  document.querySelectorAll("[data-show-markings]").forEach(toggle => toggle.onchange = () => {
+    state.showMarkings = toggle.checked;
+    localStorage.setItem("lw_show_markings", String(toggle.checked));
+    renderPreservingReaderScroll();
+  });
   document.getElementById("redLettersToggle")?.addEventListener("change", (event) => {
     setRedLetters(event.target.checked, true);
   });
@@ -32836,6 +32864,7 @@ function bindEvents() {
   bindReaderControlsFadeToggle();
   bindReaderAutoScrollButton(document.getElementById("readerAutoScrollButton"));
   bindReaderAutoScrollSpeed();
+  bindWordMarks(scriptureTouchSurface);
   bindReaderVerseHold(scriptureTouchSurface);
   bindReaderChapterEdgeBuffer(scriptureTouchSurface);
   scriptureTouchSurface?.addEventListener("wheel", handleReaderChapterWheel, { passive: false });
@@ -41556,6 +41585,196 @@ function clearReaderWordSpotlight(surface) {
   surface.classList.remove("word-drag-selection", "word-drag-painted");
 }
 
+// Keep deleted entries so a stale offline device cannot restore erased ink.
+function mergeWordMarks(...sources) {
+  const result = {};
+  for (const source of sources) {
+    for (const [key, mark] of Object.entries(source || {})) {
+      if (!Number.isFinite(mark?.time) || !["highlight", "underline", "circle"].includes(mark.kind)
+        || !(mark.color === null || /^#[0-9a-f]{6}$/i.test(mark.color))
+        || !Number.isInteger(mark.start) || !Number.isInteger(mark.end)
+        || mark.start < 0 || mark.end <= mark.start || key !== wordMarkKey(mark, mark.kind)) continue;
+      if (!result[key] || result[key].time <= mark.time) result[key] = mark;
+    }
+  }
+  return result;
+}
+
+function wordMarkKey({ verse, start, end }, kind) {
+  return JSON.stringify([verse, start, end, kind]);
+}
+
+function wordMarkVerse(node) {
+  const row = node.closest("[data-verse], [data-focused-reader-verse]");
+  const number = row?.dataset.verse ?? row?.dataset.focusedReaderVerse;
+  const version = node.dataset.inkVersion || readerCopyTextVersion(node);
+  return JSON.stringify([version, node.dataset.inkChapter || state.reference, number]);
+}
+
+function selectedWordParts(gesture) {
+  return readerWordSpotlightRanges(gesture, gesture.wordRange).flatMap(range => {
+    const node = readerCopyTextContainer(range.startContainer);
+    const prefix = document.createRange();
+    prefix.selectNodeContents(node);
+    prefix.setEnd(range.startContainer, range.startOffset);
+    const text = range.toString();
+    if (!text.trim()) return [];
+    const start = prefix.toString().length + text.length - text.trimStart().length;
+    return [{ verse: wordMarkVerse(node), start, end: start + text.trim().length }];
+  });
+}
+
+let readerInkColor = "#e49426";
+const readerInkPalette = { Amber: "#e49426", Rose: "#ea5276", Green: "#26ac77", Blue: "#458df1", Violet: "#ac72ed" };
+
+function wordToolbarMarkup() {
+  return `<div class="word-tools">
+    <button type="button" data-copy-dragged-text aria-label="Copy selected text">${icons.copy}Copy</button>
+    <button type="button" data-ink="highlight">${icons.highlighter}Highlight</button>
+    <button type="button" data-ink="underline"><svg viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3M3 21Q12 19 21 20"/></svg>Underline</button>
+    <button type="button" data-ink="circle"><svg viewBox="0 0 24 24"><path d="M12 4C3 4 2 6 2 12S4 20 12 20 22 19 22 12 20 3 10 4"/></svg>Circle</button>
+    <div class="word-colors">${Object.entries(readerInkPalette).map(([name, color]) =>
+      `<button type="button" aria-label="${name} ink" data-ink-color="${color}" style="--swatch:${color}"></button>`).join("")}
+      <input type="color" aria-label="Custom ink color" value="${readerInkColor}">
+    </div></div>`;
+}
+
+function bindWordToolbar(popup, gesture) {
+  const custom = popup.querySelector('input[type="color"]');
+  const buttons = popup.querySelectorAll("[data-ink]");
+  let colorChosen = false;
+  const refresh = () => {
+    const parts = selectedWordParts(gesture);
+    for (const button of buttons) {
+      const active = parts.length && parts.every(part => state.wordMarks[wordMarkKey(part, button.dataset.ink)]?.color);
+      button.setAttribute("aria-pressed", String(Boolean(active)));
+      button.style.setProperty("--tool-color", active && !colorChosen
+        ? state.wordMarks[wordMarkKey(parts[0], button.dataset.ink)].color : readerInkColor);
+    }
+    popup.querySelectorAll("[data-ink-color]").forEach(button =>
+      button.setAttribute("aria-pressed", String(button.dataset.inkColor === readerInkColor)));
+    custom.value = readerInkColor;
+  };
+  gesture.refreshInk = refresh;
+  popup.querySelectorAll("[data-ink-color]").forEach(button => button.onclick = () => {
+    colorChosen = true;
+    readerInkColor = button.dataset.inkColor;
+    refresh();
+  });
+  custom.oninput = () => { colorChosen = true; readerInkColor = custom.value; refresh(); };
+  for (const button of buttons) button.onclick = () => {
+    const parts = selectedWordParts(gesture);
+    const kind = button.dataset.ink;
+    const remove = parts.every(part => {
+      const current = state.wordMarks[wordMarkKey(part, kind)]?.color;
+      return current && (!colorChosen || current === readerInkColor);
+    });
+    const next = { ...state.wordMarks };
+    for (const part of parts) {
+      const key = wordMarkKey(part, kind);
+      next[key] = { ...part, kind, color: remove ? null : readerInkColor, time: Date.now() };
+    }
+    try {
+      localStorage.setItem("lw_word_marks", JSON.stringify(next));
+    } catch {
+      showToast("Storage full. Could not save marking.");
+      return;
+    }
+    state.wordMarks = next;
+    scheduleCloudSync();
+    refresh();
+    bindWordMarks(gesture.surface);
+    if (!state.showMarkings) showToast("Markings are hidden in Scripture & Reading");
+  };
+  refresh();
+}
+
+// Measure text nodes only. Strong's links and red letters can split a single line.
+function inkLines(node, mark) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const lines = [];
+  let offset = 0;
+  for (let text = walker.nextNode(); text && offset < mark.end; text = walker.nextNode()) {
+    const start = Math.max(0, mark.start - offset);
+    const end = Math.min(text.length, mark.end - offset);
+    offset += text.length;
+    if (end <= start) continue;
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    for (const rect of range.getClientRects()) {
+      if (!rect.width || !rect.height) continue;
+      const last = lines.at(-1);
+      if (last && Math.abs(rect.top - last.top) < rect.height / 2 && rect.left <= last.right + 2 && rect.right >= last.left - 2) {
+        last.left = Math.min(last.left, rect.left);
+        last.right = Math.max(last.right, rect.right);
+      } else lines.push({ left: rect.left, right: rect.right, top: rect.top, height: rect.height });
+    }
+  }
+  return offset >= mark.end ? lines : [];
+}
+
+function inkPath({ left, right, top, height: h }, origin, { kind, color }) {
+  const w = right - left;
+  const pen = Math.max(1.6, h * 0.066);
+  const r = Math.min(w * .38, h * .46);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("transform", `translate(${left - origin.left} ${top - origin.top})`);
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", color);
+  path.setAttribute("stroke-width", pen);
+  if (kind === "underline") {
+    path.setAttribute("d", `M0 ${h} Q${w*.38} ${h*.93} ${w} ${h*.99}`);
+  } else if (kind === "circle") {
+    path.setAttribute("d", `M${w*.56} -1 Q${w*.3} -2 ${r} -1 Q-3 -1 -3 ${h*.49}
+      Q-3 ${h+2} ${r} ${h+2} Q${w*.55} ${h+3} ${w-r} ${h+1}
+      Q${w+3} ${h+1} ${w+3} ${h*.48} Q${w+3} -2 ${w-r} -2 L${w*.5} -1`);
+  } else {
+    path.setAttribute("stroke-opacity", ".33");
+    path.setAttribute("stroke-width", h*.87);
+    path.setAttribute("stroke-linecap", "butt");
+    path.setAttribute("d", `M-1 ${h*.55} Q${w*.48} ${h*.5} ${w+1} ${h*.54}`);
+  }
+  return path;
+}
+
+let stopWordMarks;
+function bindWordMarks(surface) {
+  stopWordMarks?.();
+  if (!surface || !state.showMarkings) return;
+  const marks = new Map();
+  for (const mark of Object.values(state.wordMarks)) {
+    if (!mark.color) continue;
+    if (!marks.has(mark.verse)) marks.set(mark.verse, []);
+    marks.get(mark.verse).push(mark);
+  }
+  if (!marks.size) return;
+  const nodes = [...surface.querySelectorAll("[data-passage-copy-text]")].filter(node => marks.has(wordMarkVerse(node)));
+  if (!nodes.length) return;
+  const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  layer.classList.add("reader-ink");
+  layer.setAttribute("aria-hidden", "true");
+  surface.append(layer);
+  const draw = () => {
+    const origin = layer.getBoundingClientRect();
+    const paths = nodes.flatMap(node => (marks.get(wordMarkVerse(node)) || []).flatMap(mark =>
+      inkLines(node, mark).map(line => inkPath(line, origin, mark))));
+    layer.replaceChildren(...paths);
+  };
+  const observer = new ResizeObserver(draw);
+  observer.observe(surface);
+  surface.querySelectorAll("[data-verse], [data-focused-reader-verse], p, .parallel-row").forEach(row => observer.observe(row));
+  document.fonts.addEventListener("loadingdone", draw);
+  stopWordMarks = () => {
+    observer.disconnect();
+    document.fonts.removeEventListener("loadingdone", draw);
+    layer.remove();
+    stopWordMarks = null;
+  };
+  draw();
+}
+
 function endReaderWordDrag(gesture, released) {
   const range = gesture.wordRange;
   const excerpt = released && range && !range.collapsed ? citedReaderTextRange(range, true) : "";
@@ -41564,9 +41783,10 @@ function endReaderWordDrag(gesture, released) {
     return;
   }
   const popup = showStudyPopup(gesture.text,
-    '<button class="ghost-btn" type="button" data-copy-dragged-text>Copy selected text</button>',
+    wordToolbarMarkup(),
     "Selected Scripture", { className: "selected-text-popup", hideHeader: true });
   popup.readerWordGesture = gesture;
+  bindWordToolbar(popup, gesture);
   attachReaderWordHandles(gesture, popup);
   popup.querySelector("[data-copy-dragged-text]").addEventListener("click", async () => {
     const currentExcerpt = citedReaderTextRange(gesture.wordRange, true);
@@ -41592,9 +41812,10 @@ function positionSelectedTextPopup(popup) {
   popup.style.maxHeight = `${safe.height}px`;
   const { offsetWidth: width, offsetHeight: height } = popup;
   const centeredLeft = rect.left + (rect.width - width) / 2;
-  popup.dataset.placement = "above";
+  const below = rect.top - height - 8 < safe.top && rect.bottom + height + 24 <= safe.bottom;
+  popup.dataset.placement = below ? "below" : "above";
   popup.style.left = `${Math.max(safe.left, Math.min(centeredLeft, safe.right - width))}px`;
-  popup.style.top = `${Math.max(safe.top, Math.min(rect.top - height - 8, safe.bottom - height))}px`;
+  popup.style.top = `${Math.max(safe.top, Math.min(below ? rect.bottom + 24 : rect.top - height - 8, safe.bottom - height))}px`;
 }
 
 function attachReaderWordHandles(gesture, popup) {
@@ -41631,6 +41852,7 @@ function attachReaderWordHandles(gesture, popup) {
     handle.addEventListener("lostpointercapture", () => {
       drag = null;
       gesture.dragEdge = null;
+      gesture.refreshInk();
       popup.hidden = false;
       positionSelectedTextPopup(popup);
     }, { signal });
