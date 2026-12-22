@@ -17,6 +17,14 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         "ocean": "ocean", "still-waters": "still-waters", "first-light": "first-light",
         "evening-stars": "evening-stars"
     ]
+    // The mixes carry a quarter second of circular padding on each side.
+    private static let loopSeconds: [String: Double] = [
+        "lofi-cafe": 88.025,
+        "lofi-daybreak": 108,
+        "lofi-unwind": 87.697,
+        "lofi-glow": 101.829,
+        "lofi-focus": 86.155,
+    ]
     private var engine: AVAudioEngine?
     private var rain: AVAudioPlayerNode?
     private var generation = 0
@@ -41,7 +49,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         let key = call.getString("sound") ?? ""
         let withRain = call.getBool("music") == true
         DispatchQueue.main.async {
-            self.clear()
+            self.clear(fade: true)
             let token = self.generation
             self.decoder.async {
                 let buffers = Result { try ([key] + (withRain ? ["rain"] : [])).map(Self.buffer) }
@@ -87,8 +95,12 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0)))
         timer?.invalidate()
         let deadline = (call.getDouble("deadline") ?? 0) / 1000
-        engine.mainMixerNode.outputVolume = volume
-        guard deadline > 0 else { return }
+        guard deadline > 0 else {
+            engine.mainMixerNode.outputVolume = volume
+            return
+        }
+        let remaining = deadline - Date().timeIntervalSince1970
+        engine.mainMixerNode.outputVolume = volume * Float(min(1, max(0, remaining / 10)))
         // The web view's timers may stop while locked. Fade by wall time.
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
@@ -103,14 +115,28 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func stop(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { self.clear(); call.resolve() }
+        DispatchQueue.main.async { self.clear(fade: true); call.resolve() }
     }
 
-    private func clear() {
+    private func clear(fade: Bool = false) {
         generation += 1
         timer?.invalidate()
         timer = nil
-        engine?.stop()
+        // Retire only this engine. A rapid restart can already have a new one.
+        if fade, let outgoing = engine, outgoing.isRunning {
+            let initial = outgoing.mainMixerNode.outputVolume
+            let start = ProcessInfo.processInfo.systemUptime
+            Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
+                let progress = min(1, (ProcessInfo.processInfo.systemUptime - start) / 0.9)
+                outgoing.mainMixerNode.outputVolume = initial * Float(1 - progress)
+                if progress >= 1 {
+                    timer.invalidate()
+                    outgoing.stop()
+                }
+            }
+        } else {
+            engine?.stop()
+        }
         engine = nil
         rain = nil
         // Never deactivate the shared session while Scripture is still playing.
@@ -125,12 +151,29 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func buffer(_ key: String) throws -> AVAudioPCMBuffer {
         let buffer: AVAudioPCMBuffer
-        if let name = files[key], let url = Bundle.main.url(forResource: name, withExtension: "mp3",
+        let filename = loopSeconds[key] == nil ? files[key] : key
+        if let name = filename, let url = Bundle.main.url(forResource: name, withExtension: "mp3",
                                                             subdirectory: "public/assets/audio/ambient") {
             let file = try AVAudioFile(forReading: url)
             guard let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
             else { throw CocoaError(.fileReadCorruptFile) }
-            try file.read(into: pcm)
+            if let seconds = loopSeconds[key] {
+                let rate = file.processingFormat.sampleRate
+                file.framePosition = AVAudioFramePosition((rate * 0.25).rounded())
+                let frames = AVAudioFrameCount((rate * seconds).rounded())
+                guard frames + 128 <= pcm.frameCapacity else { throw CocoaError(.fileReadCorruptFile) }
+                try file.read(into: pcm, frameCount: frames + 128)
+                guard pcm.frameLength == frames + 128, let data = pcm.floatChannelData else { throw CocoaError(.fileReadCorruptFile) }
+                for c in 0..<Int(pcm.format.channelCount) {
+                    let samples = data[c]
+                    for i in 0..<128 {
+                        samples[i] += (samples[Int(frames) + i] - samples[i]) * (1 - Float(i) / 128)
+                    }
+                }
+                pcm.frameLength = frames
+            } else {
+                try file.read(into: pcm)
+            }
             buffer = pcm
         } else {
             guard ["brown", "pink", "white"].contains(key),

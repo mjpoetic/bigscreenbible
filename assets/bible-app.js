@@ -5495,7 +5495,7 @@ function ambientSoundsMarkup(prefix = "") {
       ${settingsChoiceMarkup(id("AmbientTimerSelect"), String(ambient.preferences.minutes), timers, { label: "Sleep timer", wide: true }).replace("<select ", "<select data-ambient-timer ")}
     </div>
     <p class="setting-help">Fades gently at the end of the timer. Playback pauses when you leave the site or app.</p>
-    <details class="ambient-credits"><summary>About these sounds</summary><p class="setting-help" data-ambient-credit>${escapeHtml(ambient.selected().credit)}</p><p class="setting-help">Nature recordings are CC0. Music is created for Big Screen Bible.</p><a href="./assets/audio/ambient/SOURCES.md" target="_blank" rel="noopener">Audio sources & credits</a></details>
+    <details class="ambient-credits"><summary>About these sounds</summary><p class="setting-help" data-ambient-credit>${escapeHtml(ambient.selected().credit)}</p><p class="setting-help">Nature recordings are CC0. Music includes original arrangements and adapted Pixabay tracks.</p><a href="./assets/audio/ambient/SOURCES.md" target="_blank" rel="noopener">Audio sources & credits</a></details>
   </div>`;
 }
 
@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.2": [
+      "Five new lo-fi soundscapes for reading and listening, with smoother loops and gentler fades when you stop or switch sounds.",
+    ],
     "2026.12.21.1": [
       "Listen in Big Screen with synchronized verses, Manual browsing, or an Immersive view. Switch between Reader and Big Screen without restarting narration.",
     ],

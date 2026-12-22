@@ -120,6 +120,14 @@ for (const sound of player.catalog.filter(s => s.src)) assert.ok(existsSync(new 
 const app = readFileSync(new URL("../assets/bible-app.js", import.meta.url), "utf8");
 assert.match(app, /state\.gameMusicEnabled\s*&& !window\.bsbAmbient\?\.active\(\)/, "Game music yields to ambient audio");
 assert.ok(stops.length >= 5);
+const mixes = player.catalog.filter(sound => sound.key.startsWith("lofi-"));
+assert.equal(mixes.length, 5);
+const plugin = readFileSync(new URL("../ios/App/App/BSBNarrationMixPlugin.swift", import.meta.url), "utf8");
+for (const sound of mixes) {
+  assert.ok(sound.music && sound.credit.includes("Pixabay"));
+  assert.ok(plugin.includes(`"${sound.key}": ${sound.seconds},`));
+}
+assert.equal(stops.at(-1), audioContext.currentTime + 0.9);
 console.log("Ambient audio cancellation, mixing, sleep fade, interruption, and persistence tests passed");
 
 // Narration only owns sounds it starts. Independent playback survives player dismissal.
@@ -180,9 +188,9 @@ await player.play();
 binding = player.bindNarration(panel, narrator);
 narrator.dispatchEvent(new Event("playing"));
 binding.setSoundtrack(true);
-assert.equal(master.gain.value, 0, "Standalone ambience is muted during a soundtrack");
+assert.deepEqual(master.calls.at(-3), ["ramp", 0, audioContext.currentTime + 0.9], "Fade independent ambience under a soundtrack");
 binding.dispose();
-assert.equal(master.gain.value, 0.8);
+assert.deepEqual(master.calls.at(-3), ["ramp", 0.8, audioContext.currentTime + 0.9]);
 assert.equal(player.active(), true);
 player.pause();
 assert.equal(JSON.parse(storage.get("bsb_ambient_preferences_v1")).narration, true);

@@ -12,6 +12,11 @@
     { key: "evening-stars", name: "Evening Stars", src: "./assets/audio/ambient/evening-stars.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "piano", name: "Peaceful piano", src: "./assets/audio/ambient/peaceful-piano.mp3", seconds: 96, music: true, credit: "Original instrumental for Big Screen Bible" },
     { key: "grace", name: "Amazing Grace · Lo-fi", src: "./assets/audio/ambient/grace-lofi.mp3", seconds: 87.27271875, music: true, credit: "Original arrangement of the traditional hymn tune NEW BRITAIN" },
+    { key: "lofi-cafe", name: "Café · Lo-fi", src: "./assets/audio/ambient/lofi-cafe.mp3", seconds: 88.025, lead: 0.25, music: true, credit: "Lofi Restaurant by alex-morgan · Pixabay" },
+    { key: "lofi-daybreak", name: "Daybreak · Lo-fi", src: "./assets/audio/ambient/lofi-daybreak.mp3", seconds: 108, lead: 0.25, music: true, credit: "Lofi Background by BLESKSOUND · Pixabay" },
+    { key: "lofi-unwind", name: "Unwind · Lo-fi", src: "./assets/audio/ambient/lofi-unwind.mp3", seconds: 87.697, lead: 0.25, music: true, credit: "Lofi Relaxing by VelarioMusic · Pixabay" },
+    { key: "lofi-glow", name: "Glow · Lo-fi", src: "./assets/audio/ambient/lofi-glow.mp3", seconds: 101.829, lead: 0.25, music: true, credit: "Beautiful Lofi by ZephiraMusic · Pixabay" },
+    { key: "lofi-focus", name: "Focus · Lo-fi", src: "./assets/audio/ambient/lofi-focus.mp3", seconds: 86.155, lead: 0.25, music: true, credit: "Lofi Focus by ZephiraMusic · Pixabay" },
   ]);
   const storageKey = "bsb_ambient_preferences_v1";
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
@@ -88,15 +93,16 @@
       document.querySelectorAll(`[data-ambient-${kind}-output]`).forEach(node => { node.textContent = `${preferences[kind]}%`; });
     }
   }
-  function clearVoices(fade = 0.18) {
+  function clearVoices(fade = 0.9) {
     if (usingNative) {
       usingNative = false;
       nativeMix.stop().catch(() => {});
     }
     const now = context?.currentTime || 0;
     for (const voice of voices.splice(0)) {
+      const level = voice.gain.gain.value;
       voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+      voice.gain.gain.setValueAtTime(level, now);
       voice.gain.gain.linearRampToValueAtTime(0, now + fade);
       voice.source.stop(now + fade);
       voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); };
@@ -155,18 +161,27 @@
         if (!response.ok) throw new Error("Sound could not be loaded");
         const decoded = await context.decodeAudioData(await response.arrayBuffer());
         // MP3 decoder padding must never become part of the loop clock.
-        const length = Math.min(decoded.length, Math.round(sound.seconds * decoded.sampleRate));
+        const start = Math.round((sound.lead || 0) * decoded.sampleRate);
+        const length = Math.min(decoded.length - start, Math.round(sound.seconds * decoded.sampleRate));
         const buffer = context.createBuffer(decoded.numberOfChannels, length, decoded.sampleRate);
         for (let c = 0; c < decoded.numberOfChannels; c++) {
           const channel = buffer.getChannelData(c);
-          channel.set(decoded.getChannelData(c).subarray(0, length));
+          channel.set(decoded.getChannelData(c).subarray(start, start + length));
+          // Circular handles contain the next samples. Blend out decoder differences.
+          const samples = decoded.getChannelData(c);
+          if (start && samples.length >= start + length + 128) {
+            for (let i = 0; i < 128; i++) channel[i] += (samples[start + length + i] - channel[i]) * (1 - i / 128);
+            continue;
+          }
           const last = channel[length - 1];
           for (let i = 0; i < 128; i++) channel[i] = last * (1 - i / 128) + channel[i] * i / 128;
         }
         return balanceBuffer(buffer);
       })() : Promise.resolve(noiseBuffer(sound.key));
+      // Avoid retaining every decoded song on phones. Playing sources own their buffers.
+      if (sound.music) for (const item of catalog) if (item.music) buffers.delete(item.key);
       buffers.set(sound.key, promise);
-      promise.catch(() => buffers.delete(sound.key));
+      promise.catch(() => { if (buffers.get(sound.key) === promise) buffers.delete(sound.key); });
     }
     return buffers.get(sound.key);
   }
@@ -184,7 +199,7 @@
     voices.push({ source, gain, layer });
   }
   let soundtrackPlaying = false;
-  function scheduleVolume() {
+  function scheduleVolume(transition = false) {
     if (usingNative) {
       nativeMix.update(mixLevels()).catch(() => {});
       return;
@@ -192,12 +207,16 @@
     if (!master || !context) return;
     const now = context.currentTime;
     const level = soundtrackPlaying ? 0 : preferences.volume / 100;
+    const current = master.gain.value;
     master.gain.cancelScheduledValues(now);
     // Recompute from wall time so volume changes cannot cancel the sleep fade.
     const secondsLeft = deadline ? Math.max(0, (deadline - Date.now()) / 1000) : Infinity;
-    master.gain.setValueAtTime(level * Math.min(1, secondsLeft / 10), now);
+    const fade = transition ? Math.min(0.9, secondsLeft) : 0;
+    const target = level * Math.min(1, (secondsLeft - fade) / 10);
+    master.gain.setValueAtTime(fade ? current : target, now);
+    if (fade) master.gain.linearRampToValueAtTime(target, now + fade);
     if (deadline) {
-      if (secondsLeft > 10) master.gain.setValueAtTime(level, now + secondsLeft - 10);
+      if (secondsLeft > 10 + fade) master.gain.setValueAtTime(level, now + secondsLeft - 10);
       master.gain.linearRampToValueAtTime(0, now + secondsLeft);
     }
     for (const voice of voices) if (voice.layer === "rain") {
@@ -323,6 +342,7 @@
         <label>Volume <input type="range" min="0" max="100" step="5" data-ambient-volume aria-label="Background volume"><output data-ambient-volume-output></output></label>
         <label data-ambient-rain-group>Rain <input type="range" min="0" max="100" step="5" data-ambient-rain aria-label="Rain mix"><output data-ambient-rain-output></output></label>
         <span data-ambient-status role="status"></span>
+        <small data-ambient-credit>${selected().credit}</small>
       </section>`;
   }
 
@@ -352,7 +372,7 @@
       const muted = link.disabled && !audio.paused && !audio.ended;
       if (soundtrackPlaying === muted) return;
       soundtrackPlaying = muted;
-      scheduleVolume();
+      scheduleVolume(true);
     }
     function setSoundtrack(included) {
       link.disabled = included;
@@ -405,7 +425,7 @@
         for (const event of ["play", "pause", "ended"]) audio.removeEventListener(event, syncSoundtrack);
         if (soundtrackPlaying) {
           soundtrackPlaying = false;
-          scheduleVolume();
+          scheduleVolume(true);
         }
         document.removeEventListener("bsb-ambient-change", refresh);
         audio.removeEventListener("playing", start);

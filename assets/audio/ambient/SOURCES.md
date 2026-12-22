@@ -1,7 +1,7 @@
 # Ambient audio sources
 
 All files are hosted by Big Screen Bible and included in the mobile web bundle.
-Source licenses checked October 5, 2026. No third-party streaming player, account,
+Original source licenses checked October 5, 2026. No third-party streaming player, account,
 audio service API, or sampled commercial instrument is used.
 
 ## Gentle rain
@@ -57,3 +57,15 @@ encoder padding from its loop clock and applies a short boundary smoothing windo
 
 Original 64-second stereo loops synthesized for Big Screen Bible. No samples or
 third-party recordings. Regenerate with `node scripts/generate-ambient-audio.mjs --soundscapes-only`.
+
+## Lo-fi reading mixes · December 21, 2026
+
+Adapted for Scripture reading and narration under the [Pixabay Content License](https://pixabay.com/service/terms/).
+These arrangements use overlapping musical phrases and a stereo layer of octave-down swells.
+The source downloads are not bundled. Each mix includes 250 ms of circular audio on both sides for decoding.
+
+- Café — Lofi Restaurant by alex-morgan (Pixabay track 568157, source file `alex-morgan-lofi-restaurant-568157.mp3`). Loop 88.025 s from 9 s, 4 s crossfade.
+- Daybreak — Lofi Background by BLESKSOUND (Pixabay track 643152, source file `blesksound-lofi-background-643152.mp3`). Loop 108 s from 17 s, 4 s crossfade.
+- Unwind — Lofi Relaxing by VelarioMusic (Pixabay track 598427, source file `velariomusic-lofi-relaxing-598427.mp3`). Loop 87.697 s from 11 s, 4 s crossfade.
+- Glow — Beautiful Lofi by ZephiraMusic (Pixabay track 603162, source file `zephiramusic-beautiful-lofi-603162.mp3`). Loop 101.829 s from 13 s, 4 s crossfade.
+- Focus — Lofi Focus by ZephiraMusic (Pixabay track 606303, source file `zephiramusic-lofi-focus-606303.mp3`). Loop 86.155 s from 9 s, 4 s crossfade.
