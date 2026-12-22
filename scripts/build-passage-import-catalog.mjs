@@ -26,6 +26,7 @@ function chapterRanges(code) {
     return [key, [start, json.length]];
   }));
 }
+writeFileSync(new URL('assets/bibles/book-aliases.json', root), JSON.stringify(context.aliases, null, 2) + '\n');
 const catalog = {
   highlights: highlightNames.map(value => ({ value, name: value[0].toUpperCase() + value.slice(1), hex: css.match(new RegExp('\\.highlight-swatch\\.highlight-' + value + ' \\{\\s*background: (#[a-f0-9]+);'))[1] })),
   ranges: { BSB: chapterRanges("BSB"), KJV: chapterRanges("KJV") },

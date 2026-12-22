@@ -32,7 +32,7 @@ mkdirSync(outDir, { recursive: true });
 // The live site retains the original WAVs. Only the local fallback is transcoded.
 const appSource = readFileSync(path.join(rootDir, "assets/bible-app.js"), "utf8");
 const loops = new Set(Array.from(appSource.matchAll(/assets\/audio\/game-music\/[\w-]+\.wav/g), match => match[0]));
-const excluded = new Set(["assets/icons/icon-source.png", "assets/brand-mark-source.png"]);
+const excluded = new Set(["assets/brand-mark-source.png"]);
 for (const wav of loops) {
   const legacy = wav.replace(/\.wav$/, ".mp3");
   if (!appSource.includes(legacy)) excluded.add(legacy);

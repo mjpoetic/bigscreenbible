@@ -2,6 +2,7 @@ import Accelerate
 import AVFoundation
 import Capacitor
 import MediaPlayer
+import UIKit
 
 /// Render soundscapes independently so suspending Web Audio does not silence them.
 @objc(BSBNarrationMixPlugin)
@@ -64,7 +65,9 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                         let samples = try buffers.get()
                         let session = AVAudioSession.sharedInstance()
                         if self.previous == nil { self.previous = (session.category, session.mode, session.categoryOptions) }
-                        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                        if session.category != .playback {
+                            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                        }
                         try session.setActive(true)
                         let engine = AVAudioEngine()
                         self.engine = engine
@@ -270,6 +273,42 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     private var notifications = [NSObjectProtocol]()
     private var commands = [(MPRemoteCommand, Any)]()
 
+    private var chapterTitle = ""
+    private var edition = ""
+    private var chapterStart = 0.0
+    private var chapterEnd = 0.0
+    private var published = false
+    private static let cover: MPMediaItemArtwork? = {
+        guard let path = Bundle.main.path(forResource: "icon-source", ofType: "png", inDirectory: "public/assets/icons"),
+              let image = UIImage(contentsOfFile: path) else { return nil }
+        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }()
+
+    private func readChapter(_ call: CAPPluginCall) {
+        chapterTitle = call.getString("reference") ?? "Audio Bible"
+        edition = call.getString("edition") ?? ""
+        chapterStart = call.getDouble("start") ?? 0
+        chapterEnd = call.getDouble("end") ?? 0
+        updateNowPlaying()
+    }
+
+    private func updateNowPlaying() {
+        guard published, let player else { return }
+        let duration = chapterEnd > chapterStart ? chapterEnd - chapterStart : player.currentItem?.duration.seconds ?? 0
+        let position = player.currentTime().seconds - chapterStart
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: chapterTitle,
+            MPMediaItemPropertyArtist: edition.isEmpty ? "Big Screen Bible" : "Big Screen Bible · " + edition,
+            MPNowPlayingInfoPropertyPlaybackRate: player.timeControlStatus == .playing ? player.rate : 0
+        ]
+        if duration.isFinite && duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+            if position.isFinite { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = min(duration, max(0, position)) }
+        }
+        info[MPMediaItemPropertyArtwork] = Self.cover
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
     @objc public func control(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard let id = call.getString("id"), let action = call.getString("action") else {
@@ -283,14 +322,18 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                     return
                 }
                 self.open(url, id: id, volume: volume)
+                self.readChapter(call)
             } else if id == self.source, let player = self.player {
                 switch action {
+                case "chapter": self.readChapter(call)
                 case "play":
                     let session = AVAudioSession.sharedInstance()
                     do {
-                        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                        try session.setCategory(.playback, mode: .default)
                         try session.setActive(true)
                         player.rate = Float(max(0.5, min(2, call.getDouble("rate") ?? 1)))
+                        self.published = true
+                        self.updateNowPlaying()
                     } catch {
                         call.reject("Unable to start playback")
                         return
@@ -310,6 +353,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                     player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self = self] _ in
                         DispatchQueue.main.async {
                             guard let self, self.source == id, self.revision == revision else { return }
+                            self.updateNowPlaying()
                             self.emit("seeked")
                         }
                     }
@@ -381,6 +425,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         observers.append(player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             DispatchQueue.main.async {
                 guard let self, self.source == id else { return }
+                self.updateNowPlaying()
                 if player.timeControlStatus == .playing { self.emit("playing") }
             }
         })
@@ -412,6 +457,8 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func close() {
+        if published { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil }
+        published = false
         sleepTimer?.invalidate()
         sleepTimer = nil
         sleepGain = 1

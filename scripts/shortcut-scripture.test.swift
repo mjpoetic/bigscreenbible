@@ -11,7 +11,19 @@ struct ShortcutScriptureTests {
         precondition(corinthians.text.contains("Charity suffereth long"))
         let psalm = try ShortcutScripture.passage("Psalms 23", source: source)
         precondition(psalm.text.contains("The LORD is my shepherd"))
-        for invalid in ["John 3:0", "John 3:99", "John 3:17-16", "John 3:16-999", "John 999", "Fake 1", "John 3:16&mode=games", "", "Psalm 119"] {
+        for (input, expected) in [
+            ("Jn. 3:16", "John 3:16"), ("John three sixteen", "John 3:16"),
+            ("Please show me John chapter three, verse sixteen", "John 3:16"),
+            ("First Corinthians chapter thirteen verses four through seven", "1 Corinthians 13:4-7"),
+            ("2Tim 3 16", "2 Timothy 3:16"), ("Ps twenty-three", "Psalm 23"),
+            ("First Timothy", "1 Timothy 1"),
+            ("Deuteronomy chapter six verses four through five and seven", "Deuteronomy 6:4-5,7"),
+            ("Psalm one hundred and nineteen verse one hundred and five.", "Psalm 119:105")
+        ] {
+            let result = try ShortcutScripture.passage(input, source: source)
+            precondition(result.reference == expected, input)
+        }
+        for invalid in ["Jo 3:16", "John 3:1,99", "John 3:0", "John 3:99", "John 3:17-16", "John 3:16-999", "John 999", "Fake 1", "John 3:16&mode=games", "", "Psalm 119"] {
             do { _ = try ShortcutScripture.passage(invalid, source: source); fatalError("Accepted invalid reference: \(invalid)") }
             catch is ScriptureError { }
         }

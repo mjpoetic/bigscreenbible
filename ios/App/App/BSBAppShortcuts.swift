@@ -22,7 +22,7 @@ enum BSBShortcutNavigation {
 @available(iOS 16.0, *)
 struct OpenBiblePassageIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Bible Passage"
-    static var description = IntentDescription("Open a passage in Big Screen Bible. Enter a reference such as John 3:16 or Psalm 23.")
+    static var description = IntentDescription("Open a passage in Big Screen Bible. Enter a reference such as Jn 3:16 or John chapter three verse sixteen.")
     static var openAppWhenRun = true
 
     @Parameter(title: "Passage", requestValueDialog: "Which Bible passage?")
@@ -117,17 +117,17 @@ enum ScriptureCardVersion: String, AppEnum {
 @available(iOS 26.0, *)
 struct ShowBiblePassageIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Bible Passage"
-    static var description = IntentDescription("Show a compact Scripture card in your selected translation without opening the app. Use a reference such as John 3:16 or Psalm 23.")
+    static var description = IntentDescription("Show a compact Scripture card in your selected translation without opening the app. Use a reference such as Jn 3:16 or John chapter three verse sixteen.")
     static var openAppWhenRun = false
     @Parameter(title: "Passage", requestValueDialog: "Which Bible passage?") var passage: String
     @Parameter(title: "Translation", default: .bsb) var translation: ScriptureCardVersion
     static var parameterSummary: some ParameterSummary { Summary("Show \(\.$passage) in \(\.$translation)") }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ShowsSnippetIntent {
         guard let source = Bundle.main.url(forResource: translation.rawValue, withExtension: "js", subdirectory: "public/assets/bibles") else { throw ScriptureError.unavailable }
         let scripture = try ShortcutScripture.passage(passage, source: source, version: translation.rawValue)
         let response = "\(scripture.reference) (\(scripture.version))\n\n\(scripture.text)"
-        return .result(value: response, dialog: IntentDialog(stringLiteral: response), snippetIntent: ScriptureCardIntent(scripture: scripture))
+        return .result(value: response, snippetIntent: ScriptureCardIntent(scripture: scripture))
     }
 }
 
@@ -137,7 +137,7 @@ struct ReadDailyScriptureIntent: AppIntent {
     static var description = IntentDescription("Show today's Scripture in a compact card without opening the app. An offline daily selection is used when the daily service cannot be reached.")
     static var openAppWhenRun = false
 
-    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ShowsSnippetIntent {
         await withCheckedContinuation { continuation in
             WidgetStore.refreshVerse { continuation.resume() }
         }
@@ -145,7 +145,7 @@ struct ReadDailyScriptureIntent: AppIntent {
         var scripture = ShortcutScripture(reference: verse.reference, text: verse.text, version: verse.version ?? (verse.source == "KJV" ? "KJV" : "BSB"))
         scripture.credit = verse.source == "KJV" && verse.version == nil ? "Offline daily selection" : "Verse of the Day"
         let response = "\(scripture.credit!) · \(scripture.reference) (\(scripture.version))\n\n\(scripture.text)"
-        return .result(value: response, dialog: IntentDialog(stringLiteral: response), snippetIntent: ScriptureCardIntent(scripture: scripture))
+        return .result(value: response, snippetIntent: ScriptureCardIntent(scripture: scripture))
     }
 }
 

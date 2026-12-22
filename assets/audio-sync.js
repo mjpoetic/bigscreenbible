@@ -109,6 +109,7 @@ window.BibleAudioSync = (() => {
     const cap = window.Capacitor;
     if (cap?.getPlatform?.() !== "ios" || !cap.isPluginAvailable?.("BSBVoicePlayer")) return element;
     const plugin = cap.Plugins?.BSBVoicePlayer || cap.registerPlugin("BSBVoicePlayer");
+    let chapter = {};
     let token, url = "", time = 0, rate = 1, volume = 1, muted = false, revision = 0;
     function emit(name) {
       const event = new Event(name);
@@ -156,6 +157,10 @@ window.BibleAudioSync = (() => {
         send("pause");
         emit("pause");
       },
+      setChapter(reference, edition, segment) {
+        chapter = { reference, edition, start: segment?.start ?? 0, end: segment?.end ?? 0 };
+        if (player.readyState) send("chapter", chapter);
+      },
       setSleep(deadline, end, verses) { send("sleep", { deadline, end, verses }); },
       dispose() { subscription.then(handle => handle.remove()).catch(() => {}); },
     });
@@ -169,7 +174,7 @@ window.BibleAudioSync = (() => {
         token = crypto.randomUUID();
         const id = token;
         subscription.then(() => {
-          if (token === id) send("load", { url, volume: muted ? 0 : volume });
+          if (token === id) send("load", { url, ...chapter, volume: muted ? 0 : volume });
         }).catch(() => { if (token === id) fail(); });
       } },
       currentTime: { get: () => time, set(value) {

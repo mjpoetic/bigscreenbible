@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.10": [
+      "Audio Bible shows the playing chapter and translation on the Lock Screen in the upcoming iOS update. Scripture shortcuts also understand abbreviated and spoken references.",
+    ],
     "2026.12.22.9": [
       "Double-click or double-tap a word and keep holding as you drag to select a passage.",
     ],
@@ -20340,6 +20343,7 @@ function openAudioBible() {
     } else {
       audio.src = url;
     }
+    audio.setChapter?.(reference, edition, segment);
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     const canStart = sleep.loaded();
     if (shouldPlay && canStart) audio.play().catch(error => {
