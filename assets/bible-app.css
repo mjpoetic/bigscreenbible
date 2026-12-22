@@ -32440,3 +32440,85 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
 }
 .word-colors [aria-pressed="true"]::before { outline: 2px solid currentColor; outline-offset: 2px; }
 .word-colors input[type="color"] { width: 32px; height: 32px; padding: 2px; cursor: pointer; }
+
+/* Annotation file tools */
+.af-dialog {
+  width: min(620px, 94vw);
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 20px;
+  background: #f5f5f3;
+  color: #202630;
+  padding: 18px;
+  font: 15px/1.45 system-ui, sans-serif;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.af-dialog::backdrop { background: rgb(8 15 25 / 60%); }
+.af-dialog header, .af-dialog nav, .af-options:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.af-dialog header { font-size: 20px; }
+.af-dialog button, .af-dialog select {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid #d1d6dd;
+  min-height: 42px;
+  background: white;
+  color: #253548;
+  padding: 6px 12px;
+  cursor: pointer;
+  max-width: 100%;
+}
+.af-dialog button:disabled { opacity: .55; }
+.af-dialog nav { margin: 14px 0; }
+.af-dialog nav button { flex: 1; padding-inline: 4px; }
+.af-dialog button[aria-pressed=true], .af-dialog .af-primary { background: #23466b; color: white; }
+.af-controls { display: grid; gap: 12px; }
+.af-controls > * { min-width: 0; }
+.af-options:not([hidden]) { justify-content: flex-start; flex-wrap: wrap; gap: 8px 16px; }
+.af-controls label:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.af-controls select { width: 100%; }
+.af-controls input[type=checkbox] { width: 19px; height: 19px; accent-color: #23466b; }
+.af-dialog [role=status]:not(:empty) { margin: 12px 0; font-weight: 600; }
+.af-preview > p { font-size: 13px; border-top: 1px solid #ddd; padding-top: 8px; }
+.af-preview .print-sheet { display: block; font: 17px/1.6 Georgia, serif; background: white; color: #151515; }
+.af-preview .af-highlight { background: var(--ink) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.af-preview .af-circle { border: 1.6px solid var(--ink); border-radius: 1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.af-preview .af-underline { border-bottom: 2px solid var(--ink); }
+.af-mono .print-sheet * { color: #111 !important; }
+.af-note { display: block; white-space: pre-wrap; text-align: left; font: 14px/1.5 system-ui, sans-serif; margin: 8px 0; padding-left: 10px; border-left: 2px solid #777; }
+.af-page { break-before: page; }
+@media screen {
+  .af-preview .print-sheet { margin-top: 16px; padding: 16px; border-radius: 12px; }
+  .af-preview h1 { font-size: 24px; margin: 0; }
+  .af-preview .print-version, .af-preview .print-brand { font: 600 12px system-ui; color: #616673; }
+  .af-preview .print-verse + .print-verse::before { content: " "; }
+  .af-preview .print-layout-big-screen { text-align: center; font-size: 24px; }
+  .af-preview .words-of-jesus { color: #a4262c; }
+}
+@media print, screen and (min-width: 600px) {
+  .af-margin .print-sheet { padding-right: 34%; }
+  .af-margin .af-note { float: right; clear: right; width: 44%; margin-right: -50%; }
+  .af-margin .print-sheet::after { content: ""; display: block; clear: both; }
+}
+@media print {
+  body:has(.af-dialog[open][data-mode=print]) > :not(.af-dialog),
+  .af-dialog:not([data-mode=print]), .af-dialog > :not(.af-preview),
+  .af-dialog::backdrop { display: none !important; }
+  .af-dialog[open][data-mode=print] {
+    position: static !important;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    max-height: none;
+    max-width: none;
+    background: white;
+    padding: 0;
+    margin: 0;
+  }
+}

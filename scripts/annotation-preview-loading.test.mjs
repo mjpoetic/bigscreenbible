@@ -18,6 +18,7 @@ const context = vm.createContext({
   ensureRemoteBibleVersion: (version, chapter) => { requests.push(`${version}:${chapter}`); },
   remoteVersionLoadKey: (version, chapter) => `${version}:${chapter}`,
   translationDisplayCode: version => version,
+  translationProvider: () => ({ tracksFums: false }),
   loadingVersions: new Set(),
   remoteVersionErrors: new Map(),
 });

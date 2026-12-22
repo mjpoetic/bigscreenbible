@@ -568,9 +568,44 @@ public class BSBPrintPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BSBPrintPlugin"
     public let jsName = "BSBPrint"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "exportAnnotations", returnType: CAPPluginReturnPromise)
     ]
     private var printing = false
+
+    @objc func exportAnnotations(_ call: CAPPluginCall) {
+        guard let format = call.getString("format"), ["json", "docx", "csv", "md"].contains(format),
+              let encoded = call.getString("data"), let data = Data(base64Encoded: encoded) else {
+            call.reject("Invalid annotation file.")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.bridge?.viewController, host.view.window != nil,
+                  host.presentedViewController == nil else {
+                call.reject("Close the current sheet before exporting.")
+                return
+            }
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let file = folder.appendingPathComponent("Big-Screen-Bible.\(format)")
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: file, options: .atomic)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                call.reject("Could not prepare the annotation file.")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = host.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+            sheet.completionWithItemsHandler = { _, completed, _, error in
+                try? FileManager.default.removeItem(at: folder)
+                if let error { call.reject(error.localizedDescription) }
+                else { call.resolve(["completed": completed]) }
+            }
+            host.present(sheet, animated: true)
+        }
+    }
 
     @objc func print(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in

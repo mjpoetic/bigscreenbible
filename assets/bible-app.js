@@ -6108,6 +6108,7 @@ function printingSettings(prefix = "", options = {}) {
   const selectedLayout = printLayouts.find((layout) => layout.code === state.printLayout) || printLayouts[0];
   return settingsDisclosure("printing", "Printing", `
     <div class="setting-group">
+      <button type="button" class="text-btn" data-annotation-files>Print, export &amp; restore</button>
       <span class="setting-label" id="${controlId("PrintLayoutLabel")}">Print layout</span>
       <div class="theme-mode-segment print-layout-segment" role="group" aria-labelledby="${controlId("PrintLayoutLabel")}">
         ${printLayouts.map((layout) => `
@@ -6202,6 +6203,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.4": [
+      "Preview and print selected Scripture with optional highlights, underlines, circles, bookmarks and notes. Export annotations to Word, Markdown or CSV, or save and restore a Big Screen Bible JSON backup.",
+    ],
     "2026.12.22.3": [
       "Double-tap or double-click Scripture to highlight, underline or circle words. Choose a color, combine styles or tap the same style and color again to erase. Hide markings in Scripture & Reading.",
     ],
@@ -11929,8 +11933,9 @@ function notesPanel() {
   return `
     <section class="study-section panel-section" id="notesSection">
       <div class="study-heading">${icons.note} ${escapeHtml(activeRef)}</div>
-      <textarea class="note-box" id="noteBox" aria-label="Note for ${activeRef}">${state.notes[activeRef] || ""}</textarea>
+      <textarea class="note-box" id="noteBox" aria-label="Note for ${activeRef}">${escapeHtml(state.notes[activeRef] || "")}</textarea>
       <button class="text-btn" id="saveNote">Save note</button>
+      <button type="button" class="text-btn" data-annotation-files>Print, export &amp; restore</button>
       <div class="notes-filter" role="search" aria-label="Search saved notes">
         <div class="notes-filter-control ${filterActive ? "has-clear" : ""}">
           <span class="notes-filter-icon" aria-hidden="true">${icons.search}</span>
@@ -29050,7 +29055,7 @@ function configureStudyToolbar(container, kind) {
       if (action === "print") {
         state.selectedVerses = numbers;
         renderPreservingReaderScroll();
-        printSelectedPassage();
+        annotationFiles.open("print");
       }
     });
     container.append(button);
@@ -29438,7 +29443,7 @@ function bindSelectionActions() {
   document.getElementById("copySelection")?.addEventListener("click", copySelectedPassage);
   document.getElementById("shareSelection")?.addEventListener("click", shareSelectedPassage);
   document.getElementById("copySelectionLink")?.addEventListener("click", copySelectedPassageLink);
-  document.getElementById("printSelection")?.addEventListener("click", printSelectedPassage);
+  document.getElementById("printSelection")?.addEventListener("click", () => annotationFiles.open("print"));
   document.querySelectorAll("[data-highlight-color]").forEach((button) => {
     button.addEventListener("click", () => applyHighlight(button.dataset.highlightColor));
   });
@@ -30408,7 +30413,8 @@ function printVerseNumberMarkup(verseNumber) {
   return state.printVerseNumbers ? `<sup>${verseNumber}</sup>` : "";
 }
 
-function printVerseTextMarkup({ n, text, verse }, version) {
+function printVerseTextMarkup({ n, text, verse, annotated }, version) {
+  if (annotated) return annotated;
   return `${printVerseNumberMarkup(n)}${renderRedLetterText(text, wordsOfJesusRanges(verse, version), 0, [], lineBreaksForVerse(verse, version))}`;
 }
 
@@ -30464,7 +30470,7 @@ function printPassageMarkup(lines, version) {
   return standardPrintPassageMarkup(lines, version);
 }
 
-function printSheet() {
+function printSheet(decorate) {
   const layoutClass = `print-layout-${state.printLayout}`;
   if (state.isVerseOfDayActive && state.verseOfDayItem) {
     const verseCopy = `${printVerseNumberMarkup(state.verse)}${escapeHtml(state.verseOfDayItem.verseText)}`;
@@ -30482,6 +30488,7 @@ function printSheet() {
   }
   const version = state.sharedPassage?.version || state.versions[0];
   const lines = passageLines();
+  if (decorate) decorate(lines, version);
   return `
     <section class="print-sheet ${layoutClass}" aria-hidden="true">
       <div class="print-brand">Big Screen Bible</div>
@@ -32911,7 +32918,7 @@ function bindEvents() {
   document.querySelectorAll("[data-presentation-share]").forEach((button) => {
     button.addEventListener("click", sharePresentationPassage);
   });
-  document.getElementById("printPage")?.addEventListener("click", printSelectedPassage);
+  document.getElementById("printPage")?.addEventListener("click", () => annotationFiles.open("print"));
   document.getElementById("dismissBibleReturnHint")?.addEventListener("click", dismissBibleReturnHint);
   document.querySelectorAll("[data-search-return]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); returnToSearchResults(); }));
   document.getElementById("closePresentation")?.addEventListener("click", () => {
@@ -38009,7 +38016,7 @@ function bindSharedPassageSections() {
     action("focusedPassagePrint").addEventListener("click", () => {
       const sheet = document.querySelector(".print-sheet");
       if (sheet) sheet.outerHTML = printSheet();
-      printSelectedPassage();
+      annotationFiles.open("print");
     });
   });
 }
@@ -43226,6 +43233,7 @@ function selectedCrossReferenceVerse() {
 }
 
 function dismissSelectionBarOnOutsideClick(event) {
+  if (event.target?.ownerDocument?.querySelector(".af-dialog[open]")) return;
   if (!state.selectedVerses.length) return;
   const target = event.target;
   if (!(target instanceof Element)) return;
