@@ -25,6 +25,7 @@ export function extractYouVersionChapterHtml(value: unknown) {
   return [...parsed.verses.entries()]
     .map(([n, characters]) => ({
       n,
+      ...(parsed.ends.has(n) ? { verseEnd: parsed.ends.get(n) } : {}),
       ...normalizedYouVersionText(characters),
       paragraphStart: parsed.paragraphStarts.has(n),
       ...(parsed.sectionHeadings.has(n)
@@ -46,6 +47,7 @@ function youVersionHtmlCharacters(value: unknown, splitByVerse: boolean) {
       lineBreakBefore?: boolean;
     }>
   >();
+  const ends = new Map<number, number>();
   const paragraphStarts = new Set<number>();
   const footnotes = new Map<number, Array<{ id: string; text: string; reference?: string }>>();
   const sectionHeadings = new Map<
@@ -67,6 +69,7 @@ function youVersionHtmlCharacters(value: unknown, splitByVerse: boolean) {
     note?: { n: number; id: string; characters: string[]; references: string[] };
     noteReference: boolean;
     noteLabel: boolean;
+    verseLabel: boolean;
   }> = [];
   let skippedDepth = 0;
   let wordsOfJesusDepth = 0;
@@ -109,6 +112,13 @@ function youVersionHtmlCharacters(value: unknown, splitByVerse: boolean) {
   ) {
     if (!token.startsWith("<")) {
       const decoded = decodeHtmlEntities(token);
+      if (splitByVerse && elements.at(-1)?.verseLabel) {
+        // Only an explicit range can join verses. Gaps may be intentional omissions.
+        const range = decoded.trim().match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+        if (range && Number(range[1]) === currentVerse && Number(range[2]) > currentVerse) {
+          ends.set(currentVerse, Number(range[2]));
+        }
+      }
       const noteElement = elements.findLast((element) => element.note);
       if (noteElement?.note) {
         if (elements.some((element) => element.noteLabel)) continue;
@@ -213,6 +223,7 @@ function youVersionHtmlCharacters(value: unknown, splitByVerse: boolean) {
         } }
         : {}),
       noteReference: classes.includes("fr"),
+      verseLabel: classes.includes("yv-vlbl") && !insideNote,
       noteLabel: ["yv-nlbl", "yv-vlbl", "yv-clbl"].some((label) => classes.includes(label)) ||
         ["script", "style"].includes(name),
     });
@@ -221,7 +232,7 @@ function youVersionHtmlCharacters(value: unknown, splitByVerse: boolean) {
   }
 
   while (elements.length) closeElement(elements.pop());
-  return { verses, paragraphStarts, sectionHeadings, footnotes };
+  return { verses, ends, paragraphStarts, sectionHeadings, footnotes };
 }
 
 function normalizedYouVersionText(

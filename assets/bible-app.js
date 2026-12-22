@@ -54,6 +54,9 @@ const searchScopeBookGroups = {
 };
 
 const localizedBooks = {
+  tl: "Genesis|Exodo|Levitico|Mga Bilang|Deuteronomio|Josue|Mga Hukom|Ruth|1 Samuel|2 Samuel|1 Mga Hari|2 Mga Hari|1 Mga Cronica|2 Mga Cronica|Ezra|Nehemias|Ester|Job|Mga Awit|Mga Kawikaan|Mangangaral|Awit ng mga Awit|Isaias|Jeremias|Mga Panaghoy|Ezekiel|Daniel|Oseas|Joel|Amos|Obadias|Jonas|Mikas|Nahum|Habakuk|Zefanias|Hagai|Zacarias|Malakias|Mateo|Marcos|Lucas|Juan|Mga Gawa|Roma|1 Corinto|2 Corinto|Galacia|Efeso|Filipos|Colosas|1 Tesalonica|2 Tesalonica|1 Timoteo|2 Timoteo|Tito|Filemon|Hebreo|Santiago|1 Pedro|2 Pedro|1 Juan|2 Juan|3 Juan|Judas|Pahayag".split("|"),
+  de: "1. Mose|2. Mose|3. Mose|4. Mose|5. Mose|Josua|Richter|Rut|1. Samuel|2. Samuel|1. Könige|2. Könige|1. Chronik|2. Chronik|Esra|Nehemia|Ester|Hiob|Psalmen|Sprüche|Prediger|Hohelied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zefanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|1. Korinther|2. Korinther|Galater|Epheser|Philipper|Kolosser|1. Thessalonicher|2. Thessalonicher|1. Timotheus|2. Timotheus|Titus|Philemon|Hebräer|Jakobus|1. Petrus|2. Petrus|1. Johannes|2. Johannes|3. Johannes|Judas|Offenbarung".split("|"),
+  id: "Kejadian|Keluaran|Imamat|Bilangan|Ulangan|Yosua|Hakim-hakim|Rut|1 Samuel|2 Samuel|1 Raja-raja|2 Raja-raja|1 Tawarikh|2 Tawarikh|Ezra|Nehemia|Ester|Ayub|Mazmur|Amsal|Pengkhotbah|Kidung Agung|Yesaya|Yeremia|Ratapan|Yehezkiel|Daniel|Hosea|Yoel|Amos|Obaja|Yunus|Mikha|Nahum|Habakuk|Zefanya|Hagai|Zakharia|Maleakhi|Matius|Markus|Lukas|Yohanes|Kisah Para Rasul|Roma|1 Korintus|2 Korintus|Galatia|Efesus|Filipi|Kolose|1 Tesalonika|2 Tesalonika|1 Timotius|2 Timotius|Titus|Filemon|Ibrani|Yakobus|1 Petrus|2 Petrus|1 Yohanes|2 Yohanes|3 Yohanes|Yudas|Wahyu".split("|"),
   es: "Génesis|Éxodo|Levítico|Números|Deuteronomio|Josué|Jueces|Rut|1 Samuel|2 Samuel|1 Reyes|2 Reyes|1 Crónicas|2 Crónicas|Esdras|Nehemías|Ester|Job|Salmos|Proverbios|Eclesiastés|Cantares|Isaías|Jeremías|Lamentaciones|Ezequiel|Daniel|Oseas|Joel|Amós|Abdías|Jonás|Miqueas|Nahúm|Habacuc|Sofonías|Hageo|Zacarías|Malaquías|Mateo|Marcos|Lucas|Juan|Hechos|Romanos|1 Corintios|2 Corintios|Gálatas|Efesios|Filipenses|Colosenses|1 Tesalonicenses|2 Tesalonicenses|1 Timoteo|2 Timoteo|Tito|Filemón|Hebreos|Santiago|1 Pedro|2 Pedro|1 Juan|2 Juan|3 Juan|Judas|Apocalipsis".split("|"),
   pt: "Gênesis|Êxodo|Levítico|Números|Deuteronômio|Josué|Juízes|Rute|1 Samuel|2 Samuel|1 Reis|2 Reis|1 Crônicas|2 Crônicas|Esdras|Neemias|Ester|Jó|Salmos|Provérbios|Eclesiastes|Cânticos|Isaías|Jeremias|Lamentações|Ezequiel|Daniel|Oseias|Joel|Amós|Obadias|Jonas|Miqueias|Naum|Habacuque|Sofonias|Ageu|Zacarias|Malaquias|Mateus|Marcos|Lucas|João|Atos|Romanos|1 Coríntios|2 Coríntios|Gálatas|Efésios|Filipenses|Colossenses|1 Tessalonicenses|2 Tessalonicenses|1 Timóteo|2 Timóteo|Tito|Filemom|Hebreus|Tiago|1 Pedro|2 Pedro|1 João|2 João|3 João|Judas|Apocalipse".split("|"),
   fr: "Genèse|Exode|Lévitique|Nombres|Deutéronome|Josué|Juges|Ruth|1 Samuel|2 Samuel|1 Rois|2 Rois|1 Chroniques|2 Chroniques|Esdras|Néhémie|Esther|Job|Psaumes|Proverbes|Ecclésiaste|Cantique des cantiques|Ésaïe|Jérémie|Lamentations|Ézéchiel|Daniel|Osée|Joël|Amos|Abdias|Jonas|Michée|Nahum|Habacuc|Sophonie|Aggée|Zacharie|Malachie|Matthieu|Marc|Luc|Jean|Actes|Romains|1 Corinthiens|2 Corinthiens|Galates|Éphésiens|Philippiens|Colossiens|1 Thessaloniciens|2 Thessaloniciens|1 Timothée|2 Timothée|Tite|Philémon|Hébreux|Jacques|1 Pierre|2 Pierre|1 Jean|2 Jean|3 Jean|Jude|Apocalypse".split("|"),
@@ -66,6 +69,12 @@ for (const names of Object.values(localizedBooks)) {
     if (key.length > 2) bookAliases[key.normalize("NFD").replace(/[\u0300-\u036f]/g, "")] ??= books[i];
   });
 }
+Object.assign(bookAliases, {
+  awit: "Psalm", kawikaan: "Proverbs", gawa: "Acts", bilang: "Numbers",
+  "1 hari": "1 Kings", "2 hari": "2 Kings", "1 cronica": "1 Chronicles", "2 cronica": "2 Chronicles",
+  "kisah rasul": "Acts",
+  roemer: "Romans", matthaeus: "Matthew", hebraeer: "Hebrews", sprueche: "Proverbs",
+});
 bookAliases.salmo = bookAliases.psaume = "Psalm";
 
 function localizedBook(book, version = state.versions[0]) {
@@ -103,8 +112,17 @@ const bibleProviders = {
   },
 };
 
-const bibleLanguages = { en: "English", es: "Español", pt: "Português", fr: "Français" };
+const bibleLanguages = { en: "English", es: "Español", pt: "Português", fr: "Français", tl: "Tagalog", de: "Deutsch", id: "Bahasa Indonesia" };
 const translations = [
+  { code: "ASD", name: "Ang Salita ng Diyos", language: "tl", provider: "youVersion" },
+  { code: "TLAB", name: "Ang Biblia", language: "tl", provider: "youVersion" },
+  { code: "HFA", displayCode: "Hfa", name: "Hoffnung für alle", language: "de", provider: "youVersion" },
+  { code: "DELUT", name: "Lutherbibel 1912", language: "de", provider: "youVersion" },
+  { code: "ELB71", name: "Elberfelder 1871", language: "de", provider: "youVersion" },
+  { code: "ELBBK", name: "Elberfelder Übersetzung (bibelkommentare.de)", language: "de", provider: "youVersion" },
+  { code: "DEUELO", name: "Darby Unrevidierte Elberfelder", language: "de", provider: "youVersion" },
+  { code: "DEUTKW", name: "Textbibel von Kautzsch und Weizsäcker", language: "de", provider: "youVersion" },
+  { code: "TSI", name: "Terjemahan Sederhana Indonesia", language: "id", provider: "youVersion" },
   { code: "NVIES", displayCode: "NVI-ES", name: "Nueva Versión Internacional 2025", language: "es", provider: "youVersion" },
   { code: "NBLA", name: "Nueva Biblia de las Américas", language: "es", provider: "youVersion" },
   { code: "LBLA", name: "La Biblia de las Américas", language: "es", provider: "youVersion" },
@@ -139,7 +157,7 @@ const isBundledTranslation = (version) => translationProvider(version).type === 
 
 function initialBibleVersions() {
   const language = navigator.language?.split("-")[0];
-  const primary = { es: "NVIES", pt: "NVIPT", fr: "LSG" }[language];
+  const primary = { es: "NVIES", pt: "NVIPT", fr: "LSG", tl: "ASD", fil: "ASD", de: "HFA", id: "TSI" }[language];
   return primary && !window.bsbOffline?.active && navigator.onLine !== false ? [primary, "BSB"] : ["BSB", "KJV"];
 }
 
@@ -5876,7 +5894,7 @@ function scriptureReadingSource() {
 
 function scriptureReaderRestrictedVersions(versions, entries = []) {
   // Keep these translations visual-only until Read Aloud rights are confirmed.
-  const restricted = new Set(["NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS", "NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB1995", "NASB2020", "NASB", "AMP"]);
+  const restricted = new Set(["ASD", "TLAB", "HFA", "DELUT", "ELB71", "ELBBK", "DEUELO", "DEUTKW", "TSI", "NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS", "NLT", "NKJV", "CEV", "NIV", "NIRV", "NASB1995", "NASB2020", "NASB", "AMP"]);
   return [...new Set([...versions, ...entries.map(entry => entry.version)]
     .map(version => String(version || "").trim().toUpperCase())
     .filter(version => restricted.has(version)))];
@@ -6403,6 +6421,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.17": [
+      "Read nine more Bibles in Tagalog, German and Indonesian. Search with local book names and pair translations in Big Screen.",
+    ],
     "2026.12.22.16": [
       "Bilingual Big Screen shows matching references once. Choose either translation directly beside its passage and filter versions with a native language dropdown.",
     ],
@@ -30080,6 +30101,9 @@ function presentationVersionPicker(surface, version = state.versions[0] || "BSB"
 function presentationReferencePicker(type, values, selectedValue, second = "") {
   const label = type;
   const display = value => escapeHtml(type === "book" ? localizedBook(value, second || state.versions[0]) : value);
+  const selectedLabel = type === "verse"
+    ? escapeHtml(versionVerseLabel(currentVerse(), second || state.versions[0]))
+    : display(selectedValue);
   const labelTitle = type.charAt(0).toUpperCase() + type.slice(1);
   const key = second ? "second" + labelTitle : type;
   const open = state.presentationReferenceMenuOpen === key;
@@ -30088,7 +30112,7 @@ function presentationReferencePicker(type, values, selectedValue, second = "") {
   const menuId = `${prefix}${labelTitle}Menu`;
   return `
     <div class="presentation-reference-picker presentation-${type}-picker ${open ? "open" : ""}">
-      <button class="presentation-reference-toggle" id="${toggleId}" data-reference-picker="${key}" type="button" aria-label="Change ${label}, currently ${display(selectedValue)}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${display(selectedValue)}</button>
+      <button class="presentation-reference-toggle" id="${toggleId}" data-reference-picker="${key}" type="button" aria-label="Change ${label}, currently ${selectedLabel}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${selectedLabel}</button>
       <div class="presentation-reference-menu" id="${menuId}" role="listbox" aria-label="Choose ${label}">
         ${values.map((value) => `
           <button class="presentation-reference-option ${String(value) === String(selectedValue) ? "active" : ""}" type="button" data-presentation-${type}-option="${escapeHtml(value)}" role="option" aria-selected="${String(value) === String(selectedValue) ? "true" : "false"}">${display(value)}</button>
@@ -38806,7 +38830,7 @@ function parseReference(value, validate = false) {
   // This keeps numbered books, multiword names and version suffixes intact.
   const passages = [];
   let start = 0;
-  const separator = /(?:\s*[,;；，|/+&•·]+\s*|\s+and\s+|\s+)(?=((?:[1-3]\s*)?[a-zÀ-ÿ.]+(?:\s+[a-zÀ-ÿ.]+){0,4})\s+\d)/gi;
+  const separator = /(?:\s*[,;；，|/+&•·]+\s*|\s+and\s+|\s+)(?=((?:[1-5]\.?\s*)?[a-zÀ-ÿ.-]+(?:\s+[a-zÀ-ÿ.-]+){0,4})\s+\d)/gi;
   for (const match of cleaned.matchAll(separator)) {
     const part = cleaned.slice(start, match.index);
     if (!/\d/.test(part) || /^verses?$/i.test(match[1])) continue;
@@ -38902,9 +38926,11 @@ function parsePassageReference(value, validate = false) {
     .replace(/,?\s+verses?\s+/i, ":")
     .replace(/\s+(?:through|to)\s+/gi, "-")
     .replace(/\s+and\s+/gi, ",");
+  // German references commonly use a comma between chapter and verse.
+  cleaned = cleaned.replace(/^(.*\s\d{1,3}),\s*(\d+(?:-\d+)?)$/, "$1:$2");
   const bookOnly = normalizeBookName(cleaned);
   if (bookOnly) cleaned = `${bookOnly} 1`;
-  const match = cleaned.match(/^((?:[1-3]\s*)?[A-Za-zÀ-ÿ. ]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
+  const match = cleaned.match(/^((?:[1-5]\.?\s*)?[A-Za-zÀ-ÿ. -]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
   if (!match) return null;
   const book = normalizeBookName(match[1]);
   if (!book) return null;
@@ -44544,6 +44570,8 @@ function apiBibleAttributionMarkup(versions, className = "", chapterKey = state.
   const seen = new Set();
   const links = new Map();
   const publishers = {
+    ASD: ["https://www.biblica.com/", "Biblica"],
+    HFA: ["https://www.biblica.com/", "Biblica"],
     NVIES: ["https://www.biblica.com/", "Biblica"],
     NVIPT: ["https://www.biblica.com/", "Biblica"],
     NBVP: ["https://www.biblica.com/", "Biblica"],

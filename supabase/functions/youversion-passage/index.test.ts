@@ -173,7 +173,11 @@ Deno.test("preserves explicit breaks and acrostic headings", () => {
 });
 
 Deno.test("recognizes the authorized NIrV edition", () => {
-  assertEquals(supportedYouVersionTranslations, ["NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS", "ESV", "AMP", "NIRV", "NIV", "NASB2020", "NASB1995"]);
+  assertEquals(supportedYouVersionTranslations, [
+    "TLAB", "ASD", "HFA", "DELUT", "ELB71", "ELBBK", "DEUELO", "DEUTKW", "TSI",
+    "NVIES", "NBLA", "LBLA", "NVIPT", "NBVP", "LSG", "BDS",
+    "ESV", "AMP", "NIRV", "NIV", "NASB2020", "NASB1995",
+  ]);
   assertEquals(
     matchesYouVersionTranslation(
       { localized_abbreviation: "NIrV" },
@@ -237,4 +241,24 @@ Deno.test("distinguishes Spanish and Portuguese NVI from other editions", () => 
     assertEquals(matchesYouVersionTranslation({ id: 2664, abbreviation: "NVI" }, code), false);
   }
   assertEquals(matchesYouVersionTranslation({ id: 129, abbreviation: "NVI" }, "NVIES"), false);
+});
+
+Deno.test("pins licensed Tagalog, German and Indonesian editions by ID", () => {
+  for (const [code, id] of [
+    ["ASD", 1264], ["TLAB", 177], ["DELUT", 51], ["DEUELO", 57],
+    ["ELB71", 58], ["ELBBK", 2351], ["HFA", 73], ["DEUTKW", 2200],
+    ["TSI", 320],
+  ] as const) {
+    assertEquals(supportedYouVersionTranslations.includes(code), true);
+    assertEquals(matchesYouVersionTranslation({ id }, code), true);
+    assertEquals(matchesYouVersionTranslation({ id: 65, abbreviation: code }, code), false);
+  }
+});
+
+Deno.test("retains explicit verse ranges without filling omitted verses", () => {
+  const verses = extractYouVersionChapterHtml(
+    '<span class="yv-v" v="1"></span><span class="yv-vlbl">1–2</span>First pair' +
+    '<span class="yv-v" v="3"></span>Third<span class="yv-v" v="5"></span>Fifth',
+  );
+  assertEquals(verses.map(v => [v.n, v.verseEnd ?? v.n]), [[1, 2], [3, 3], [5, 5]]);
 });

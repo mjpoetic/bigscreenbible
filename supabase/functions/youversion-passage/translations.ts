@@ -11,7 +11,16 @@ export type YouVersionTranslationCode =
   | "NVIPT"
   | "NBVP"
   | "LSG"
-  | "BDS";
+  | "BDS"
+  | "TLAB"
+  | "ASD"
+  | "HFA"
+  | "DELUT"
+  | "ELB71"
+  | "ELBBK"
+  | "DEUELO"
+  | "DEUTKW"
+  | "TSI";
 
 export type YouVersionBibleSummary = {
   id?: number | string;
@@ -26,6 +35,15 @@ export type YouVersionBibleSummary = {
 };
 
 export const supportedYouVersionTranslations: YouVersionTranslationCode[] = [
+  "TLAB",
+  "ASD",
+  "HFA",
+  "DELUT",
+  "ELB71",
+  "ELBBK",
+  "DEUELO",
+  "DEUTKW",
+  "TSI",
   "NVIES",
   "NBLA",
   "LBLA",
@@ -45,6 +63,15 @@ export const fallbackYouVersionTranslationNames: Record<
   YouVersionTranslationCode,
   string
 > = {
+  TLAB: "Ang Biblia",
+  ASD: "Ang Salita ng Diyos",
+  HFA: "Hoffnung für alle",
+  DELUT: "Lutherbibel 1912",
+  ELB71: "Elberfelder 1871",
+  ELBBK: "Elberfelder Übersetzung (bibelkommentare.de)",
+  DEUELO: "Darby Unrevidierte Elberfelder",
+  DEUTKW: "Textbibel von Kautzsch und Weizsäcker",
+  TSI: "Terjemahan Sederhana Indonesia",
   NVIES: "Nueva Versión Internacional 2025",
   NBLA: "Nueva Biblia de las Américas",
   LBLA: "La Biblia de las Américas",
@@ -65,6 +92,15 @@ function normalizedLabel(value: unknown) {
 }
 
 const pinnedEditionIds: Partial<Record<YouVersionTranslationCode, number>> = {
+  ASD: 1264,
+  TLAB: 177,
+  DELUT: 51,
+  DEUELO: 57,
+  ELB71: 58,
+  ELBBK: 2351,
+  HFA: 73,
+  DEUTKW: 2200,
+  TSI: 320,
   NVIES: 128,
   NBLA: 103,
   LBLA: 89,

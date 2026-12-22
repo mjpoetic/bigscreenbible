@@ -60,6 +60,9 @@ const catalogCache = new Map<string, {
 }>();
 
 function catalogLanguage(code: string) {
+  if (["TLAB", "ASD"].includes(code)) return "tl";
+  if (["HFA", "DELUT", "ELB71", "ELBBK", "DEUELO", "DEUTKW"].includes(code)) return "de";
+  if (code === "TSI") return "id";
   if (["NVIES", "NBLA", "LBLA"].includes(code)) return "es";
   if (["NVIPT", "NBVP"].includes(code)) return "pt";
   if (["LSG", "BDS"].includes(code)) return "fr";

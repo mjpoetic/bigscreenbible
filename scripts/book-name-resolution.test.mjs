@@ -49,9 +49,15 @@ vm.runInContext(`
     if (names.length !== 66 || names.some((name, i) => normalizeBookName(name) !== books[i])) throw Error("Localized book mismatch");
   }
 `, context);
-for (const book of ["Juan", "João", "Joao", "Jean"]) {
+for (const book of ["Juan", "João", "Joao", "Jean", "Johannes", "Yohanes"]) {
   assert.equal(context.parsePassage(book + " 3:16").key, "John 3");
 }
+for (const [input, expected] of [
+  ["Mga Awit 23:1", "Psalm 23"], ["1 Juan 3:1", "1 John 3"],
+  ["5. Mose 6:4", "Deuteronomy 6"], ["Römer 8:28", "Romans 8"],
+  ["Hakim-hakim 1:1", "Judges 1"], ["2 Raja-raja 2:1", "2 Kings 2"],
+]) assert.equal(context.parsePassage(input).key, expected);
+assert.equal(context.parsePassage("Johannes 3,16").verse, 16);
 const resolveBook = context.resolveBook;
 const parsePassage = context.parsePassage;
 
