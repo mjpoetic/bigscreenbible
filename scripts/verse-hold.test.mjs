@@ -80,11 +80,11 @@ context.bindingSurface = bindingSurface;
 for (const platform of ['ios', 'android', 'web']) {
   context.window.Capacitor = { getPlatform: () => platform, isNativePlatform: () => platform !== 'web' };
   bindings = 0; run('bindReaderVerseHold(bindingSurface)');
-  assert.equal(bindings, 5, platform);
+  assert.equal(bindings, 6, platform);
 }
 context.window.Capacitor = { getPlatform: () => 'android', isNativePlatform: () => false };
 bindings = 0; run('bindReaderVerseHold(bindingSurface)');
-assert.equal(bindings, 5, 'Touch web binds both word drag and verse hold');
+assert.equal(bindings, 6, 'Touch web binds both word drag and verse hold');
 console.log('Verse hold binding and tagged touch lookup passed.');
 
 const mouseEvents = new EventTarget();
@@ -168,7 +168,7 @@ listeners.get('touchend')(tap);
 listeners.get('touchstart')(tap);
 assert.equal(run('readerVerseHold.wordRange'), range);
 move(130, 200);
-assert.equal(wordUpdates, 1, 'Dragging after a double tap is disabled');
+assert.equal(wordUpdates, 2, 'Double-tap drag works with single drag disabled');
 run(release);
 listeners.get('dblclick')({ target: tap.target, preventDefault() {}, stopImmediatePropagation() {} });
 assert.deepEqual(selectedRanges, [range, range]);
@@ -290,3 +290,22 @@ assert.equal(settling.size, 0);
 run('resetReaderChapterSwipe({swipe:{surface,active:true}}); settleReaderChapterPull({surface,active:true})');
 assert.equal(settling.size, 2);
 console.log('Edge drag threshold and tap versus chapter gesture settling passed.');
+
+// A trailing dblclick must not replace the drag with the release word.
+const mouseListeners = new Map();
+context.document.addEventListener = (name, handler) => mouseListeners.set(name, handler);
+context.document.removeEventListener = name => mouseListeners.delete(name);
+surface.isConnected = true;
+const press = { type: 'mousedown', button: 0, detail: 2, target: tap.target,
+  clientX: 100, clientY: 200, preventDefault() {}, stopImmediatePropagation() {} };
+const extended = {};
+context.updateReaderWordDrag = gesture => {
+  assert.equal(gesture.initialWordRange, range);
+  if (gesture.x === 180) gesture.wordRange = extended;
+};
+listeners.get('mousedown')(press);
+mouseListeners.get('mousemove')({ clientX: 180, clientY: 200 });
+mouseListeners.get('mouseup')({ type: 'mouseup', clientX: 180, clientY: 200 });
+listeners.get('dblclick')({ ...press, type: 'dblclick', clientX: 180 });
+assert.equal(selectedRanges.at(-1), extended);
+assert.equal(mouseListeners.size, 0);

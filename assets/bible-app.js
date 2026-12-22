@@ -5604,7 +5604,7 @@ function readingSettings(prefix = "", options = {}) {
         <input type="checkbox" id="${controlId("TouchTextDragToggle")}" data-touch-text-drag-toggle ${state.touchTextDragEnabled ? "checked" : ""} />
         <span>Drag to select text on touchscreens</span>
       </label>
-      <p class="setting-help">Drag across Scripture to select text. Double-tap or double-click a word to select it at any time.</p>
+      <p class="setting-help">Enable selection with a single drag. You can always double-tap or double-click a word and drag to select more.</p>
     </div>
     <div class="setting-group settings-section-subgroup">
       <span class="setting-label" id="${controlId("PageScrollSpeedLabel")}">Page navigation speed</span>
@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.9": [
+      "Double-click or double-tap a word and keep holding as you drag to select a passage.",
+    ],
     "2026.12.22.8": [
       "Keep your reading position when selecting verses in a shared passage or Verse of the Day.",
     ],
@@ -41335,11 +41338,12 @@ function bindReaderVerseHold(surface) {
       lastTap = { ...start, time: Date.now() };
     }
   }, { passive: true });
-  surface.addEventListener("dblclick", (event) => {
+  let handledDoublePress = false;
+  const selectMouseWord = (event) => {
     const text = event.target.closest?.("[data-passage-copy-text]");
-    if (!text || event.altKey || event.shiftKey) return;
+    if (!text || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
     finishTap(true);
-    const gesture = { surface, text };
+    const gesture = { surface, text, startX: event.clientX, startY: event.clientY };
     const range = readerWordAtPoint(gesture, event.clientX, event.clientY);
     if (!range) return;
     event.preventDefault();
@@ -41349,7 +41353,38 @@ function bindReaderVerseHold(surface) {
     gesture.wordRange = range;
     window.getSelection()?.removeAllRanges();
     paintReaderWordRange(gesture);
-    endReaderWordDrag(gesture, true);
+    if (event.type !== "mousedown") return endReaderWordDrag(gesture, true);
+
+    handledDoublePress = true;
+    pauseReaderAutoScroll();
+    gesture.initialWordRange = range;
+    gesture.wordAnchor = { node: range.startContainer, offset: range.startOffset };
+    const move = (next) => {
+      gesture.x = next.clientX;
+      gesture.y = next.clientY;
+      updateReaderWordDrag(gesture);
+    };
+    const finish = (next) => {
+      document.removeEventListener("mousemove", move, true);
+      document.removeEventListener("mouseup", finish, true);
+      window.removeEventListener("blur", finish);
+      const released = next.type === "mouseup" && surface.isConnected;
+      if (released) move(next);
+      endReaderWordDrag(gesture, released);
+    };
+    document.addEventListener("mousemove", move, true);
+    document.addEventListener("mouseup", finish, true);
+    window.addEventListener("blur", finish);
+  };
+  surface.addEventListener("mousedown", (event) => {
+    handledDoublePress = false;
+    if (event.button === 0 && event.detail === 2) selectMouseWord(event);
+  });
+  surface.addEventListener("dblclick", (event) => {
+    // The trailing dblclick reports the release point, not the starting word.
+    if (!handledDoublePress) return selectMouseWord(event);
+    event.preventDefault();
+    event.stopImmediatePropagation();
   });
   surface.addEventListener("contextmenu", (event) => {
     if ((native || readerVerseHold?.strongWord) && event.target.closest?.(readerVerseHoldRowSelector)
@@ -41538,8 +41573,7 @@ function moveReaderVerseHold(event) {
   if (event.cancelable) event.preventDefault();
   event.stopImmediatePropagation();
   if (gesture.wordAnchor) {
-    if (!state.touchTextDragEnabled) return;
-    if (gesture.initialWordRange && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) < 6) return;
+    if (gesture.initialWordRange && gesture.wordRange === gesture.initialWordRange && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) < 6) return;
     if (!gesture.frame) gesture.frame = requestAnimationFrame(scrollReaderVerseHold);
     updateReaderWordDrag(gesture);
     return;
@@ -41578,14 +41612,17 @@ function readerWordAtPoint(gesture, x, y) {
 
 function updateReaderWordDrag(gesture) {
   const end = readerWordCaret(gesture, gesture.x, gesture.y);
-  if (!end || (gesture.initialWordRange && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) < 6)) return;
+  if (!end || (gesture.initialWordRange && gesture.wordRange === gesture.initialWordRange && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) < 6)) return;
   if (gesture.initialWordRange) {
     const initial = gesture.initialWordRange;
-    if (initial.isPointInRange(end.node, end.offset)) return;
-    if (initial.comparePoint(end.node, end.offset) < 0) {
-      gesture.wordAnchor = { node: initial.endContainer, offset: initial.endOffset };
-    }
-    gesture.initialWordRange = null;
+    const direction = initial.comparePoint(end.node, end.offset);
+    const word = readerWordAtPoint(gesture, gesture.x, gesture.y);
+    const range = initial.cloneRange();
+    if (direction < 0) range.setStart(word?.startContainer ?? end.node, word?.startOffset ?? end.offset);
+    if (direction > 0) range.setEnd(word?.endContainer ?? end.node, word?.endOffset ?? end.offset);
+    gesture.wordRange = range;
+    paintReaderWordRange(gesture);
+    return;
   }
   const { node, offset } = gesture.wordAnchor;
   const range = document.createRange();
