@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.11": [
+      "Fixed an issue that could leave Audio Bible playback stuck at 0:00 in the iOS app.",
+    ],
     "2026.12.22.10": [
       "Audio Bible shows the playing chapter and translation on the Lock Screen in the upcoming iOS update. Scripture shortcuts also understand abbreviated and spoken references.",
     ],

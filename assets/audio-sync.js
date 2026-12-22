@@ -192,7 +192,9 @@ window.BibleAudioSync = (() => {
       volume: { get: () => volume, set(value) { volume = value; levels(); } },
       muted: { get: () => muted, set(value) { if (value !== muted) { muted = value; levels(); } } },
     });
-    const subscription = plugin.addListener("transport", event => {
+    // Capacitor's injected iOS bridge returns a handle directly, while the
+    // registered plugin proxy returns a promise. Both must load after setChapter.
+    const subscription = Promise.resolve(plugin.addListener("transport", event => {
       if (event.id !== token) return;
       switch (event.type) {
         case "ready":
@@ -225,7 +227,7 @@ window.BibleAudioSync = (() => {
           emit(event.type);
           break;
       }
-    });
+    }));
     return player;
   }
 
