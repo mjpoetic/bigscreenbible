@@ -32561,3 +32561,43 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) #audioBible.big-audio {
   color-scheme: light;
 }
+
+.searchable-versions {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.searchable-versions [hidden] { display: none !important; }
+.searchable-versions .bible-version-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: 500 16px/1.25 system-ui, sans-serif;
+}
+.bible-version-search::placeholder { color: inherit; opacity: .72; }
+.bible-version-results { display: grid; gap: 3px; min-width: 0; }
+.recent-bible-versions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 2px;
+  font: 600 12px/1.25 system-ui, sans-serif;
+}
+.recent-bible-versions button {
+  flex: 1;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: inherit;
+  font: 750 13px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.recent-bible-versions button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }

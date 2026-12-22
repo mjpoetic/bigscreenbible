@@ -120,6 +120,7 @@ context.positionSettingsChoiceMenu(colorTrigger, dialogMenu);
 assert.deepEqual(dialogMenu.style, { width: '144px', maxHeight: '193px', left: '77px', top: '88px' },
   'Fallback dropdown opens above the trigger within both the scrolled dialog and the narrow viewport');
 
+vm.runInContext(extract('passageChoiceTerms'), context);
 vm.runInContext(extract('passageChoiceMatches'), context);
 const choices = ['Job', 'Joel', 'John', 'Jonah', 'Jeremiah', '1 John', '2 John', '3 John', '1 Chronicles', '2 Chronicles', '1 Corinthians', '2 Corinthians'].map(label => ({ label, value: label }));
 assert.deepEqual(Array.from(context.passageChoiceMatches(choices, 'jo'), o => o.value), ['Job', 'Joel', 'John', 'Jonah', '1 John', '2 John', '3 John']);
@@ -321,3 +322,27 @@ for (const count of [2, 3]) {
     labels.map((label, index) => `[${label} Bible version=${versions[index]}]`));
 }
 console.log('Parallel picker column order and translation choices passed');
+
+const translations = [
+  { value: 'KJV', dataset: { choiceCode: 'KJV', choiceLabel: 'King James Version' } },
+  { value: 'KJVA', dataset: { choiceCode: 'KJVA', choiceLabel: 'King James Version with Apocrypha' } },
+];
+for (const query of ['k.j.v.', 'king JAMES version']) {
+  const matches = context.passageChoiceMatches(translations, query);
+  assert.equal(matches.length, 2);
+  assert.equal(context.resolvePassageChoice(matches, query), translations[0]);
+}
+assert.equal(context.resolvePassageChoice(context.passageChoiceMatches(translations, 'king'), 'king'), null);
+const nasb = { value: 'NASB1995', dataset: { choiceCode: 'NASB95', choiceLabel: 'New American Standard Bible 1995' } };
+assert.equal(context.passageChoiceMatches([nasb], 'nasb95')[0], nasb);
+
+let history = null;
+context.localStorage = {
+  getItem: () => history,
+  setItem: (_, value) => { history = value; },
+};
+context.translationCodes = ['BSB', 'KJV', 'ASV', 'WEB'];
+context.state.versions = ['BSB'];
+for (const name of ['recentBibleVersions', 'rememberBibleVersion']) vm.runInContext(extract(name), context);
+for (const code of ['KJV', 'ASV', 'KJV', 'WEB']) context.rememberBibleVersion(code);
+assert.equal(history, 'WEB,KJV,ASV', 'Keep the last three distinct choices, newest first');

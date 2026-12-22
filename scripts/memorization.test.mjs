@@ -24,7 +24,9 @@ const context = {
   async loadBibleVersion() {}, async ensureRemoteBibleVersion() {}, rebuildBibleData() {},
   remoteVersionData: new Map(), remoteVersionLoadKey: (version, key) => `${version}:${key}`,
 };
+context.translationCodes = context.translations.map(item => item.code);
 vm.createContext(context);
+vm.runInContext(source.slice(source.indexOf('function recentBibleVersions()'), source.indexOf('function recentVersionButtons(')), context);
 vm.runInContext(source.slice(source.indexOf('function memoryPassages()'), source.indexOf('function reader(chapterChange')), context);
 await context.addMemoryPassage('John 3:16-17');
 assert.equal(context.memoryPassages().length, 1);
@@ -221,6 +223,7 @@ assert.equal(context.memoryPassages().length, 2);
 context.chooseMemoryTranslation = async () => 'keep';
 await changeTranslation('KJV');
 assert.equal(context.state.memoryPractice.id, 'KJV:John 3:16,17');
+assert.equal(storage.get('lw_recent_bible_versions'), 'KJV,BSB');
 assert.equal(context.state.memoryPractice.stage, 'read');
 const switched = context.memoryPassages().find(item => item.id === context.state.memoryPractice.id);
 assert.equal(switched.verseProgress, undefined);

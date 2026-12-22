@@ -4029,7 +4029,7 @@ function focusVersePickerPanel() {
                 <span>${positions[index]}</span>
                 ${settingsChoiceMarkup(`focusMiniVersionSelect${index}`, version,
                   bibleVersionSettingsChoices().filter(choice => choice.value === version || !versions.includes(choice.value)),
-                  { ariaLabel: `${positions[index]} Bible version`, wide: true })}
+                  { ariaLabel: `${positions[index]} Bible version`, editable: true, wide: true })}
               </div>
             `).join("")}
           </div>
@@ -4038,6 +4038,7 @@ function focusVersePickerPanel() {
             <span>Version</span>
             ${settingsChoiceMarkup("focusMiniVersionSelect", state.versions[0] || "BSB", bibleVersionSettingsChoices(), {
               ariaLabel: "Bible version",
+              editable: true,
               wide: true,
             })}
           </div>
@@ -4567,7 +4568,7 @@ function settingsChoiceMarkup(id, selectedValue, choices, config = {}) {
       </select>
       ${config.editable ? `
       <div class="settings-choice-toggle passage-combobox">
-        <input id="${id}Input" data-passage-combobox role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${menuId}" aria-label="${escapeHtml(config.ariaLabel)}" value="${escapeHtml(selectedChoice?.nativeLabel || normalizedValue)}" autocomplete="off" spellcheck="false" ${config.ariaLabel !== "Book" ? 'inputmode="numeric"' : ''}>
+        <input id="${id}Input" data-passage-combobox role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${menuId}" aria-label="${escapeHtml(config.ariaLabel)}" value="${escapeHtml(selectedChoice?.code || selectedChoice?.nativeLabel || normalizedValue)}" autocomplete="off" spellcheck="false" ${!selectedChoice?.code && config.ariaLabel !== "Book" ? 'inputmode="numeric"' : ''}>
         <button type="button" class="passage-combobox-arrow" data-passage-arrow aria-label="Show all ${config.ariaLabel.toLowerCase()} choices" tabindex="-1"><span class="settings-choice-chevron" aria-hidden="true"></span></button>
       </div>` : `
       <button class="settings-choice-toggle" id="${id}Toggle" type="button" ${config.disabled ? 'disabled aria-disabled="true"' : ""} data-settings-choice-toggle aria-label="${escapeHtml(config.ariaLabel || config.label || "Choose an option")}, ${escapeHtml(selectedChoice?.nativeLabel || selectedChoice?.label || "")}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${menuId}">
@@ -4765,7 +4766,96 @@ function positionSettingsChoiceMenu(trigger, menu, wide = false, keepPlacement =
   menu.classList.toggle("opens-above", openAbove);
 }
 
+function recentBibleVersions() {
+  const stored = localStorage.getItem("lw_recent_bible_versions");
+  return (stored ? stored.split(",") : state.versions.slice(0, 1))
+    .filter(code => translationCodes.includes(code)).slice(0, 3);
+}
+
+function rememberBibleVersion(version) {
+  const recent = recentBibleVersions().filter(code => code !== version);
+  try {
+    localStorage.setItem("lw_recent_bible_versions", [version, ...recent].slice(0, 3).join(","));
+  } catch {
+    // A full storage quota must not interrupt a translation change.
+  }
+}
+
+function recentVersionButtons(buttons) {
+  const row = document.createElement("div");
+  row.className = "recent-bible-versions";
+  row.textContent = "Recent";
+  for (const code of recentBibleVersions()) {
+    const option = buttons.get(code);
+    if (!option || option.disabled) continue;
+    const shortcut = document.createElement("button");
+    shortcut.type = "button";
+    shortcut.textContent = translationDisplayCode(code);
+    shortcut.title = translationLookup[code].name;
+    shortcut.addEventListener("pointerdown", event => event.preventDefault());
+    shortcut.addEventListener("click", () => option.click());
+    row.appendChild(shortcut);
+  }
+  if (!row.childElementCount) row.hidden = true;
+  return row;
+}
+
+function bindBibleVersionSearch(menu) {
+  if (menu.querySelector(".bible-version-search")) return;
+  const buttons = new Map();
+  for (const button of menu.querySelectorAll('[role="option"]')) {
+    const data = button.dataset;
+    const code = data.primaryVersionOption || data.footerVersionOption || data.presentationVersionOption
+      || data.parallelVersionOption || data.toggleVersionOption || data.settingsChoiceValue;
+    if (translationCodes.includes(code)) buttons.set(code, button);
+  }
+  if (!buttons.size) return;
+  menu.classList.add("searchable-versions");
+  const list = document.createElement("div");
+  list.className = "bible-version-results";
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", menu.getAttribute("aria-label"));
+  list.append(...menu.childNodes);
+  menu.setAttribute("role", "group");
+  const input = document.createElement("input");
+  input.type = "search";
+  input.className = "bible-version-search";
+  input.placeholder = "Search by name or abbreviation";
+  input.setAttribute("aria-label", "Search Bible versions");
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  const recent = recentVersionButtons(buttons);
+  const empty = document.createElement("div");
+  empty.setAttribute("role", "status");
+  empty.textContent = "No matching versions";
+  empty.hidden = true;
+  menu.append(input, recent, list, empty);
+  const normalize = text => text.toLowerCase().replace(/[\s.]+/g, "");
+  const terms = code => [code, translationDisplayCode(code), translationLookup[code].name].map(normalize);
+  input.addEventListener("input", () => {
+    const query = normalize(input.value);
+    for (const [code, button] of buttons) {
+      button.hidden = !terms(code).some(text => text.includes(query));
+    }
+    recent.hidden = Boolean(query) || !recent.childElementCount;
+    empty.hidden = Array.from(buttons.values()).some(button => !button.hidden);
+    menu.scrollTop = 0;
+  });
+  input.addEventListener("keydown", event => {
+    if (["Escape", "Tab"].includes(event.key)) return;
+    event.stopPropagation();
+    if (event.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const matches = Array.from(buttons.values()).filter(button => !button.hidden && !button.disabled);
+    if (event.key === "Enter") {
+      const exact = Array.from(buttons).find(([code, button]) => !button.disabled && terms(code).includes(normalize(input.value)));
+      (exact?.[1] || (matches.length === 1 ? matches[0] : null))?.click();
+    } else matches.at(event.key === "ArrowUp" ? -1 : 0)?.focus();
+  });
+}
+
 function centerSelectedMenuOption(menu) {
+  if (menu?.classList?.contains("searchable-versions")) return;
   const selected = menu?.querySelector('[role="option"][aria-selected="true"]:not(:disabled)');
   if (!selected || !menu.clientHeight) return;
   const menuBounds = menu.getBoundingClientRect();
@@ -4868,6 +4958,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     `;
   }).join("");
   menu.style.setProperty("--custom-scripture-font", customScriptureFontStack(Boolean(trigger.closest("#presentation"))));
+  if (choices[0]?.dataset.choiceCode) bindBibleVersionSearch(menu);
   (dialog || document.body).appendChild(menu);
   if (dialog) {
     // Escape the dialog's glass filter and overflow while keeping the list in its focus scope.
@@ -4897,7 +4988,8 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     });
   });
   menu.addEventListener("keydown", (event) => {
-    const index = optionButtons.indexOf(document.activeElement);
+    const available = optionButtons.filter(button => !button.hidden);
+    const index = available.indexOf(document.activeElement);
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -4908,7 +5000,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
       closeSettingsChoiceMenu({ restoreFocus: Boolean(dialog) });
       return;
     }
-    if (event.key === "Enter" || event.key === " ") {
+    if (index >= 0 && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       event.stopPropagation();
       document.activeElement?.click();
@@ -4917,38 +5009,61 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     const nextIndex = event.key === "Home"
       ? 0
       : event.key === "End"
-        ? optionButtons.length - 1
+        ? available.length - 1
         : event.key === "ArrowDown"
-          ? Math.min(optionButtons.length - 1, Math.max(0, index + 1))
+          ? Math.min(available.length - 1, Math.max(0, index + 1))
           : event.key === "ArrowUp"
-            ? Math.max(0, index < 0 ? optionButtons.length - 1 : index - 1)
+            ? Math.max(0, index < 0 ? available.length - 1 : index - 1)
             : -1;
     if (nextIndex < 0) return;
     event.preventDefault();
     event.stopPropagation();
-    optionButtons[nextIndex]?.focus({ preventScroll: true });
-    optionButtons[nextIndex]?.scrollIntoView({ block: "nearest" });
+    available[nextIndex]?.focus({ preventScroll: true });
+    available[nextIndex]?.scrollIntoView({ block: "nearest" });
     resetScrollFeedback?.();
   });
 
   activeSettingsChoiceMenu = { menu, trigger, select };
   if (trigger.closest(".focus-reading-controls")) revealMobileSettingsButton();
   document.addEventListener("pointerdown", closeSettingsChoiceMenuOnOutsidePointerDown, true);
-  window.addEventListener("resize", closeSettingsChoiceMenu);
-  window.addEventListener("scroll", closeSettingsChoiceMenuOnScroll, true);
+  if (menu.classList.contains("searchable-versions")) {
+    // Keep the search field attached while Settings settles or the keyboard opens.
+    const reposition = event => {
+      if (event.target === menu || (event.target instanceof Node && menu.contains(event.target))) return;
+      positionSettingsChoiceMenu(trigger, menu, true);
+    };
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    window.visualViewport?.addEventListener("resize", reposition);
+    activeSettingsChoiceMenu.cleanup = () => {
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+      window.visualViewport?.removeEventListener("resize", reposition);
+    };
+  } else {
+    window.addEventListener("resize", closeSettingsChoiceMenu);
+    window.addEventListener("scroll", closeSettingsChoiceMenuOnScroll, true);
+  }
   requestAnimationFrame(() => {
     if (activeSettingsChoiceMenu?.menu !== menu) return;
     centerSelectedMenuOption(menu);
-    selectedButton?.focus({ preventScroll: true });
+    if (!menu.classList.contains("searchable-versions")) selectedButton?.focus({ preventScroll: true });
+    else if (!window.matchMedia("(pointer: coarse)").matches) menu.querySelector("input").focus({ preventScroll: true });
     resetScrollFeedback?.();
   });
+}
+
+function passageChoiceTerms(option) {
+  return option.dataset?.choiceCode
+    ? [option.dataset.choiceCode, option.dataset.choiceLabel, option.value]
+    : [option.label, option.value];
 }
 
 function passageChoiceMatches(options, query) {
   const normalized = String(query).toLowerCase().replace(/[\s.]+/g, "");
   return Array.from(options).filter((option) => {
     if (option.disabled) return false;
-    return [option.label, option.value].some((text) => {
+    return passageChoiceTerms(option).some((text) => {
       const label = text.toLowerCase().replace(/[\s.]+/g, "");
       return label.startsWith(normalized)
         || label.replace(/^[123](?=[a-z])/, "").startsWith(normalized);
@@ -4958,7 +5073,7 @@ function passageChoiceMatches(options, query) {
 
 function resolvePassageChoice(matches, query) {
   const normalized = query.toLowerCase().replace(/[\s.]+/g, "");
-  return matches.find((option) => [option.value, option.label].some(
+  return matches.find((option) => passageChoiceTerms(option).some(
     (text) => text.toLowerCase().replace(/[\s.]+/g, "") === normalized,
   )) || (matches.length === 1 ? matches[0] : null);
 }
@@ -5076,11 +5191,13 @@ function bindPassageComboboxes() {
     let activeIndex = -1;
     let visible = [];
     const isBook = select.id === "focusMiniBookSelect";
-    const selectedLabel = () => isBook ? input.defaultValue : select.value;
+    const isVersion = Boolean(select.selectedOptions[0]?.dataset.choiceCode);
+    const wide = isBook || isVersion;
+    const selectedLabel = () => isBook ? input.defaultValue : select.selectedOptions[0]?.dataset.choiceCode || select.value;
     const commit = (option, focusId = input.id) => {
       closeSettingsChoiceMenu();
       if (isBook) input.defaultValue = fitFocusPickerBookLabel(input, option);
-      input.value = isBook ? input.defaultValue : option.label;
+      input.value = isBook ? input.defaultValue : option.dataset.choiceCode || option.label;
       input.setCustomValidity("");
       if (select.value === option.value) return;
       select.value = option.value;
@@ -5124,7 +5241,8 @@ function bindPassageComboboxes() {
         button.tabIndex = -1;
         button.setAttribute("role", "option");
         button.setAttribute("aria-selected", String(option.value === select.value));
-        button.textContent = option.dataset.choiceLabel || option.label;
+        if (isVersion) button.innerHTML = settingsChoiceOptionContent(settingsChoiceFromOption(option));
+        else button.textContent = option.dataset.choiceLabel || option.label;
         if (isBook) {
           button.title = button.textContent;
           button.dataset.bookCategory = focusPickerBookCategory(option.value);
@@ -5137,6 +5255,10 @@ function bindPassageComboboxes() {
         });
         group.appendChild(button);
       });
+      if (isVersion && (all || !input.value)) {
+        const buttons = Array.from(options.children);
+        options.prepend(recentVersionButtons(new Map(visible.map((option, index) => [option.value, buttons[index]]))));
+      }
       if (!visible.length) {
         const empty = document.createElement("div");
         empty.className = "passage-combobox-empty";
@@ -5148,7 +5270,7 @@ function bindPassageComboboxes() {
       if (existingMenu) {
         (isBook ? document.getElementById(input.getAttribute("aria-controls")) : existingMenu).replaceChildren(options);
         existingMenu.scrollTop = 0;
-        if (!inline) positionSettingsChoiceMenu(root, existingMenu, isBook, isBook);
+        if (!inline) positionSettingsChoiceMenu(root, existingMenu, wide, wide);
         if (all) centerSelectedMenuOption(existingMenu);
         resetScrollFeedback?.();
         return;
@@ -5158,6 +5280,7 @@ function bindPassageComboboxes() {
       const menu = document.createElement("div");
       menu.id = `${select.id}Menu`;
       menu.className = "settings-choice-menu bible-picker-choice-menu";
+      if (isVersion) menu.classList.add("searchable-versions");
       const list = isBook ? document.createElement("div") : menu;
       list.setAttribute("role", "listbox");
       list.setAttribute("aria-label", input.getAttribute("aria-label"));
@@ -5196,7 +5319,7 @@ function bindPassageComboboxes() {
       input.setAttribute("aria-expanded", "true");
       const reposition = () => {
         if (inline) positionFocusWorkspacePanel();
-        else positionSettingsChoiceMenu(root, menu, isBook);
+        else positionSettingsChoiceMenu(root, menu, wide);
         resetScrollFeedback?.();
       };
       activeSettingsChoiceMenu = { menu, trigger: root, select, cleanup: () => {
@@ -6205,6 +6328,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.12": [
+      "Search Bible version menus by name or abbreviation and quickly return to your three most recent translations.",
+      "Type a translation abbreviation or full name in the verse picker’s Version field to find a Bible quickly.",
+    ],
     "2026.12.22.11": [
       "Fixed an issue that could leave Audio Bible playback stuck at 0:00 in the iOS app.",
     ],
@@ -12759,6 +12886,7 @@ async function addMemoryPassage(reference, version = state.versions[0] || "BSB",
       }
     }
     if (switchPractice) {
+      rememberBibleVersion(version);
       await startMemoryPractice(id, alreadySaved ? switchPractice.stage : "read");
       return;
     }
@@ -13775,6 +13903,7 @@ function bindMemorization() {
     const translation = translations.find((item) => item.code === event.target.value);
     const trigger = document.getElementById("memoryVersionToggle");
     if (!translation || !trigger) return;
+    rememberBibleVersion(translation.code);
     trigger.querySelector(".settings-choice-selected").innerHTML = settingsChoiceOptionContent({ code: translationDisplayCode(translation.code), label: translation.name }, { compact: true });
     trigger.setAttribute("aria-label", `Translation, ${translation.name}`);
   });
@@ -30902,6 +31031,8 @@ function bindSettingsScrollContainment() {
 }
 
 function bindEvents() {
+  document.querySelectorAll(".open > .primary-version-menu, .focus-brand-version-menu, .parallel-version-menu")
+    .forEach(bindBibleVersionSearch);
   bindFocusPanelSwipes();
   window.BSBColoring.bind({
     reader: () => openColoringBible(),
@@ -31091,6 +31222,7 @@ function bindEvents() {
         if (state.versions.length >= versionLimit()) {
           return showToast(`Use up to ${versionLimit()} versions on this screen`);
         }
+        rememberBibleVersion(version);
         state.versions.push(version);
         await loadBibleVersionInline(version);
         rebuildBibleData();
@@ -31259,14 +31391,14 @@ function bindEvents() {
     select.addEventListener("change", async () => {
       await setParallelVersionAt(index, select.value);
       if (document.activeElement === document.body) {
-        document.getElementById(`${select.id}Toggle`)?.focus({ preventScroll: true });
+        document.getElementById(`${select.id}Input`)?.focus({ preventScroll: true });
       }
     });
   });
   document.getElementById("focusMiniVersionSelect")?.addEventListener("change", async (event) => {
     await setPrimaryVersion(event.currentTarget.value, { preserveScroll: true, keepPresentationSettings: true });
     if (document.activeElement === document.body) {
-      document.getElementById("focusMiniVersionSelectToggle")?.focus({ preventScroll: true });
+      document.getElementById("focusMiniVersionSelectInput")?.focus({ preventScroll: true });
     }
   });
   document.getElementById("focusMiniVersePickerForm")?.addEventListener("submit", (event) => {
@@ -33001,6 +33133,7 @@ async function restoreSharedVersion() {
 async function setPrimaryVersion(version, options = {}) {
   if (!translationCodes.includes(version)) return;
   clearSharedVersionOverride({ restoreVersions: true });
+  rememberBibleVersion(version);
   state.versions = [version, ...state.versions.filter((item) => item !== version)];
   state.presentationPart = 0;
   state.presentationVersionMenuOpen = "";
@@ -33173,6 +33306,7 @@ async function setParallelVersionAt(index, version) {
     return renderPreservingReaderScroll();
   }
   if (versions.includes(version)) return showToast(`${translationDisplayCode(version)} is already selected`);
+  rememberBibleVersion(version);
   state.versions[index] = version;
   persistVersions({ changed: true });
   scheduleCloudSync();
