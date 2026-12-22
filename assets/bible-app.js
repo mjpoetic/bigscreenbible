@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.21.5": [
+      "Background music and rain fade in gently when you start listening or switch soundscapes.",
+    ],
     "2026.12.21.4": [
       "Fixed clipped Liquid Glass borders on Settings subpage headers.",
     ],

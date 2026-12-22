@@ -31,6 +31,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     private var rain: AVAudioPlayerNode?
     private var generation = 0
     private var timer: Timer?
+    private var entrance: Timer?
+    private var targetVolume: Float = 0
     private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
     private let decoder = DispatchQueue(label: "com.bigscreenbible.narration.mix")
 
@@ -60,7 +62,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                     do {
                         let samples = try buffers.get()
                         let session = AVAudioSession.sharedInstance()
-                        self.previous = (session.category, session.mode, session.categoryOptions)
+                        if self.previous == nil { self.previous = (session.category, session.mode, session.categoryOptions) }
                         try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
                         try session.setActive(true)
                         let engine = AVAudioEngine()
@@ -74,9 +76,21 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                             nodes.append(node)
                         }
                         self.rain = withRain ? nodes.last : nil
-                        self.apply(call)
+                        engine.mainMixerNode.outputVolume = 0
+                        self.rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0)))
                         try engine.start()
                         for node in nodes { node.play() }
+                        let start = ProcessInfo.processInfo.systemUptime
+                        self.entrance = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self = self] timer in
+                            guard let self, self.engine === engine else { timer.invalidate(); return }
+                            let t = min(1, (ProcessInfo.processInfo.systemUptime - start) / 0.9)
+                            engine.mainMixerNode.outputVolume = self.targetVolume * Float(t * t * (3 - 2 * t))
+                            if t >= 1 {
+                                timer.invalidate()
+                                self.entrance = nil
+                            }
+                        }
+                        self.apply(call)
                         call.resolve()
                     } catch {
                         self.clear()
@@ -97,12 +111,11 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0)))
         timer?.invalidate()
         let deadline = (call.getDouble("deadline") ?? 0) / 1000
-        guard deadline > 0 else {
-            engine.mainMixerNode.outputVolume = volume
-            return
-        }
         let remaining = deadline - Date().timeIntervalSince1970
-        engine.mainMixerNode.outputVolume = volume * Float(min(1, max(0, remaining / 10)))
+        targetVolume = deadline > 0 ? volume * Float(min(1, max(0, remaining / 10))) : volume
+        // The web layer sends a level update immediately after start.
+        if entrance == nil { engine.mainMixerNode.outputVolume = targetVolume }
+        guard deadline > 0 else { return }
         // The web view's timers may stop while locked. Fade by wall time.
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
@@ -111,7 +124,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                 self.clear()
                 self.notifyListeners("expired", data: [:])
             } else if left < 10 {
-                self.engine?.mainMixerNode.outputVolume = volume * Float(left / 10)
+                self.targetVolume = volume * Float(left / 10)
+                if self.entrance == nil { self.engine?.mainMixerNode.outputVolume = self.targetVolume }
             }
         }
     }
@@ -122,6 +136,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func clear(fade: Bool = false) {
         generation += 1
+        entrance?.invalidate()
+        entrance = nil
         timer?.invalidate()
         timer = nil
         // Retire only this engine. A rapid restart can already have a new one.
@@ -141,6 +157,18 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         engine = nil
         rain = nil
+        if fade, previous != nil {
+            let token = generation
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
+                guard let self, self.generation == token, self.engine == nil else { return }
+                self.restoreSession()
+            }
+        } else {
+            restoreSession()
+        }
+    }
+
+    private func restoreSession() {
         // Never deactivate the shared session while Scripture is still playing.
         if let (category, mode, options) = previous {
             let session = AVAudioSession.sharedInstance()

@@ -105,7 +105,7 @@
       voice.gain.gain.setValueAtTime(level, now);
       voice.gain.gain.linearRampToValueAtTime(0, now + fade);
       voice.source.stop(now + fade);
-      voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); };
+      voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); voice.rainTrim?.disconnect(); };
     }
   }
   function pause(reason = "Paused") {
@@ -191,12 +191,23 @@
     source.buffer = buffer;
     source.loop = true;
     source.loopEnd = buffer.duration;
-    gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.linearRampToValueAtTime(level, context.currentTime + 0.5);
-    source.connect(gain);
+    // Keep level automation separate from the entrance/exit envelope. Cancelling
+    // a new rain ramp at t=0 could expose the GainNode default of unity.
+    const rainTrim = layer === "rain" ? context.createGain() : null;
+    if (rainTrim) {
+      rainTrim.gain.value = level;
+      source.connect(rainTrim);
+      rainTrim.connect(gain);
+    } else {
+      source.connect(gain);
+    }
+    gain.gain.value = 0;
+    const now = context.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + 0.9);
     gain.connect(master);
     source.start();
-    voices.push({ source, gain, layer });
+    voices.push({ source, gain, rainTrim, level });
   }
   let soundtrackPlaying = false;
   function scheduleVolume(transition = false) {
@@ -219,9 +230,10 @@
       if (secondsLeft > 10 + fade) master.gain.setValueAtTime(level, now + secondsLeft - 10);
       master.gain.linearRampToValueAtTime(0, now + secondsLeft);
     }
-    for (const voice of voices) if (voice.layer === "rain") {
-      voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setTargetAtTime(preferences.rain / 100, now, 0.1);
+    for (const voice of voices) {
+      if (!voice.rainTrim || voice.level === preferences.rain / 100) continue;
+      voice.level = preferences.rain / 100;
+      voice.rainTrim.gain.setTargetAtTime(voice.level, now, 0.1);
     }
   }
   function resetTimer() {
