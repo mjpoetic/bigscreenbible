@@ -431,6 +431,13 @@ assert.match(extractFunction("persistCloudSnapshotLocally"), /lw_presentation_ba
 console.log("Presentation background motion tests passed");
 
 motionContext.state.mode = "big";
+for (const index of [0, 1, 2]) {
+  const file = `vapor-${index}.png`;
+  assert.ok(styles.includes(`url("./${file}")`));
+  const texture = readFileSync(new URL(`../assets/${file}`, import.meta.url));
+  assert.equal(texture.readUInt32BE(16), 400);
+  assert.equal(texture.readUInt32BE(20), 185);
+}
 motionContext.state.presentationBackgroundMotion = "flow";
 for (const [intensity, duration] of [["subtle", 32], ["medium", 22], ["strong", 16]]) {
   motionContext.state.presentationMotionIntensity = intensity;
@@ -440,7 +447,8 @@ for (const [intensity, duration] of [["subtle", 32], ["medium", 22], ["strong", 
   assert.ok(flow.includes(`--period:${duration / 3}s`));
   motionContext.state.presentationBackgroundMotion = "vapor";
   const mist = motionContext.motionMarkup();
-  assert.equal(mist.match(/<feDisplacementMap/g).length, 3);
+  assert.equal(mist.match(/class="presentation-mist"/g).length, 3);
+  assert.doesNotMatch(mist, /<svg|<filter|<feTurbulence|<feDisplacementMap/);
   assert.ok(mist.includes(`--period:${duration}s`));
   motionContext.state.presentationBackgroundMotion = "flow";
 }

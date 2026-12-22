@@ -25468,15 +25468,27 @@ html[data-theme="dark"] .app-shell {
 
 .presentation-motion .presentation-mist {
   position: absolute;
-  inset: -20%;
+  /* Crop the empty 20 rows at each edge of the original 225-row texture. */
+  left: -20%;
   width: 140%;
-  height: 140%;
+  height: calc(140% * 185 / 225);
+  top: calc(50% - 70% * 185 / 225);
+  background: var(--presentation-accent);
+  -webkit-mask: var(--mist-texture) center / 100% 100% no-repeat;
+  mask: var(--mist-texture) center / 100% 100% no-repeat;
+  will-change: transform, opacity;
   animation: presentation-rise var(--period) linear var(--phase) infinite;
 }
+.presentation-mist:first-child { --mist-texture: url("./vapor-0.png"); }
+.presentation-mist:nth-child(2) {
+  --mist-texture: url("./vapor-1.png");
+  background: currentColor;
+}
+.presentation-mist:last-child { --mist-texture: url("./vapor-2.png"); }
 @keyframes presentation-rise {
-  0% { transform: translate(-9%, 33%) scale(.85); opacity: 0; }
+  0% { transform: translate(-9%, 40%) scale(.85); opacity: 0; }
   35%, 60% { opacity: .85; }
-  100% { transform: translate(12%, -33%) scale(1.3); opacity: 0; }
+  100% { transform: translate(12%, -40%) scale(1.3); opacity: 0; }
 }
 
 .presentation-motion .presentation-wave {

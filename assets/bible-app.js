@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.1": [
+      "Vapor in Big Screen Mode now uses pre-rendered mist to speed up startup and keep menus responsive on iPhone.",
+    ],
     "2026.12.21.8": [
       "Big Screen Mode brings rising mist to Vapor, sweeping ribbons to Flowing Light, and drifting layers of twinkling stars to Starlight.",
     ],
@@ -29869,25 +29872,10 @@ function presentationBackgroundMotionMarkup() {
   const motion = normalizePresentationBackgroundMotion(state.presentationBackgroundMotion);
   let layers = "";
   if (motion === "vapor") {
-    // Displace the texture once and animate only its containing layer.
-    layers = [0, 1, 2].map(index => `
-      <svg class="presentation-mist" style="${timing(duration, duration * (index + .35) / 3)}" viewBox="0 0 800 450" preserveAspectRatio="none">
-        <defs>
-          <filter id="mist-filter-${index}" filterUnits="userSpaceOnUse" x="0" y="0" width="800" height="450">
-            <feTurbulence type="fractalNoise" baseFrequency=".006 .012" numOctaves="3" seed="${index + 1}" result="noise"/>
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="185" xChannelSelector="R" yChannelSelector="G"/>
-            <feGaussianBlur stdDeviation="5"/>
-          </filter>
-          <radialGradient id="mist-color-${index}">
-            <stop stop-color="${index === 1 ? "currentColor" : "var(--presentation-accent)"}"/>
-            <stop offset="1" stop-color="#458bc1" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <g filter="url(#mist-filter-${index})" fill="url(#mist-color-${index})">
-          <ellipse cx="170" cy="260" rx="260" ry="85"/>
-          <ellipse cx="630" cy="230" rx="235" ry="98"/>
-        </g>
-      </svg>`).join("");
+    // Reuse baked alpha masks even when menu renders replace the presentation.
+    layers = [0, 1, 2].map(index =>
+      `<div class="presentation-mist" style="${timing(duration, duration * (index + .35) / 3)}"></div>`
+    ).join("");
   } else if (motion === "flow") {
     layers = ["var(--presentation-accent)", "#74adff", "#ffdfac"].map((color, index) => {
       const curve = `M-300 ${450 - index * 70} C200 ${640 - index * 120} 430 ${-180 + index * 180} 1100 ${80 + index * 75}`;
