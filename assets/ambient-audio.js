@@ -41,8 +41,8 @@
   const levelFor = key => preferences.muted[key] ? 0 : preferences[key] / 100;
   // Preserve the old default rain balance (30% x 15%) without coupling the sliders.
   const rainGain = () => levelFor("rain") * 0.3;
-  const mixLevels = () => ({ volume: levelFor("volume"), rain: levelFor("rain"), independent: true, deadline });
-  let syncVoice;
+  const mixLevels = () => ({ volume: levelFor("volume"), rain: levelFor("rain"), independent: true, deadline, sleepDeadline });
+  let syncVoice, sleepGain = 1, sleepDeadline = 0, narrationTimer = false;
   function narrationMixer() {
     const cap = window.Capacitor;
     if (!nativeMix && cap?.getPlatform?.() === "ios" && cap.isPluginAvailable?.("BSBNarrationMix")) {
@@ -232,7 +232,7 @@
     }
     if (!master || !context) return;
     const now = context.currentTime;
-    const level = soundtrackPlaying ? 0 : 1;
+    const level = soundtrackPlaying ? 0 : linkedAudio ? sleepGain : 1;
     const current = master.gain.value;
     master.gain.cancelScheduledValues(now);
     // Recompute from wall time so volume changes cannot cancel the sleep fade.
@@ -253,7 +253,7 @@
     }
   }
   function resetTimer() {
-    deadline = playing && preferences.minutes ? Date.now() + preferences.minutes * 60000 : 0;
+    deadline = playing && !(linkedAudio && narrationTimer) && preferences.minutes ? Date.now() + preferences.minutes * 60000 : 0;
     scheduleVolume();
     syncControls();
   }
@@ -413,8 +413,10 @@
     const deviceNote = panel.querySelector("[data-device-volume]");
     try { audio.volume = 0.5; } catch { /* Device-controlled level. */ }
     const adjustable = audio.volume === 0.5;
+    let voiceGain = 1;
     syncVoice = () => {
-      if (adjustable && audio.volume !== preferences.voice / 100) audio.volume = preferences.voice / 100;
+      const level = preferences.voice / 100 * voiceGain;
+      if (adjustable && audio.volume !== level) audio.volume = level;
       const muted = preferences.muted.voice || (adjustable && !preferences.voice);
       if (audio.muted !== muted) audio.muted = muted;
       voice.disabled = !adjustable;
@@ -494,7 +496,26 @@
     return {
       stop,
       setSoundtrack,
+      sleepFade(voiceLevel, mixLevel, until, armed) {
+        // The linked mix follows the Bible timer, including untimed book stops.
+        // Leave independent ambience and the saved standalone duration intact.
+        const timerChanged = narrationTimer !== armed;
+        narrationTimer = armed;
+        if (voiceGain !== voiceLevel) {
+          voiceGain = voiceLevel;
+          syncVoice?.();
+        }
+        const changed = Math.abs(sleepDeadline - until) > 500 || Boolean(until) !== Boolean(sleepDeadline);
+        if (changed) sleepDeadline = until;
+        const previous = sleepGain;
+        sleepGain = mixLevel;
+        if (owned && timerChanged) resetTimer();
+        else if (owned && (usingNative ? changed : previous !== sleepGain)) scheduleVolume();
+      },
       dispose() {
+        narrationTimer = false;
+        sleepGain = 1;
+        sleepDeadline = 0;
         syncVoice = null;
         for (const event of ["play", "pause", "ended"]) audio.removeEventListener(event, syncSoundtrack);
         if (soundtrackPlaying) {

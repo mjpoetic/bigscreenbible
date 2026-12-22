@@ -32333,3 +32333,45 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
   from { transform: translate(-8%, -5%); }
   to { transform: translate(8%, 5%); }
 }
+
+/* Keep the timer accessible without widening the minimized controls. */
+#audioBible [data-sleep-toggle] { display: grid; place-items: center; flex: 0 0 40px; }
+#audioBible.sleep-active [data-sleep-toggle], #audioBible [data-sleep-display] {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#audioBible.mini [data-sleep-toggle] { display: none !important; }
+#audioBible.mini.sleep-active [data-expand] { position: relative; }
+#audioBible.mini.sleep-active [data-expand]::after {
+  content: "☾";
+  position: absolute;
+  top: 0;
+  right: 0;
+  font: bold 15px/1 system-ui;
+  color: var(--gold);
+}
+#audioBible #sleep-options {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+#audioBible #sleep-options :is(form, .sleep-stops, .sleep-presets) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 5px;
+}
+#audioBible #sleep-options .sleep-presets { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#audioBible #sleep-options button { font-size: 12px; }
+#audioBible #sleep-options input[type=number] {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+  padding: 6px;
+  color: inherit;
+  background: var(--paper);
+}
+#audioBible #sleep-options small { font-weight: 400; }
+#audioBible #sleep-options[hidden], #audioBible #sleep-options :is(form, .sleep-stops)[hidden] { display: none; }

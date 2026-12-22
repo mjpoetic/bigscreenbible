@@ -103,15 +103,11 @@ window.BibleAudioSync = (() => {
     return { verse, part };
   }
 
-  // iPhone WebKit can ignore HTMLMediaElement.volume. Use the bundled player
-  // only on those devices, keeping the same chapter clock and event consumers.
+  // The bundled iOS player owns volume and the sleep clock even when WebKit
+  // suspends its timers. Regular browsers retain their media element.
   function narrationTransport(element) {
     const cap = window.Capacitor;
     if (cap?.getPlatform?.() !== "ios" || !cap.isPluginAvailable?.("BSBVoicePlayer")) return element;
-    try {
-      element.volume = 0.5;
-      if (element.volume === 0.5) { element.volume = 1; return element; }
-    } catch { /* Native volume required. */ }
     const plugin = cap.Plugins?.BSBVoicePlayer || cap.registerPlugin("BSBVoicePlayer");
     let token, url = "", time = 0, rate = 1, volume = 1, muted = false, revision = 0;
     function emit(name) {
@@ -160,6 +156,7 @@ window.BibleAudioSync = (() => {
         send("pause");
         emit("pause");
       },
+      setSleep(deadline, end, verses) { send("sleep", { deadline, end, verses }); },
       dispose() { subscription.then(handle => handle.remove()).catch(() => {}); },
     });
     Object.defineProperties(player, {
@@ -200,6 +197,12 @@ window.BibleAudioSync = (() => {
           if (!player.paused) send("play", { rate });
           break;
         case "playing": if (!player.paused) emit("playing"); break;
+        case "sleepstop":
+          time = event.time;
+          player.paused = true;
+          emit("sleepstop");
+          emit("pause");
+          break;
         case "pause": player.pause(); break;
         case "resume": player.play().catch(fail); break;
         case "error": fail(); break;
@@ -221,5 +224,202 @@ window.BibleAudioSync = (() => {
     return player;
   }
 
-  return { chapter, createClock, estimate, presentationPosition, narrationTransport };
+  // Wall-clock timers count through pauses. Chapter and book timers track media
+  // time, so changing speed or seeking also moves the start of the fade.
+  function sleepPlan({ deadline, boundary, finish, position, duration, rate, starts, now, paused }) {
+    const remaining = deadline ? (deadline - now) / 1000 : Infinity;
+    let end = boundary ? duration : 0;
+    if (deadline && finish && !paused && remaining <= 15 && duration > 0) {
+      const at = position + Math.max(0, remaining) * rate;
+      if (at < duration) end = starts.find(([, t]) => t >= at - 0.001)?.[1] ?? duration;
+    }
+    const left = end > 0 ? (end - position) / rate : remaining;
+    return { end, left, gain: Math.max(0, Math.min(1, left / 15)) };
+  }
+
+  function sleepMarkup() {
+    return `<button type="button" data-sleep-toggle aria-expanded="false" aria-controls="sleep-options" aria-label="Sleep timer" title="Sleep timer">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>
+    </button>`;
+  }
+
+  function sleepOptions() {
+    return `<button type="button" data-sleep-display hidden></button>
+    <section id="sleep-options" aria-label="Sleep timer" hidden>
+      <b>Sleep timer</b>
+      <div class="sleep-presets">
+        ${[5,10,15,30,45,60,90].map(n => `<button type="button" data-sleep="${n}">${n} min</button>`).join("")}
+        <button type="button" data-custom>Custom</button>
+      </div>
+      <form hidden><input type="number" aria-label="Custom minutes" placeholder="Minutes" min="1" max="1440" step="1" required><button type="submit">Set timer</button></form>
+      <div class="sleep-stops"><button type="button" data-sleep="chapter">End of chapter</button><button type="button" data-sleep="book">End of book</button></div>
+      <label><input type="checkbox" data-finish-verse> Finish current verse</label>
+      <small>Timed stops use estimated verse boundaries when exact timings are unavailable.</small>
+      <div class="sleep-stops" data-sleep-actions hidden><button type="button" data-extend>+15 min</button><button type="button" data-cancel>Cancel timer</button></div>
+    </section>
+    <button type="button" data-sleep-resume hidden></button>`;
+  }
+
+  function bindSleep(panel, audio, clock, options) {
+    const get = selector => panel.querySelector(selector);
+    const toggle = get("[data-sleep-toggle]"), menu = get("#sleep-options");
+    const display = get("[data-sleep-display]"), resume = get("[data-sleep-resume]");
+    const finish = get("[data-finish-verse]"), form = menu.querySelector("form");
+    let mode = "", deadline = 0, verseEnd = 0, ticker, lastSave = 0, nativePlan = "";
+    let saved, suspended = false;
+    const key = () => "bsbSleepResume:" + options.info().edition;
+    try { finish.checked = localStorage.getItem("bsbFinishVerse") === "on"; } catch {}
+    function show(open) {
+      menu.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) toggle.scrollIntoView({ block: "nearest" });
+    }
+    toggle.onclick = display.onclick = () => show(menu.hidden);
+    function time(seconds) {
+      const value = Math.max(0, Math.ceil(seconds));
+      return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+    }
+    function readSaved() {
+      saved = null;
+      try { saved = JSON.parse(localStorage.getItem(key())); } catch {}
+      resume.hidden = !saved || !audio.paused || !!mode || !options.valid(saved);
+      if (!resume.hidden) resume.textContent = "Resume " + saved.reference + " · " + time(saved.seconds);
+    }
+    function save(next = false) {
+      if (suspended || !audio.readyState) return;
+      const { reference, recording, nextChapter } = options.info();
+      if (next && !nextChapter) { try { localStorage.removeItem(key()); } catch {} return; }
+      const mark = { reference: next && nextChapter || reference, recording, seconds: next ? 0 : clock.currentTime };
+      try { localStorage.setItem(key(), JSON.stringify(mark)); } catch {}
+      lastSave = Date.now();
+    }
+    resume.onclick = () => {
+      if (!saved || !options.valid(saved)) return;
+      resume.hidden = true;
+      options.resume(saved);
+    };
+    function schedule(gain, end, left) {
+      const mediaEnd = end ? Math.round((audio.currentTime - clock.currentTime + end) * 1000) / 1000 : 0;
+      const signature = [deadline, deadline ? 0 : mediaEnd, finish.checked, audio.readyState > 0].join("/");
+      if (audio.readyState && signature !== nativePlan && audio.setSleep) {
+        nativePlan = signature;
+        const offset = audio.currentTime - clock.currentTime;
+        const verses = deadline && finish.checked ? [...options.timings().map(([, t]) => t + offset), clock.duration + offset] : [];
+        audio.setSleep(deadline, deadline ? 0 : mediaEnd, verses);
+      }
+      options.fade(audio.setSleep ? 1 : gain, gain, mode && Number.isFinite(left) && !audio.paused ? Date.now() + left * 1000 : 0, !!mode);
+    }
+    function cancel() {
+      clearInterval(ticker);
+      mode = "";
+      deadline = verseEnd = 0;
+      panel.classList.remove("sleep-active");
+      display.hidden = get("[data-sleep-actions]").hidden = true;
+      schedule(1, 0, Infinity);
+      show(false);
+      readSaved();
+    }
+    function expire(next = false) {
+      if (!mode) return;
+      save(next);
+      mode = "";
+      options.stop();
+      cancel();
+      options.notice();
+    }
+    function tick() {
+      if (!mode) return;
+      const now = Date.now();
+      if (suspended) {
+        if (deadline && now >= deadline) expire();
+        return;
+      }
+      const { lastInBook } = options.info();
+      const boundary = mode === "chapter" || (mode === "book" && lastInBook);
+      const remaining = deadline - now;
+      const plan = sleepPlan({
+        deadline, boundary, finish: finish.checked, position: clock.currentTime,
+        duration: clock.duration, rate: audio.playbackRate, now, paused: audio.paused,
+        starts: deadline && finish.checked && remaining <= 15000 && audio.readyState ? options.timings() : [],
+      });
+      if (deadline && remaining <= 0 && !verseEnd) verseEnd = plan.end;
+      const end = verseEnd || plan.end;
+      const left = end ? (end - clock.currentTime) / audio.playbackRate : plan.left;
+      if (left <= 0) return expire(!!end && end >= clock.duration);
+      if (now - lastSave >= 5000 && !audio.paused) save();
+      const label = mode === "book" ? "End of book" : mode === "chapter" ? "End of chapter" : verseEnd ? "Finishing verse" : "Sleep";
+      const text = label + (Number.isFinite(left) ? " · " + time(left) : "");
+      if (display.textContent !== text) display.textContent = text;
+      schedule(verseEnd ? Math.min(1, left / 15) : plan.gain, end, left);
+    }
+    function arm(value) {
+      clearInterval(ticker);
+      mode = Number(value) ? "time" : value;
+      deadline = mode === "time" ? Date.now() + Number(value) * 60000 : 0;
+      verseEnd = lastSave = 0;
+      panel.classList.add("sleep-active");
+      display.hidden = get("[data-sleep-actions]").hidden = false;
+      resume.hidden = true;
+      get("[data-extend]").hidden = mode !== "time";
+      form.hidden = true;
+      show(false);
+      ticker = setInterval(tick, 200);
+      tick();
+    }
+    for (const button of menu.querySelectorAll("[data-sleep]")) button.onclick = () => arm(button.dataset.sleep);
+    get("[data-custom]").onclick = () => { form.hidden = false; form.querySelector("input").focus(); };
+    form.onsubmit = event => { event.preventDefault(); arm(form.querySelector("input").value); };
+    get("[data-extend]").onclick = () => {
+      deadline = Math.max(Date.now(), deadline) + 900000;
+      verseEnd = 0;
+      tick();
+    };
+    get("[data-cancel]").onclick = () => {
+      if (lastSave) try { localStorage.removeItem(key()); } catch {}
+      cancel();
+    };
+    finish.onchange = () => {
+      try { localStorage.setItem("bsbFinishVerse", finish.checked ? "on" : "off"); } catch {}
+      verseEnd = 0;
+      tick();
+    };
+    function nativeStop() { expire(clock.duration - clock.currentTime < 0.3); }
+    function onPlayback() {
+      readSaved();
+      if (!audio.ended) tick();
+    }
+    const events = ["playing", "pause", "ratechange", "seeked", "loadedmetadata"];
+    for (const name of events) audio.addEventListener(name, onPlayback);
+    audio.addEventListener("sleepstop", nativeStop);
+    document.addEventListener("visibilitychange", tick);
+    return {
+      collapse() { show(false); },
+      beforeLoad() { suspended = true; nativePlan = ""; verseEnd = 0; },
+      loaded() {
+        suspended = false;
+        readSaved();
+        const armed = !!mode;
+        tick();
+        return !armed || !!mode;
+      },
+      chapterEnded() {
+        if (!mode) return false;
+        if (mode === "chapter" || (mode === "book" && options.info().lastInBook) || (deadline && Date.now() >= deadline - 200)) {
+          expire(true);
+          return true;
+        }
+        return false;
+      },
+      get continueBook() { return mode === "book"; },
+      dispose() {
+        if (mode) save();
+        clearInterval(ticker);
+        for (const name of events) audio.removeEventListener(name, onPlayback);
+        audio.removeEventListener("sleepstop", nativeStop);
+        document.removeEventListener("visibilitychange", tick);
+      },
+    };
+  }
+
+  return { chapter, createClock, estimate, presentationPosition, narrationTransport, sleepPlan, sleepMarkup, sleepOptions, bindSleep };
 })();

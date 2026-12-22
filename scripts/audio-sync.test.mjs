@@ -110,8 +110,7 @@ context.window.Capacitor = {
     async addListener(name, fn) { deliver = fn; return { remove: () => { removed = true; } }; },
   } },
 };
-const adjustable = { volume: 1 };
-assert.equal(sync.narrationTransport(adjustable), adjustable);
+
 const transport = sync.narrationTransport(locked);
 transport.volume = .65;
 transport.src = "https://example.org/a.mp3";
@@ -129,6 +128,12 @@ transport.muted = true;
 assert.equal(commands.at(-1).volume, 0);
 transport.muted = false;
 assert.equal(commands.at(-1).volume, .65);
+transport.setSleep(90000, 0, [10, 20]);
+assert.equal(commands.at(-1).action, "sleep");
+assert.equal(commands.at(-1).deadline, 90000);
+deliver({ type: "sleepstop", id: first, time: 20 });
+assert.equal(transport.paused, true);
+assert.equal(transport.currentTime, 20);
 transport.src = "https://example.org/b.mp3";
 await transport.play();
 deliver({ type: "ended", id: first });

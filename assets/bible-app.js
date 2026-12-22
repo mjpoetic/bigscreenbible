@@ -6196,6 +6196,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.2": [
+      "Set a sleep timer in Audio Bible, stop at a chapter or book boundary, or finish the current verse. Resume where you left off.",
+    ],
     "2026.12.22.1": [
       "Vapor in Big Screen Mode now uses pre-rendered mist to speed up startup and keep menus responsive on iPhone.",
     ],
@@ -19661,7 +19664,9 @@ function openAudioBible() {
     <button type="button" data-mini-play aria-label="Play">▶︎</button>
     <button type="button" data-mini-rate aria-label="Playback speed, 1×" aria-expanded="false" aria-controls="audioSpeedChoices">1×</button>
     <button type="button" data-tools aria-label="Scrolling and Follow audio" aria-expanded="false" aria-controls="audioScrollTools">${icons.chevron}</button>
+    ${window.BibleAudioSync.sleepMarkup()}
     <button type="button" data-size aria-label="Minimize Audio Bible">−</button></div>
+    ${window.BibleAudioSync.sleepOptions()}
     <section id="audioScrollTools" hidden>
       <button type="button" data-mini-follow></button>
       <button type="button" data-mini-scroll></button>
@@ -19915,6 +19920,7 @@ function openAudioBible() {
     toggle?.focus();
   });
   function setMini(mini) {
+    if (mini) sleep.collapse();
     panel.classList.toggle("mini", mini);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     document.querySelector("#readerScrollSpeedPopover:popover-open")?.hidePopover();
@@ -20125,7 +20131,44 @@ function openAudioBible() {
     status.textContent = "Can’t stream this chapter. Check your connection and retry.";
     retry.hidden = false;
   }
-  async function load(play = false, choice, verse = null, chapter = state.reference) {
+  let recording, pendingResume;
+  const sleep = window.BibleAudioSync.bindSleep(panel, audio, clock, {
+    info() {
+      const nextChapter = adjacentChapterReference(1, reference);
+      return { reference, edition, recording, nextChapter,
+        lastInBook: !nextChapter || reference.replace(/ \d+$/, "") !== nextChapter.replace(/ \d+$/, "") };
+    },
+    valid: mark => !!window.bibleAudioFiles[mark.reference] && !!bibleData[mark.reference] &&
+      Number.isFinite(mark.seconds) && mark.seconds >= 0,
+    timings: () => chapterTimings || estimatedTimings(),
+    fade: (...levels) => background?.sleepFade(...levels),
+    stop() {
+      playAfterLoad = resumeAfterSeek = false;
+      audio.pause();
+      background?.stop();
+      updateListening();
+    },
+    notice: () => { status.textContent = "Sleep timer finished"; },
+    resume(mark) {
+      claimPlayback();
+      if (state.reference !== mark.reference) {
+        reference = mark.reference;
+        applyChapterMove(1, reference, { showIndicator: false });
+      }
+      load(true, mark.recording, null, mark.reference, mark.seconds);
+    },
+  });
+  function restorePosition() {
+    if (pendingResume == null || !audio.readyState || !Number.isFinite(clock.duration)) return;
+    const seconds = pendingResume;
+    pendingResume = null;
+    clock.currentTime = Math.min(seconds, clock.duration);
+    updateProgress();
+  }
+  audio.addEventListener("loadedmetadata", restorePosition);
+  async function load(play = false, choice, verse = null, chapter = state.reference, resumeAt = null) {
+    sleep.beforeLoad();
+    pendingResume = resumeAt;
     pendingVerse = verse;
     pendingChapter?.abort();
     if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
@@ -20143,6 +20186,7 @@ function openAudioBible() {
     const [bsb, web] = window.bibleAudioFiles[reference];
     const bsbOptions = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
     const localBSB = edition === "BSB" && choice !== "hays";
+    recording = edition === "BSB" ? (localBSB ? "souer" : "hays") : choice;
     const segment = edition === "KJV" ? window.BibleAudioSync.chapter(window.kjvAudio, reference) : null;
     clock.setSegment(segment);
     const remote = !localBSB && edition !== "WEB" && !segment;
@@ -20191,6 +20235,7 @@ function openAudioBible() {
         if (request.signal.aborted) return;
         if (!data.url?.startsWith("https://")) throw new Error();
         url = data.url;
+        recording = data.selected || recording;
         chapterTimings = data.timings?.length ? data.timings : null;
         if (edition === "ESV") {
           narratorChoices("esv", [{ label: "Crossway" }]);
@@ -20224,12 +20269,14 @@ function openAudioBible() {
     // Adjacent chapters often share a track. Preserve the buffered media.
     if (segment && audio.src === url && audio.readyState && !audio.error) {
       clock.currentTime = 0;
+      restorePosition();
       updateProgress();
     } else {
       audio.src = url;
     }
     audio.defaultPlaybackRate = audio.playbackRate = speed;
-    if (shouldPlay) audio.play().catch(error => {
+    const canStart = sleep.loaded();
+    if (shouldPlay && canStart) audio.play().catch(error => {
       if (request.signal.aborted || !audio.paused) return;
       setNarrationSession(false);
       background?.stop();
@@ -20245,6 +20292,7 @@ function openAudioBible() {
     for (const event of wakeEvents) document.removeEventListener(event, wakePlayer, true);
     clearTimeout(dimTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    sleep.dispose();
     clock.dispose();
     background?.dispose();
     setNarrationSession(false);
@@ -20293,8 +20341,9 @@ function openAudioBible() {
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
   function advanceChapter() {
+    if (sleep.chapterEnded()) return;
     const next = adjacentChapterReference(1, reference);
-    if (!advance.checked || !window.bibleAudioFiles[next]) return;
+    if ((!advance.checked && !sleep.continueBook) || !window.bibleAudioFiles[next]) return;
     if (chime.checked && cueContext?.state === "running") {
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
         startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.11,

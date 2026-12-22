@@ -114,9 +114,11 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         rain?.volume = Float(min(1, max(0, call.getDouble("rain") ?? 0))) * (independent ? 0.3 : 1)
         let volume: Float = independent ? 1 : music
         timer?.invalidate()
-        let deadline = (call.getDouble("deadline") ?? 0) / 1000
+        let sleepDeadline = (call.getDouble("sleepDeadline") ?? 0) / 1000
+        let deadline = sleepDeadline > 0 ? sleepDeadline : (call.getDouble("deadline") ?? 0) / 1000
+        let fade: Double = sleepDeadline > 0 ? 15 : 10
         let remaining = deadline - Date().timeIntervalSince1970
-        targetVolume = deadline > 0 ? volume * Float(min(1, max(0, remaining / 10))) : volume
+        targetVolume = deadline > 0 ? volume * Float(min(1, max(0, remaining / fade))) : volume
         // The web layer sends a level update immediately after start.
         if entrance == nil { engine.mainMixerNode.outputVolume = targetVolume }
         guard deadline > 0 else { return }
@@ -127,8 +129,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             if left <= 0 {
                 self.clear()
                 self.notifyListeners("expired", data: [:])
-            } else if left < 10 {
-                self.targetVolume = volume * Float(left / 10)
+            } else if left < fade {
+                self.targetVolume = volume * Float(left / fade)
                 if self.entrance == nil { self.engine?.mainMixerNode.outputVolume = self.targetVolume }
             }
         }
@@ -258,6 +260,9 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods = ["control"].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private var player: AVPlayer?
+    private var sleepTimer: Timer?
+    private var sleepGain: Float = 1
+    private var voiceVolume: Float = 1
     private var source = ""
     private var revision = 0
     private var periodic: Any?
@@ -291,7 +296,13 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                         return
                     }
                 case "pause": player.pause()
-                case "volume": player.volume = volume
+                case "volume":
+                    self.voiceVolume = volume
+                    player.volume = volume * self.sleepGain
+                case "sleep":
+                    self.scheduleSleep(deadline: (call.getDouble("deadline") ?? 0) / 1000,
+                                       end: call.getDouble("end") ?? 0,
+                                       verses: call.getArray("verses", Double.self) ?? [])
                 case "seek":
                     let revision = call.getInt("revision") ?? 0
                     self.revision = revision
@@ -307,6 +318,37 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             call.resolve()
+        }
+    }
+
+    // The web view may be suspended during playback. Keep the stop on the
+    // native playback clock and defer the final position update until JS wakes.
+    private func scheduleSleep(deadline: Double, end: Double, verses: [Double]) {
+        sleepTimer?.invalidate()
+        sleepGain = 1
+        player?.volume = voiceVolume
+        guard deadline > 0 || end > 0 else { return }
+        var limit = end
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
+            guard let self, let player = self.player else { timer.invalidate(); return }
+            let position = player.currentTime().seconds
+            guard position.isFinite else { return }
+            let rate = Double(player.rate)
+            var left = deadline - Date().timeIntervalSince1970
+            if deadline > 0 && !verses.isEmpty && left <= 15 && rate > 0 && (left > 0 || limit == 0) {
+                limit = verses.first { $0 >= position + max(0, left) * rate - 0.001 } ?? 0
+            }
+            if limit > 0 {
+                guard rate > 0 else { return }
+                left = (limit - position) / rate
+            }
+            self.sleepGain = Float(min(1, max(0, left / 15)))
+            player.volume = self.voiceVolume * self.sleepGain
+            if left <= 0 {
+                timer.invalidate()
+                player.pause()
+                self.emit("sleepstop")
+            }
         }
     }
 
@@ -326,6 +368,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         revision = 0
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
+        voiceVolume = volume
         player.volume = volume
         self.player = player
         observers.append(item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
@@ -369,6 +412,9 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func close() {
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        sleepGain = 1
         source = ""
         observers.removeAll()
         notifications.forEach { NotificationCenter.default.removeObserver($0) }
