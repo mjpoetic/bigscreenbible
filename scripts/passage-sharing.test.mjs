@@ -314,6 +314,7 @@ console.log('Reference search preserves focused, Reader, and Parallel contexts')
     return { dataset: { focusedReaderVerse: number }, listeners, focus() {}, addEventListener(type, handler) { listeners[type] = handler; } };
   }
   const rows = [row(16), row(17)];
+  const updatedRows = [];
   const focused = {
     ...context,
     state: { ...context.state, mode: "reader", sharedPassage: { verses: [16, 17] }, selectedVerses: [], highlights: {} },
@@ -324,6 +325,7 @@ console.log('Reference search preserves focused, Reader, and Parallel contexts')
     normalizeHighlightColor: color => color === "yellow" ? color : "",
     recordAnnotationDate() {},
     scheduleCloudSync() {},
+    updateReaderSelection(row) { updatedRows.push(row); return true; },
     renderPreservingReaderScroll() {},
     verseOfDayVerseEntries: () => [{ verse: 16, text: "First" }, { verse: 17, text: "Second" }],
   };
@@ -334,6 +336,7 @@ console.log('Reference search preserves focused, Reader, and Parallel contexts')
   ].map(extractFunction).join("\n"), focused);
   focused.bindFocusedReaderVerseSelection();
   rows[1].listeners.click({ target: { closest: () => null }, stopPropagation() {} });
+  assert.deepEqual(updatedRows, [rows[1]]);
   focused.applyHighlight("yellow");
   assert.deepEqual(savedHighlights.lw_highlights, { "John 3:17": "yellow" });
   assert.deepEqual(focused.state.sharedPassage.verses, [16, 17]);
@@ -344,6 +347,7 @@ console.log('Reference search preserves focused, Reader, and Parallel contexts')
   focused.state.isVerseOfDayActive = true;
   focused.state.verseOfDayItem = { reference: "John 3:16-17" };
   rows[1].listeners.keydown({ target: rows[1], key: "Enter", preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(updatedRows, [rows[1], rows[1], rows[1]]);
   assert.equal(focused.state.isVerseOfDayActive, true);
   assert.deepEqual([...focused.passageLines()].map(line => line.text), ["Second"]);
   focused.applyHighlight("none");

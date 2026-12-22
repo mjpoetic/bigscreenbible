@@ -6205,6 +6205,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.8": [
+      "Keep your reading position when selecting verses in a shared passage or Verse of the Day.",
+    ],
     "2026.12.22.7": [
       "Select verses immediately in Reader and Parallel. A second tap or click still selects a word without moving Scripture or losing the verses you had selected.",
     ],
@@ -20523,7 +20526,7 @@ function bindFocusedReaderVerseSelection() {
       const visible = new Set(state.sharedPassage?.passages ? state.sharedPassage.verses : focusedVerseRows.map((item) => Number(item.dataset.focusedReaderVerse)));
       state.selectedVerses = state.selectedVerses.filter((n) => visible.has(n));
       state.returnSelectionToolsOpen = true;
-      renderPreservingReaderScroll();
+      if (!updateReaderSelection(row)) renderPreservingReaderScroll();
     };
     row.addEventListener("click", (event) => {
       if (event.target.closest("button, a, input, select, textarea, label") || window.getSelection()?.toString().trim()) return;
@@ -41371,7 +41374,7 @@ function bindReaderVerseHold(surface) {
     if (row && canUpdateReaderSelection(surface)) {
       pendingTap = { row, finish: beginReaderVerseTap(surface, row, event) };
     } else {
-      // Shared passages and other views that rerender must retain the text
+      // Defer other selection handlers and retain the text
       // node until we know whether a word gesture is starting.
       row?.classList.add("verse-tap-preview");
       pendingTap = { row, finish(undo) {
@@ -43175,23 +43178,34 @@ function selectReaderVerse(row, extend, pending = false) {
   if (!updateReaderSelection(row, pending)) renderPreservingReaderScroll();
 }
 
-function canUpdateReaderSelection(surface) {
-  return ["reader", "parallel"].includes(state.mode) && !state.sharedPassage && !(state.isVerseOfDayActive && state.verseOfDayItem)
+function canUpdateReaderSelection(surface, focused = false) {
+  return ["reader", "parallel"].includes(state.mode)
+    && (focused || (!state.sharedPassage && !(state.isVerseOfDayActive && state.verseOfDayItem)))
     && surface?.querySelector("h1.section-title")
     && !state.tutorialActive && !state.autoScrollActive && !state.scriptureScreenReading
-    && !state.pendingVerseFocus && !currentReaderReturnTarget() && !state.searchReturnAvailable
+    && !state.pendingVerseFocus && (focused || (!currentReaderReturnTarget() && !state.searchReturnAvailable))
     && !state.settingsOpen && !state.accountOpen && !state.focusWorkspacePanel
     && !document.querySelector(".toolbar-customizer, .selection-bar-exiting");
 }
 
 function updateReaderSelection(row, pending = false) {
   const surface = row.closest(".scripture");
-  if (!canUpdateReaderSelection(surface)) return false;
+  const focused = row.dataset.focusedReaderVerse !== undefined;
+  if (!canUpdateReaderSelection(surface, focused)) return false;
   const title = surface.querySelector("h1.section-title");
   const shell = surface.closest(".app-shell");
   const selected = state.selectedVerses.length > 0;
   shell.classList.toggle("has-selection", selected);
-  surface.querySelectorAll("[data-verse]").forEach(item => {
+  if (focused) {
+    shell.classList.remove("selection-tools-collapsed");
+    surface.querySelectorAll("[data-focused-reader-verse]").forEach(item => {
+      const text = item.querySelector(".paragraph-verse");
+      const included = text.dataset.inkChapter === state.reference
+        && state.selectedVerses.includes(Number(item.dataset.focusedReaderVerse));
+      text.classList.toggle("selected", included);
+      text.classList.toggle("passage-selected", included);
+    });
+  } else surface.querySelectorAll("[data-verse]").forEach(item => {
     const number = Number(item.dataset.verse);
     const active = number === state.verse;
     const included = state.selectedVerses.includes(number);
@@ -43207,7 +43221,8 @@ function updateReaderSelection(row, pending = false) {
     bar?.remove();
     bindSelectionTooltips();
   } else if (!bar) {
-    title.insertAdjacentHTML("afterend", selectionBar());
+    if (focused) title.closest(".verse-of-day-reader").insertAdjacentHTML("beforebegin", selectionBar());
+    else title.insertAdjacentHTML("afterend", selectionBar());
     bindSelectionActions();
     // These two actions normally share the chapter's annotation bindings.
     surface.querySelector("#noteSelection").addEventListener("click", event => {
