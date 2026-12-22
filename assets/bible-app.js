@@ -4551,7 +4551,7 @@ function settingsChoiceOptionContent(choice, options = {}) {
 function settingsChoiceMarkup(id, selectedValue, choices, config = {}) {
   const normalizedValue = String(selectedValue ?? "");
   const selectedChoice = choices.find((choice) => String(choice.value) === normalizedValue) || choices[0];
-  const menuId = id === "focusMiniBookSelect" ? `${id}MenuOptions` : `${id}Menu`;
+  const menuId = id === "focusMiniBookSelect" || (config.editable && selectedChoice?.code) ? `${id}MenuOptions` : `${id}Menu`;
   const legacyClasses = config.selectClass ? ` ${config.selectClass}` : "";
   return `
     <div class="settings-choice ${config.wide ? "settings-choice-wide" : ""}" data-settings-choice>
@@ -4844,7 +4844,7 @@ function bindBibleVersionSearch(menu) {
     }
     recent.hidden = Boolean(query) || !recent.childElementCount;
     empty.hidden = Array.from(buttons.values()).some(button => !button.hidden);
-    menu.scrollTop = 0;
+    list.scrollTop = 0;
   });
   input.addEventListener("keydown", event => {
     if (["Escape", "Tab"].includes(event.key)) return;
@@ -5260,9 +5260,10 @@ function bindPassageComboboxes() {
         });
         group.appendChild(button);
       });
+      let recent;
       if (isVersion && (all || !input.value)) {
         const buttons = Array.from(options.children);
-        options.prepend(recentVersionButtons(new Map(visible.map((option, index) => [option.value, buttons[index]]))));
+        recent = recentVersionButtons(new Map(visible.map((option, index) => [option.value, buttons[index]])));
       }
       if (!visible.length) {
         const empty = document.createElement("div");
@@ -5273,7 +5274,13 @@ function bindPassageComboboxes() {
       }
       const inline = usesInlineList();
       if (existingMenu) {
-        (isBook ? document.getElementById(input.getAttribute("aria-controls")) : existingMenu).replaceChildren(options);
+        const results = wide ? document.getElementById(input.getAttribute("aria-controls")) : existingMenu;
+        results.replaceChildren(options);
+        if (isVersion) {
+          existingMenu.querySelector(".recent-bible-versions")?.remove();
+          if (recent) existingMenu.prepend(recent);
+          results.scrollTop = 0;
+        }
         existingMenu.scrollTop = 0;
         if (!inline) positionSettingsChoiceMenu(root, existingMenu, wide, wide);
         if (all) centerSelectedMenuOption(existingMenu);
@@ -5286,7 +5293,13 @@ function bindPassageComboboxes() {
       menu.id = `${select.id}Menu`;
       menu.className = "settings-choice-menu bible-picker-choice-menu";
       if (isVersion) menu.classList.add("searchable-versions");
-      const list = isBook ? document.createElement("div") : menu;
+      const list = wide ? document.createElement("div") : menu;
+      if (isVersion) {
+        list.id = input.getAttribute("aria-controls");
+        list.className = "bible-version-results";
+        if (recent) menu.appendChild(recent);
+        menu.appendChild(list);
+      }
       list.setAttribute("role", "listbox");
       list.setAttribute("aria-label", input.getAttribute("aria-label"));
       if (isBook) {
@@ -5342,7 +5355,7 @@ function bindPassageComboboxes() {
       }
       reposition();
       if (all) centerSelectedMenuOption(menu);
-      resetScrollFeedback = bindPassageScrollFeedback(menu);
+      resetScrollFeedback = bindPassageScrollFeedback(isVersion ? list : menu);
     };
     input.addEventListener("focus", () => { input.select(); });
     input.addEventListener("click", () => show(input.value === selectedLabel()));
@@ -6333,6 +6346,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.14": [
+      "Search and recent translations stay at the top of version pickers while you scroll through the list.",
+    ],
     "2026.12.22.13": [
       "Look for the history icon in Bible version pickers to quickly reopen recent translations with compact buttons.",
     ],

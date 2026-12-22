@@ -32590,7 +32590,36 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   font: 500 16px/1.25 system-ui, sans-serif;
 }
 .bible-version-search::placeholder { color: inherit; opacity: .72; }
-.bible-version-results { display: grid; gap: 3px; min-width: 0; }
+/* Only the translation rows scroll, keeping search and shortcuts in view. */
+.searchable-versions:has(> .bible-version-results) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden !important;
+  scrollbar-gutter: auto;
+}
+.searchable-versions > .bible-version-results {
+  grid-column: 1;
+  grid-row: 3;
+}
+.searchable-versions > [role="status"] {
+  grid-row: 3;
+  grid-column: 1;
+}
+.searchable-versions > .bible-version-search {
+  grid-row: 1;
+}
+.searchable-versions > .recent-bible-versions {
+  grid-row: 2;
+}
+.bible-version-results {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
 .recent-bible-versions {
   display: flex;
   align-items: center;
