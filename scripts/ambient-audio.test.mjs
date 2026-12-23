@@ -51,7 +51,7 @@ const change = (attribute, value, type = "change") => listeners[type]({ target: 
 assert.equal(player.active(), false, "Preferences never autoplay");
 assert.equal(starts.length, 0);
 assert.equal(player.preferences.sound, "piano");
-assert.equal(player.preferences.volume, 30);
+assert.equal(player.preferences.volume, 50);
 assert.equal(player.preferences.rain, 15);
 assert.equal(player.preferences.narration, true);
 change("sound", "rain");
@@ -136,6 +136,9 @@ assert.match(app, /state\.gameMusicEnabled\s*&& !window\.bsbAmbient\?\.active\(\
 assert.ok(stops.length >= 5);
 const mixes = player.catalog.filter(sound => sound.key.startsWith("lofi-"));
 assert.equal(mixes.length, 5);
+assert.ok(mixes.every(sound => sound.group === "Lo-Fi"));
+assert.deepEqual(Array.from(player.catalog.filter(sound => sound.group === "Hymns"), sound => sound.key),
+  ["grace", "sweet-by-and-by", "jesus-paid-it-all"]);
 const plugin = readFileSync(new URL("../ios/App/App/BSBNarrationMixPlugin.swift", import.meta.url), "utf8");
 const additions = player.catalog.filter(sound => ["rising-hope","the-ascent","day-of-awe","sweet-by-and-by","jesus-paid-it-all","garden-birdsong","night-crickets"].includes(sound.key));
 assert.equal(additions.length, 7);
@@ -315,7 +318,7 @@ assert.equal(calls.at(-1)[1].rain, .2);
 assert.equal(calls.at(-1)[1].independent, true);
 listeners.click({ target: { closest: selector => selector === "[data-mix-reset]" ? {} : null } });
 assert.equal(narrator.volume, 1);
-assert.equal(calls.at(-1)[1].volume, .3);
+assert.equal(calls.at(-1)[1].volume, .5);
 assert.equal(calls.at(-1)[1].rain, .15);
 change("timer", 15);
 assert.equal(calls.at(-1)[1].deadline, now + 900000);

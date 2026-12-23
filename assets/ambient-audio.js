@@ -11,17 +11,17 @@
     { key: "first-light", name: "First Light", src: "./assets/audio/ambient/first-light.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "evening-stars", name: "Evening Stars", src: "./assets/audio/ambient/evening-stars.mp3", seconds: 64, music: true, credit: "Original soundscape for Big Screen Bible" },
     { key: "piano", name: "Peaceful Piano", nativeKey: "peaceful-piano-leberch", src: "./assets/audio/ambient/peaceful-piano-leberch.mp3", seconds: 128, lead: 0.25, music: true, credit: "Peaceful Piano by leberch · Pixabay" },
-    { key: "grace", name: "Amazing Grace · Piano", nativeKey: "amazing-grace-quendel", src: "./assets/audio/ambient/amazing-grace-quendel.mp3", seconds: 120, lead: 0.25, music: true, credit: "Amazing Grace · Piano arrangement by GregorQuendel · Pixabay" },
-    { key: "lofi-cafe", name: "Café · Lo-fi", src: "./assets/audio/ambient/lofi-cafe.mp3", seconds: 88.025, lead: 0.25, music: true, credit: "Lofi Restaurant by alex-morgan · Pixabay" },
-    { key: "lofi-daybreak", name: "Daybreak · Lo-fi", src: "./assets/audio/ambient/lofi-daybreak.mp3", seconds: 108, lead: 0.25, music: true, credit: "Lofi Background by BLESKSOUND · Pixabay" },
-    { key: "lofi-unwind", name: "Unwind · Lo-fi", src: "./assets/audio/ambient/lofi-unwind.mp3", seconds: 87.697, lead: 0.25, music: true, credit: "Lofi Relaxing by VelarioMusic · Pixabay" },
-    { key: "lofi-glow", name: "Glow · Lo-fi", src: "./assets/audio/ambient/lofi-glow.mp3", seconds: 101.829, lead: 0.25, music: true, credit: "Beautiful Lofi by ZephiraMusic · Pixabay" },
-    { key: "lofi-focus", name: "Focus · Lo-fi", src: "./assets/audio/ambient/lofi-focus.mp3", seconds: 86.155, lead: 0.25, music: true, credit: "Lofi Focus by ZephiraMusic · Pixabay" },
+    { key: "grace", group: "Hymns", name: "Amazing Grace · Piano", nativeKey: "amazing-grace-quendel", src: "./assets/audio/ambient/amazing-grace-quendel.mp3", seconds: 120, lead: 0.25, music: true, credit: "Amazing Grace · Piano arrangement by GregorQuendel · Pixabay" },
+    { key: "lofi-cafe", group: "Lo-Fi", name: "Café · Lo-fi", src: "./assets/audio/ambient/lofi-cafe.mp3", seconds: 88.025, lead: 0.25, music: true, credit: "Lofi Restaurant by alex-morgan · Pixabay" },
+    { key: "lofi-daybreak", group: "Lo-Fi", name: "Daybreak · Lo-fi", src: "./assets/audio/ambient/lofi-daybreak.mp3", seconds: 108, lead: 0.25, music: true, credit: "Lofi Background by BLESKSOUND · Pixabay" },
+    { key: "lofi-unwind", group: "Lo-Fi", name: "Unwind · Lo-fi", src: "./assets/audio/ambient/lofi-unwind.mp3", seconds: 87.697, lead: 0.25, music: true, credit: "Lofi Relaxing by VelarioMusic · Pixabay" },
+    { key: "lofi-glow", group: "Lo-Fi", name: "Glow · Lo-fi", src: "./assets/audio/ambient/lofi-glow.mp3", seconds: 101.829, lead: 0.25, music: true, credit: "Beautiful Lofi by ZephiraMusic · Pixabay" },
+    { key: "lofi-focus", group: "Lo-Fi", name: "Focus · Lo-fi", src: "./assets/audio/ambient/lofi-focus.mp3", seconds: 86.155, lead: 0.25, music: true, credit: "Lofi Focus by ZephiraMusic · Pixabay" },
     { key: "rising-hope", name: "Rising Hope", src: "./assets/audio/ambient/rising-hope.mp3", seconds: 124, lead: 0.25, music: true, credit: "Inspiring Cinematic Music by Tunetank · Pixabay" },
     { key: "the-ascent", name: "The Ascent", src: "./assets/audio/ambient/the-ascent.mp3", seconds: 153, lead: 0.25, music: true, credit: "Dramatic - Dramatic Music by The_Mountain · Pixabay" },
     { key: "day-of-awe", name: "Day of Awe", src: "./assets/audio/ambient/day-of-awe.mp3", seconds: 140, lead: 0.25, music: true, credit: "Dramatic by NastelBom · Pixabay" },
-    { key: "sweet-by-and-by", name: "In the Sweet By and By", src: "./assets/audio/ambient/sweet-by-and-by.mp3", seconds: 99, lead: 0.25, music: true, credit: "In the Sweet By and By (Acoustic Hymn) by JesseQuinn · Pixabay" },
-    { key: "jesus-paid-it-all", name: "Jesus Paid It All", src: "./assets/audio/ambient/jesus-paid-it-all.mp3", seconds: 208, lead: 0.25, music: true, credit: "Jesus Paid It All by Overbrook · Pixabay" },
+    { key: "sweet-by-and-by", group: "Hymns", name: "In the Sweet By and By", src: "./assets/audio/ambient/sweet-by-and-by.mp3", seconds: 99, lead: 0.25, music: true, credit: "In the Sweet By and By (Acoustic Hymn) by JesseQuinn · Pixabay" },
+    { key: "jesus-paid-it-all", group: "Hymns", name: "Jesus Paid It All", src: "./assets/audio/ambient/jesus-paid-it-all.mp3", seconds: 208, lead: 0.25, music: true, credit: "Jesus Paid It All by Overbrook · Pixabay" },
     { key: "garden-birdsong", name: "Garden Birdsong", src: "./assets/audio/ambient/garden-birdsong.mp3", seconds: 160, lead: 0.25, credit: "Garden birdsong with Curlew by freesound_community · Pixabay" },
     { key: "night-crickets", name: "Night Crickets", src: "./assets/audio/ambient/night-crickets.mp3", seconds: 174, lead: 0.25, credit: "Night Ambience by freesound_community · Pixabay" },
   ]);
@@ -29,13 +29,13 @@
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
   let stored = {};
   try { stored = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch { /* Use defaults. */ }
-  const defaults = { voice: 100, volume: 30, rain: 15 };
+  const defaults = { voice: 100, volume: 50, rain: 15 };
   const channels = Object.keys(defaults);
   const preferences = {
     voice: percent(stored.voice ?? 100, 100),
     muted: Object.fromEntries(channels.map(key => [key, stored.muted?.[key] === true])),
     sound: catalog.some(s => s.key === stored.sound) ? stored.sound : "piano",
-    volume: percent(stored.volume ?? 30, 30),
+    volume: percent(stored.volume ?? defaults.volume, defaults.volume),
     rain: percent(stored.rain ?? 15, 15),
     narration: stored.narration !== false,
     minutes: [0, 15, 30, 60].includes(stored.minutes) ? stored.minutes : 0,

@@ -5767,9 +5767,9 @@ function handleControlHaptic(event) {
 
 function ambientChoiceMarkup(id) {
   const ambient = window.bsbAmbient;
-  const groups = ["Music", "Nature", "Noise"];
+  const groups = ["Music", "Hymns", "Lo-Fi", "Nature", "Noise"];
   const choices = ambient.catalog.map(sound => ({
-    value: sound.key, label: sound.name, group: sound.music ? "Music" : sound.src ? "Nature" : "Noise",
+    value: sound.key, label: sound.name, group: sound.group ?? (sound.music ? "Music" : sound.src ? "Nature" : "Noise"),
   })).sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
   return settingsChoiceMarkup(id, ambient.preferences.sound, choices, { label: "Ambient sound", wide: true })
     .replace("<select ", "<select data-ambient-sound ");
@@ -6504,6 +6504,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.6": [
+      "Hymns and Lo-Fi now have their own pinned headings in Background Sounds. Music starts at 50% unless you’ve already saved a volume.",
+    ],
     "2026.12.23.5": [
       "Seven new soundscapes join the Music and Nature sections. Pinned headings make it easier to browse Music, Nature and Noise while verses advance.",
       "Tap the Audio Bible clock to switch between elapsed and remaining chapter time. Stop and close now sits beside Play.",
