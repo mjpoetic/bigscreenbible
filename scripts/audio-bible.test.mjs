@@ -37,6 +37,24 @@ for (const version of ["KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
   context.state.versions = [version];
   assert.match(context.audioBibleButton(), /Audio Bible/);
 }
+let probes = 0;
+context.window.BigScreenBibleSupabase = { anonKey: "public" };
+context.escapeHtml = value => value;
+context.supabaseFunctionUrl = (_, params) => params;
+context.document = { querySelectorAll: () => [] };
+context.fetch = async ({ version, availability }) => {
+  probes++;
+  assert.equal(availability, "1");
+  return { ok: true, json: async () => ({ available: version !== "LSG" }) };
+};
+for (const version of ["NVIES", "NBLA", "LBLA", "NVIPT", "BDS", "LSG", "ASD", "HFA", "DELUT", "TSI"]) {
+  context.state.versions = [version];
+  assert.match(context.audioBibleButton(), /data-audio-pending/);
+  await context.checkAudioCoverage(version, "John 3").ready;
+  assert.equal(context.audioBibleButton().includes("display:none"), version === "LSG");
+}
+assert.equal(probes, 10);
+context.state.versions = ["BSB"];
 context.state.sharedPassage = true;
 assert.equal(context.audioBibleButton(), "");
 console.log("Audio glyph available in Focus Mode and both chapter headings.");

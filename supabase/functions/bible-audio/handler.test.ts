@@ -100,6 +100,93 @@ Deno.test("Chapter audio validates input, keeps credentials server-side and sele
       !JSON.stringify([niv, esv]).includes("example-"),
       "Provider secrets omitted",
     );
+    for (
+      const [version, id] of Object.entries({
+        NVIES: 128,
+        NBLA: 103,
+        LBLA: 89,
+        NVIPT: 129,
+        BDS: 21,
+        LSG: 93,
+        ASD: 1264,
+        HFA: 73,
+        DELUT: 51,
+        TSI: 320,
+      })
+    ) {
+      globalThis.fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("audio-bibles")) {
+          check(url.searchParams.get("bible_id") === String(id), version);
+          const item = {
+            bible_ids: [id],
+            coverage: "partial",
+            dramatized: false,
+          };
+          return Response.json({
+            data: [
+              { ...item, id: "one", stable_id: "first", title: "Spoken" },
+              {
+                ...item,
+                id: "two",
+                stable_id: "second",
+                title: version === "NVIES"
+                  ? "Streetlights Nueva Versión Internacional - Español"
+                  : version === "LSG"
+                  ? "Nouveau Testament (Drama)"
+                  : "Bahasa - Drama",
+              },
+              {
+                ...item,
+                id: "wrong",
+                stable_id: "other",
+                bible_ids: [111],
+                title: "Wrong edition",
+              },
+            ],
+          });
+        }
+        check(!url.pathname.includes("wrong"), "No unrelated recordings");
+        if (
+          url.pathname.includes("/GEN/") ||
+          url.pathname.includes("/two/books/MAT/")
+        ) return new Response(null, { status: 404 });
+        return Response.json({
+          playback_sources: [{
+            format: "mp3",
+            url: "https://example.org/audio",
+          }],
+        });
+      };
+      const selected = await (await get(version)).json();
+      check(
+        selected.hasSoundtrack && selected.recordings.length === 2,
+        "Music protection " + version,
+      );
+      if (version === "NVIES") {
+        check(
+          selected.recordings[1].label === "Streetlights Español",
+          "Spanish label",
+        );
+      }
+      const fallback = await (await get(version, "Matthew 1")).json();
+      check(
+        fallback.selected === "first" && !fallback.hasSoundtrack &&
+          fallback.recordings.length === 1,
+        "Chapter fallback",
+      );
+      const probe = await handle(
+        new Request(
+          "https://example.org/?availability=1&ref=Genesis+1&version=" +
+            version,
+          { headers: { apikey: "public" } },
+        ),
+      );
+      check(
+        JSON.stringify(await probe.json()) === '{"available":false}',
+        "No audio for missing chapter",
+      );
+    }
     globalThis.fetch = async () => new Response(null, { status: 429 });
     check((await get("NIV")).status === 502, "Provider error");
   } finally {

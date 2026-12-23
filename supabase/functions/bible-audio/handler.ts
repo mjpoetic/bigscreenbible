@@ -71,6 +71,18 @@ const ids = new Map([["NIV", 111], ["NASB1995", 100], ["NASB2020", 2692], [
   "BSB",
   3034,
 ]]);
+const international = new Map([
+  ["NVIES", 128],
+  ["NBLA", 103],
+  ["LBLA", 89],
+  ["NVIPT", 129],
+  ["BDS", 21],
+  ["LSG", 93],
+  ["ASD", 1264],
+  ["HFA", 73],
+  ["DELUT", 51],
+  ["TSI", 320],
+]);
 const headers = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -89,8 +101,20 @@ type Recording = {
   dramatized: boolean;
 };
 
+function streetlights(r: Recording) {
+  return /street\s*lights/i.test(r.title + " " + (r.copyright || ""));
+}
+
+function soundtrack(r: Recording) {
+  return r.dramatized === true || streetlights(r) ||
+    /music bible|\bdrama(?:tized|tised|tizado|tizada)?\b|with music|con música|com música|avec musique|mit musik|dengan musik/i
+      .test(r.title);
+}
+
 function name(recording: Recording) {
   const { title, copyright, dramatized } = recording;
+  if (streetlights(recording)) return "Streetlights Español";
+  if (title === "Bahasa" && dramatized) return "Bahasa · Dramatized";
   if (copyright?.includes("Max McLean")) {
     return dramatized ? "Max McLean · Dramatized" : "Max McLean";
   }
@@ -110,11 +134,12 @@ async function youVersion(path: string) {
     headers: { "X-YVP-App-Key": key, Accept: "application/json" },
     signal: AbortSignal.timeout(10000),
   });
+  if (path.startsWith("/") && [403, 404].includes(res.status)) return {};
   if (res.status === 204) return { data: [] };
   if (!res.ok) throw new Error();
   return res.json();
 }
-async function catalog(id: number) {
+async function catalog(id: number, partial: boolean) {
   const records: Recording[] = [];
   let token = "";
   let pages = 0;
@@ -124,7 +149,7 @@ async function catalog(id: number) {
     const result = await youVersion("?" + params);
     records.push(
       ...result.data.filter((item: Recording) =>
-        item.bible_ids.includes(id) && item.coverage === "full" &&
+        item.bible_ids.includes(id) && (partial || item.coverage === "full") &&
         item.stable_id
       ),
     );
@@ -175,22 +200,41 @@ export async function handle(req: Request) {
         timings: [],
       });
     }
-    const id = ids.get(version);
+    const partial = international.has(version);
+    const id = international.get(version) ?? ids.get(version);
     if (!id) return reply({ error: "Unsupported edition" }, 400);
     // YouVersion issues transient route IDs. Only stable IDs leave the server.
-    const records = await catalog(id);
+    let records = await catalog(id, partial);
+    const load = (r: Recording) =>
+      youVersion(
+        "/" + encodeURIComponent(r.id) + "/books/" + book[0] + "/chapters/" +
+          match[2],
+      );
+    const mp3 = (
+      chapter: { playback_sources?: { format: string; url: string }[] },
+    ) =>
+      chapter.playback_sources?.find((s) =>
+        s.format === "mp3" && s.url?.startsWith("https://")
+      )?.url;
+    // Partial editions can have different narrators for each chapter.
+    const chapters = new Map();
+    if (partial) {
+      await Promise.all(records.map(async (r) => {
+        const chapter = await load(r);
+        if (mp3(chapter)) chapters.set(r, chapter);
+      }));
+      records = records.filter((r) => chapters.has(r));
+      if (query.get("availability") === "1") {
+        return reply({ available: records.length > 0 });
+      }
+    }
     const requested = query.get("recording");
     const record = version === "BSB"
       ? records.find((r) => r.copyright?.includes("Barry Hays"))
       : records.find((r) => r.stable_id === requested) || records[0];
     if (!record) return reply({ error: "Recording unavailable" }, 404);
-    const chapter = await youVersion(
-      "/" + encodeURIComponent(record.id) + "/books/" + book[0] + "/chapters/" +
-        match[2],
-    );
-    const url = chapter.playback_sources.find((s: { format: string }) =>
-      s.format === "mp3"
-    )?.url;
+    const chapter = chapters.get(record) ?? await load(record);
+    const url = mp3(chapter);
     if (!url?.startsWith("https://")) throw new Error();
     const timings = (chapter.timings || []).flatMap(
       (v: { passage_id: string; start_ms: number }) => {
@@ -205,8 +249,7 @@ export async function handle(req: Request) {
       url,
       timings,
       selected: record.stable_id,
-      hasSoundtrack: record.dramatized === true ||
-        record.title === "Music Bible",
+      hasSoundtrack: soundtrack(record),
       credit: record.copyright || record.title,
       recordings: records.map((r) => ({ value: r.stable_id, label: name(r) })),
     });

@@ -6475,6 +6475,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.1": [
+      "Audio Bible now checks ten international translations for available YouVersion recordings. Recordings with music or drama automatically turn off background sounds.",
+    ],
     "2026.12.22.21": [
       "Big Screen book lists now pin Old and New Testament headings and share the Reader’s book colors and color switch.",
     ],
@@ -19994,9 +19997,49 @@ async function syncNowAccount() {
 function audioBibleAvailable(verse) {
   const edition = state.versions[0];
   const supported = edition === "KJV" ? window.kjvAudio?.chapters[state.reference]?.[verse || 1] != null
-    : ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(edition);
+    : internationalAudio(edition) || ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
     && !state.sharedPassage && !state.isVerseOfDayActive;
+}
+
+function internationalAudio(version) {
+  return ["NVIES", "NBLA", "LBLA", "NVIPT", "BDS", "LSG", "ASD", "HFA", "DELUT", "TSI"].includes(version);
+}
+
+// Cache only entitlement checks. Always request fresh playback URLs on play.
+const audioCoverage = new Map();
+function checkAudioCoverage(version, ref) {
+  const key = version + ":" + ref;
+  const cached = audioCoverage.get(key);
+  if (cached && cached.expires > Date.now()) return cached;
+  const entry = { expires: Date.now() + 300000 };
+  audioCoverage.set(key, entry);
+  entry.ready = (async () => {
+    try {
+      const response = await fetch(supabaseFunctionUrl("bible-audio", { version, ref, availability: "1" }), {
+        headers: { apikey: window.BigScreenBibleSupabase.anonKey }, cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      entry.available = (await response.json()).available === true;
+      if (entry.available) {
+        document.querySelectorAll("[data-audio-pending]").forEach(button => {
+          if (button.dataset.audioPending !== key) return;
+          button.style.removeProperty("display");
+          delete button.dataset.audioPending;
+        });
+      }
+    } catch {
+      entry.expires = Date.now() + 15000;
+    }
+    return entry.available;
+  })();
+  return entry;
+}
+
+function audioCoverageAttributes() {
+  const version = state.versions[0];
+  if (!internationalAudio(version) || checkAudioCoverage(version, state.reference).available) return "";
+  return `data-audio-pending="${escapeHtml(version + ":" + state.reference)}" style="display:none!important"`;
 }
 
 function audioHeadphonesIcon() {
@@ -20005,7 +20048,7 @@ function audioHeadphonesIcon() {
 
 function audioBibleButton() {
   if (!audioBibleAvailable()) return "";
-  return `<button type="button" class="audio-bible-open" data-audio-bible aria-label="Audio Bible (Beta)" title="Audio Bible (Beta)">
+  return `<button type="button" class="audio-bible-open" data-audio-bible ${audioCoverageAttributes()} aria-label="Audio Bible (Beta)" title="Audio Bible (Beta)">
     ${audioHeadphonesIcon()}
     </button>`;
 }
@@ -20607,6 +20650,11 @@ function openAudioBible() {
           headers: { apikey: window.BigScreenBibleSupabase.anonKey },
           cache: "no-store", signal: request.signal,
         });
+        if (response.status === 404 && internationalAudio(edition) && !request.signal.aborted) {
+          dismiss();
+          showToast("Audio is unavailable for this chapter.");
+          return;
+        }
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (request.signal.aborted) return;
@@ -20718,10 +20766,19 @@ function openAudioBible() {
     resetFollow();
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
-  function advanceChapter() {
+  async function advanceChapter() {
     if (sleep.chapterEnded()) return;
     const next = adjacentChapterReference(1, reference);
     if ((!advance.checked && !sleep.continueBook) || !window.bibleAudioFiles[next]) return;
+    if (internationalAudio(edition)) {
+      const current = pendingChapter;
+      const available = await checkAudioCoverage(edition, next).ready;
+      if (current !== pendingChapter || current?.signal.aborted || !panel.isConnected || !audio.ended) return;
+      if (available !== true || (!advance.checked && !sleep.continueBook)) {
+        background?.stop();
+        return;
+      }
+    }
     if (chime.checked && cueContext?.state === "running") {
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
         startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.11,
@@ -28514,7 +28571,7 @@ function openVerseActionMenu(anchor) {
   actions.innerHTML = `
     <button type="button" data-menu-select aria-label="Select ${state.reference}:${verseNumber}">${icons.plus}</button>
     <button type="button" data-menu-copy aria-label="Copy ${state.reference}:${verseNumber}">${icons.copy}</button>
-    ${audioBibleAvailable(verseNumber) && ["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive() ? `<button type="button" data-menu-play-from-here aria-label="Play from here" data-tooltip="Play from here">${audioHeadphonesIcon()}</button>` : ""}
+    ${audioBibleAvailable(verseNumber) && ["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive() ? `<button type="button" data-menu-play-from-here ${audioCoverageAttributes()} aria-label="Play from here" data-tooltip="Play from here">${audioHeadphonesIcon()}</button>` : ""}
     <button type="button" data-menu-original-languages aria-label="Original Languages">${icons.languages}</button>
     <button type="button" data-menu-cross-ref data-cross-ref-verse="${verseNumber}" aria-label="Cross references for ${state.reference}:${verseNumber}">${icons.layers}</button>
     <button type="button" data-menu-note aria-label="${hasNote ? "Edit" : "Add"} note for ${state.reference}:${verseNumber}">${hasNote ? icons.noteSaved : icons.noteAdd}</button>
