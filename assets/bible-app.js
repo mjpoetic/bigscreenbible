@@ -2161,6 +2161,8 @@ function restoreAccountFormDraft(drafts) {
 }
 
 function render({ preserveAutoScroll = false, preserveFloatingControls = false } = {}) {
+  if (state.dismissedReaderVerse && (state.mode !== "reader" || state.pendingVerseFocus
+    || state.dismissedReaderVerse !== `${state.reference}:${state.verse}`)) state.dismissedReaderVerse = null;
   if (memoryListening && (state.mode !== "memorize" || memoryListening.practice !== state.memoryPractice)) cancelMemoryVoice();
   // Viewport reflow replaces the buttons. Restore their idle classes before painting.
   const preserveIdleControls = (preserveFloatingControls || readerAppVisibilityScrollState) && floatingControlsFadeEnabled();
@@ -6477,6 +6479,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.3": [
+      "Reader keeps your place when the Android keyboard opens in split screen. Tapping a verse again clears its selection shading without removing saved highlights.",
+    ],
     "2026.12.23.2": [
       "Word markings follow the text as the portrait toolbar opens. The Focus tools icon stays visible in the search field, and returning to the Reader preserves dimmed controls.",
     ],
@@ -11885,14 +11890,20 @@ function readerViewportOrientationChanged() {
   return wasPortrait !== (window.innerHeight >= window.innerWidth);
 }
 
+function androidReaderViewport() {
+  return state.mode === "reader" && (window.Capacitor?.getPlatform?.() === "android"
+    || /Android/i.test(window.navigator?.userAgent));
+}
+
 function shouldPreserveReaderViewportScroll() {
-  return state.mode === "parallel" || readerViewportOrientationChanged()
+  return state.mode === "parallel" || androidReaderViewport() || readerViewportOrientationChanged()
     || isMatchingReaderAnchor(readerViewportScrollState);
 }
 
 function preserveReaderViewportScroll() {
   const portrait = window.innerHeight >= window.innerWidth;
-  if (readerTopReset && readerTopReset.portrait !== portrait
+  if (readerTopReset && (readerTopReset.portrait !== portrait
+    || (androidReaderViewport() && readerTopReset.height !== window.innerHeight))
     && Date.now() <= readerTopReset.expiresAt && isMatchingReaderAnchor(readerTopReset.anchor)) {
     readerViewportScrollState = captureReaderScroll({ readerAnchor: readerTopReset.anchor });
     readerTopReset = null;
@@ -12056,7 +12067,7 @@ function handleReaderScrollPositionChange() {
   if (readerViewportScrollState && isMatchingReaderAnchor(readerViewportScrollState)) return;
   // Keep the pre-resize anchor when the browser scrolls during reflow.
   if (readerViewportOrientationChanged()) return;
-  if (state.mode === "parallel" && lastReaderViewportSize
+  if ((state.mode === "parallel" || androidReaderViewport()) && lastReaderViewportSize
     && isMatchingReaderAnchor(lastReaderScrollAnchor)
     && (lastReaderViewportSize.width !== window.innerWidth
       || lastReaderViewportSize.height !== window.innerHeight)) return;
@@ -12067,8 +12078,7 @@ function handleReaderScrollPositionChange() {
     cancelReaderAppResumeRestore();
   }
   const scripture = document.querySelector(".scripture");
-  // WebKit can report the reset scroll before it reports the new orientation.
-  // Keep that last verse briefly, and use it only if the viewport actually rotates.
+  // A scroll reset can precede rotation or an Android split-screen keyboard resize.
   if (["reader", "parallel"].includes(state.mode) && scripture) {
     if (scripture.scrollTop > 8) {
       readerTopReset = null;
@@ -12076,6 +12086,7 @@ function handleReaderScrollPositionChange() {
       readerTopReset = {
         anchor: lastReaderScrollAnchor,
         portrait: window.innerHeight >= window.innerWidth,
+        height: window.innerHeight,
         expiresAt: Date.now() + 750,
       };
     }
@@ -27443,9 +27454,14 @@ function parallelSectionHeadingsMarkup(verse, versions) {
   `;
 }
 
+function showCurrentVerse(number) {
+  return number === state.verse && !(state.mode === "reader"
+    && state.dismissedReaderVerse === `${state.reference}:${number}`);
+}
+
 function verseStateClasses(verseNumber) {
   const highlightClass = highlightClassForVerse(verseNumber);
-  const selected = verseNumber === state.verse;
+  const selected = showCurrentVerse(verseNumber);
   const passageSelected = state.selectedVerses.includes(verseNumber);
   return [
     selected ? "selected" : "",
@@ -41744,6 +41760,7 @@ function beginReaderBlankTap(event, surface) {
 // window closes. A word gesture can then undo just this one verse toggle.
 function beginReaderVerseTap(surface, row, event) {
   const previous = { verse: state.verse, selectedVerses: state.selectedVerses,
+    dismissedReaderVerse: state.dismissedReaderVerse,
     isVerseOfDayActive: state.isVerseOfDayActive, keyboardSelectionAnchor: state.keyboardSelectionAnchor };
   const oldBar = surface.querySelector(".selection-bar");
   const markers = surface.querySelectorAll("[data-verse]:is(.selected, .passage-selected)");
@@ -42046,6 +42063,7 @@ function updateReaderVerseHold(verse) {
   const previous = gesture.end;
   gesture.end = verse;
   state.verse = verse;
+  state.dismissedReaderVerse = null;
   state.selectedVerses = gesture.verses.filter(value => value >= Math.min(gesture.anchor, verse) && value <= Math.max(gesture.anchor, verse));
   gesture.surface.querySelectorAll(readerVerseHoldRowSelector).forEach(row => {
     const number = Number(row.dataset.verse ?? row.dataset.focusedReaderVerse);
@@ -43741,6 +43759,8 @@ function selectReaderVerse(row, extend, pending = false) {
   state.isVerseOfDayActive = false;
   state.sharedPassage = null;
   toggleVerseSelection(state.verse, extend);
+  state.dismissedReaderVerse = state.mode === "reader" && !state.selectedVerses.includes(state.verse)
+    ? `${state.reference}:${state.verse}` : null;
   if (!updateReaderSelection(row, pending)) renderPreservingReaderScroll();
 }
 
@@ -43773,7 +43793,7 @@ function updateReaderSelection(row, pending = false) {
     });
   } else surface.querySelectorAll("[data-verse]").forEach(item => {
     const number = Number(item.dataset.verse);
-    const active = number === state.verse;
+    const active = showCurrentVerse(number);
     const included = state.selectedVerses.includes(number);
     item.classList.toggle("selected", active);
     item.classList.toggle("passage-selected", included);
@@ -44332,7 +44352,7 @@ window.addEventListener("resize", () => {
     schedulePresentationViewportFit();
   } else {
     fitPresentationText();
-    if (isCompactScreen() || isShortLandscapeScreen() || readerViewportOrientationChanged()
+    if (isCompactScreen() || isShortLandscapeScreen() || androidReaderViewport() || readerViewportOrientationChanged()
       || ["parallel", "trivia"].includes(state.mode)) {
       preserveReaderScrollAfterViewportChange();
       updateTriviaModeScrollControls();

@@ -149,6 +149,7 @@ const resetContext = {};
 vm.createContext(resetContext);
 vm.runInContext(`
   const Date = { now: () => 5000 };
+  const window = {};
   const state = { mode: "reader" };
   const lastReaderViewportSize = null;
   let readerTopReset = null;
@@ -169,6 +170,7 @@ vm.runInContext(`
   const restoreReaderScrollAfterAppSwitch = () => { restores += 1; };
   const refreshLastReaderScrollAnchor = () => { refreshes += 1; };
   const scheduleReaderPositionPersistence = () => { persists += 1; };
+  ${extractFunction("androidReaderViewport")}
   ${extractFunction("readerViewportOrientationChanged")}
   ${extractFunction("handleReaderScrollPositionChange")}
   handleReaderScrollPositionChange();
@@ -298,6 +300,7 @@ vm.runInContext(`
     lastReaderNonTopScrollAnchor = null;
   };
   const restoreScrollPosition = (target, left, top) => { target.scrollTop = top; };
+  ${extractFunction("androidReaderViewport")}
   ${extractFunction("readerViewportOrientationChanged")}
   ${extractFunction("handleReaderScrollPositionChange")}
   ${extractFunction("isMatchingReaderAnchor")}
@@ -354,7 +357,14 @@ rotation.run(`
   timers.forEach(callback => callback());
 `);
 assert.equal(rotation.run("scripture.scrollTop"), 268, "A subsequent orientation flip restores the verse before the early reset");
-for (const [width, height] of [[393, 852], [852, 393]]) {
+// Android multi-window keyboards can resize the Reader without rotating it.
+for (const [width, height, nextWidth, nextHeight, android] of [
+  [393, 852, 393, 490, true],
+  [393, 490, 393, 852, true],
+  [393, 852, 852, 393, false],
+  [852, 393, 393, 852, false],
+]) {
+  rotation.run(`window.navigator = { userAgent: "${android ? 'Android' : 'iOS'}" };`);
   rotation.run(`
     state.mode = "reader";
     frames.length = 0;
@@ -369,8 +379,8 @@ for (const [width, height] of [[393, 852], [852, 393]]) {
     // A reset can be delivered as part of the preceding touch scroll.
     readerUserScrollIntentUntil = Date.now() + 2400;
     handleReaderScrollPositionChange();
-    window.innerWidth = ${height};
-    window.innerHeight = ${width};
+    window.innerWidth = ${nextWidth};
+    window.innerHeight = ${nextHeight};
     preserveReaderScrollAfterViewportChange();
     renderAfterViewportChangePreservingReaderScroll();
     frames.splice(0).forEach(callback => callback());
@@ -380,7 +390,7 @@ for (const [width, height] of [[393, 852], [852, 393]]) {
     [...timers.values()].reverse().forEach(callback => callback());
   `);
   assert.equal(rotation.run("scripture.scrollTop"), 268,
-    "Reader restores the same verse across rotation despite early and late resets");
+    "Reader restores the same verse across viewport changes despite early and late resets");
 }
 
 rotation.run(`

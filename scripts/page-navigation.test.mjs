@@ -149,6 +149,7 @@ for (const mode of ["reader", "parallel"]) {
       ${extractFunction("readerPageScrollTarget")}
       ${extractFunction("scrollReaderPage")}
       ${extractFunction("noteReaderScrollIntent")}
+      ${extractFunction("androidReaderViewport")}
       ${extractFunction("readerViewportOrientationChanged")}
       ${extractFunction("handleReaderScrollPositionChange")}
       const target = windowScroll ? window : scripture;

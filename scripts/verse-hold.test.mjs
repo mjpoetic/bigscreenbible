@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const extract = name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
-const names = ['beginReaderVerseTap', 'selectReaderVerse', 'toggleVerseSelection', 'bindReaderVerseHold', 'beginReaderVerseHold', 'startReaderVerseHoldSelection', 'interruptReaderVerseHold', 'updateReaderVerseHold', 'moveReaderVerseHold', 'hitTestReaderVerseHold', 'scrollReaderVerseHold', 'endReaderVerseHold', 'finishReaderVerseHold'];
+const names = ['beginReaderVerseTap', 'showCurrentVerse', 'verseStateClasses', 'selectReaderVerse', 'toggleVerseSelection', 'bindReaderVerseHold', 'beginReaderVerseHold', 'startReaderVerseHoldSelection', 'interruptReaderVerseHold', 'updateReaderVerseHold', 'moveReaderVerseHold', 'hitTestReaderVerseHold', 'scrollReaderVerseHold', 'endReaderVerseHold', 'finishReaderVerseHold'];
 let timer, renders = 0, haptics = [], hit = null, lookups = [];
 const touchClasses = new Set();
 const taggedWord = { isConnected: true, classList: {
@@ -309,3 +309,12 @@ mouseListeners.get('mouseup')({ type: 'mouseup', clientX: 180, clientY: 200 });
 listeners.get('dblclick')({ ...press, type: 'dblclick', clientX: 180 });
 assert.equal(selectedRanges.at(-1), extended);
 assert.equal(mouseListeners.size, 0);
+
+context.state.mode = "reader";
+context.highlightClassForVerse = () => 'highlight-yellow';
+context.state.selectedVerses = [4];
+run('selectReaderVerse({ dataset: { verse: "4" } }, false)');
+assert.equal(context.state.verse, 4);
+assert.equal(run('verseStateClasses(4)'), 'highlight-yellow', 'Deselecting retains only the saved highlight');
+run('selectReaderVerse({ dataset: { verse: "4" } }, false)');
+assert.match(run('verseStateClasses(4)'), /passage-selected/);
