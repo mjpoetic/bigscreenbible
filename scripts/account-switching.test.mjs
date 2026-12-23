@@ -425,8 +425,11 @@ notificationMarkupContext.accountSwitchNotice.startedAt = 2100;
 assert.match(notificationMarkupContext.renderSwitchNotice(), /animation-delay: -0ms/, "A new switch gets a fresh animation");
 
 const renderSource = extractFunction("render");
+// A nested chapter-search callback also schedules a frame. Check the
+// synchronous placement against the main layout frame that rechecks it.
+const placement = renderSource.indexOf("\n  positionAccountPopover();");
 assert.ok(
-  renderSource.indexOf("positionAccountPopover();") < renderSource.indexOf("requestAnimationFrame(() =>"),
+  placement >= 0 && placement < renderSource.indexOf("\n  requestAnimationFrame(() =>"),
   "Account panel placement must be applied before the first paint after a rerender",
 );
 

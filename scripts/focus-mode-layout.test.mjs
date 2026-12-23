@@ -38,4 +38,13 @@ assert.match(headerTabRule, /right:\s*0;/);
 assert.match(headerTabRule, /width:\s*calc\(112px \+ var\(--header-tab-safe-right\)\)/);
 assert.match(headerTabRule, /padding-right:\s*calc\(12px \+ var\(--header-tab-safe-right\)\)/);
 
+// Android supplies its own pressed feedback. Keep WebKit on iPhone and
+// the shared passage reader on their existing styles.
+assert.match(styles, /html\[data-reader-platform="android"\]\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent;/);
+assert.match(styles, /button:not\(:disabled\):not\(\[aria-disabled="true"\]\):active\s*\{[^}]*box-shadow:/);
+const dailyRule = styles.match(/html\[data-reader-platform="android"\] \.verse-of-day-reader:not\(\.shared-passage-reader\) \.verse-of-day-copy\s*\{([^}]*)\}/);
+assert.ok(dailyRule, "Compact daily reading is scoped to Android and excludes shared passages");
+assert.match(dailyRule[1], /font-size:\s*calc\(clamp\([^)]*vw[^)]*\)\s*\*\s*var\(--text-scale, 1\)\)/, "Daily reading respects the user's text scale");
+assert.match(styles.slice(0, dailyRule.index).split("@media").at(-1), /max-width:\s*440px/);
+
 console.log("Focus Mode layout regression checks passed.");

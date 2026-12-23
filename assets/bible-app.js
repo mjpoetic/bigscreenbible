@@ -2270,10 +2270,14 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const animateSearchRow = previousShell?.querySelector(".topbar") && wasSearchCollapsed !== searchCollapsed
     && window.matchMedia("(max-width: 840px) and (orientation: portrait) and (prefers-reduced-motion: no-preference)").matches;
   document.getElementById("audioBible")?.syncReader();
+  // Opening each panel already calls render(). Avoid parsing and binding its
+  // hidden controls on every chapter change and Reader / Parallel switch.
+  const deferHiddenPanels = document.documentElement.dataset.readerPlatform === "android"
+    && ["reader", "parallel"].includes(state.mode);
   app.innerHTML = `
     <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
       ${state.scriptureScreenReading && state.mode !== "trivia" ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
-      ${topbar(settingsPanelRerender, accountPanelRerender)}
+      ${topbar(settingsPanelRerender, accountPanelRerender, deferHiddenPanels)}
       ${state.mode === "parallel" ? `<button class="parallel-header-toggle" id="parallelHeaderToggle" type="button" aria-controls="appHeader" aria-expanded="${!state.parallelHeaderCollapsed}" aria-label="${state.parallelHeaderCollapsed ? "Show" : "Hide"} header"><span aria-hidden="true">${state.parallelHeaderCollapsed ? "⌄" : "⌃"}</span> ${state.parallelHeaderCollapsed ? "Show" : "Hide"} header</button>` : ""}
       <section class="${mainGridClass()}" style="${textFontVars()}">
         ${state.focusMode || ["trivia", "memorize"].includes(state.mode) ? "" : rail()}
@@ -2282,16 +2286,16 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
         ${accountSwitchNotification()}
       </section>
       ${gameChallengePopup()}
-      ${bottombar()}
+      ${bottombar(deferHiddenPanels)}
       ${focusPanelHandles()}
       ${state.mode === "big" ? "" : searchReturnAction()}
       ${focusPassageNotch()}
       ${mobileFocusOverlayControls()}
       ${state.settingsOpen && state.mode !== "big" ? settingsSpotlightMarkup("mobile") : ""}
       ${mobileSettingsPanel(settingsPanelRerender)}
-      ${presentation(accountPanelRerender, Boolean(openPresentationSettings))}
-      ${shortcutOverlay()}
-      ${aboutMenuOverlay()}
+      ${deferHiddenPanels ? "" : presentation(accountPanelRerender, Boolean(openPresentationSettings))}
+      ${deferHiddenPanels && !state.shortcutsOpen ? "" : shortcutOverlay()}
+      ${deferHiddenPanels && !state.aboutMenuOpen ? "" : aboutMenuOverlay()}
       ${noteComposerMarkup()}
       ${pushConsentPrompt()}
       ${tutorialIntro()}
@@ -3772,8 +3776,8 @@ function updateFocusPassageNotch() {
   const progress = chapterFindActive ? 0 : state.focusWorkspacePanel === "Verse" ? 1 : distance * distance * (3 - 2 * distance);
   notch.style.setProperty("--notch-reveal", String(progress));
   notch.style.setProperty("--notch-offset", `${(1 - progress) * -12}px`);
-  notch.hidden = progress === 0;
-  notch.inert = progress < 0.15;
+  if (notch.hidden !== (progress === 0)) notch.hidden = progress === 0;
+  if (notch.inert !== (progress < 0.15)) notch.inert = progress < 0.15;
   if (notch.hidden) {
     scripture.style.removeProperty("--focus-notch-clearance");
     scripture.style.removeProperty("--focus-notch-bottom");
@@ -3787,7 +3791,9 @@ function updateFocusPassageNotch() {
   const top = Math.max(scriptureTop, headerBottom + notch.offsetHeight);
   const verse = trackedVerse(top);
   const label = verse ? `${state.reference}:${verse}` : activePassageLabel();
-  notch.querySelector(".focus-passage-notch-reference").textContent = label;
+  const reference = notch.querySelector(".focus-passage-notch-reference");
+  if (reference.textContent === label) return;
+  reference.textContent = label;
   const version = notch.querySelector(".focus-passage-notch-version")?.textContent;
   notch.setAttribute("aria-label", `Choose passage, currently ${label}${version ? ` ${version}` : ""}`);
 }
@@ -6479,6 +6485,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.4": [
+      "Reader and Parallel Study open faster on Android. Buttons keep their pressed state without the blue flash, and Verse of the Day leaves more room for reading on narrow phones.",
+    ],
     "2026.12.23.3": [
       "Reader keeps your place when the Android keyboard opens in split screen. Tapping a verse again clears its selection shading without removing saved highlights.",
     ],
@@ -9356,11 +9365,12 @@ function portraitSearchRowCollapsed() {
   return state.portraitSearchCollapsed && !(state.libraryOpen && state.activeRail === "Search");
 }
 
-function topbar(settingsPanelRerender = false, accountPanelRerender = false) {
+function topbar(settingsPanelRerender = false, accountPanelRerender = false, deferHiddenPanels = false) {
   const selectedVersions = activeVersions();
   const maxVersions = versionLimit();
   const primaryVersion = state.versions[0] || "BSB";
-  const primaryVersionHeaderOptions = translationCodes
+  const showVersions = !deferHiddenPanels || state.headerVersionMenuOpen;
+  const primaryVersionHeaderOptions = !showVersions || state.mode === "parallel" ? "" : translationCodes
     .map((version) => `
       <button class="primary-version-option ${translationRecommendation(version) ? "recommended" : ""} ${version === primaryVersion ? "active" : ""}" type="button" data-primary-version-option="${version}" role="option" aria-selected="${version === primaryVersion ? "true" : "false"}">
         <span>${translationDisplayCode(version)}</span>
@@ -9368,7 +9378,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false) {
       </button>
     `)
     .join("");
-  const parallelVersionOptions = translationCodes
+  const parallelVersionOptions = !showVersions || state.mode !== "parallel" ? "" : translationCodes
     .map((version) => {
       const selected = selectedVersions.includes(version);
       const addDisabled = !selected && selectedVersions.length >= maxVersions;
@@ -9404,6 +9414,8 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false) {
       </div>`;
   const accountButton = accountQuickButtonContent();
   const headerAccountOpen = state.accountOpen && state.mode !== "big";
+  // Keep credential forms mounted so a sign-in draft survives closing the panel.
+  const showAccount = !deferHiddenPanels || headerAccountOpen || !state.authUser || state.accountSwitching;
   const modeOptions = [
     ["reader", "Reader", icons.book],
     ["parallel", "Parallel Study", icons.parallel],
@@ -9458,7 +9470,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false) {
       <button class="icon-btn focus-toggle ${state.focusMode ? "active" : ""}" id="focusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}</button>
       <div class="account-menu ${headerAccountOpen ? "open" : ""}">
         <button class="icon-btn account-quick-button ${state.authUser || headerAccountOpen ? "active" : ""}" id="accountQuickButton" aria-label="${escapeHtml(accountButton.label)}" data-tooltip="${escapeHtml(accountButton.label)}">${accountButton.icon}${accountButton.badge}</button>
-        ${state.mode === "big" ? "" : `
+        ${state.mode === "big" || !showAccount ? "" : `
           <div class="account-popover ${headerAccountOpen ? "open" : ""} ${accountPanelRerender ? "account-panel-rerender" : ""}" role="dialog" aria-label="Account and profile" aria-hidden="${headerAccountOpen ? "false" : "true"}">
             <button class="settings-popover-close glass-close-control" id="accountPopoverClose" type="button" aria-label="Close account">${icons.clear}</button>
             ${accountPanel("quick")}
@@ -9472,7 +9484,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false) {
             <span class="popup-drag-grip popup-drag-handle" data-popup-drag-handle="settings" aria-hidden="true" title="Drag to move settings"></span>
             <button class="settings-popover-close glass-close-control" id="settingsClose" type="button" aria-label="Close settings">${icons.clear}</button>
           </div>
-          ${mainSettingsPanelMarkup()}
+          ${deferHiddenPanels && !state.settingsOpen ? "" : mainSettingsPanelMarkup()}
         </div>
       </div>
       <button class="bar-collapse-toggle portrait-search-collapse-toggle" id="portraitSearchCollapseToggle" type="button" aria-label="${portraitSearchRowCollapsed() ? "Show" : "Hide"} search and Bible versions" aria-controls="portraitSearchBar headerVersionControl" aria-expanded="${!portraitSearchRowCollapsed()}" data-tooltip="${portraitSearchRowCollapsed() ? "Show" : "Hide"} search and Bible versions">${icons.chevron}</button>
@@ -11355,13 +11367,30 @@ function updateReadingControlDimming() {
   const shell = document.querySelector(".app-shell");
   if (!shell) return;
   const scripture = document.querySelector(".scripture");
-  const surfaces = [...document.querySelectorAll(readingDimmingSurfaceSelector)];
+  // Read the controls together. Interleaving measurements with inserting
+  // each mist layer forces a fresh layout per button on a newly opened view.
+  const controls = Array.from(document.querySelectorAll(readingDimmingSurfaceSelector), surface => {
+    const rect = surface.getBoundingClientRect();
+    const area = { left: rect.left - 12, right: rect.right + 12, top: rect.top - 12, bottom: rect.bottom + 12 };
+    const chapterFindQuiet = shell.classList.contains("mobile-chapter-find-active")
+      && surface.matches(mobileChapterFindFloatingSelector) && !surface.matches(":active, :focus-visible, :has(:focus-visible)");
+    const idle = chapterFindQuiet || surface.matches(".focus-control-faded, .focus-control-hidden, .mobile-settings-idle, .reader-top-idle") && !surface.matches(":focus-visible");
+    const focusReadingOverlap = surface.matches(".focus-reading-overlap:not(:has(:focus-visible))");
+    const unavailable = surface.matches(".reader-page-button:not(.available)");
+    const visible = rect.width > 0 && rect.height > 0;
+    const arrow = surface.matches(".reader-page-button, .reader-auto-scroll-button");
+    return { surface, rect, area, idle, focusReadingOverlap, arrow, active: visible && !idle && !unavailable && !focusReadingOverlap };
+  });
+  // Faded controls never show mist and revealed arrows always do. During
+  // momentum scrolling we can usually skip measuring Scripture altogether.
+  const targets = controls.filter(control => control.active && !control.arrow);
   const clip = scripture?.getBoundingClientRect();
   // Measure actual text lines, not the tall reading container: a short passage
   // or Verse of the Day leaves empty space under the floating controls.
   const textRects = [];
-  scripture?.querySelectorAll(".verse-text, .parallel-copy, .verse-of-day-copy").forEach((text) => {
-    if (!readingRectsOverlap(text.getBoundingClientRect(), clip)) return;
+  if (targets.length) scripture?.querySelectorAll(".verse-text, .parallel-copy, .verse-of-day-copy").forEach((text) => {
+    const bounds = text.getBoundingClientRect();
+    if (!readingRectsOverlap(bounds, clip) || !targets.some(({ area }) => readingRectsOverlap(area, bounds))) return;
     const range = document.createRange();
     range.selectNodeContents(text);
     for (const rect of range.getClientRects()) {
@@ -11372,10 +11401,8 @@ function updateReadingControlDimming() {
       if (visible.right > visible.left && visible.bottom > visible.top) textRects.push(visible);
     }
   });
-  surfaces.forEach((surface) => {
-    const rect = surface.getBoundingClientRect();
-    const area = { left: rect.left - 12, right: rect.right + 12, top: rect.top - 12, bottom: rect.bottom + 12 };
-    const overlapsText = rect.width > 0 && rect.height > 0 && textRects.some(text => readingRectsOverlap(area, text));
+  controls.forEach(({ surface, rect, area, idle, focusReadingOverlap, arrow, active }) => {
+    const overlapsText = active && textRects.some(text => readingRectsOverlap(area, text));
     surface.classList.toggle("reading-control-over-scripture", overlapsText);
     let mist = readingControlMistLayers.get(surface);
     if (!mist) {
@@ -11385,17 +11412,9 @@ function updateReadingControlDimming() {
       shell.append(mist);
       readingControlMistLayers.set(surface, mist);
     }
-    const chapterFindQuiet = shell.classList.contains("mobile-chapter-find-active")
-      && surface.matches(mobileChapterFindFloatingSelector) && !surface.matches(":active, :focus-visible, :has(:focus-visible)");
-    const idle = chapterFindQuiet || surface.matches(".focus-control-faded, .focus-control-hidden, .mobile-settings-idle, .reader-top-idle") && !surface.matches(":focus-visible");
-    const focusReadingOverlap = surface.matches(".focus-reading-overlap:not(:has(:focus-visible))");
-    const unavailable = surface.matches(".reader-page-button:not(.available)");
-    // Revealed navigation and playback arrows share the same mist strength,
-    // even when only one happens to sit over a Scripture line.
-    const visibleArrow = rect.width > 0 && rect.height > 0 && surface.matches(".reader-page-button, .reader-auto-scroll-button");
     mist.classList.toggle("is-idle", idle && !focusReadingOverlap);
     mist.classList.toggle("focus-control-fade-now", surface.matches(".focus-control-fade-now"));
-    mist.style.opacity = (overlapsText || visibleArrow) && !idle && !unavailable && !focusReadingOverlap ? "1" : "0";
+    mist.style.opacity = active && (overlapsText || arrow) ? "1" : "0";
     mist.style.left = `${rect.left - 48}px`;
     mist.style.top = `${rect.top - 48}px`;
     mist.style.width = `${rect.width + 96}px`;
@@ -29161,7 +29180,7 @@ function compactFooterReference(label) {
     abbreviations[book] ? `${number ? `${number} ` : ""}${abbreviations[book]}` : match);
 }
 
-function bottombar() {
+function bottombar(deferHiddenPanels = false) {
   if (state.mode === "memorize") return `
     <div class="footer-region"><footer class="bottombar memory-footer" id="footerBar"><span class="memory-footer-label">${icons.memorize}<span>Memorize</span></span>
           <div class="bottom-actions" role="group" aria-label="Help and information">
@@ -29182,7 +29201,7 @@ function bottombar() {
   const footerPrimaryVersion = footerVersions[0] || "BSB";
   const parallelCodes = state.mode === "parallel" && !state.isVerseOfDayActive
     ? footerVersions.map(translationDisplayCode).join(" · ") : "";
-  const footerVersionOptions = translationCodes
+  const footerVersionOptions = deferHiddenPanels && !state.footerVersionMenuOpen ? "" : translationCodes
     .map((version) => `
       <button class="primary-version-option ${translationRecommendation(version) ? "recommended" : ""} ${version === footerPrimaryVersion ? "active" : ""}" type="button" data-footer-version-option="${version}" role="option" aria-selected="${version === footerPrimaryVersion ? "true" : "false"}">
         <span>${translationDisplayCode(version)}</span>
@@ -38618,8 +38637,11 @@ async function openVerseOfDay(options = {}) {
   }
   state.verseOfDayItem = verseOfDay.item;
   state.isVerseOfDayActive = true;
-  await loadBibleVersion(state.versions[0]);
-  rebuildBibleData();
+  const version = state.versions[0];
+  await loadBibleVersion(version);
+  // A loaded chapter (including one merged by the online provider) is
+  // ready to display. Rebuilding every Bible here stalls the brand tap.
+  if (!bibleData[state.reference]?.verses.some(verse => verse[version])) rebuildBibleData();
   state.mode = options.mode || "reader";
   if (state.mode === "reader") state.selectedVerses = [];
   state.searchQuery = "";
@@ -43284,10 +43306,11 @@ function spotlightReaderPassage(scripture, selected, verses = null) {
       }
     }
   }
-  for (const element of dimmed) {
+  // Read all base opacities before changing any sibling's animation styles.
+  const opacities = Array.from(dimmed, element => [element, window.getComputedStyle(element).opacity]);
+  for (const [element, opacity] of opacities) {
     // Opacity preserves fixed-position descendants; filters create a new
     // containing block and make floating controls jump during the spotlight.
-    const opacity = window.getComputedStyle(element).opacity;
     element.style.setProperty("--arrival-base-opacity", opacity);
     element.classList.add("verse-arrival-dimmed");
   }
@@ -43348,7 +43371,11 @@ function scrollSelectedVerseIntoView(options = {}) {
         return;
       }
     }
-    scripture.scrollTo({ top: Math.max(0, nextTop), behavior });
+    // Avoid animating through many screens of offscreen verses on Android
+    // when opening a distant passage. Retain the arrival halo and page speed.
+    const jump = options.halo && !options.behavior && document.documentElement?.dataset.readerPlatform === "android"
+      && Math.abs(nextTop - scripture.scrollTop) > scripture.clientHeight;
+    scripture.scrollTo({ top: Math.max(0, nextTop), behavior: jump ? "auto" : behavior });
     return;
   }
   selected.scrollIntoView({ block, behavior });

@@ -149,6 +149,24 @@ assert.equal(readContext.state.mode, "reader");
 assert.equal(readContext.state.pendingVerseFocus, true);
 assert.equal(readContext.state.pendingVerseHalo, true, "Read in Bible spotlights the Verse of the Day passage");
 
+let rebuilds = 0;
+const openContext = vm.createContext({
+  state: { versions: ["BSB"], reference: "John 3" },
+  bibleData: { "John 3": { verses: [{ n: 16, BSB: "Verse 16" }] } },
+  resolvedVerseOfDay: () => ({ reference: "John 3:16" }),
+  captureReaderReturnTarget: () => null,
+  setReferenceFromString: () => true,
+  async loadBibleVersion() {},
+  rebuildBibleData() { rebuilds++; },
+  recordHistory() {}, updateShareUrl() {}, render() {},
+});
+vm.runInContext(`async ${extractFunction("openVerseOfDay")}`, openContext);
+await openContext.openVerseOfDay();
+assert.equal(rebuilds, 0, "A brand tap reuses a chapter that already has the selected version");
+openContext.state.versions = ["KJV"];
+await openContext.openVerseOfDay();
+assert.equal(rebuilds, 1, "Newly loaded bundled translations still get merged");
+
 const recoveredItem = { reference: "Romans 8:28", verseText: "Daily feed text" };
 let requestCount = 0;
 let now = 0;

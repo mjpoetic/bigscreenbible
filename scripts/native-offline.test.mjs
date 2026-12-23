@@ -188,9 +188,9 @@ for (const file of music) {
     }
   }
 }
-for (const file of ["icons/icon-source.png", "brand-mark-source.png"]) {
-  assert.ok(!existsSync(new URL("../www/assets/" + file, import.meta.url)));
-}
+// BSBNarrationMixPlugin uses the full-resolution icon for Lock Screen artwork.
+assert.ok(existsSync(new URL("../www/assets/icons/icon-source.png", import.meta.url)));
+assert.ok(!existsSync(new URL("../www/assets/brand-mark-source.png", import.meta.url)));
 const manifest = JSON.parse(read("www/offline-bibles.json"));
 assert.deepEqual(manifest.versions.map(item => item.code), ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT"]);
 assert.equal(manifest.version, JSON.parse(read("app-version.json")).version);

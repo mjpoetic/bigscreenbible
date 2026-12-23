@@ -72,6 +72,8 @@ const switchModeContext = {
     verseOfDayItem: { reference: "Psalm 116:1-2" },
   },
   currentGameReferenceReturn: () => null,
+  setColoringReaderReturn() {},
+  localStorage: { setItem() {} },
   returnToTriviaGame() {},
   cleanupTriviaCelebration() {},
   primeModeTransitionAudio() {},
@@ -238,8 +240,19 @@ assert.equal(scrolled.top, 370, "A short passage is centered as a whole");
 rows[2].getBoundingClientRect = () => ({ top: 560, bottom: 1100, height: 540 });
 scrollContext.scroll({ halo: true });
 assert.equal(scrolled.top, 476, "A long passage starts at the top with a reading margin");
+rows[1].getBoundingClientRect = () => ({ top: 900, bottom: 960, height: 60 });
+scrollContext.scroll({ halo: true });
+assert.equal(scrolled.behavior, "smooth", "Non-Android passage navigation retains smooth scrolling");
+scrollContext.document.documentElement = { dataset: { readerPlatform: "android" } };
+scrollContext.scroll({ halo: true });
+assert.equal(scrolled.behavior, "auto", "Android skips the long animation on arrival at a distant passage");
+scrollContext.scroll({ halo: true, behavior: "smooth" });
+assert.equal(scrolled.behavior, "smooth", "Explicit navigation behavior still wins");
 scrollContext.scroll({ halo: true, behavior: "auto" });
 assert.equal(scrolled.behavior, "auto");
+rows[1].getBoundingClientRect = () => ({ top: 500, bottom: 560, height: 60 });
+scrollContext.scroll({ halo: true });
+assert.equal(scrolled.behavior, "smooth", "Nearby Android passages keep the normal animation");
 console.log("Short and overflowing passage positioning tests passed");
 
 const toolbar = { getBoundingClientRect: () => ({ height: 100 }) };

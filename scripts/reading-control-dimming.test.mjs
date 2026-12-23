@@ -9,7 +9,8 @@ let lines = [rect(16, 100, 350, 240)];
 let enabled = false;
 let surfaceRect = rect(8, 650, 50, 692);
 const text = { getBoundingClientRect: () => rect(16, 100, 350, 900) };
-const scripture = { getBoundingClientRect: () => rect(0, 60, 390, 844), querySelectorAll: () => [text] };
+let scans = 0;
+const scripture = { getBoundingClientRect: () => rect(0, 60, 390, 844), querySelectorAll: () => { scans++; return [text]; } };
 let idle = false;
 let arrow = false;
 let unavailable = false;
@@ -47,6 +48,7 @@ unavailable = false;
 idle = true;
 context.updateReadingControlDimming();
 assert.equal(mist.style.opacity, '0', 'Idle arrows fade their mist');
+assert.equal(scans, 1, 'Arrows do not require any additional measurement of Scripture');
 idle = false;
 arrow = false;
 lines = [rect(16, 640, 350, 700)];
@@ -57,6 +59,7 @@ assert.equal(mist.style.left, '-40px', 'Feather extends past the control without
 idle = true;
 context.updateReadingControlDimming();
 assert.equal(mist.style.opacity, '0', 'Mist fades fully away when controls become idle');
+assert.equal(scans, 2, 'Scrolling with faded controls skips the chapter scan');
 idle = false;
 surfaceRect = rect(60, 650, 320, 700);
 context.updateReadingControlDimming();
@@ -72,4 +75,12 @@ surfaceRect = rect(0, 0, 0, 0);
 lines = [rect(0, 60, 350, 100)];
 context.updateReadingControlDimming();
 assert.equal(enabled, false, 'Hidden controls stay undimmed');
+const order = [];
+context.document.querySelectorAll = () => [1, 2].map(() => ({
+  ...surface,
+  getBoundingClientRect() { order.push('read'); return rect(8, 650, 50, 692); },
+}));
+shell.append = () => order.push('append');
+context.updateReadingControlDimming();
+assert.deepEqual(order, ['read', 'read', 'append', 'append'], 'Read all control bounds before changing layout');
 console.log('Reading control dimming: empty space, overlap, expanded bounds, and clipped text passed.');

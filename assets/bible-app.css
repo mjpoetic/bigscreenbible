@@ -64,6 +64,11 @@ html {
   touch-action: manipulation;
 }
 
+/* Android paints a rectangular flash over the app's own pressed states. */
+html[data-reader-platform="android"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* A sideways gesture near the open verse menu can start on the reader itself. */
 html:has(#verseActionMenu:not([data-customizing], .motion-exit), .selection-bar:hover:not([data-customizing], .selection-bar-exiting)) {
   overscroll-behavior-x: none;
@@ -10391,6 +10396,29 @@ select {
 
 .verse-of-day-actions .verse-of-day-read-button {
   margin-top: 0;
+}
+
+/* The daily reading has a larger base size than ordinary chapter text.
+   Keep the reader's chosen scale and leave shared/imported passages alone. */
+@media screen and (max-width: 440px) {
+  html[data-reader-platform="android"] .verse-of-day-reader:not(.shared-passage-reader) {
+    margin-top: clamp(14px, 2vh, 22px);
+  }
+
+  html[data-reader-platform="android"] #verseOfDayReference {
+    margin-bottom: 10px;
+  }
+
+  html[data-reader-platform="android"] .verse-of-day-reader:not(.shared-passage-reader) .verse-of-day-copy {
+    font-size: calc(clamp(21px, 6.1vw, 27px) * var(--text-scale, 1));
+    line-height: 1.46;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-reader-platform="android"] .verse-of-day-actions {
+    justify-content: center;
+    margin-top: 16px;
+  }
 }
 
 .verse-of-day-read-button {
@@ -29512,6 +29540,22 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
   cursor: pointer;
 }
 .app-shell .focus-passage-notch[hidden] { display: none; }
+/* Keep moving Scripture out of the backdrop filter on Android. Retain
+   the theme's tint, reflections and idle fade on the floating controls. */
+html[data-reader-platform="android"] #app .app-shell:is([data-view="reader"], [data-view="parallel"]) :is(
+  .reader-page-button, .reader-auto-scroll-button, .reader-return-button, .reader-selection-tools-button,
+  .mobile-floating-settings, .mobile-floating-passage, .mobile-floating-focus-tools,
+  .beside-auto-scroll .scroll-speed-toggle, .focus-reading-controls, .focus-passage-notch,
+  .reader-chapter-swipe-indicator, .selection-bar, .parallel-version-trigger
+) {
+  --glass-fill: var(--glass-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-reader-platform="android"] .app-shell .focus-passage-notch {
+  background: var(--paper);
+}
+
 .focus-passage-notch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-passage-notch .focus-passage-notch-version { flex-shrink: 0; }
 .app-shell[data-view="parallel"] .focus-passage-notch-version {
