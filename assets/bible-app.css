@@ -29821,13 +29821,13 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 }
 
 .book-picker-options,
-.book-picker-testament {
+.book-picker-testament, .bible-version-group {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
 
-.book-picker-testament > .settings-choice-group-label {
+:is(.book-picker-testament, .bible-version-group) > .settings-choice-group-label {
   --book-heading-shade: color-mix(in srgb, var(--panel) 90%, var(--muted));
   position: sticky;
   z-index: 1;
@@ -29841,7 +29841,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .book-picker-testament > .settings-choice-group-label {
+  :is(.book-picker-testament, .bible-version-group) > .settings-choice-group-label {
     background: color-mix(in srgb, var(--book-heading-shade) 86%, transparent);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
@@ -32611,6 +32611,7 @@ html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   grid-row: 2;
 }
 .bible-version-results {
+  scroll-padding-top: 30px;
   display: grid;
   grid-auto-rows: max-content;
   gap: 3px;

@@ -4877,6 +4877,24 @@ function bindBibleVersionSearch(menu) {
   list.setAttribute("role", "listbox");
   list.setAttribute("aria-label", menu.getAttribute("aria-label"));
   list.append(...menu.childNodes);
+  // Keep controls such as Off above the groups. Move the existing options
+  // so their event handlers survive and keyboard order matches the list.
+  const groups = [];
+  for (const [key, label] of Object.entries(bibleLanguages)) {
+    const options = Array.from(buttons).filter(([code]) => (translationLookup[code].language || "en") === key);
+    if (!options.length) continue;
+    const group = document.createElement("div");
+    group.className = "bible-version-group";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    const heading = document.createElement("div");
+    heading.className = "settings-choice-group-label";
+    heading.setAttribute("aria-hidden", "true");
+    heading.textContent = label;
+    group.append(heading, ...options.map(([, button]) => button));
+    list.append(group);
+    groups.push(group);
+  }
   menu.setAttribute("role", "group");
   const input = document.createElement("input");
   input.type = "search";
@@ -4916,6 +4934,7 @@ function bindBibleVersionSearch(menu) {
     for (const [code, button] of buttons) {
       button.hidden = (language.value && (translationLookup[code].language || "en") !== language.value) || !terms(code).some(text => text.includes(query));
     }
+    for (const group of groups) group.hidden = !group.querySelector('[role="option"]:not([hidden])');
     recent.hidden = Boolean(query || language.value) || !recent.childElementCount;
     empty.hidden = Array.from(buttons.values()).some(button => !button.hidden);
     list.scrollTop = 0;
@@ -4925,7 +4944,7 @@ function bindBibleVersionSearch(menu) {
     event.stopPropagation();
     if (event.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const matches = Array.from(buttons.values()).filter(button => !button.hidden && !button.disabled);
+    const matches = Array.from(list.querySelectorAll('.bible-version-group [role="option"]:not([hidden]):enabled'));
     if (event.key === "Enter") {
       const exact = Array.from(buttons).find(([code, button]) => !button.hidden && !button.disabled && terms(code).includes(normalize(input.value)));
       (exact?.[1] || (matches.length === 1 ? matches[0] : null))?.click();
@@ -6421,6 +6440,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.19": [
+      "Browse Bible versions by language. Each language heading stays visible as you scroll through its translations.",
+    ],
     "2026.12.22.18": [
       "Choose a second Bible in Big Screen settings again. Both translations now guide pagination, and their labels scale with the text.",
       "Preview references inside localized Scripture headings and see cross-reference titles in your Bible’s language.",
