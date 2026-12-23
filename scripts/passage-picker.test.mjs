@@ -185,22 +185,23 @@ assert.deepEqual(['John', 'Acts', 'Romans', 'Philemon', 'Hebrews', 'Jude', 'Reve
 for (const name of ['pickerBookColorsEnabled', 'setPickerBookColors']) {
   vm.runInContext(extract(name), context);
 }
-const colorCheckBoxes = [{ checked: true }, { checked: true }];
-let colorsEnabled;
+const colorCheckBoxes = ['Reader', 'Big Screen', 'Second translation'].map(name => ({
+  name, checked: true,
+  closest() { return { classList: { toggle: (_, enabled) => { this.colorsEnabled = enabled; } } }; },
+}));
 const preferences = new Map();
 context.localStorage = { getItem: key => preferences.get(key), setItem: (key, value) => preferences.set(key, value) };
 context.document = {
-  querySelectorAll: () => colorCheckBoxes,
-  getElementById: () => ({ classList: { toggle: (_, enabled) => { colorsEnabled = enabled; } } }),
+  querySelectorAll: () => [...colorCheckBoxes, { closest: () => null }],
 };
 assert.equal(context.pickerBookColorsEnabled(), true);
 context.setPickerBookColors(false);
 assert.equal(context.pickerBookColorsEnabled(), false);
-assert.equal(colorsEnabled, false);
+assert.ok(colorCheckBoxes.every(box => box.colorsEnabled === false));
 assert.ok(colorCheckBoxes.every(checkbox => !checkbox.checked));
 context.setPickerBookColors(true);
 assert.equal(context.pickerBookColorsEnabled(), true);
-assert.equal(colorsEnabled, true);
+assert.ok(colorCheckBoxes.every(box => box.colorsEnabled === true));
 assert.ok(colorCheckBoxes.every(checkbox => checkbox.checked));
 
 

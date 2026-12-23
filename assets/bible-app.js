@@ -4994,7 +4994,7 @@ function positionPresentationBibleMenus() {
     const viewportWidth = Math.max(0, (viewport?.width || window.innerWidth) - safe("left") - safe("right"));
     const viewportHeight = Math.max(0, (viewport?.height || window.innerHeight) - safe("top") - safe("bottom"));
     const bounds = trigger.getBoundingClientRect();
-    const width = Math.max(0, Math.min(menu.classList.contains("presentation-version-menu") ? 330 : Math.max(168, bounds.width), viewportWidth - padding * 2));
+    const width = Math.max(0, Math.min(menu.classList.contains("presentation-version-menu") ? 330 : Math.max(menu.closest(".presentation-book-picker") ? 250 : 168, bounds.width), viewportWidth - padding * 2));
     const above = Math.max(0, bounds.top - viewportTop - gap - padding);
     const below = Math.max(0, viewportTop + viewportHeight - bounds.bottom - gap - padding);
     // Lower references consistently open upward; header/search pickers open down.
@@ -5295,8 +5295,45 @@ function setPickerBookColors(enabled) {
   localStorage.setItem("lw_picker_book_colors", enabled ? "on" : "off");
   document.querySelectorAll("[data-picker-book-colors]").forEach((checkbox) => {
     checkbox.checked = enabled;
+    checkbox.closest(".settings-choice-menu, .presentation-reference-menu")?.classList.toggle("book-colors-enabled", enabled);
   });
-  document.getElementById("focusMiniBookSelectMenu")?.classList.toggle("book-colors-enabled", enabled);
+}
+
+function bookPickerToolbar(menu) {
+  menu.classList.toggle("book-colors-enabled", pickerBookColorsEnabled());
+  const toolbar = document.createElement("div");
+  toolbar.className = "book-picker-toolbar";
+  toolbar.innerHTML = `
+    <label class="book-picker-color-toggle" title="Color-code books">
+      <input type="checkbox" data-picker-book-colors aria-label="Color-code books" ${pickerBookColorsEnabled() ? "checked" : ""}>
+      <span class="book-picker-color-glyph" aria-hidden="true"></span>
+    </label>`;
+  const checkbox = toolbar.querySelector("input");
+  toolbar.addEventListener("pointerdown", (event) => event.preventDefault());
+  checkbox.addEventListener("change", () => setPickerBookColors(checkbox.checked));
+  return toolbar;
+}
+
+function groupPickerBooks(list, names) {
+  let group;
+  Array.from(list.children).forEach((button, index) => {
+    const book = names[index];
+    const testament = newTestamentBooks.includes(book) ? "New Testament" : "Old Testament";
+    if (group?.getAttribute("aria-label") !== testament) {
+      group = document.createElement("div");
+      group.className = "book-picker-testament";
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", testament);
+      const heading = document.createElement("div");
+      heading.className = "settings-choice-group-label";
+      heading.setAttribute("aria-hidden", "true");
+      heading.textContent = testament;
+      group.appendChild(heading);
+      list.appendChild(group);
+    }
+    button.dataset.bookCategory = focusPickerBookCategory(book);
+    group.appendChild(button);
+  });
 }
 
 function bindPassageComboboxes() {
@@ -5334,25 +5371,7 @@ function bindPassageComboboxes() {
       input.removeAttribute("aria-activedescendant");
       // Keep the open surface mounted so filtering doesn't replay its entrance.
       const options = document.createDocumentFragment();
-      let previousTestament;
-      let group = options;
       visible.forEach((option, index) => {
-        if (isBook) {
-          const testament = newTestamentBooks.includes(option.value) ? "New Testament" : "Old Testament";
-          if (testament !== previousTestament) {
-            group = document.createElement("div");
-            group.className = "book-picker-testament";
-            group.setAttribute("role", "group");
-            group.setAttribute("aria-label", testament);
-            const heading = document.createElement("div");
-            heading.className = "settings-choice-group-label";
-            heading.setAttribute("aria-hidden", "true");
-            heading.textContent = testament;
-            group.appendChild(heading);
-            options.appendChild(group);
-            previousTestament = testament;
-          }
-        }
         const button = document.createElement("button");
         button.type = "button";
         button.className = "settings-choice-option";
@@ -5364,7 +5383,6 @@ function bindPassageComboboxes() {
         else button.textContent = option.dataset.choiceLabel || option.label;
         if (isBook) {
           button.title = button.textContent;
-          button.dataset.bookCategory = focusPickerBookCategory(option.value);
         }
         button.addEventListener("pointerdown", (event) => event.preventDefault());
         button.addEventListener("click", (event) => {
@@ -5372,8 +5390,9 @@ function bindPassageComboboxes() {
           commit(option, usesInlineList() ? "" : input.id);
           if (usesInlineList()) input.blur();
         });
-        group.appendChild(button);
+        options.appendChild(button);
       });
+      if (isBook) groupPickerBooks(options, visible.map(option => option.value));
       let recent;
       if (isVersion) {
         const buttons = new Map(visible.map((option, index) => [option.value, options.children[index]]));
@@ -5423,17 +5442,8 @@ function bindPassageComboboxes() {
       if (isBook) {
         list.id = input.getAttribute("aria-controls");
         list.className = "book-picker-options";
-        menu.classList.toggle("book-colors-enabled", pickerBookColorsEnabled());
-        const toolbar = document.createElement("div");
-        toolbar.className = "book-picker-toolbar";
-        toolbar.innerHTML = `
-          <label class="book-picker-color-toggle" title="Color-code books">
-            <input type="checkbox" data-picker-book-colors aria-label="Color-code books" ${pickerBookColorsEnabled() ? "checked" : ""}>
-            <span class="book-picker-color-glyph" aria-hidden="true"></span>
-          </label>`;
+        const toolbar = bookPickerToolbar(menu);
         const checkbox = toolbar.querySelector("input");
-        toolbar.addEventListener("pointerdown", (event) => event.preventDefault());
-        checkbox.addEventListener("change", () => setPickerBookColors(checkbox.checked));
         checkbox.addEventListener("keydown", (event) => {
           if (event.key === "Escape" || event.key === "Tab") {
             event.preventDefault();
@@ -6465,6 +6475,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.21": [
+      "Big Screen book lists now pin Old and New Testament headings and share the Reader’s book colors and color switch.",
+    ],
     "2026.12.22.20": [
       "The verse picker pins language headings as you browse versions. Bible version and passage lists now share optional scroll sounds and haptics, including in Big Screen.",
     ],
@@ -33137,6 +33150,12 @@ function bindEvents() {
       state.presentationControlsVisible = true;
       render();
     });
+  });
+  document.querySelectorAll(".presentation-book-picker.open > .presentation-reference-menu").forEach(menu => {
+    if (menu.querySelector(".book-picker-toolbar")) return;
+    const names = Array.from(menu.children, button => button.dataset.presentationBookOption);
+    groupPickerBooks(menu, names);
+    menu.prepend(bookPickerToolbar(menu));
   });
   document.querySelectorAll("[data-presentation-book-option]").forEach((button) => {
     button.addEventListener("click", () => {

@@ -29848,6 +29848,36 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
   }
 }
 
+.presentation-book-picker .presentation-reference-menu {
+  padding-top: 0;
+  text-align: left;
+  scroll-padding-top: 38px;
+  max-width: calc(100vw - 16px);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.25;
+  --muted: color-mix(in srgb, var(--ink) 80%, var(--panel));
+}
+
+.presentation-book-picker .book-picker-testament > .settings-choice-group-label {
+  min-height: 38px;
+  padding-top: 13px;
+}
+
+.presentation-book-picker .book-picker-color-toggle {
+  margin-top: 4px;
+  line-height: 1;
+  min-height: 30px;
+  vertical-align: top;
+  padding-block: 0;
+  background: transparent;
+}
+
+.presentation-book-picker .book-picker-testament .presentation-reference-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .book-picker-toolbar {
   position: sticky;
   z-index: 2;
@@ -29885,19 +29915,23 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 }
 
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
+  .presentation-book-picker .book-colors-enabled [data-book-category] {
+    color: color-mix(in srgb, var(--ink) 35%, var(--book-category-color)) !important;
+  }
+
   #focusMiniBookSelectMenu.book-colors-enabled [data-book-category] {
     color: color-mix(in srgb, var(--settings-choice-menu-color) 35%, var(--book-category-color));
   }
 
-  #focusMiniBookSelectMenu [data-book-category="law"] { --book-category-color: #a35a00; }
-  #focusMiniBookSelectMenu [data-book-category="history"] { --book-category-color: #285ec7; }
-  #focusMiniBookSelectMenu [data-book-category="wisdom"] { --book-category-color: #258139; }
-  #focusMiniBookSelectMenu [data-book-category="prophets"] { --book-category-color: #b02d85; }
-  #focusMiniBookSelectMenu [data-book-category="gospels"] { --book-category-color: #007e68; }
-  #focusMiniBookSelectMenu [data-book-category="acts"] { --book-category-color: #0078ac; }
-  #focusMiniBookSelectMenu [data-book-category="pauline"] { --book-category-color: #7629b7; }
-  #focusMiniBookSelectMenu [data-book-category="letters"] { --book-category-color: #5359a0; }
-  #focusMiniBookSelectMenu [data-book-category="revelation"] { --book-category-color: #c5382e; }
+  .book-picker-testament [data-book-category="law"] { --book-category-color: #a35a00; }
+  .book-picker-testament [data-book-category="history"] { --book-category-color: #285ec7; }
+  .book-picker-testament [data-book-category="wisdom"] { --book-category-color: #258139; }
+  .book-picker-testament [data-book-category="prophets"] { --book-category-color: #b02d85; }
+  .book-picker-testament [data-book-category="gospels"] { --book-category-color: #007e68; }
+  .book-picker-testament [data-book-category="acts"] { --book-category-color: #0078ac; }
+  .book-picker-testament [data-book-category="pauline"] { --book-category-color: #7629b7; }
+  .book-picker-testament [data-book-category="letters"] { --book-category-color: #5359a0; }
+  .book-picker-testament [data-book-category="revelation"] { --book-category-color: #c5382e; }
 }
 
 #focusMiniBookSelectMenu.passage-combobox-list {

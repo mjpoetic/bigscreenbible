@@ -608,6 +608,7 @@ for (const sample of [
   const menu = {
     style,
     parentElement: { querySelector: () => trigger },
+    closest: selector => selector === ".presentation-book-picker" && !sample.version,
     classList: { contains: () => sample.version },
     setAttribute: (name, value) => { attributes[name] = value; },
     matches: () => shown,
@@ -623,6 +624,7 @@ for (const sample of [
     "--app-safe-area-right": sample.safeRight || 0,
   })[key] || "0" });
   menuPlacementContext.positionMenus();
+  if (!sample.version) assert.ok(parseFloat(style.width) >= 250);
   assert.equal(attributes.popover, "manual");
   assert.equal(shown, true);
   assert.ok(parseFloat(style.left) >= 8);
