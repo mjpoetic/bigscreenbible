@@ -6504,6 +6504,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.7": [
+      "Stop and hide the Audio Bible directly from the mini player. On iOS, background sounds now share playback with the native narrator without requesting a second playback session.",
+    ],
     "2026.12.23.6": [
       "Hymns and Lo-Fi now have their own pinned headings in Background Sounds. Music starts at 50% unless you’ve already saved a volume.",
     ],
@@ -20181,7 +20184,8 @@ function openAudioBible() {
     }
   };
   if (state.mode === "big") panel.syncPresentationPalette();
-  const audio = window.BibleAudioSync.narrationTransport(panel.querySelector("audio"));
+  const mediaElement = panel.querySelector("audio");
+  const audio = window.BibleAudioSync.narrationTransport(mediaElement);
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
   const keepVisible = panel.querySelector("[data-keep-visible]");
@@ -20206,7 +20210,7 @@ function openAudioBible() {
   // Claim media routing first so that initialization cannot silence narration.
   function claimPlayback() {
     if (follow.checked && state.autoScrollActive) pauseReaderAutoScroll();
-    setNarrationSession(true);
+    setNarrationSession(true, audio !== mediaElement);
     prepareCue();
   }
   panel.addEventListener("click", event => {
@@ -20413,9 +20417,13 @@ function openAudioBible() {
     showMiniMenu();
     toggle?.focus();
   });
+  const stopButton = panel.querySelector("[data-stop]");
   function setMini(mini) {
     if (mini) sleep.collapse();
     panel.classList.toggle("mini", mini);
+    (mini ? miniPlay : playButton).after(stopButton);
+    stopButton.title = mini ? "Stop and hide" : "Stop and close";
+    stopButton.setAttribute("aria-label", stopButton.title);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     document.querySelector("#readerScrollSpeedPopover:popover-open")?.hidePopover();
     showMiniMenu();
@@ -20807,7 +20815,7 @@ function openAudioBible() {
     audio.dispose?.();
     panel.remove();
   }
-  panel.querySelector("[data-stop]").onclick = () => {
+  stopButton.onclick = () => {
     dismiss();
     document.querySelector(state.mode === "big" ? ".presentation.open [data-audio-bible]" : "[data-audio-bible]")?.focus({ preventScroll: true });
   };
@@ -23862,12 +23870,14 @@ function gameMusicToggleMarkup(controlId) {
 
 let narrationSessionActive = false;
 
-function setNarrationSession(active) {
+function setNarrationSession(active, nativeVoice = false) {
   if (narrationSessionActive === active) return;
   narrationSessionActive = active;
   if (!active) return configureAmbientGameAudioSession();
   try {
-    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    // AVPlayer already owns playback on iOS. WebKit must mix with it when
+    // the installed build lacks a track and the site decodes it via Web Audio.
+    if (navigator.audioSession) navigator.audioSession.type = nativeVoice ? "ambient" : "playback";
   } catch {
     // Older web views use the media element's default audio route.
   }

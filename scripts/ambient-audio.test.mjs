@@ -338,8 +338,15 @@ native.owner.dispose();
 
 rejectNative = true;
 const fallback = newBinding();
+change("sound", "rising-hope");
 narrator.dispatchEvent(new Event("playing"));
 await flush();
 assert.equal(starts.length, nativeStart + 2, "Missing bundled sounds fall back to Web Audio");
+for (const sound of additions) {
+  change("sound", sound.key);
+  await flush();
+  assert.ok(fallback.mix.active() && link.checked && !narrator.paused, sound.key);
+  assert.equal(fallback.mix.preferences.sound, sound.key);
+}
 fallback.owner.dispose();
 console.log("Linked background playback, hidden pause/resume, iOS mixing, timer and fallback passed");
