@@ -32424,8 +32424,9 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
 #audioBible #sleep-options small { font-weight: 400; }
 #audioBible #sleep-options[hidden], #audioBible #sleep-options :is(form, .sleep-stops)[hidden] { display: none; }
 
-#scriptureReadingRegion:has(> .reader-ink) { position: relative; }
-#scriptureReadingRegion > .reader-ink {
+#scriptureReadingRegion:has(> .reader-ink),
+#scriptureReadingRegion :is(p, .parallel-copy):has(> .reader-ink) { position: relative; }
+#scriptureReadingRegion .reader-ink {
   position: absolute;
   inset: 0 auto auto 0;
   width: 1px;

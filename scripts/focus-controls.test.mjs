@@ -12,9 +12,10 @@ for (const stored of [null, 'true', 'false']) {
       keepVersePickerVisible ?? (stored !== 'false'));
   }
 }
+assert.doesNotMatch(source.slice(source.indexOf('function focusFloatingControls'), source.indexOf('function focusControlsInUse')), /#desktopFocusToolsToggle/, 'The search field icon stays visible');
 const functions = source.slice(source.indexOf('function normalizedFocusControlsHideSeconds('), source.indexOf('function resetFocusToolSurfaces('));
 let timers = new Map(), nextId = 0;
-const controls = ['mobileFloatingSettings', 'readerAutoScrollButton', 'desktopFocusToolsToggle', 'pageDown', 'focusReadingControls', 'scriptureReaderLauncher', 'readerReturnButton', 'readerForwardButton', 'scrollSpeedToggle', 'focusPassageNotch', 'mobileFocusPassageToggle'].map(id => ({
+const controls = ['mobileFloatingSettings', 'readerAutoScrollButton', 'mobileFocusToolsToggle', 'pageDown', 'focusReadingControls', 'scriptureReaderLauncher', 'readerReturnButton', 'readerForwardButton', 'scrollSpeedToggle', 'focusPassageNotch', 'mobileFocusPassageToggle'].map(id => ({
   id, focused: false, classes: new Set(),
   classList: { add(...names) { names.forEach(n => this.owner.classes.add(n)); }, remove(...names) { names.forEach(n => this.owner.classes.delete(n)); } },
   matches() { return this.focused; },
@@ -27,7 +28,7 @@ const context = vm.createContext({
   document: { documentElement: { style: { setProperty() {} } }, querySelector: selector => controls.find(b => b.classes.has(selector.slice(1))) ?? null, querySelectorAll: selector => selector.startsWith(".reader-page-button")
     ? controls.filter(b => b.id === "readerAutoScrollButton" || (b.id === "scrollSpeedToggle" && selector.includes(".beside-auto-scroll .scroll-speed-toggle")) || (b.id === "pageDown" && !selector.includes(".available")) || (selector.includes(".reader-return-button") && ['readerReturnButton', 'readerForwardButton'].includes(b.id)) || (selector.includes(".scripture-reader-launcher") && b.id === "scriptureReaderLauncher"))
     : selector.startsWith("#mobileFloatingSettings")
-      ? controls.filter(b => b.id !== "scriptureReaderLauncher" || selector.includes(".scripture-reader-launcher"))
+      ? controls.filter(b => (b.id !== "mobileFocusToolsToggle" || selector.includes("#mobileFocusToolsToggle")) && (b.id !== "scriptureReaderLauncher" || selector.includes(".scripture-reader-launcher")))
       : controls, getElementById: id => controls.find(b => b.id === id) },
   setTimeout: (fn, delay) => { timers.set(++nextId, { fn, delay }); return nextId; },
   clearTimeout: id => timers.delete(id),

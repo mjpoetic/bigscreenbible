@@ -2071,6 +2071,7 @@ function restoreAccountPanelScroll(scrollState) {
 // Animate the occupied space too, so the passage moves with the portrait toolbar.
 function animateSelectionBarReveal(wasVisible) {
   const bar = document.querySelector(".scripture .selection-bar:not(.selection-bar-exiting)");
+  if (wasVisible && bar) bar.style.setProperty("animation", "none", "important");
   if (wasVisible || !bar || !bar.getClientRects().length
     || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const style = getComputedStyle(bar);
@@ -2162,7 +2163,7 @@ function restoreAccountFormDraft(drafts) {
 function render({ preserveAutoScroll = false, preserveFloatingControls = false } = {}) {
   if (memoryListening && (state.mode !== "memorize" || memoryListening.practice !== state.memoryPractice)) cancelMemoryVoice();
   // Viewport reflow replaces the buttons. Restore their idle classes before painting.
-  const preserveIdleControls = preserveFloatingControls && state.focusControlsTouchReveal && floatingControlsFadeEnabled();
+  const preserveIdleControls = (preserveFloatingControls || readerAppVisibilityScrollState) && floatingControlsFadeEnabled();
   const fadedControls = preserveIdleControls && Boolean(document.querySelector(".focus-control-faded"));
   const hiddenControls = preserveIdleControls && Boolean(document.querySelector(".focus-control-hidden"));
   globalThis.CSS?.highlights?.delete("scripture-word-selection");
@@ -3464,9 +3465,7 @@ function restoreReaderScroll(scrollState, options = {}) {
   const smooth = Boolean(options.smooth) && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   let scriptureTop = scrollState.scriptureTop;
   const scriptureLeft = scrollState.scriptureLeft || 0;
-  if (scripture && scrollState.scriptureTop !== null) {
-    restoreScrollPosition(scripture, scriptureLeft, scriptureTop, { smooth });
-  }
+  // Resolve the verse first so resume retries never scroll through a stale pixel offset.
   if (
     scripture
     && scrollState.scriptureTop > 0
@@ -3481,8 +3480,11 @@ function restoreReaderScroll(scrollState, options = {}) {
       const anchorBounds = anchor.getBoundingClientRect();
       const nextTop = scripture.scrollTop + anchorBounds.top - scriptureBounds.top - readerAnchor.offset;
       scriptureTop = Math.max(0, nextTop);
-      restoreScrollPosition(scripture, scriptureLeft || scripture.scrollLeft || 0, scriptureTop, { smooth });
     }
+  }
+  if (scripture && scriptureTop !== null &&
+      (scripture.scrollLeft !== scriptureLeft || scripture.scrollTop !== scriptureTop)) {
+    restoreScrollPosition(scripture, scriptureLeft, scriptureTop, { smooth });
   }
   if (triviaReader && scrollState.triviaTop !== null) {
     restoreScrollPosition(triviaReader, scrollState.triviaLeft || 0, scrollState.triviaTop, { smooth });
@@ -6475,6 +6477,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.2": [
+      "Word markings follow the text as the portrait toolbar opens. The Focus tools icon stays visible in the search field, and returning to the Reader preserves dimmed controls.",
+    ],
     "2026.12.23.1": [
       "Audio Bible now checks ten international translations for available YouVersion recordings. Recordings with music or drama automatically turn off background sounds.",
     ],
@@ -11413,7 +11418,7 @@ function floatingControlsFadeEnabled() {
 
 function focusFloatingControls() {
   if (!state.focusMode) return [...document.querySelectorAll(".reader-page-button, #readerAutoScrollButton, .beside-auto-scroll .scroll-speed-toggle, .reader-return-button, .scripture-reader-launcher, .search-return-action")];
-  return [...document.querySelectorAll("#mobileFloatingSettings, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, #desktopFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
+  return [...document.querySelectorAll("#mobileFloatingSettings, #focusPassageNotch, .beside-auto-scroll .scroll-speed-toggle, #mobileFocusPassageToggle, #mobileFocusToolsToggle, .reader-page-button, #readerAutoScrollButton, #readerSelectionToolsButton, #readerReturnButton, #readerForwardButton, .focus-reading-controls, .scripture-reader-launcher, .search-return-action, .focus-panel-handle")];
 }
 
 function focusControlsInUse() {
@@ -42381,24 +42386,36 @@ function bindWordMarks(surface) {
   if (!marks.size) return;
   const nodes = [...surface.querySelectorAll("[data-passage-copy-text]")].filter(node => marks.has(wordMarkVerse(node)));
   if (!nodes.length) return;
-  const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  layer.classList.add("reader-ink");
-  layer.setAttribute("aria-hidden", "true");
-  surface.append(layer);
+  // The sticky portrait toolbar animates in flow. Keep each drawing in the
+  // same block as its text so changes above it need no scroll-time redraw.
+  const blocks = new Map();
+  for (const node of nodes) {
+    const block = node.closest("p, .parallel-copy") || surface;
+    if (!blocks.has(block)) {
+      const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      layer.classList.add("reader-ink");
+      layer.setAttribute("aria-hidden", "true");
+      block.append(layer);
+      blocks.set(block, { layer, texts: [] });
+    }
+    blocks.get(block).texts.push(node);
+  }
   const draw = () => {
-    const origin = layer.getBoundingClientRect();
-    const paths = nodes.flatMap(node => (marks.get(wordMarkVerse(node)) || []).flatMap(mark =>
-      inkLines(node, mark).map(line => inkPath(line, origin, mark))));
-    layer.replaceChildren(...paths);
+    const drawings = Array.from(blocks.values(), ({ layer, texts }) => {
+      const origin = layer.getBoundingClientRect();
+      const paths = texts.flatMap(node => (marks.get(wordMarkVerse(node)) || []).flatMap(mark =>
+        inkLines(node, mark).map(line => inkPath(line, origin, mark))));
+      return { layer, paths };
+    });
+    for (const { layer, paths } of drawings) layer.replaceChildren(...paths);
   };
   const observer = new ResizeObserver(draw);
-  observer.observe(surface);
-  surface.querySelectorAll("[data-verse], [data-focused-reader-verse], p, .parallel-row").forEach(row => observer.observe(row));
+  for (const block of blocks.keys()) observer.observe(block);
   document.fonts.addEventListener("loadingdone", draw);
   stopWordMarks = () => {
     observer.disconnect();
     document.fonts.removeEventListener("loadingdone", draw);
-    layer.remove();
+    for (const { layer } of blocks.values()) layer.remove();
     stopWordMarks = null;
   };
   draw();
