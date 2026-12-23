@@ -1,0 +1,24 @@
+{
+  "name": "bigscreenbible-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "15-second 9:16 TikTok & Instagram Reels Remotion promo project for Big Screen Bible",
+  "scripts": {
+    "sync:media": "node scripts/sync-manifest.mjs",
+    "studio": "npm run sync:media && npx remotion studio src/index.ts",
+    "render": "npm run sync:media && npx remotion render src/index.ts Main15s out/big-screen-bible-15s-9x16.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p",
+    "render:safe-check": "npm run sync:media && npx remotion render src/index.ts Main15sWithSafeZones out/big-screen-bible-15s-safe-check.mp4 --codec=h264 --crf=20 --pixel-format=yuv420p",
+    "still:cta": "npm run sync:media && npx remotion still src/index.ts Main15s out/cta-frame.png --frame=435",
+    "typecheck": "npm run sync:media && npx tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.286"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.286",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.2"
+  }
+}
