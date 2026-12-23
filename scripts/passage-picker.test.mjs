@@ -28,6 +28,7 @@ console.log('Passage picker single verse and availability checks passed');
 vm.runInContext(extract('centerSelectedMenuOption'), context);
 const selectedOption = { getBoundingClientRect: () => ({ top: 780, height: 40 }) };
 const menu = {
+  classList: { contains: () => false },
   clientHeight: 240, clientTop: 2, scrollTop: 0,
   querySelector: () => selectedOption,
   getBoundingClientRect: () => ({ top: 100 }),
@@ -54,6 +55,22 @@ context.centerOpenBibleMenus = undefined;
 vm.runInContext(extract('centerOpenBibleMenus'), context);
 context.centerOpenBibleMenus();
 assert.equal(menu.scrollTop, 378, 'The logo version menu also centers its current selection');
+
+const referenceMenu = { ...menu, classList: { contains: name => name === 'presentation-reference-menu' } };
+context.document.querySelectorAll = () => [referenceMenu];
+context.presentationScrollResets = new WeakMap();
+context.primePassageScrollAudio = () => {};
+let bindings = 0;
+let resets = 0;
+context.bindPassageScrollFeedback = element => {
+  assert.equal(element, referenceMenu);
+  bindings++;
+  return () => resets++;
+};
+context.centerOpenBibleMenus();
+context.centerOpenBibleMenus();
+assert.equal(bindings, 1, 'Repositioning Big Screen menus must not duplicate scroll ticks');
+assert.equal(resets, 2, 'Centering a selection resets the scroll baseline');
 
 // The library verse trigger is only about 60px wide. The floating menu needs
 // extra room for padding, its label, and the selection checkmark.

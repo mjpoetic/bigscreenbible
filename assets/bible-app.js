@@ -4861,6 +4861,28 @@ function recentVersionButtons(buttons) {
   return row;
 }
 
+function groupBibleVersionOptions(list, buttons) {
+  const groups = [];
+  const codes = [];
+  for (const [key, label] of Object.entries(bibleLanguages)) {
+    const options = Array.from(buttons).filter(([code]) => (translationLookup[code].language || "en") === key);
+    if (!options.length) continue;
+    const group = document.createElement("div");
+    group.className = "bible-version-group";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    const heading = document.createElement("div");
+    heading.className = "settings-choice-group-label";
+    heading.setAttribute("aria-hidden", "true");
+    heading.textContent = label;
+    group.append(heading, ...options.map(([, button]) => button));
+    list.append(group);
+    groups.push(group);
+    codes.push(...options.map(([code]) => code));
+  }
+  return { groups, codes };
+}
+
 function bindBibleVersionSearch(menu) {
   if (menu.querySelector(".bible-version-search")) return;
   const buttons = new Map();
@@ -4879,22 +4901,7 @@ function bindBibleVersionSearch(menu) {
   list.append(...menu.childNodes);
   // Keep controls such as Off above the groups. Move the existing options
   // so their event handlers survive and keyboard order matches the list.
-  const groups = [];
-  for (const [key, label] of Object.entries(bibleLanguages)) {
-    const options = Array.from(buttons).filter(([code]) => (translationLookup[code].language || "en") === key);
-    if (!options.length) continue;
-    const group = document.createElement("div");
-    group.className = "bible-version-group";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", label);
-    const heading = document.createElement("div");
-    heading.className = "settings-choice-group-label";
-    heading.setAttribute("aria-hidden", "true");
-    heading.textContent = label;
-    group.append(heading, ...options.map(([, button]) => button));
-    list.append(group);
-    groups.push(group);
-  }
+  const { groups } = groupBibleVersionOptions(list, buttons);
   menu.setAttribute("role", "group");
   const input = document.createElement("input");
   input.type = "search";
@@ -4922,6 +4929,8 @@ function bindBibleVersionSearch(menu) {
   globe.append(language);
   filters.append(input, globe);
   menu.append(filters, recent, list, empty);
+  primePassageScrollAudio();
+  const resetFeedback = bindPassageScrollFeedback(list);
   const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s.-]+/g, "");
   const terms = code => [code, translationDisplayCode(code), translationLookup[code].name].map(normalize);
   language.addEventListener("change", () => {
@@ -4938,6 +4947,7 @@ function bindBibleVersionSearch(menu) {
     recent.hidden = Boolean(query || language.value) || !recent.childElementCount;
     empty.hidden = Array.from(buttons.values()).some(button => !button.hidden);
     list.scrollTop = 0;
+    resetFeedback();
   });
   input.addEventListener("keydown", event => {
     if (["Escape", "Tab"].includes(event.key)) return;
@@ -5004,10 +5014,21 @@ function positionPresentationBibleMenus() {
   });
 }
 
+const presentationScrollResets = new WeakMap();
+
 function centerOpenBibleMenus() {
   positionPresentationBibleMenus();
   document.querySelectorAll(".open > .primary-version-menu, .focus-brand-version-menu, .parallel-version-menu, .open > .presentation-reference-menu")
-    .forEach(centerSelectedMenuOption);
+    .forEach(menu => {
+      centerSelectedMenuOption(menu);
+      if (menu.classList.contains("presentation-reference-menu")) {
+        if (!presentationScrollResets.has(menu)) {
+          primePassageScrollAudio();
+          presentationScrollResets.set(menu, bindPassageScrollFeedback(menu));
+        }
+        presentationScrollResets.get(menu)();
+      }
+    });
 }
 
 function openSettingsChoiceMenu(trigger, optionContent) {
@@ -5177,9 +5198,9 @@ function resolvePassageChoice(matches, query) {
 }
 
 function passageScrollPosition(menu) {
-  const first = menu.querySelector?.('[role="option"]') || menu.firstElementChild;
+  const first = menu.querySelector?.('[role="option"]:not([hidden]):not([hidden] *)') || menu.firstElementChild;
   const second = first?.nextElementSibling;
-  const rowStep = second ? second.offsetTop - first.offsetTop : 0;
+  const rowStep = second && !second.hidden ? second.offsetTop - first.offsetTop : first?.offsetHeight;
   const maxOffset = Math.max(0, menu.scrollHeight - menu.clientHeight);
   // Safari can report offsets beyond the scroll range during elastic overscroll.
   const offset = Math.max(0, Math.min(menu.scrollTop, maxOffset));
@@ -5354,9 +5375,13 @@ function bindPassageComboboxes() {
         group.appendChild(button);
       });
       let recent;
-      if (isVersion && (all || !input.value)) {
-        const buttons = Array.from(options.children);
-        recent = recentVersionButtons(new Map(visible.map((option, index) => [option.value, buttons[index]])));
+      if (isVersion) {
+        const buttons = new Map(visible.map((option, index) => [option.value, options.children[index]]));
+        if (all || !input.value) recent = recentVersionButtons(buttons);
+        // Keep keyboard selection in the same order as the grouped rows.
+        const { codes } = groupBibleVersionOptions(options, buttons);
+        const byCode = new Map(visible.map(option => [option.value, option]));
+        visible = codes.map(code => byCode.get(code));
       }
       if (!visible.length) {
         const empty = document.createElement("div");
@@ -5745,7 +5770,7 @@ function soundsSettings(prefix = "", options = {}) {
     <div class="setting-group settings-section-subgroup">
       <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("PassageScrollSoundsToggle")}" data-passage-scroll-sounds ${passageScrollSoundsEnabled() ? "checked" : ""} />
-        <span>Verse picker scroll sounds</span>
+        <span>Bible picker scroll sounds</span>
       </label>
       <p class="setting-help">Play a short tick when scrolling through books, chapters, or verses in Reader and Focus Mode.</p>
     </div>
@@ -6440,6 +6465,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.22.20": [
+      "The verse picker pins language headings as you browse versions. Bible version and passage lists now share optional scroll sounds and haptics, including in Big Screen.",
+    ],
     "2026.12.22.19": [
       "Browse Bible versions by language. Each language heading stays visible as you scroll through its translations.",
     ],
@@ -9099,7 +9127,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "AutoScrollEnabledToggle", "Auto-scroll controls", "Scripture & Reading", "automatic scrolling play pause")}
       ${result("reading", "AutoScrollSpeedLabel", "Auto-scroll speed", "Scripture & Reading", "automatic scrolling")}
       ${result("reading", "SideToolbarPositionLabel", "Landscape toolbar position", "Scripture & Reading", "left right side")}
-      ${result("sounds", "PassageScrollSoundsToggle", "Verse picker scroll sounds", "Sounds", "audible tick book chapter verse scrolling")}
+      ${result("sounds", "PassageScrollSoundsToggle", "Bible picker scroll sounds", "Sounds", "audible tick book chapter verse picker version translation scrolling")}
       ${result("sounds", "ModeTransitionSoundsToggle", "Mode transition sounds", "Sounds", "audio cue")}
       ${result("sounds", "AmbientSoundSelect", "Ambient Sounds", "Sounds", "still waters first light evening stars background soundscapes rain ocean white pink brown noise peaceful piano hymn Amazing Grace spiritual lo-fi music sleep timer")}
       ${result("sounds", "ModeTransitionVolume", "Mode transition volume", "Sounds", "audio loudness")}
