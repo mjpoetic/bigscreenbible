@@ -118,7 +118,7 @@ const scrub = {
     async play() { this.paused = false; },
   },
   panel: { querySelector: () => scrub.title },
-  title: {}, time: {}, seek: { setAttribute() {} }, reference: "Matthew 6",
+  title: {}, time: { setAttribute() {} }, seek: { setAttribute() {} }, reference: "Matthew 6",
   pendingVerse: null, follow: { checked: true }, chapterTimings: [[1, 0], [2, 60], [3, 90]],
   state: {}, offset: 0, matchMedia: () => ({ matches: false }),
   performance: { now: () => 0 },
@@ -144,6 +144,11 @@ vm.runInNewContext(
 );
 scrub.updateProgress();
 assert.equal(scrub.seek.value, 60);
+assert.equal(scrub.time.textContent, "1:00");
+scrub.time.onclick();
+assert.equal(scrub.time.textContent, "−5:40");
+scrub.time.onclick();
+assert.equal(scrub.time.textContent, "1:00");
 scrub.frame(300);
 assert.equal(scrub.surface.scrollTop, 50, "Playback eases through the midpoint");
 scrub.frame(600);

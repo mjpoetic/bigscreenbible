@@ -2197,7 +2197,8 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   parallelVersionDragCleanup?.();
   if (!preserveAutoScroll) pauseReaderAutoScroll({ updateControl: false });
   closeSearchScopeMenu();
-  closeSettingsChoiceMenu();
+  // The audio player lives outside the reader and survives verse changes.
+  if (!activeSettingsChoiceMenu?.trigger.closest("#audioBible")) closeSettingsChoiceMenu();
   if (!noteSearchAvailable() && normalizedSearchSource(state.searchSource) === "notes") {
     state.searchSource = "scripture";
     resetSearchForSource("scripture");
@@ -5087,6 +5088,20 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     `;
   }).join("");
   menu.style.setProperty("--custom-scripture-font", customScriptureFontStack(Boolean(trigger.closest("#presentation"))));
+  if (select.hasAttribute("data-ambient-sound")) {
+    menu.classList.add("soundscape-menu");
+    let group;
+    for (const child of Array.from(menu.children)) {
+      if (child.classList.contains("settings-choice-group-label")) {
+        group = document.createElement("div");
+        group.className = "soundscape-group";
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", child.textContent);
+        menu.append(group);
+      }
+      group.append(child);
+    }
+  }
   if (choices.some(option => option.dataset.choiceCode)) bindBibleVersionSearch(menu);
   (dialog || document.body).appendChild(menu);
   if (dialog) {
@@ -5155,11 +5170,12 @@ function openSettingsChoiceMenu(trigger, optionContent) {
   activeSettingsChoiceMenu = { menu, trigger, select };
   if (trigger.closest(".focus-reading-controls")) revealMobileSettingsButton();
   document.addEventListener("pointerdown", closeSettingsChoiceMenuOnOutsidePointerDown, true);
-  if (menu.classList.contains("searchable-versions")) {
+  if (menu.classList.contains("searchable-versions") || trigger.closest("#audioBible")) {
     // Keep the search field attached while Settings settles or the keyboard opens.
     const reposition = event => {
       if (event.target === menu || (event.target instanceof Node && menu.contains(event.target))) return;
-      positionSettingsChoiceMenu(trigger, menu, true);
+      if (trigger.closest("#audioBible") && event.type === "scroll" && !trigger.closest("#audioBible").contains(event.target)) return;
+      positionSettingsChoiceMenu(trigger, menu, select.dataset.choiceMenuWide === "true");
     };
     window.addEventListener("scroll", reposition, true);
     window.addEventListener("resize", reposition);
@@ -5751,7 +5767,10 @@ function handleControlHaptic(event) {
 
 function ambientChoiceMarkup(id) {
   const ambient = window.bsbAmbient;
-  const choices = ambient.catalog.map(sound => ({ value: sound.key, label: sound.name, group: sound.music ? "Music" : "Nature & noise" }));
+  const groups = ["Music", "Nature", "Noise"];
+  const choices = ambient.catalog.map(sound => ({
+    value: sound.key, label: sound.name, group: sound.music ? "Music" : sound.src ? "Nature" : "Noise",
+  })).sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
   return settingsChoiceMarkup(id, ambient.preferences.sound, choices, { label: "Ambient sound", wide: true })
     .replace("<select ", "<select data-ambient-sound ");
 }
@@ -6485,6 +6504,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.5": [
+      "Seven new soundscapes join the Music and Nature sections. Pinned headings make it easier to browse Music, Nature and Noise while verses advance.",
+      "Tap the Audio Bible clock to switch between elapsed and remaining chapter time. Stop and close now sits beside Play.",
+    ],
     "2026.12.23.4": [
       "Reader and Parallel Study open faster on Android. Buttons keep their pressed state without the blue flash, and Verse of the Day leaves more room for reading on narrow phones.",
     ],
@@ -20111,8 +20134,9 @@ function openAudioBible() {
     <audio preload="metadata"></audio>
     <div class="audio-transport">
       <button type="button" data-play aria-label="Play">▶︎</button>
+      <button type="button" data-stop aria-label="Stop and close" title="Stop and close"><svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="currentColor"/></svg></button>
       <input type="range" min="0" max="0" step="0.1" value="0" data-audio-seek disabled aria-label="Seek in chapter">
-      <span data-time>0:00</span>
+      <button type="button" data-time aria-label="Show remaining chapter time">0:00</button>
     </div>
     <div class="audio-options" id="audioSpeedChoices" role="group" aria-label="Playback speed">
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
@@ -20132,7 +20156,7 @@ function openAudioBible() {
     <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
     <span data-audio-status role="status"></span><button type="button" data-retry hidden>Retry</button>
     <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
-    <button type="button" data-stop>Stop and close</button>`;
+`;
   document.body.append(panel);
   // Keep playback outside the rerendered app, but use the actual Settings
   // surface so Classic, Glass and accessibility overrides all match.
@@ -20231,11 +20255,23 @@ function openAudioBible() {
   const heading = panel.querySelector("strong");
   let scrubbing = false;
   let resumeAfterSeek = false;
+  let remaining = false;
+  function displayTime(seconds) {
+    const duration = Number(seek.max);
+    time.textContent = remaining && duration
+      ? "−" + clockLabel(Math.ceil(Math.max(0, duration - seconds)))
+      : clockLabel(seconds);
+  }
+  time.onclick = () => {
+    remaining = !remaining;
+    time.setAttribute("aria-label", remaining ? "Show elapsed chapter time" : "Show remaining chapter time");
+    displayTime(Number(seek.value));
+  };
   function displayPosition(seconds, verse) {
-    time.textContent = clockLabel(seconds);
+    displayTime(seconds);
     const target = verse ? reference + ":" + verse + (chapterTimings ? "" : " (estimated)") : reference;
     if (heading.textContent !== target) heading.textContent = target;
-    seek.setAttribute("aria-valuetext", time.textContent + " of " + clockLabel(Number(seek.max)) + ", " + target);
+    seek.setAttribute("aria-valuetext", clockLabel(seconds) + " of " + clockLabel(Number(seek.max)) + ", " + target);
   }
   function updateProgress() {
     if (scrubbing) return;
@@ -20657,7 +20693,7 @@ function openAudioBible() {
     scrubbing = false;
     seek.disabled = true;
     seek.value = seek.max = 0;
-    time.textContent = "0:00";
+    displayTime(0);
     chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb] : null;
     let url = localBSB ? "https://openbible.com/audio/souer/" + bsb : "https://ebible.org/eng-web/audio/" + web;
     status.textContent = localBSB ? "Streams from OpenBible.com" : "Streams from eBible.org";

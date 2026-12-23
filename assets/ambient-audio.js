@@ -17,6 +17,13 @@
     { key: "lofi-unwind", name: "Unwind · Lo-fi", src: "./assets/audio/ambient/lofi-unwind.mp3", seconds: 87.697, lead: 0.25, music: true, credit: "Lofi Relaxing by VelarioMusic · Pixabay" },
     { key: "lofi-glow", name: "Glow · Lo-fi", src: "./assets/audio/ambient/lofi-glow.mp3", seconds: 101.829, lead: 0.25, music: true, credit: "Beautiful Lofi by ZephiraMusic · Pixabay" },
     { key: "lofi-focus", name: "Focus · Lo-fi", src: "./assets/audio/ambient/lofi-focus.mp3", seconds: 86.155, lead: 0.25, music: true, credit: "Lofi Focus by ZephiraMusic · Pixabay" },
+    { key: "rising-hope", name: "Rising Hope", src: "./assets/audio/ambient/rising-hope.mp3", seconds: 124, lead: 0.25, music: true, credit: "Inspiring Cinematic Music by Tunetank · Pixabay" },
+    { key: "the-ascent", name: "The Ascent", src: "./assets/audio/ambient/the-ascent.mp3", seconds: 153, lead: 0.25, music: true, credit: "Dramatic - Dramatic Music by The_Mountain · Pixabay" },
+    { key: "day-of-awe", name: "Day of Awe", src: "./assets/audio/ambient/day-of-awe.mp3", seconds: 140, lead: 0.25, music: true, credit: "Dramatic by NastelBom · Pixabay" },
+    { key: "sweet-by-and-by", name: "In the Sweet By and By", src: "./assets/audio/ambient/sweet-by-and-by.mp3", seconds: 99, lead: 0.25, music: true, credit: "In the Sweet By and By (Acoustic Hymn) by JesseQuinn · Pixabay" },
+    { key: "jesus-paid-it-all", name: "Jesus Paid It All", src: "./assets/audio/ambient/jesus-paid-it-all.mp3", seconds: 208, lead: 0.25, music: true, credit: "Jesus Paid It All by Overbrook · Pixabay" },
+    { key: "garden-birdsong", name: "Garden Birdsong", src: "./assets/audio/ambient/garden-birdsong.mp3", seconds: 160, lead: 0.25, credit: "Garden birdsong with Curlew by freesound_community · Pixabay" },
+    { key: "night-crickets", name: "Night Crickets", src: "./assets/audio/ambient/night-crickets.mp3", seconds: 174, lead: 0.25, credit: "Night Ambience by freesound_community · Pixabay" },
   ]);
   const storageKey = "bsb_ambient_preferences_v1";
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
@@ -198,7 +205,7 @@
         return balanceBuffer(buffer);
       })() : Promise.resolve(noiseBuffer(sound.key));
       // Avoid retaining every decoded song on phones. Playing sources own their buffers.
-      if (sound.music) for (const item of catalog) if (item.music) buffers.delete(item.key);
+      if (sound.lead || sound.music) for (const item of catalog) if (item.lead || item.music) buffers.delete(item.key);
       buffers.set(sound.key, promise);
       promise.catch(() => { if (buffers.get(sound.key) === promise) buffers.delete(sound.key); });
     }

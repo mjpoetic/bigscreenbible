@@ -29865,13 +29865,13 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
 }
 
 .book-picker-options,
-.book-picker-testament, .bible-version-group {
+.book-picker-testament, .bible-version-group, .soundscape-group {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
 
-:is(.book-picker-testament, .bible-version-group) > .settings-choice-group-label {
+:is(.book-picker-testament, .bible-version-group, .soundscape-group) > .settings-choice-group-label {
   --book-heading-shade: color-mix(in srgb, var(--panel) 90%, var(--muted));
   position: sticky;
   z-index: 1;
@@ -29885,7 +29885,7 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  :is(.book-picker-testament, .bible-version-group) > .settings-choice-group-label {
+  :is(.book-picker-testament, .bible-version-group, .soundscape-group) > .settings-choice-group-label {
     background: color-mix(in srgb, var(--book-heading-shade) 86%, transparent);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
@@ -32120,7 +32120,16 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 #audioBible [data-adjust] button { flex: 1; }
 #audioBible input { accent-color: var(--gold); }
 #audioBible input[type=range] { min-width: 0; flex: 1; height: 36px; padding: 0; }
-#audioBible [data-time] { font-variant-numeric: tabular-nums; }
+#audioBible [data-stop] { display: grid; place-items: center; flex: 0 0 40px; }
+#audioBible [data-time] {
+  font-variant-numeric: tabular-nums;
+  min-width: 6ch;
+  background: transparent;
+  border: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-choice-menu.soundscape-menu { padding-block: 0; scroll-padding-top: 32px; }
 #audioBible audio { display: none; }
 #audioBible [role=status] { font-size: 12px; font-weight: 400; }
 #audioBible [hidden],

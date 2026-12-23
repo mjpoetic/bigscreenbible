@@ -27,6 +27,13 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         "lofi-unwind": 87.697,
         "lofi-glow": 101.829,
         "lofi-focus": 86.155,
+        "rising-hope": 124,
+        "the-ascent": 153,
+        "day-of-awe": 140,
+        "sweet-by-and-by": 99,
+        "jesus-paid-it-all": 208,
+        "garden-birdsong": 160,
+        "night-crickets": 174,
     ]
     private var engine: AVAudioEngine?
     private var primary: AVAudioPlayerNode?

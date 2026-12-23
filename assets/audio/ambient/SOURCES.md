@@ -66,3 +66,15 @@ The source downloads are not bundled. Each mix includes 250 ms of circular audio
 - Unwind — Lofi Relaxing by VelarioMusic (Pixabay track 598427, source file `velariomusic-lofi-relaxing-598427.mp3`). Loop 87.697 s from 11 s, 4 s crossfade.
 - Glow — Beautiful Lofi by ZephiraMusic (Pixabay track 603162, source file `zephiramusic-beautiful-lofi-603162.mp3`). Loop 101.829 s from 13 s, 4 s crossfade.
 - Focus — Lofi Focus by ZephiraMusic (Pixabay track 606303, source file `zephiramusic-lofi-focus-606303.mp3`). Loop 86.155 s from 9 s, 4 s crossfade.
+
+## Cinematic music, hymns and nature
+
+Pixabay recordings adapted for narration with loudness balancing, circular crossfades and 250 ms decoding handles.
+
+- Rising Hope — Inspiring Cinematic Music by Tunetank (Pixabay 409347). Loop 124 s, 5 s crossfade.
+- The Ascent — Dramatic - Dramatic Music by The_Mountain (Pixabay 508006). Loop 153 s, 4 s crossfade.
+- Day of Awe — Dramatic by NastelBom (Pixabay 647446). Loop 140 s, 6 s crossfade.
+- In the Sweet By and By — In the Sweet By and By (Acoustic Hymn) by JesseQuinn (Pixabay 171396). Loop 99 s, 4 s crossfade.
+- Jesus Paid It All — Jesus Paid It All by Overbrook (Pixabay 387257). Loop 208 s, 7 s crossfade.
+- Garden Birdsong — Garden birdsong with Curlew by freesound_community (Pixabay 16937). Loop 160 s, 5 s crossfade.
+- Night Crickets — Night Ambience by freesound_community (Pixabay 17064). Loop 174 s, 5 s crossfade.

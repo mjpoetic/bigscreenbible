@@ -137,6 +137,14 @@ assert.ok(stops.length >= 5);
 const mixes = player.catalog.filter(sound => sound.key.startsWith("lofi-"));
 assert.equal(mixes.length, 5);
 const plugin = readFileSync(new URL("../ios/App/App/BSBNarrationMixPlugin.swift", import.meta.url), "utf8");
+const additions = player.catalog.filter(sound => ["rising-hope","the-ascent","day-of-awe","sweet-by-and-by","jesus-paid-it-all","garden-birdsong","night-crickets"].includes(sound.key));
+assert.equal(additions.length, 7);
+assert.equal(additions.filter(sound => sound.music).length, 5);
+for (const sound of additions) {
+  assert.equal(sound.lead, 0.25);
+  assert.ok(sound.credit.includes("Pixabay"));
+  assert.ok(plugin.includes(`"${sound.key}": ${sound.seconds},`));
+}
 const pianoMixes = player.catalog.filter(sound => ["piano", "grace"].includes(sound.key));
 assert.deepEqual(Array.from(pianoMixes, sound => sound.seconds), [128, 120]);
 for (const sound of [...mixes, ...pianoMixes]) {
