@@ -32449,8 +32449,7 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
 #audioBible:not(.big-audio) :is([data-big-start], [data-big-listening]),
 #audioBible.big-audio.mini > div:first-child button:is([data-mini-reader], [data-tools], [data-mini-rate]),
 #audioBible.big-audio [data-manual],
-#audioBible.big-audio label:has([data-follow], [data-keep-visible]),
-body:has(.presentation.open.no-buttons) #audioBible.big-audio.mini { display: none; }
+#audioBible.big-audio label:has([data-follow], [data-keep-visible]) { display: none; }
 #audioBible.big-audio:not(.mini) [data-big-listening] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -32599,8 +32598,8 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
   max-height: 88dvh;
   border: 0;
   border-radius: 20px;
-  background: #f5f5f3;
-  color: #202630;
+  background: var(--panel);
+  color: var(--ink);
   padding: 18px;
   font: 15px/1.45 system-ui, sans-serif;
   overscroll-behavior: contain;
@@ -32618,10 +32617,10 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
   font: inherit;
   font-weight: 600;
   border-radius: 10px;
-  border: 1px solid #d1d6dd;
+  border: 1px solid var(--line);
   min-height: 42px;
-  background: white;
-  color: #253548;
+  background: var(--paper);
+  color: var(--ink);
   padding: 6px 12px;
   cursor: pointer;
   max-width: 100%;
@@ -32629,15 +32628,15 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
 .af-dialog button:disabled { opacity: .55; }
 .af-dialog nav { margin: 14px 0; }
 .af-dialog nav button { flex: 1; padding-inline: 4px; }
-.af-dialog button[aria-pressed=true], .af-dialog .af-primary { background: #23466b; color: white; }
+.af-dialog button[aria-pressed=true], .af-dialog .af-primary { background: var(--teal); color: var(--accent-ink); border-color: var(--teal); }
 .af-controls { display: grid; gap: 12px; }
 .af-controls > * { min-width: 0; }
 .af-options:not([hidden]) { justify-content: flex-start; flex-wrap: wrap; gap: 8px 16px; }
 .af-controls label:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .af-controls select { width: 100%; }
-.af-controls input[type=checkbox] { width: 19px; height: 19px; accent-color: #23466b; }
+.af-controls input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--teal); }
 .af-dialog [role=status]:not(:empty) { margin: 12px 0; font-weight: 600; }
-.af-preview > p { font-size: 13px; border-top: 1px solid #ddd; padding-top: 8px; }
+.af-preview > p { font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
 .af-preview .print-sheet { display: block; font: 17px/1.6 Georgia, serif; background: white; color: #151515; }
 .af-preview .af-highlight { background: var(--ink) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .af-preview .af-circle { border: 1.6px solid var(--ink); border-radius: 1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -32646,7 +32645,22 @@ body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion
 .af-note { display: block; white-space: pre-wrap; text-align: left; font: 14px/1.5 system-ui, sans-serif; margin: 8px 0; padding-left: 10px; border-left: 2px solid #777; }
 .af-page { break-before: page; }
 @media screen {
-  .af-preview .print-sheet { margin-top: 16px; padding: 16px; border-radius: 12px; }
+  .af-dialog {
+    color-scheme: inherit;
+    border: 1px solid var(--glass-edge, var(--line));
+    background: var(--glass-fill, var(--panel));
+    box-shadow: var(--glass-shadow, var(--shadow));
+    -webkit-backdrop-filter: var(--glass-blur, none);
+    backdrop-filter: var(--glass-blur, none);
+  }
+  html[data-control-material="glass"] .af-dialog :is(button, select) {
+    border-radius: 16px;
+    border-color: var(--glass-edge);
+    background-image: linear-gradient(var(--glass-reflection), transparent);
+    box-shadow: var(--glass-shadow);
+  }
+  .af-dialog :is(button, select):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .af-preview .print-sheet { color-scheme: light; margin-top: 16px; padding: 16px; border-radius: 12px; }
   .af-preview h1 { font-size: 24px; margin: 0; }
   .af-preview .print-version, .af-preview .print-brand { font: 600 12px system-ui; color: #616673; }
   .af-preview .print-verse + .print-verse::before { content: " "; }

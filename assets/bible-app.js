@@ -835,6 +835,8 @@ function normalizeStartupMode(value, legacyBigScreen) {
     : legacyBigScreen === false ? "reader" : "big";
 }
 
+const motionClock = { time: 0, sampled: 0, rate: 1, target: 1, frame: 0 };
+
 const state = {
   memoryPractice: null,
   memorySearch: "",
@@ -2384,6 +2386,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   animateSelectionBarExit(selectionBarExit);
   animateSelectionBarReveal(selectionBarWasVisible);
   window.bsbAmbient?.syncControls();
+  syncPresentationMotion();
   if (readingFocusSnapshot && document.activeElement === document.body) {
     const region = document.getElementById("scriptureReadingRegion");
     if (region?.getAttribute("aria-label") === readingFocusSnapshot.label) {
@@ -6505,6 +6508,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.1": [
+      "Big Screen keeps the audio pill available in No buttons mode. Starlight, Vapor and Flowing Light gently speed up during narration and slow back down on pause or stop.",
+      "Print, export and restore controls now follow your colors, dark mode and Liquid Glass settings.",
+    ],
     "2026.12.23.11": [
       "Big Screen dims the background during Audio Bible playback and spotlights each passage as Follow audio or Immersive mode advances.",
     ],
@@ -20352,6 +20359,7 @@ function openAudioBible() {
   function updateListening() {
     const playing = !audio.paused && !audio.ended;
     panel.classList.toggle("audio-playing", playing);
+    syncPresentationMotion();
     miniPlay.textContent = playing ? "Ⅱ" : "▶︎";
     miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
     playButton.textContent = miniPlay.textContent;
@@ -20453,7 +20461,7 @@ function openAudioBible() {
   function positionPlayer() {
     if (!panel.isConnected) return;
     if (state.mode === "big") {
-      const bar = document.querySelector(".presentation.open .presentation-bottom");
+      const bar = document.querySelector(".presentation.open:not(.no-buttons) .presentation-bottom");
       const inset = panel.classList.contains("mini") && bar ? innerHeight - bar.getBoundingClientRect().top : 0;
       panel.style.setProperty("--audio-footer", Math.max(0, inset) + "px");
       return;
@@ -20828,6 +20836,7 @@ function openAudioBible() {
     audio.load();
     audio.dispose?.();
     panel.remove();
+    syncPresentationMotion();
   }
   stopButton.onclick = () => {
     dismiss();
@@ -30503,6 +30512,44 @@ function syncPresentationVideo(previousVideo) {
   }
 }
 
+// Integrate the actual rate so replacing the passage preserves the animation phase.
+function presentationMotionSeconds() {
+  const now = performance.now();
+  motionClock.time += (now - motionClock.sampled) * motionClock.rate / 1000;
+  motionClock.sampled = now;
+  return motionClock.time;
+}
+
+function syncPresentationMotion() {
+  const clock = motionClock;
+  const layer = state.mode === "big" && document.querySelector('.presentation.open .presentation-motion:not([data-motion="video"])');
+  const target = layer && document.querySelector("#audioBible.big-audio.audio-playing") ? 1.55 : 1;
+  if (clock.layer === layer && clock.target === target) return;
+  clock.layer = layer;
+  if (clock.frame) cancelAnimationFrame(clock.frame);
+  clock.frame = 0;
+  if (clock.target !== target) {
+    clock.target = target;
+    clock.from = clock.rate;
+    clock.start = performance.now();
+  }
+  if (!layer || !layer.getAnimations || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    presentationMotionSeconds();
+    clock.rate = clock.target = 1;
+    return;
+  }
+  if (clock.rate === 1 && target === 1) return;
+  const animations = layer.getAnimations({ subtree: true });
+  function step() {
+    presentationMotionSeconds();
+    const t = Math.min(1, (clock.sampled - clock.start) / 1600);
+    clock.rate = t === 1 ? target : clock.from + (target - clock.from) * t * t * (3 - 2 * t);
+    for (const animation of animations) animation.playbackRate = clock.rate;
+    clock.frame = t < 1 ? requestAnimationFrame(step) : 0;
+  }
+  step();
+}
+
 function presentationBackgroundMotionMarkup() {
   if (state.mode !== "big" || state.presentationBackgroundMotion === "off") return "";
   if (state.presentationBackgroundMotion === "video") {
@@ -30510,7 +30557,7 @@ function presentationBackgroundMotionMarkup() {
     return `<div class="presentation-motion presentation-video-slot" data-motion="video" aria-hidden="true" style="--video-opacity:${1 - state.presentationVideoDim / 100};--video-blur:${state.presentationVideoBlur}px"></div>`;
   }
   // Use the same clock across passage changes, including alternating cycles.
-  const elapsed = performance.now() / 1000;
+  const elapsed = presentationMotionSeconds();
   const intensity = normalizePresentationMotionIntensity(state.presentationMotionIntensity);
   const duration = { subtle: 32, medium: 22, strong: 16 }[intensity];
   const timing = (seconds, offset = 0) =>
@@ -33394,6 +33441,7 @@ function bindEvents() {
       const template = document.createElement("template");
       template.innerHTML = presentationBackgroundMotionMarkup();
       layer.replaceWith(template.content.firstElementChild);
+      syncPresentationMotion();
     }
     scheduleCloudSync();
   });

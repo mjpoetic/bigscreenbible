@@ -408,11 +408,13 @@ assert.doesNotMatch(source, /presentationVersionPicker\("search", version\)/);
 
 console.log("Presentation display tests passed");
 
-const motionContext = { clamp: (value, min, max) => Math.min(max, Math.max(min, value)), state: { mode: "big", presentationBackgroundMotion: "off", presentationMotionIntensity: "subtle" }, performance: { now: () => 12500 } };
+const motionContext = { motionClock: { time: 0, sampled: 0, rate: 1, target: 1, frame: 0 }, clamp: (value, min, max) => Math.min(max, Math.max(min, value)), state: { mode: "big", presentationBackgroundMotion: "off", presentationMotionIntensity: "subtle" }, performance: { now: () => 12500 } };
 vm.createContext(motionContext);
 vm.runInContext(`${extractFunction("normalizePresentationBackgroundMotion")}
 ${extractFunction("normalizePresentationStarCount")}
 ${extractFunction("normalizePresentationMotionIntensity")}
+${extractFunction("presentationMotionSeconds")}
+${extractFunction("syncPresentationMotion")}
 ${extractFunction("presentationBackgroundMotionMarkup")}
 globalThis.normalizeMotion = normalizePresentationBackgroundMotion; globalThis.motionMarkup = presentationBackgroundMotionMarkup;`, motionContext);
 for (const invalid of [null, undefined, "unknown", "<script>"]) assert.equal(motionContext.normalizeMotion(invalid), "off");
@@ -736,3 +738,43 @@ assert.equal(pair.splitPairedVerse(longTranslation, primaryPages.length).join(" 
 assert.ok(primaryPages.every(p => shortTranslation.slice(p.start, p.end) === p.text));
 assert.match(presentationSettingsPanelSource, /settingsChoiceMarkup\("presentationBilingualVersion"/);
 assert.doesNotMatch(presentationSettingsPanelSource, /settingsChoiceMarkup\("presentationSecondVersion"/);
+
+// A verse render replaces the layer, but must not restart the ramp or reset phase.
+{
+  let now = 12500, playing = true, frame;
+  const makeLayer = () => ({ animation: {}, getAnimations() { return [this.animation]; } });
+  let layer = makeLayer();
+  Object.assign(motionContext, {
+    performance: { now: () => now },
+    document: { querySelector: selector => selector.startsWith("#audioBible") ? playing : layer },
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: callback => { frame = callback; return 1; },
+    cancelAnimationFrame: () => { frame = null; },
+  });
+  motionContext.state.mode = "big";
+  motionContext.syncPresentationMotion();
+  assert.equal(layer.animation.playbackRate, 1);
+  now += 800;
+  frame();
+  const midway = layer.animation.playbackRate;
+  assert.ok(midway > 1 && midway < 1.55);
+  const phase = motionContext.presentationMotionSeconds();
+  layer = makeLayer();
+  motionContext.syncPresentationMotion();
+  assert.equal(layer.animation.playbackRate, midway);
+  assert.equal(motionContext.presentationMotionSeconds(), phase);
+  now += 800;
+  frame();
+  assert.equal(layer.animation.playbackRate, 1.55);
+  now += 1000;
+  assert.ok(Math.abs(motionContext.presentationMotionSeconds() - phase - .8 * midway - 1.55) < 1e-6);
+  playing = false;
+  motionContext.syncPresentationMotion();
+  now += 800;
+  frame();
+  assert.equal(layer.animation.playbackRate, midway);
+  now += 800;
+  frame();
+  assert.equal(layer.animation.playbackRate, 1);
+  assert.equal(motionContext.motionClock.frame, 0);
+}
