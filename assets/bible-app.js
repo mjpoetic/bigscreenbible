@@ -6505,6 +6505,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.11": [
+      "Big Screen dims the background during Audio Bible playback and spotlights each passage as Follow audio or Immersive mode advances.",
+    ],
     "2026.12.23.10": [
       "Find Thunderstorm under Nature. Adjust Rain to layer extra rainfall over the recording’s light rain.",
     ],
@@ -20348,6 +20351,7 @@ function openAudioBible() {
   const follow = panel.querySelector("[data-follow]");
   function updateListening() {
     const playing = !audio.paused && !audio.ended;
+    panel.classList.toggle("audio-playing", playing);
     miniPlay.textContent = playing ? "Ⅱ" : "▶︎";
     miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
     playButton.textContent = miniPlay.textContent;
@@ -20555,7 +20559,7 @@ function openAudioBible() {
     state.presentationPart = part;
     render();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.querySelector(".presentation.open .presentation-copy")?.animate(
+      for (const copy of document.querySelectorAll(".presentation.open .presentation-copy")) copy.animate(
         [{ opacity: 0, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0)" }],
         { duration: scrubbing ? 140 : 430, easing: "ease-out" });
     }
@@ -20882,7 +20886,10 @@ function openAudioBible() {
     applyChapterMove(1, next);
     load(true);
   }
-  audio.onended = advanceChapter;
+  audio.onended = () => {
+    updateListening();
+    advanceChapter();
+  };
   const wakeEvents = ["pointerdown", "pointermove", "keydown"];
   function wakePlayer(event) {
     if (state.mode !== "big") return;
@@ -20907,6 +20914,7 @@ function openAudioBible() {
       revealPlayer();
     }
     panel.classList.toggle("immersive", big && bigMode === "immersive");
+    panel.classList.toggle("audio-following", big && bigMode !== "manual");
     for (const button of listeningButtons) button.setAttribute("aria-pressed", String(button.dataset.listen === bigMode));
     if (big) bigStart.textContent = "Play from here · " + state.reference + ":" + state.verse;
   }

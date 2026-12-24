@@ -32406,6 +32406,45 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
 }
 
 /* Big Screen keeps playback independent of the replacement passage DOM. */
+/* The player survives slide renders. Keep the vignette behind Scripture and
+   above the background motion, with the light sized by the passage itself. */
+@media screen {
+  .presentation.open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgb(0 0 0 / 20%), rgb(0 0 0 / 58%) 90%);
+    opacity: 0;
+  }
+  .presentation.open .presentation-passage::before {
+    content: "";
+    position: absolute;
+    inset: -12% -8%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse closest-side, var(--audio-light, rgb(255 226 166 / 15%)), transparent);
+    opacity: 0;
+  }
+  .presentation.open:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+    [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+    [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) {
+    --audio-vignette: .56;
+    --audio-light: rgb(255 251 235 / 46%);
+  }
+  body:has(#audioBible.big-audio.audio-playing) .presentation.open::after {
+    opacity: var(--audio-vignette, 1);
+  }
+  body:has(#audioBible.big-audio.audio-playing.audio-following) .presentation.open .presentation-passage::before {
+    opacity: 1;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .presentation.open::after, .presentation.open .presentation-passage::before {
+    transition: opacity 380ms ease;
+  }
+}
 #audioBible.big-audio { z-index: 110; }
 #audioBible:not(.big-audio) :is([data-big-start], [data-big-listening]),
 #audioBible.big-audio.mini > div:first-child button:is([data-mini-reader], [data-tools], [data-mini-rate]),
