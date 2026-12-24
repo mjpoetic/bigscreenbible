@@ -110,6 +110,7 @@ window.BibleAudioSync = (() => {
     if (cap?.getPlatform?.() !== "ios" || !cap.isPluginAvailable?.("BSBVoicePlayer")) return element;
     const plugin = cap.Plugins?.BSBVoicePlayer || cap.registerPlugin("BSBVoicePlayer");
     let chapter = {};
+    let timedSleep = false;
     let token, url = "", time = 0, rate = 1, volume = 1, muted = false, revision = 0;
     function emit(name) {
       const event = new Event(name);
@@ -136,6 +137,7 @@ window.BibleAudioSync = (() => {
         send("close");
         url = "";
         token = null;
+        timedSleep = false;
         player.readyState = 0;
         player.duration = NaN;
         time = 0;
@@ -161,7 +163,18 @@ window.BibleAudioSync = (() => {
         chapter = { reference, edition, start: segment?.start ?? 0, end: segment?.end ?? 0 };
         if (player.readyState) send("chapter", chapter);
       },
-      setSleep(deadline, end, verses, fadeSeconds = 15) { send("sleep", { deadline, end, verses, fadeSeconds }); },
+      setSleep(deadline, verses) {
+        timedSleep = true;
+        send("sleep", { deadline, end: 0, verses });
+      },
+      setBoundary(end) {
+        // Older iOS builds fade for 15 seconds on any nonzero sleep end,
+        // even with fadeSeconds: 0. They ignore this new command and the
+        // existing JS media clock still enforces the boundary while active.
+        if (timedSleep) send("sleep", { deadline: 0, end: 0, verses: [] });
+        timedSleep = false;
+        send("boundary", { end });
+      },
       dispose() { subscription.then(handle => handle.remove()).catch(() => {}); },
     });
     Object.defineProperties(player, {
@@ -215,6 +228,7 @@ window.BibleAudioSync = (() => {
         case "error": fail(); break;
         case "ended":
           if (player.seeking) break;
+          if (Number.isFinite(event.time)) time = event.time;
           player.ended = player.paused = true;
           emit("pause");
           emit("ended");
@@ -311,7 +325,8 @@ window.BibleAudioSync = (() => {
         nativePlan = signature;
         const offset = audio.currentTime - clock.currentTime;
         const verses = deadline && finish.checked ? [...options.timings().map(([, t]) => t + offset), clock.duration + offset] : [];
-        audio.setSleep(deadline, deadline ? 0 : mediaEnd, verses, deadline ? 15 : 0);
+        if (deadline) audio.setSleep(deadline, verses);
+        else audio.setBoundary(mediaEnd);
       }
       options.fade(audio.setSleep ? 1 : gain, gain, deadline && Number.isFinite(left) && !audio.paused ? Date.now() + left * 1000 : 0, !!mode);
     }

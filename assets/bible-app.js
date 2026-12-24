@@ -6545,6 +6545,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.9": [
+      "Keep narration at your chosen volume through the end of a daily passage, chapter or book. Find the Follow audio checkbox in Playback settings.",
+    ],
     "2026.12.24.8": [
       "Hear the full narration for Verse of the Day and end-of-chapter or end-of-book sleep stops. Background sounds fade gently afterward.",
     ],
@@ -20236,9 +20239,9 @@ function openAudioBible(startChapter = false) {
       <button type="button" data-listen="immersive">Immersive</button>
     </div>
     <button type="button" data-big-start>Play from here</button>
-    <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
-    <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
     <details class="audio-section"><summary>Playback settings</summary>
+      <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
+      <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
       <label><input type="checkbox" data-next checked> Play next chapter</label>
       <label hidden><input type="checkbox" data-chime> Chapter chime</label>
       <label hidden><input type="checkbox" data-announce> Chapter announcement</label>
@@ -20317,9 +20320,6 @@ function openAudioBible(startChapter = false) {
     // Keep linked ambience independent of its standalone timer. The clip
     // clock stops playback on the web, and iOS also enforces it while locked.
     background?.sleepFade(1, 1, 0, true);
-    audio.addEventListener("playing", () => {
-      audio.setSleep?.(0, audio.currentTime + clock.duration - clock.currentTime, [], 0);
-    });
   }
   let edition = state.versions[0];
   let chapterTimings = null;
@@ -20951,6 +20951,7 @@ function openAudioBible(startChapter = false) {
         clock.setSegment(clip);
         clock.currentTime = 0;
         audio.setChapter?.(reference, edition, clip);
+        audio.setBoundary?.(clip.end);
         updateProgress();
       }, { once: true, signal: request.signal });
     }

@@ -108,7 +108,9 @@ routing.setNarrationSession(false);
 delete routing.navigator.audioSession;
 routing.setNarrationSession(true);
 routing.setNarrationSession(false);
-assert.match(source, /type="checkbox" data-follow checked/);
+assert.match(source, /<summary>Playback settings<\/summary>\s*<label><input type="checkbox" data-follow checked/);
+assert.match(source, /audio\.setBoundary\?\.\(clip\.end\)/);
+assert.doesNotMatch(source, /audio\.setSleep/);
 assert.doesNotMatch(source.slice(source.indexOf("function focusFloatingControls()"), source.indexOf("function focusControlsInUse()")), /#audioBible/);
 console.log("Audio session routing, Follow audio default and independent visibility passed.");
 

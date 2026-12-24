@@ -142,13 +142,22 @@ for (const asyncListener of [false, true]) {
   assert.equal(commands.at(-1).volume, 0);
   transport.muted = false;
   assert.equal(commands.at(-1).volume, .65);
-  transport.setSleep(90000, 0, [10, 20]);
+  const beforeBoundary = commands.length;
+  transport.setBoundary(20);
+  assert.equal(commands.length, beforeBoundary + 1);
+  assert.equal(commands.at(-1).action, "boundary");
+  assert.equal(commands.at(-1).end, 20);
+  transport.setSleep(90000, [10, 20]);
   assert.equal(commands.at(-1).action, "sleep");
   assert.equal(commands.at(-1).deadline, 90000);
-  assert.equal(commands.at(-1).fadeSeconds, 15);
-  transport.setSleep(0, 20, [], 0.35);
+  assert.equal(commands.at(-1).end, 0);
+  transport.setBoundary(20);
+  assert.equal(commands.at(-2).action, "sleep");
+  assert.equal(commands.at(-2).deadline, 0, "Clear the old wall-clock timer");
+  assert.equal(commands.at(-1).action, "boundary");
   assert.equal(commands.at(-1).end, 20);
-  assert.equal(commands.at(-1).fadeSeconds, 0.35);
+  assert.ok(!commands.some(c => c.action === "sleep" && c.end > 0),
+    "Legacy iOS fades every sleep end, regardless of fadeSeconds");
   deliver({ type: "sleepstop", id: first, time: 20 });
   assert.equal(transport.paused, true);
   assert.equal(transport.currentTime, 20);

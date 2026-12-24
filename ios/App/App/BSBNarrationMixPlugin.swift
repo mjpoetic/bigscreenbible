@@ -528,11 +528,16 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 case "volume":
                     self.voiceVolume = volume
                     player.volume = volume * self.sleepGain
+                case "boundary":
+                    self.setBoundary(call.getDouble("end") ?? 0)
                 case "sleep":
-                    self.scheduleSleep(deadline: (call.getDouble("deadline") ?? 0) / 1000,
-                                       end: call.getDouble("end") ?? 0,
-                                       verses: call.getArray("verses", Double.self) ?? [],
-                                       fadeSeconds: max(0, call.getDouble("fadeSeconds") ?? 15))
+                    let deadline = (call.getDouble("deadline") ?? 0) / 1000
+                    if deadline > 0 {
+                        self.scheduleSleep(deadline: deadline, verses: call.getArray("verses", Double.self) ?? [])
+                    } else {
+                        // Older web bundles also send passage stops through sleep.
+                        self.setBoundary(call.getDouble("end") ?? 0)
+                    }
                 case "seek":
                     let revision = call.getInt("revision") ?? 0
                     self.revision = revision
@@ -552,15 +557,21 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // The web view may be suspended during playback. Keep the stop on the
-    // native playback clock and defer the final position update until JS wakes.
-    private func scheduleSleep(deadline: Double, end: Double, verses: [Double], fadeSeconds: Double) {
+    // End the media at its exact recording position, including while locked.
+    // Only wall-clock sleep timers should attenuate the narrator.
+    private func setBoundary(_ end: Double) {
         sleepTimer?.invalidate()
-        stopAtBoundary = deadline == 0 && end > 0
+        sleepTimer = nil
         sleepGain = 1
         player?.volume = voiceVolume
-        guard deadline > 0 || end > 0 else { return }
-        var limit = end
+        stopAtBoundary = end.isFinite && end > 0
+        player?.currentItem?.forwardPlaybackEndTime = stopAtBoundary
+            ? CMTime(seconds: end, preferredTimescale: 600) : .invalid
+    }
+
+    private func scheduleSleep(deadline: Double, verses: [Double]) {
+        setBoundary(0)
+        var limit = 0.0
         sleepTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
             guard let self, let player = self.player else { timer.invalidate(); return }
             let position = player.currentTime().seconds
@@ -574,10 +585,8 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard rate > 0 else { return }
                 left = (limit - position) / rate
             }
-            if fadeSeconds > 0 {
-                self.sleepGain = Float(min(1, max(0, left / fadeSeconds)))
-                player.volume = self.voiceVolume * self.sleepGain
-            }
+            self.sleepGain = Float(min(1, max(0, left / 15)))
+            player.volume = self.voiceVolume * self.sleepGain
             if left <= 0 {
                 timer.invalidate()
                 player.pause()
@@ -588,8 +597,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func emit(_ type: String) {
         guard let player else { return }
-        if stopAtBoundary && (type == "sleepstop" || type == "ended") {
-            stopAtBoundary = false
+        if stopAtBoundary && type == "ended" {
             NotificationCenter.default.post(name: Notification.Name("BSBNarrationFinished"), object: self)
         }
         let time = player.currentTime().seconds

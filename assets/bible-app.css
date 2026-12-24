@@ -32182,6 +32182,7 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   border-color: var(--gold);
 }
 #audioBible :is([data-play], [data-mini-play], [data-size]) { flex: 0 0 40px; font-size: 18px; }
+#audioBible [data-adjust] { display: flex; gap: 8px; }
 #audioBible [data-adjust] button { flex: 1; }
 #audioBible input { accent-color: var(--gold); }
 #audioBible input[type=range] { min-width: 0; flex: 1; height: 36px; padding: 0; }
