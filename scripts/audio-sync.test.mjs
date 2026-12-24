@@ -145,6 +145,10 @@ for (const asyncListener of [false, true]) {
   transport.setSleep(90000, 0, [10, 20]);
   assert.equal(commands.at(-1).action, "sleep");
   assert.equal(commands.at(-1).deadline, 90000);
+  assert.equal(commands.at(-1).fadeSeconds, 15);
+  transport.setSleep(0, 20, [], 0.35);
+  assert.equal(commands.at(-1).end, 20);
+  assert.equal(commands.at(-1).fadeSeconds, 0.35);
   deliver({ type: "sleepstop", id: first, time: 20 });
   assert.equal(transport.paused, true);
   assert.equal(transport.currentTime, 20);

@@ -509,7 +509,8 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 case "sleep":
                     self.scheduleSleep(deadline: (call.getDouble("deadline") ?? 0) / 1000,
                                        end: call.getDouble("end") ?? 0,
-                                       verses: call.getArray("verses", Double.self) ?? [])
+                                       verses: call.getArray("verses", Double.self) ?? [],
+                                       fadeSeconds: max(0.1, call.getDouble("fadeSeconds") ?? 15))
                 case "seek":
                     let revision = call.getInt("revision") ?? 0
                     self.revision = revision
@@ -531,7 +532,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // The web view may be suspended during playback. Keep the stop on the
     // native playback clock and defer the final position update until JS wakes.
-    private func scheduleSleep(deadline: Double, end: Double, verses: [Double]) {
+    private func scheduleSleep(deadline: Double, end: Double, verses: [Double], fadeSeconds: Double) {
         sleepTimer?.invalidate()
         sleepGain = 1
         player?.volume = voiceVolume
@@ -550,7 +551,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard rate > 0 else { return }
                 left = (limit - position) / rate
             }
-            self.sleepGain = Float(min(1, max(0, left / 15)))
+            self.sleepGain = Float(min(1, max(0, left / fadeSeconds)))
             player.volume = self.voiceVolume * self.sleepGain
             if left <= 0 {
                 timer.invalidate()

@@ -43,7 +43,7 @@ window.BibleAudioSync = (() => {
       audio.currentTime = segment.start;
     }
     function replay() {
-      if (segment && (finished || audio.currentTime >= segment.end)) clock.currentTime = 0;
+      if (segment && (finished || audio.currentTime < segment.start || audio.currentTime >= segment.end)) clock.currentTime = 0;
       checkBoundary();
     }
     const listeners = {
@@ -143,7 +143,7 @@ window.BibleAudioSync = (() => {
       load() {}, // Setting src already loads metadata.
       play() {
         if (!url || player.error) return Promise.reject(new Error("Recording unavailable"));
-        if (player.ended) player.currentTime = 0;
+        if (player.ended) player.currentTime = chapter.start || 0;
         if (player.paused) {
           player.paused = false;
           emit("play");
@@ -161,7 +161,7 @@ window.BibleAudioSync = (() => {
         chapter = { reference, edition, start: segment?.start ?? 0, end: segment?.end ?? 0 };
         if (player.readyState) send("chapter", chapter);
       },
-      setSleep(deadline, end, verses) { send("sleep", { deadline, end, verses }); },
+      setSleep(deadline, end, verses, fadeSeconds = 15) { send("sleep", { deadline, end, verses, fadeSeconds }); },
       dispose() { subscription.then(handle => handle.remove()).catch(() => {}); },
     });
     Object.defineProperties(player, {

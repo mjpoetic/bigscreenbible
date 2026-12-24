@@ -6545,6 +6545,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.6": [
+      "Swipe between chapters in Big Screen, including across books.",
+      "Listen to the Verse of the Day in Reader and Big Screen with supported recordings and your background sounds.",
+    ],
     "2026.12.24.5": [
       "Automatic Audio Bible chapter changes now have a clearer chime and a brief chapter title. Turn either cue off independently in Playback settings.",
     ],
@@ -20134,7 +20138,7 @@ function audioBibleAvailable(verse) {
   const supported = edition === "KJV" ? window.kjvAudio?.chapters[state.reference]?.[verse || 1] != null
     : internationalAudio(edition) || ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
-    && !state.sharedPassage && !state.isVerseOfDayActive;
+    && !state.sharedPassage && (!state.isVerseOfDayActive || (verse == null && edition !== "WEB"));
 }
 
 function internationalAudio(version) {
@@ -20190,6 +20194,7 @@ function audioBibleButton() {
 
 // Keep the media element outside #app so ordinary reader renders don't interrupt playback.
 function openAudioBible(startChapter = false) {
+  const daily = state.isVerseOfDayActive ? state.verseOfDayItem : null;
   const panel = document.createElement("aside");
   panel.id = "audioBible";
   panel.setAttribute("aria-label", "Audio Bible Beta");
@@ -20261,6 +20266,12 @@ function openAudioBible(startChapter = false) {
   const mediaElement = panel.querySelector("audio");
   const audio = window.BibleAudioSync.narrationTransport(mediaElement);
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
+  if (daily) {
+    for (const selector of ["[data-next]", "[data-follow]"]) panel.querySelector(selector).parentElement.hidden = true;
+    for (const selector of ["[data-big-start]", "[data-big-listening]", "[data-tools]", "[data-sleep-toggle]"]) {
+      panel.querySelector(selector).style.setProperty("display", "none", "important");
+    }
+  }
   panel.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
   const keepVisible = panel.querySelector("[data-keep-visible]");
   keepVisible.checked = localStorage.getItem("bsbAudioKeepVisible") !== "off";
@@ -20295,6 +20306,30 @@ function openAudioBible(startChapter = false) {
     if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);
   });
   const background = window.bsbAmbient?.bindNarration(panel, audio);
+  let dailyFadeTimer;
+  if (daily) {
+    // The ambient mixer fades linked sounds on pause. Soften just the
+    // narration tail so short verses stay at normal volume while spoken.
+    const fadeSeconds = 0.35;
+    function fadeTail() {
+      const left = (clock.duration - clock.currentTime) / audio.playbackRate;
+      background?.sleepFade(Math.max(0, Math.min(1, left / fadeSeconds)), 1, 0, false);
+    }
+    audio.addEventListener("playing", () => {
+      clearInterval(dailyFadeTimer);
+      if (audio.setSleep) {
+        // Keep the stop on the native clock when iOS suspends the web view.
+        audio.setSleep(0, audio.currentTime + clock.duration - clock.currentTime, [], fadeSeconds);
+      } else {
+        fadeTail();
+        dailyFadeTimer = setInterval(fadeTail, 40);
+      }
+    });
+    audio.addEventListener("pause", () => {
+      clearInterval(dailyFadeTimer);
+      background?.sleepFade(1, 1, 0, false);
+    });
+  }
   let edition = state.versions[0];
   let chapterTimings = null;
   let pendingChapter;
@@ -20306,6 +20341,7 @@ function openAudioBible(startChapter = false) {
   let speed = 1;
   const playButton = panel.querySelector("[data-play]");
   const seek = panel.querySelector("[data-audio-seek]");
+  if (daily) seek.setAttribute("aria-label", "Seek in daily passage");
   const time = panel.querySelector("[data-time]");
   const advance = panel.querySelector("[data-next]");
   const chime = panel.querySelector("[data-chime]");
@@ -20323,7 +20359,7 @@ function openAudioBible(startChapter = false) {
       cueContext.resume().catch(() => {});
     } catch { /* Playback still works without Web Audio. */ }
   }
-  advance.checked = localStorage.getItem("bsbAudioAdvance") !== "off";
+  advance.checked = !daily && localStorage.getItem("bsbAudioAdvance") !== "off";
   announce.parentElement.hidden = chime.parentElement.hidden = !advance.checked;
   advance.onchange = () => {
     localStorage.setItem("bsbAudioAdvance", advance.checked ? "on" : "off");
@@ -20353,7 +20389,7 @@ function openAudioBible(startChapter = false) {
   };
   function displayPosition(seconds, verse) {
     displayTime(seconds);
-    const target = verse ? reference + ":" + verse + (chapterTimings ? "" : " (estimated)") : reference;
+    const target = daily?.reference || (verse ? reference + ":" + verse + (chapterTimings ? "" : " (estimated)") : reference);
     if (heading.textContent !== target) heading.textContent = target;
     seek.setAttribute("aria-valuetext", clockLabel(seconds) + " of " + clockLabel(Number(seek.max)) + ", " + target);
   }
@@ -20663,6 +20699,7 @@ function openAudioBible(startChapter = false) {
     }
   }
   function followPlayback(seconds = clock.currentTime) {
+    if (daily) return;
     if ((!follow.checked && !scrubbing) || !Number.isFinite(clock.duration) || !clock.duration) return;
     if (state.mode === "big") return followPresentation(seconds);
     if (state.autoScrollActive && !scrubbing) {
@@ -20746,7 +20783,9 @@ function openAudioBible(startChapter = false) {
     retry.hidden = false;
   }
   let recording, pendingResume;
-  const sleep = window.BibleAudioSync.bindSleep(panel, audio, clock, {
+  const sleep = daily ? {
+    collapse() {}, beforeLoad() {}, loaded() { return true; }, dispose() {},
+  } : window.BibleAudioSync.bindSleep(panel, audio, clock, {
     info() {
       const nextChapter = adjacentChapterReference(1, reference);
       return { reference, edition, recording, nextChapter,
@@ -20783,7 +20822,7 @@ function openAudioBible(startChapter = false) {
   async function load(play = false, choice, verse = null, chapter = state.reference, resumeAt = null) {
     sleep.beforeLoad();
     pendingResume = resumeAt;
-    pendingVerse = verse;
+    pendingVerse = daily ? null : verse;
     pendingChapter?.abort();
     if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     const request = pendingChapter = new AbortController();
@@ -20792,7 +20831,7 @@ function openAudioBible(startChapter = false) {
     offset = 0;
     previewVerse = null;
     previewOrigin = null;
-    panel.dataset.hasNext = window.bibleAudioFiles[adjacentChapterReference(1, chapter)] ? "yes" : "";
+    panel.dataset.hasNext = !daily && window.bibleAudioFiles[adjacentChapterReference(1, chapter)] ? "yes" : "";
     reference = chapter;
     if (edition !== state.versions[0]) availableNarrators = [];
     edition = state.versions[0];
@@ -20809,7 +20848,7 @@ function openAudioBible(startChapter = false) {
     else if (edition === "WEB") narratorChoices("web", [{ label: "Winfred W. Henson" }]);
     else if (availableNarrators.length) narratorChoices(choice, availableNarrators);
     else narrator.textContent = translationDisplayCode(edition);
-    panel.querySelector("strong").textContent = reference;
+    panel.querySelector("strong").textContent = daily?.reference || reference;
     credits.hidden = true;
     credits.open = false;
     retry.hidden = true;
@@ -20885,8 +20924,33 @@ function openAudioBible(startChapter = false) {
     panel.querySelector("[data-follow-label]").textContent = chapterTimings ? "Follow audio" : "Follow audio (estimated)";
     updateListening();
     panel.syncScrollTools();
+    // Use the same bounded media clock as chapters sharing a KJV track.
+    // Seeking and replay then remain relative to the daily passage.
+    if (daily) {
+      const parsed = parsePassageReference(daily.reference);
+      const numbers = parsed.verses.length ? parsed.verses : [parsed.verse];
+      const first = numbers[0], last = numbers.at(-1);
+      const start = chapterTimings?.find(([n]) => n === first)?.[1];
+      const finalVerse = bibleData[reference].verses.at(-1).n === last;
+      const end = chapterTimings?.find(([n]) => n === last + 1)?.[1];
+      if (start == null || (!finalVerse && !(end > start)) || numbers.some((n, i) => n !== first + i || !chapterTimings.some(([v]) => v === n))) {
+        audio.pause();
+        playButton.disabled = miniPlay.disabled = true;
+        status.textContent = "Choose a recording with verse timings to hear this passage.";
+        panel.expand();
+        return;
+      }
+      audio.addEventListener("loadedmetadata", () => {
+        const base = segment?.start || 0;
+        const clip = { start: base + start, end: finalVerse ? segment?.end ?? audio.duration : base + end };
+        clock.setSegment(clip);
+        clock.currentTime = 0;
+        audio.setChapter?.(reference, edition, clip);
+        updateProgress();
+      }, { once: true, signal: request.signal });
+    }
     // Adjacent chapters often share a track. Preserve the buffered media.
-    if (segment && audio.src === url && audio.readyState && !audio.error) {
+    if (!daily && segment && audio.src === url && audio.readyState && !audio.error) {
       clock.currentTime = 0;
       restorePosition();
       updateProgress();
@@ -20913,6 +20977,7 @@ function openAudioBible(startChapter = false) {
     clearTimeout(dimTimer);
     clearTimeout(minimizeTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
+    clearInterval(dailyFadeTimer);
     sleep.dispose();
     clock.dispose();
     background?.dispose();
@@ -20964,6 +21029,11 @@ function openAudioBible(startChapter = false) {
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
   async function advanceChapter() {
+    if (daily) {
+      background?.stop();
+      updateListening();
+      return;
+    }
     if (sleep.chapterEnded()) return;
     const next = adjacentChapterReference(1, reference);
     if ((!advance.checked && !sleep.continueBook) || !window.bibleAudioFiles[next]) return;
@@ -21039,6 +21109,7 @@ function openAudioBible(startChapter = false) {
     size.click();
   };
   panel.syncReader = () => {
+    if (daily !== (state.isVerseOfDayActive ? state.verseOfDayItem : null)) return dismiss();
     syncPresentation();
     requestAnimationFrame(observeControls);
     if (!["reader","parallel","big"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
@@ -21047,10 +21118,10 @@ function openAudioBible(startChapter = false) {
     }
   };
   syncPresentation();
-  if (startChapter) panel.startChapter();
+  if (startChapter || daily) panel.startChapter();
   else load();
   if (state.mode === "big") {
-    panel.playFromVerse(state.verse);
+    if (!daily) panel.playFromVerse(state.verse);
     setMini(true);
   }
   updateListening();
@@ -21064,7 +21135,7 @@ document.addEventListener("click", event => {
   const player = document.getElementById("audioBible");
   const reader = state.mode === "reader" || state.mode === "parallel";
   if (!player) openAudioBible(reader);
-  else if (reader) player.startChapter();
+  else if (reader || state.isVerseOfDayActive) player.startChapter();
   else player.expand();
 });
 
@@ -21136,7 +21207,7 @@ function verseOfDayReaderView(interactive = false) {
   return `
     ${interactive ? selectionBar() : ""}
     <section class="verse-of-day-reader" aria-labelledby="verseOfDayReference">
-      <h1 class="section-title" id="verseOfDayReference"><button class="verse-of-day-reference-picker" type="button" data-passage-picker aria-label="Choose passage, currently ${escapeHtml(verseOfDayReferenceLabel(item))}" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${escapeHtml(verseOfDayReferenceLabel(item))}</button></h1>
+      <h1 class="section-title" id="verseOfDayReference"><button class="verse-of-day-reference-picker" type="button" data-passage-picker aria-label="Choose passage, currently ${escapeHtml(verseOfDayReferenceLabel(item))}" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${escapeHtml(verseOfDayReferenceLabel(item))}</button>${audioBibleButton()}</h1>
       ${interactive ? entries.map((entry) => focusedReaderVerse(entry.verse, escapeHtml(entry.text), "", "", expandedVersionVerseNumbers(state.reference, [entry.verse], state.versions[0]))).join("") : `<p class="verse-of-day-copy">${entries.map((entry) => escapeHtml(entry.text)).join(" ")}</p>`}
       <div class="verse-of-day-actions">
         <button class="ghost-btn verse-of-day-read-button" id="verseOfDayReadInBible" type="button">
@@ -30421,6 +30492,13 @@ function presentationPartSuffix(index) {
   return String.fromCharCode(97 + Math.min(index, 25));
 }
 
+function presentationChapterEdge(direction) {
+  if (state.sharedPassage || state.isVerseOfDayActive) return null;
+  const reference = adjacentChapterReference(direction);
+  const verse = bibleData[reference]?.verses.at(direction < 0 ? -1 : 0);
+  return verse ? { reference, verse } : null;
+}
+
 function adjacentPresentationContent(direction) {
   if (state.isVerseOfDayActive && state.verseOfDayItem) {
     const pages = verseOfDayPresentationPages();
@@ -30447,14 +30525,16 @@ function adjacentPresentationContent(direction) {
 
   const verses = presentationChapterVerses();
   const verseIndex = verses.findIndex((verse) => verse.n === state.verse);
-  const adjacentVerse = verses[verseIndex + direction];
+  const edge = verses[verseIndex + direction] ? null : presentationChapterEdge(direction);
+  const reference = edge?.reference || state.reference;
+  const adjacentVerse = edge?.verse || verses[verseIndex + direction];
   if (!adjacentVerse) return null;
   const version = state.versions[0] || "BSB";
-  const adjacentParts = presentationTextParts(getVerseText(adjacentVerse, version), adjacentVerse[secondPresentationVersion()]);
+  const adjacentParts = presentationTextParts(getVerseText(adjacentVerse, version, reference), adjacentVerse[secondPresentationVersion()]);
   const targetPartIndex = direction < 0 ? Math.max(0, adjacentParts.length - 1) : 0;
   return {
     text: adjacentParts[targetPartIndex] || "",
-    reference: `${state.reference}:${adjacentVerse.n}${adjacentParts.length > 1 ? presentationPartSuffix(targetPartIndex) : ""}`,
+    reference: `${reference}:${adjacentVerse.n}${adjacentParts.length > 1 ? presentationPartSuffix(targetPartIndex) : ""}`,
   };
 }
 
@@ -31037,14 +31117,16 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const verses = currentChapter().verses.map((item) => item.n);
   const navigationVerses = presentationChapterVerses().map((item) => item.n);
   const verseIndex = navigationVerses.indexOf(state.verse);
-  const canGoBack = verseOfDayItem ? partIndex > 0 : partIndex > 0 || verseIndex > 0;
-  const canGoForward = verseOfDayItem ? partIndex < parts.length - 1 : partIndex < parts.length - 1 || verseIndex < navigationVerses.length - 1;
+  const previousChapter = !partIndex && verseIndex === 0 && presentationChapterEdge(-1);
+  const nextChapter = partIndex === parts.length - 1 && verseIndex === navigationVerses.length - 1 && presentationChapterEdge(1);
+  const canGoBack = verseOfDayItem ? partIndex > 0 : partIndex > 0 || verseIndex > 0 || Boolean(previousChapter);
+  const canGoForward = verseOfDayItem ? partIndex < parts.length - 1 : partIndex < parts.length - 1 || verseIndex < navigationVerses.length - 1 || Boolean(nextChapter);
   const previousPage = verseOfDayItem ? parts[partIndex - 1] : null;
   const nextPage = verseOfDayItem ? parts[partIndex + 1] : null;
-  const previousLabel = verseOfDayItem && previousPage
+  const previousLabel = previousChapter ? "Previous chapter" : verseOfDayItem && previousPage
     ? previousPage.verse === part.verse ? "Previous part" : "Previous verse"
     : partIndex > 0 ? "Previous part" : "Previous verse";
-  const nextLabel = verseOfDayItem && nextPage
+  const nextLabel = nextChapter ? "Next chapter" : verseOfDayItem && nextPage
     ? nextPage.verse === part.verse ? "Next part" : "Next verse"
     : partIndex < parts.length - 1 ? "Next part" : "Next verse";
   const previousPreview = canGoBack ? adjacentPresentationContent(-1) : null;
@@ -43668,7 +43750,18 @@ function moveVerse(direction, options = {}) {
   const verses = (state.mode === "big" ? presentationChapterVerses() : currentChapter().verses).map((verse) => verse.n);
   const index = verses.indexOf(state.verse);
   const nextIndex = Math.max(0, Math.min(verses.length - 1, index + direction));
-  if (nextIndex === index) return;
+  if (nextIndex === index) {
+    const edge = state.mode === "big" && presentationChapterEdge(direction);
+    if (!edge) return;
+    state.reference = edge.reference;
+    state.verse = edge.verse.n;
+    state.selectedVerses = [];
+    state.keyboardSelectionAnchor = null;
+    state.presentationPart = direction < 0 ? Math.max(0, currentPresentationParts().length - 1) : 0;
+    recordHistory();
+    renderMove();
+    return;
+  }
   const previousVerse = state.verse;
   state.verse = verses[nextIndex];
   state.presentationPart = 0;

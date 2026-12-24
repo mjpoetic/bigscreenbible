@@ -30,7 +30,7 @@ const button = source.slice(source.indexOf("function audioBibleAvailable("), sou
 context.state = { reference: "John 3", focusMode: true, versions: ["BSB"] };
 vm.runInNewContext(button, context);
 assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
-assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 2);
+assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 3);
 context.state.versions = ["NKJV", "WEB"];
 assert.equal(context.audioBibleButton(), "");
 for (const version of ["KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
@@ -115,6 +115,7 @@ console.log("Audio session routing, Follow audio default and independent visibil
 assert.match(source, /const seek = panel\.querySelector\("\[data-audio-seek\]"\)/);
 assert.match(source, /<input type="range"[^>]*data-audio-seek[^>]*aria-label="Seek in chapter"/);
 const scrub = {
+  daily: null,
   window: context.window,
   audio: {
     duration: 400, currentTime: 60, paused: false,
@@ -251,6 +252,7 @@ console.log("Play from here timing and metadata handling passed.");
   let tones = 0, ducks = 0, loads = 0;
   const moves = [];
   const advanceContext = {
+    daily: null,
     sleep: { chapterEnded: () => false },
     advance: { checked: true }, announce: { checked: true }, chime: { checked: true },
     reference: "John 3", edition: "BSB", state: { mode: "reader" },
@@ -263,6 +265,14 @@ console.log("Play from here timing and metadata handling passed.");
   };
   vm.runInNewContext(audioPlayer.slice(audioPlayer.indexOf("  async function advanceChapter()"), audioPlayer.indexOf("  audio.onended =")), advanceContext);
   await advanceContext.advanceChapter();
+  advanceContext.daily = { reference: "John 3:16-17" };
+  let stops = 0;
+  advanceContext.background.stop = () => stops++;
+  advanceContext.updateListening = () => {};
+  await advanceContext.advanceChapter();
+  assert.equal(stops, 1);
+  assert.equal(moves.length, 1, "Daily playback cannot auto-advance");
+  advanceContext.daily = null;
   advanceContext.chime.checked = false;
   advanceContext.state.mode = "parallel";
   await advanceContext.advanceChapter();

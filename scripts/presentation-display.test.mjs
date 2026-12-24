@@ -493,7 +493,7 @@ const passageContext = {
 };
 vm.createContext(passageContext);
 vm.runInContext([
-  "escapeRegExp", "passageSearchInput", "presentationChapterVerses", "continuePresentationChapter", "moveVerse",
+  "escapeRegExp", "passageSearchInput", "presentationChapterVerses", "continuePresentationChapter", "presentationChapterEdge", "adjacentChapterReference", "moveVerse",
 ].map(extractFunction).join("\n"), passageContext);
 for (const [input, version] of [
   ["NIV John 3:16-18", "NIV"], ["John 3:16 (KJV)", "KJV"],
@@ -512,6 +512,21 @@ passageContext.continuePresentationChapter();
 assert.equal(passageContext.state.verse, 18);
 assert.equal(passageContext.state.sharedPassage, null);
 assert.equal(passageContext.presentationChapterVerses().length, 4);
+passageContext.bibleData = {
+  "Hebrews 10": { verses: [{ n: 38 }, { n: 39 }] },
+  "Hebrews 11": { verses: [{ n: 1 }, { n: 2 }] },
+};
+Object.assign(passageContext.state, { reference: "Hebrews 11", verse: 1 });
+passageContext.currentChapter = () => passageContext.bibleData[passageContext.state.reference];
+passageContext.currentPresentationParts = () => passageContext.state.verse === 39 ? ["first", "last"] : ["one"];
+passageContext.moveVerse(-1);
+assert.equal(passageContext.state.reference, "Hebrews 10");
+assert.equal(passageContext.state.verse, 39);
+assert.equal(passageContext.state.presentationPart, 1);
+passageContext.moveVerse(1);
+assert.equal(passageContext.state.reference, "Hebrews 11");
+assert.equal(passageContext.state.verse, 1);
+assert.equal(passageContext.state.presentationPart, 0);
 console.log("Version reference inputs and Big Screen range boundaries passed");
 
 // Exercise the explicit presentation state and gesture, including accidental drags.
