@@ -136,8 +136,13 @@
     renderDownloads();
     return pending;
   }
-  function downloadsMarkup() {
-    return '<details class="sound-downloads" hidden><summary>Manage Downloads</summary><div data-sound-downloads></div></details>';
+  function downloadsMarkup(compact = false) {
+    const summary = compact ? `<summary aria-label="Manage Downloads" title="Manage Downloads">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+      </svg>
+    </summary><b>Manage Downloads</b>` : "<summary>Manage Downloads</summary>";
+    return `<details class="sound-downloads" hidden>${summary}<div data-sound-downloads></div></details>`;
   }
   function renderDownloads() {
     if (!inventory) return;
@@ -234,7 +239,11 @@
     const remaining = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 60000)) : 0;
     const status = loading ? "Loading sound…" : playing
       ? `Playing ${selected().name}${deadline ? ` · ${remaining} min left` : ""}` : message;
-    document.querySelectorAll("[data-ambient-status]").forEach(node => { if (node.textContent !== status) node.textContent = status; });
+    document.querySelectorAll("[data-ambient-status]").forEach(node => {
+      if (node.textContent !== status) node.textContent = status;
+      // The picker already names the active sound. Keep loading and error messages visible.
+      if (node.closest?.("[data-soundscape-panel]")) node.hidden = playing && !deadline;
+    });
     document.querySelectorAll("[data-ambient-now]").forEach(node => {
       node.textContent = active() ? selected().name : "";
       node.hidden = !active();
@@ -551,19 +560,23 @@
     </div>`;
   }
   function narrationControls(soundChoice) {
-    return `<details data-mixer class="audio-section"><summary>Audio mixer</summary>
+    return `<section class="audio-background">
+      <label><input type="checkbox" data-link-ambient> Background sounds</label>
+      ${downloadsMarkup(true)}
+      <span id="audioSoundtrackNote" hidden>Music is built into this recording. Narration adjusts both together.</span>
+      <div data-soundscape-panel hidden>
+        ${soundChoice}
+        <span data-ambient-status role="status"></span>
+      </div>
+    </section>
+    <details data-mixer class="audio-section"><summary>Audio mixer</summary>
       ${mixerRow("voice", "Narration")}
       <small data-device-volume hidden>Use your device volume for narration.</small>
-      <label><input type="checkbox" data-link-ambient> Background sounds</label>
-      <span id="audioSoundtrackNote" hidden>Music is built into this recording. Narration adjusts both together.</span>
-      <section data-soundscape-panel hidden>
-        ${soundChoice}
+      <div data-background-levels hidden>
         ${mixerRow("volume", "Music")}
         ${mixerRow("rain", "Rain")}
-        <span data-ambient-status role="status"></span>
-        ${downloadsMarkup()}
         <small data-ambient-credit>${selected().credit}</small>
-      </section>
+      </div>
       <button type="button" data-mix-reset>Reset mix</button>
     </details>`;
   }
@@ -571,6 +584,7 @@
   function bindNarration(panel, audio) {
     const link = panel.querySelector("[data-link-ambient]");
     const options = panel.querySelector("[data-soundscape-panel]");
+    const levels = panel.querySelector("[data-background-levels]");
     const note = panel.querySelector("#audioSoundtrackNote");
     // Some mobile browsers expose a read-only media level. Keep mute usable there.
     const voice = panel.querySelector("[data-ambient-voice]");
@@ -591,14 +605,14 @@
     };
     let enabled = preferences.narration;
     link.checked = enabled;
-    options.hidden = !link.checked;
+    options.hidden = levels.hidden = !link.checked;
     let owned = false;
     function refresh() {
       if (owned && !active()) {
         // A sleep timer, interruption or independent Pause must win over auto-advance.
         owned = false;
         enabled = link.checked = false;
-        options.hidden = true;
+        options.hidden = levels.hidden = true;
       }
     }
     function stop() {
@@ -616,7 +630,7 @@
     function setSoundtrack(included) {
       link.disabled = included;
       link.checked = !included && enabled;
-      options.hidden = !link.checked;
+      options.hidden = levels.hidden = !link.checked;
       note.hidden = !included;
       if (included) link.setAttribute("aria-describedby", note.id);
       else link.removeAttribute("aria-describedby");
@@ -637,7 +651,7 @@
       if (link.disabled) return;
       enabled = preferences.narration = link.checked;
       save();
-      options.hidden = !link.checked;
+      options.hidden = levels.hidden = !link.checked;
       if (!link.checked) stop();
       else if (!audio.paused) start();
       refresh();

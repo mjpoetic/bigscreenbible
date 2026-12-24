@@ -32254,7 +32254,26 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
   border-radius: 12px;
   padding: 0 10px;
 }
-#audioBible [data-soundscape-panel] .settings-choice { margin: 8px 0; width: 100%; }
+#audioBible .audio-background { position: relative; min-width: 0; }
+#audioBible .audio-background > label { min-height: 44px; margin-inline-end: 48px; }
+#audioBible .sound-downloads { margin: 0; }
+#audioBible .sound-downloads summary {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  color: var(--gold);
+}
+#audioBible .sound-downloads summary::-webkit-details-marker { display: none; }
+#audioBible .sound-downloads[open] summary { background: color-mix(in srgb, var(--gold) 18%, transparent); }
+#audioBible [data-sound-downloads] { margin-block: 6px; max-height: min(220px, 30dvh); }
+#audioBible [data-soundscape-panel] .settings-choice { margin: 0; width: 100%; }
 #audioBible [data-soundscape-panel] .settings-choice-toggle { width: 100%; padding: 8px 12px; }
 #audioBible [data-ambient-status] { display: block; margin: 8px 0; }
 #audioBible .audio-section[open] { padding-bottom: 8px; }

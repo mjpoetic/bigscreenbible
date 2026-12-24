@@ -163,9 +163,16 @@ console.log("Ambient audio cancellation, mixing, sleep fade, interruption, and p
 document.removeEventListener = name => { delete listeners[name]; };
 const link = { checked: false, setAttribute() {}, removeAttribute() {} };
 const note = {};
+const controls = player.narrationControls("<select></select>");
+const shortcuts = controls.slice(0, controls.indexOf("<details data-mixer"));
+assert.match(shortcuts, /data-link-ambient/);
+assert.match(shortcuts, /aria-label="Manage Downloads"/);
+assert.match(shortcuts, /data-soundscape-panel/);
+assert.doesNotMatch(shortcuts, /data-mix-mute/);
+const levels = {};
 const options = {};
 const panel = {
-  querySelector: selector => selector === "[data-link-ambient]" ? link : selector === "#audioSoundtrackNote" ? note : selector === "[data-soundscape-panel]" ? options : {},
+  querySelector: selector => selector === "[data-link-ambient]" ? link : selector === "#audioSoundtrackNote" ? note : selector === "[data-soundscape-panel]" ? options : selector === "[data-background-levels]" ? levels : {},
   querySelectorAll: () => [],
 };
 const narrator = new EventTarget();
@@ -173,6 +180,7 @@ narrator.paused = false;
 let binding = player.bindNarration(panel, narrator);
 assert.equal(link.checked, true);
 assert.equal(options.hidden, false);
+assert.equal(levels.hidden, false);
 assert.equal(player.active(), false, "Opening Audio Bible doesn't start the mix");
 link.checked = false;
 link.onchange();
@@ -184,6 +192,7 @@ assert.deepEqual([saved.sound, saved.volume, saved.rain, saved.narration], ["oce
 binding = reopened.bindNarration(panel, narrator);
 assert.equal(link.checked, false);
 assert.equal(options.hidden, true);
+assert.equal(levels.hidden, true);
 narrator.dispatchEvent(new Event("playing"));
 assert.equal(reopened.active(), false);
 binding.setSoundtrack(true);

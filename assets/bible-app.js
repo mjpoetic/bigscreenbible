@@ -6514,6 +6514,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.4": [
+      "Choose background sounds directly in the Audio Bible player. On supported devices, tap the download icon beside Background sounds to manage saved tracks.",
+    ],
     "2026.12.24.3": [
       "The Audio Bible player unfolds from the pill and minimizes after 10 seconds of inactivity in every reading mode, even when paused.",
       "The Big Screen tour now shows how to hide and restore controls with No buttons.",
