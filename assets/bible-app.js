@@ -1771,6 +1771,12 @@ const presentationTutorialSteps = [
     body: "Use Previous and Next, arrow keys, swipe on touch devices, or drag empty space with a mouse. A swipe or drag previews what is coming next.",
   },
   {
+    target: ".presentation-passage",
+    spotlightPadding: 5,
+    title: "Read with No buttons",
+    body: "Double-tap or double-click Scripture to hide the controls and branding. Repeat to bring them back. Shift + N also toggles No buttons, and Escape restores the controls. The audio pill stays available.",
+  },
+  {
     target: "#presentationSettingsToggle",
     spotlightPadding: 5,
     title: "Change the display",
@@ -6508,6 +6514,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.3": [
+      "The Audio Bible player unfolds from the pill and minimizes after 10 seconds of inactivity in every reading mode, even when paused.",
+      "The Big Screen tour now shows how to hide and restore controls with No buttons.",
+    ],
     "2026.12.24.2": [
       "Tap the Reader headphones to play from the beginning of the chapter. The player minimizes after 10 seconds of inactivity.",
       "Expand Audio mixer or Playback settings without leaving the player. Big Screen now includes Help & Tour inside Help & App too.",
@@ -20373,7 +20383,6 @@ function openAudioBible(startChapter = false) {
     adjust.hidden = !follow.checked || !!chapterTimings;
     manual.parentElement.hidden = follow.checked;
     if (state.mode === "big") revealPlayer();
-    scheduleMinimize();
     panel.classList.toggle("reading-focus", state.mode !== "big" && playing && !follow.checked && manual.checked);
   }
   manual.onchange = audio.onplay = audio.onpause = updateListening;
@@ -20447,20 +20456,19 @@ function openAudioBible(startChapter = false) {
     toggle?.focus();
   });
   const stopButton = panel.querySelector("[data-stop]");
-  // Only the chapter shortcut auto-minimizes. Explicitly reopening the pill
-  // leaves the controls available for as long as the listener wants.
+  // Playback and verse updates must not reset the idle timer.
   let minimizeTimer;
   function scheduleMinimize() {
     clearTimeout(minimizeTimer);
-    if (!startChapter || audio.paused || !panel.isConnected || state.mode === "big") return;
+    if (!panel.isConnected || panel.classList.contains("mini")) return;
     minimizeTimer = setTimeout(() => {
-      if (!panel.isConnected || audio.paused || state.mode === "big") return;
+      if (!panel.isConnected || panel.classList.contains("mini")) return;
       if (scrubbing || panel.contains(activeSettingsChoiceMenu?.trigger) ||
           panel.querySelector(":active, input[type=number]:focus")) {
         scheduleMinimize();
         return;
       }
-      size.click();
+      resizePlayer(true);
     }, 10000);
   }
   for (const event of ["pointerdown", "pointermove", "pointerup", "keydown", "focusin", "input", "click", "scroll"]) {
@@ -20468,14 +20476,12 @@ function openAudioBible(startChapter = false) {
   }
   panel.startChapter = () => {
     if (panel.classList.contains("mini")) panel.expand();
-    startChapter = true;
     claimPlayback();
     background?.unlockFallback();
     load(true);
     scheduleMinimize();
   };
   function setMini(mini) {
-    startChapter = false;
     clearTimeout(minimizeTimer);
     if (mini) sleep.collapse();
     panel.classList.toggle("mini", mini);
@@ -20486,14 +20492,21 @@ function openAudioBible(startChapter = false) {
     document.querySelector("#readerScrollSpeedPopover:popover-open")?.hidePopover();
     showMiniMenu();
     positionPlayer();
-    (mini ? expand : size).focus({ preventScroll: true });
+    if (!mini || panel.contains(document.activeElement)) {
+      (mini ? expand : size).focus({ preventScroll: true });
+    }
+    scheduleMinimize();
   }
-  panel.expand = () => setMini(false);
+  function resizePlayer(mini) {
+    if (panel.classList.contains("mini") === mini) return scheduleMinimize();
+    if (!modeViewTransitionAvailable()) return setMini(mini);
+    runLayoutViewTransition(mini ? "audio-minimize" : "audio-expand", () => {
+      if (panel.isConnected) setMini(mini);
+    });
+  }
+  panel.expand = () => resizePlayer(false);
   expand.onclick = panel.expand;
-  size.onclick = () => {
-    if (!modeViewTransitionAvailable()) return setMini(true);
-    runLayoutViewTransition("audio-minimize", () => setMini(true));
-  };
+  size.onclick = () => resizePlayer(true);
   function positionPlayer() {
     if (!panel.isConnected) return;
     if (state.mode === "big") {
@@ -20996,6 +21009,7 @@ function openAudioBible(startChapter = false) {
   }
   updateListening();
   if (state.mode !== "big") playButton.focus({ preventScroll: true });
+  scheduleMinimize();
   return panel;
 }
 
@@ -30682,7 +30696,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         <nav class="presentation-settings-destinations" aria-label="More Big Screen settings">
           ${presentationSettingsDestinationRow("look", "Look & Feel", "Colors · Popup text")}
           ${presentationSettingsDestinationRow("accessibility", "Accessibility", `Screen reading ${state.scriptureScreenReading ? "on" : "off"}`)}
-          ${presentationSettingsDestinationRow("presenting", "Presenting", `Sharing · Sound ${state.modeTransitionSounds ? "on" : "off"}`)}
+          ${presentationSettingsDestinationRow("presenting", "Presenting", `No buttons · Sharing · Sound ${state.modeTransitionSounds ? "on" : "off"}`)}
           ${presentationSettingsDestinationRow("sounds", "Sounds", "Ambient sounds · Sleep timer")}
           ${presentationSettingsDestinationRow("notifications", "Notifications", "Push notifications · Reminder times")}
           ${window.bsbOffline ? presentationSettingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device") : ""}
@@ -30776,7 +30790,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <section class="presentation-settings-page-section">
         <h3>Presentation interface</h3>
         <button class="ghost-btn" id="presentationNoButtonsToggle" type="button" aria-keyshortcuts="Shift+N">No buttons</button>
-        <p class="presentation-no-buttons-help">Double tap Scripture or press Shift + N to toggle. Escape exits.</p>
+        <p class="presentation-no-buttons-help">Double-tap or double-click Scripture to hide or restore controls. Shift + N also toggles No buttons. Escape restores controls.</p>
       </section>
       <section class="presentation-settings-page-section">
         <h3>Copy & sharing</h3>
@@ -30814,7 +30828,8 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         <div class="presentation-help">
           <div><kbd>←</kbd><kbd>→</kbd> Move through parts and verses</div>
           <div><kbd>Shift</kbd><kbd>+</kbd><kbd>−</kbd> Change text size</div>
-          <div><kbd>Esc</kbd> Back to Bible</div>
+          <div><kbd>Shift</kbd> + <kbd>N</kbd> Toggle No buttons</div>
+          <div><kbd>Esc</kbd> Restore controls or return to Bible</div>
         </div>
       </section>
       <button class="ghost-btn presentation-about-settings-btn" id="presentationAboutMenuButton" type="button" aria-label="About and legal information" aria-haspopup="dialog" aria-expanded="${state.aboutMenuOpen ? "true" : "false"}">${icons.info}<span>About & Legal</span></button>
@@ -31228,7 +31243,7 @@ function shortcutOverlay() {
     ["Shift + ?", "Open keyboard shortcuts"],
     ["Cmd + .", "Open or close Settings"],
     ["P", "Open Big Screen"],
-    ["Shift + N", "Toggle No buttons in Big Screen (double tap Scripture also works)"],
+    ["Shift + N", "Toggle No buttons in Big Screen (double-tap or double-click Scripture)"],
     ["F", "Toggle focus layout"],
     ["Shift + I", "Open / close Scripture reader (enables its Accessibility setting)"],
     ["Shift + D", "Toggle fading of floating reading controls"],

@@ -32286,11 +32286,11 @@ body:has(#audioBible.mini) .scripture { padding-bottom: 115px; }
 #audioBible input[data-audio-seek] { touch-action: none; height: 44px; }
 
 /* Let the browser map the full player to the pill's collision-adjusted bounds. */
-html[data-mode-transition="audio-minimize"] #audioBible {
+html:is([data-mode-transition="audio-minimize"], [data-mode-transition="audio-expand"]) #audioBible {
   view-transition-name: audio-player;
 }
-html[data-mode-transition="audio-minimize"]::view-transition-old(root) { display: none; }
-html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animation: none; }
+html:is([data-mode-transition="audio-minimize"], [data-mode-transition="audio-expand"])::view-transition-old(root) { display: none; }
+html:is([data-mode-transition="audio-minimize"], [data-mode-transition="audio-expand"])::view-transition-new(root) { animation: none; }
 ::view-transition-group(audio-player) {
   animation-duration: 480ms;
   animation-timing-function: cubic-bezier(.52, 0, .24, 1);
@@ -32307,6 +32307,17 @@ html[data-mode-transition="audio-minimize"]::view-transition-new(root) { animati
 }
 ::view-transition-new(audio-player) {
   animation: audio-settle 480ms ease-out both;
+}
+/* Reverse the fold and swap snapshots so the pill opens into the full controls. */
+html[data-mode-transition="audio-expand"]::view-transition-group(audio-player) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(.76, 0, .48, 1);
+}
+html[data-mode-transition="audio-expand"]::view-transition-old(audio-player) {
+  animation: audio-settle 320ms ease-out reverse both;
+}
+html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
+  animation: audio-fold 320ms ease-in-out reverse both;
 }
 @keyframes audio-fold {
   0%, 65% { opacity: 1; }

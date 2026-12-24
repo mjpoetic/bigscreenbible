@@ -208,3 +208,39 @@ scrub.pendingVerse = 2;
 scrub.updateProgress();
 assert.equal(scrub.audio.currentTime, 200, "Untimed recordings use the Follow audio estimate");
 console.log("Play from here timing and metadata handling passed.");
+
+// Exercise idle expiry independently of the transport and any real-time waits.
+{
+  let timer, mini = false;
+  const transitions = [];
+  const idle = {
+    panel: {
+      isConnected: true,
+      classList: { contains: name => name === "mini" && mini },
+      contains: () => false,
+      querySelector: () => null,
+    },
+    activeSettingsChoiceMenu: null,
+    scrubbing: false,
+    setTimeout(callback, delay) { assert.equal(delay, 10000); timer = callback; },
+    clearTimeout() { timer = null; },
+    modeViewTransitionAvailable: () => true,
+    runLayoutViewTransition(name, update) { transitions.push(name); update(); },
+    setMini(value) { mini = value; idle.scheduleMinimize(); },
+  };
+  vm.runInNewContext(
+    audioPlayer.slice(audioPlayer.indexOf("let minimizeTimer;"), audioPlayer.indexOf('for (const event of ["pointerdown", "pointermove"')) +
+    audioPlayer.slice(audioPlayer.indexOf("function resizePlayer("), audioPlayer.indexOf("panel.expand =")), idle);
+  idle.scheduleMinimize();
+  idle.scrubbing = true;
+  timer();
+  assert.equal(mini, false);
+  idle.scrubbing = false;
+  timer();
+  assert.equal(mini, true);
+  assert.equal(timer, null);
+  idle.resizePlayer(false);
+  assert.equal(mini, false);
+  timer();
+  assert.deepEqual(transitions, ["audio-minimize", "audio-expand", "audio-minimize"]);
+}
