@@ -115,7 +115,7 @@ console.log("Audio session routing, Follow audio default and independent visibil
 assert.match(source, /const seek = panel\.querySelector\("\[data-audio-seek\]"\)/);
 assert.match(source, /<input type="range"[^>]*data-audio-seek[^>]*aria-label="Seek in chapter"/);
 const scrub = {
-  daily: null,
+  daily: null, dailyTimings: null,
   window: context.window,
   audio: {
     duration: 400, currentTime: 60, paused: false,
@@ -209,6 +209,44 @@ scrub.pendingVerse = 2;
 scrub.updateProgress();
 assert.equal(scrub.audio.currentTime, 200, "Untimed recordings use the Follow audio estimate");
 console.log("Play from here timing and metadata handling passed.");
+
+// Daily audio starts at zero even when the first verse is mid-chapter.
+scrub.resetFollow();
+scrub.daily = { reference: "John 3:16-17" };
+scrub.dailyTimings = [[16, 0], [17, 8]];
+scrub.chapterTimings = [[1, 0], [16, 106], [17, 114], [18, 122]];
+scrub.audio.duration = 16;
+scrub.follow.checked = true;
+scrub.state.mode = "reader";
+let highlighted;
+scrub.surface.querySelectorAll = selector => selector === "[data-focused-reader-verse]" ? [16, 17].map(n => ({
+  dataset: { focusedReaderVerse: String(n) },
+  querySelector: () => ({
+    isConnected: true, getBoundingClientRect: () => ({ top: 100 }),
+    classList: { add() { highlighted = n; }, remove() {} },
+  }),
+})) : [];
+for (const [seconds, verse] of [[0, 16], [8, 17], [1, 16]]) {
+  scrub.followPlayback(seconds);
+  assert.equal(highlighted, verse);
+}
+scrub.resetFollow();
+Object.assign(scrub, {
+  reference: "John 3", playButton: { disabled: false }, render() {},
+  verseOfDayPresentationPages: () => [
+    { verse: 16, versePartIndex: 0, text: "First" },
+    { verse: 16, versePartIndex: 1, text: "Second" },
+    { verse: 17, versePartIndex: 0, text: "Third" },
+  ],
+});
+scrub.panel.isConnected = true;
+scrub.state.mode = "big";
+for (const [seconds, verse, page] of [[0, 16, 0], [4, 16, 1], [8, 17, 2], [0, 16, 0]]) {
+  scrub.followPlayback(seconds);
+  assert.equal(scrub.state.verse, verse);
+  assert.equal(scrub.state.presentationPart, page);
+}
+console.log("Daily Reader highlighting, Big Screen page transitions and replay passed.");
 
 // Exercise idle expiry independently of the transport and any real-time waits.
 {

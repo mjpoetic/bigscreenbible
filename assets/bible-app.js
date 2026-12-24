@@ -6545,6 +6545,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.7": [
+      "Follow Verse of the Day audio as Reader highlights each verse and Big Screen advances through each page.",
+    ],
     "2026.12.24.6": [
       "Swipe between chapters in Big Screen, including across books.",
       "Listen to the Verse of the Day in Reader and Big Screen with supported recordings and your background sounds.",
@@ -20267,8 +20270,8 @@ function openAudioBible(startChapter = false) {
   const audio = window.BibleAudioSync.narrationTransport(mediaElement);
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   if (daily) {
-    for (const selector of ["[data-next]", "[data-follow]"]) panel.querySelector(selector).parentElement.hidden = true;
-    for (const selector of ["[data-big-start]", "[data-big-listening]", "[data-tools]", "[data-sleep-toggle]"]) {
+    panel.querySelector("[data-next]").parentElement.hidden = true;
+    for (const selector of ["[data-big-start]", "[data-sleep-toggle]"]) {
       panel.querySelector(selector).style.setProperty("display", "none", "important");
     }
   }
@@ -20332,6 +20335,7 @@ function openAudioBible(startChapter = false) {
   }
   let edition = state.versions[0];
   let chapterTimings = null;
+  let dailyTimings = null;
   let pendingChapter;
   let playAfterLoad = false;
   let pendingVerse = null;
@@ -20674,8 +20678,10 @@ function openAudioBible(startChapter = false) {
   function followPresentation(seconds) {
     if (pendingVerse != null || playButton.disabled || !panel.isConnected) return;
     if (scrubbing && !previewOrigin) previewOrigin = { reference: state.reference, verse: state.verse, presentationPart: state.presentationPart };
-    const starts = chapterTimings || estimatedTimings();
+    const starts = dailyTimings || chapterTimings || estimatedTimings();
+    const pages = daily ? verseOfDayPresentationPages(daily) : null;
     const target = window.BibleAudioSync.presentationPosition(starts, seconds + offset + 0.001, clock.duration, n => {
+      if (pages) return pages.filter(page => page.verse === n).map(page => page.text);
       const verse = bibleData[reference].verses.find(item => item.n === n);
       return verse ? presentationTextParts(verse[edition] || getVerseText(verse, edition, reference), verse[secondPresentationVersion()]) : [];
     });
@@ -20683,7 +20689,10 @@ function openAudioBible(startChapter = false) {
     if (!target || state.presentationSearchOpen || state.presentationSearchResultsOpen ||
         state.presentationSettingsOpen || state.accountOpen || state.presentationVersionMenuOpen ||
         state.presentationReferenceMenuOpen) return;
-    const { verse, part } = target;
+    const { verse } = target;
+    // Daily pages span the entire passage. Chapter pages restart at each verse.
+    const part = pages ? pages.findIndex(page => page.verse === verse && page.versePartIndex === target.part) : target.part;
+    if (part < 0) return;
     const slide = reference + ":" + verse + ":" + part;
     if (lastSlide === slide && !scrubbing) return;
     lastSlide = slide;
@@ -20699,7 +20708,7 @@ function openAudioBible(startChapter = false) {
     }
   }
   function followPlayback(seconds = clock.currentTime) {
-    if (daily) return;
+    if (daily && !dailyTimings) return;
     if ((!follow.checked && !scrubbing) || !Number.isFinite(clock.duration) || !clock.duration) return;
     if (state.mode === "big") return followPresentation(seconds);
     if (state.autoScrollActive && !scrubbing) {
@@ -20713,7 +20722,12 @@ function openAudioBible(startChapter = false) {
     if (!timeline[0]?.row.isConnected) {
       const rows = new Map(Array.from(surface.querySelectorAll(".verse[data-verse], .paragraph-verse[data-verse], .parallel-row[data-verse]"),
         row => [Number(row.dataset.verse), row]));
-      timeline = (chapterTimings || estimatedTimings()).map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
+      if (daily) {
+        for (const row of surface.querySelectorAll("[data-focused-reader-verse]")) {
+          rows.set(Number(row.dataset.focusedReaderVerse), row.querySelector(".paragraph-verse"));
+        }
+      }
+      timeline = (dailyTimings || chapterTimings || estimatedTimings()).map(([n, start]) => ({ start, row: rows.get(n) })).filter(item => item.row);
     }
     const position = seconds + offset + 0.001; // Allow for media clock rounding after a seek.
     const row = timeline.findLast(item => item.start <= position)?.row;
@@ -20822,6 +20836,7 @@ function openAudioBible(startChapter = false) {
   async function load(play = false, choice, verse = null, chapter = state.reference, resumeAt = null) {
     sleep.beforeLoad();
     pendingResume = resumeAt;
+    dailyTimings = null;
     pendingVerse = daily ? null : verse;
     pendingChapter?.abort();
     if (narrator.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
@@ -20943,6 +20958,8 @@ function openAudioBible(startChapter = false) {
       audio.addEventListener("loadedmetadata", () => {
         const base = segment?.start || 0;
         const clip = { start: base + start, end: finalVerse ? segment?.end ?? audio.duration : base + end };
+        dailyTimings = chapterTimings.filter(([n]) => n >= first && n <= last)
+          .map(([n, seconds]) => [n, seconds - start]);
         clock.setSegment(clip);
         clock.currentTime = 0;
         audio.setChapter?.(reference, edition, clip);
