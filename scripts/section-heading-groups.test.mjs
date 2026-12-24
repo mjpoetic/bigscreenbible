@@ -110,3 +110,34 @@ assert.match(
 );
 
 console.log("Section heading grouping tests passed");
+
+const scope = { window: {} };
+for (const file of ["headings", "BSB"]) {
+  vm.runInNewContext(readFileSync(new URL(`../assets/bibles/${file}.js`, import.meta.url), "utf8"), scope);
+}
+const bsbHeadings = scope.window.BIGSCREEN_BIBLE_HEADINGS.versions.BSB;
+const chapters = scope.window.BIGSCREEN_BIBLE_BSB.chapters;
+let superscriptions = 0;
+for (const [chapter, groups] of Object.entries(bsbHeadings)) {
+  for (const [number, group] of Object.entries(groups)) {
+    for (const heading of group) {
+      assert.doesNotMatch(heading.text, /^1 /, chapter);
+      if (!heading.superscription) continue;
+      superscriptions++;
+      assert.match(chapter, /^Psalm /);
+      assert.equal(number, "1");
+      assert.ok(!chapters[chapter].verses[0].text.startsWith(heading.text), chapter);
+    }
+  }
+}
+assert.equal(superscriptions, 116);
+assert.equal(bsbHeadings["Psalm 22"][1][0].text, "The Psalm of the Cross");
+assert.match(bsbHeadings["Psalm 22"][1][1].text, /Matthew 27:32/);
+assert.match(bsbHeadings["Psalm 22"][1][2].text, /^For the choirmaster/);
+assert.match(chapters["Psalm 22"].verses[0].text, /^My God, my God, why have You forsaken me\?/);
+assert.equal(chapters["Psalm 22"].verses[0].strong[0][0], "My God");
+assert.match(chapters["Psalm 23"].verses[0].text, /^The LORD is my shepherd/);
+assert.match(chapters["Psalm 24"].verses[0].text, /^The earth is the LORD’s/);
+assert.match(chapters["Zechariah 12"].verses[0].text, /^This is the burden/);
+assert.equal(bsbHeadings["Zechariah 12"][1].length, 1);
+console.log("BSB Psalm superscriptions and chapter openings passed");

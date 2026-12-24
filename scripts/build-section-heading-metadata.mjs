@@ -68,7 +68,7 @@ for (const arg of args) {
   if (!version || !sourcePath) throw new Error(`Expected VERSION=path, got: ${arg}`);
   const resolved = path.resolve(sourcePath);
   if (!fs.existsSync(resolved)) throw new Error(missingSourceMessage(version, sourcePath, resolved));
-  versions[version.toUpperCase()] = parseSource(resolved);
+  versions[version.toUpperCase()] = parseSource(resolved, version.toUpperCase());
   sources[version.toUpperCase()] = sourcePath;
 }
 
@@ -98,7 +98,7 @@ function missingSourceMessage(version, sourcePath, resolved) {
   ].join("\n");
 }
 
-function parseSource(sourcePath) {
+function parseSource(sourcePath, version) {
   const stat = fs.statSync(sourcePath);
   const files = stat.isDirectory()
     ? fs.readdirSync(sourcePath)
@@ -106,14 +106,17 @@ function parseSource(sourcePath) {
       .map((file) => path.join(sourcePath, file))
     : [sourcePath];
 
-  return files.reduce((chapters, file) => {
+  const parsed = files.reduce((chapters, file) => {
     const text = fs.readFileSync(file, "utf8");
-    mergeChapters(chapters, parseUsfm(text));
+    mergeChapters(chapters, parseUsfm(text, version));
     return chapters;
   }, {});
+  const books = Object.values(bookCodeToName);
+  const rank = key => books.indexOf(key.replace(/ \d+$/, ""));
+  return Object.fromEntries(Object.entries(parsed).sort(([a], [b]) => rank(a) - rank(b)));
 }
 
-function parseUsfm(text) {
+function parseUsfm(text, version) {
   const chapters = {};
   let book = "";
   let chapter = "";
@@ -132,6 +135,18 @@ function parseUsfm(text) {
     const chapterMatch = line.match(/^\\c\s+(\d+)/);
     if (chapterMatch) {
       chapter = chapterMatch[1];
+      pendingHeadings = [];
+      return;
+    }
+
+    // BSB embeds verse 1 in the descriptive line. Only Psalms use it
+    // as a superscription. Zechariah 12:1 starts with actual verse text.
+    if (version === "BSB" && /^\\d\s+\\v\s+1\s/.test(line)) {
+      if (book === "PSA") {
+        const text = normalizeHeadingText(line.replace(/^\\d\s+\\v\s+1\s+/, ""));
+        pendingHeadings.push({ text, level: 2, superscription: true });
+      }
+      addHeadings(chapters, book, chapter, 1, pendingHeadings);
       pendingHeadings = [];
       return;
     }

@@ -6545,6 +6545,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.10": [
+      "BSB Psalm introductions now appear above verse 1 with section headings enabled. Selecting or copying verse 1 includes only the verse.",
+    ],
     "2026.12.24.9": [
       "Keep narration at your chosen volume through the end of a daily passage, chapter or book. Find the Follow audio checkbox in Playback settings.",
     ],

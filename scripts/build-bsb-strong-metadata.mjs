@@ -1,3 +1,4 @@
+import { bsbPrefix } from "./bsb-superscriptions.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -43,7 +44,11 @@ Object.entries(bible.chapters).forEach(([chapterKey, chapter]) => {
     diagnostics.verses += 1;
     const reference = `${chapterKey}:${verse.n}`;
     const segments = tableVerses.get(reference) || [];
-    const { entries, stats } = alignStrongSegments(verse.text, segments);
+    // The Hebrew table includes superscriptions. Align in full context
+    // before excluding the introductory words from verse lookups.
+    const prefix = bsbPrefix(reference);
+    const { entries: aligned, stats } = alignStrongSegments(prefix + verse.text, segments);
+    const entries = aligned.filter(entry => entry.start >= prefix.length);
 
     diagnostics.tableTaggedSegments += stats.tableTaggedSegments;
     diagnostics.mappedTaggedSegments += stats.mappedTaggedSegments;

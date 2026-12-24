@@ -1,3 +1,4 @@
+import { bsbVerseText } from "./bsb-superscriptions.mjs";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -32,8 +33,9 @@ for (const [chapterName, chapter] of Object.entries(bible.chapters)) {
     const text = publisherVerses.get(reference);
     if (!text) throw new Error(`Publisher text missing: ${reference}`);
     publisherVerses.delete(reference);
-    if (verse.text !== text) changed++;
-    verse.text = text;
+    const body = bsbVerseText(reference, text);
+    if (verse.text !== body) changed++;
+    verse.text = body;
     count++;
   }
 }
