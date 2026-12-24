@@ -6508,6 +6508,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.2": [
+      "Tap the Reader headphones to play from the beginning of the chapter. The player minimizes after 10 seconds of inactivity.",
+      "Expand Audio mixer or Playback settings without leaving the player. Big Screen now includes Help & Tour inside Help & App too.",
+    ],
     "2026.12.24.1": [
       "Big Screen keeps the audio pill available in No buttons mode. Starlight, Vapor and Flowing Light gently speed up during narration and slow back down on pause or stop.",
       "Print, export and restore controls now follow your colors, dark mode and Liquid Glass settings.",
@@ -20138,7 +20142,7 @@ function audioBibleButton() {
 }
 
 // Keep the media element outside #app so ordinary reader renders don't interrupt playback.
-function openAudioBible() {
+function openAudioBible(startChapter = false) {
   const panel = document.createElement("aside");
   panel.id = "audioBible";
   panel.setAttribute("aria-label", "Audio Bible Beta");
@@ -20168,18 +20172,20 @@ function openAudioBible() {
       ${[0.75,1,1.25,1.5,2].map(rate => `<button type="button" data-rate="${rate}" aria-pressed="${rate === 1}">${rate}×</button>`).join("")}
     </div>
     ${window.bsbAmbient?.narrationControls(ambientChoiceMarkup("audioBibleSoundscape")) || ""}
-    <label><input type="checkbox" data-next checked> Play next chapter</label>
     <div data-big-listening role="group" aria-label="Big Screen playback">
       <button type="button" data-listen="follow">Follow audio</button>
       <button type="button" data-listen="manual">Manual</button>
       <button type="button" data-listen="immersive">Immersive</button>
     </div>
     <button type="button" data-big-start>Play from here</button>
-    <label hidden><input type="checkbox" data-chime> Chapter chime</label>
     <label><input type="checkbox" data-follow checked> <span data-follow-label></span></label>
     <div data-adjust hidden><button type="button" data-shift="-1">Earlier verse</button><button type="button" data-shift="1">Later verse</button></div>
-    <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
-    <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
+    <details class="audio-section"><summary>Playback settings</summary>
+      <label><input type="checkbox" data-next checked> Play next chapter</label>
+      <label hidden><input type="checkbox" data-chime> Chapter chime</label>
+      <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
+      <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
+    </details>
     <span data-audio-status role="status"></span><button type="button" data-retry hidden>Retry</button>
     <details data-audio-credit hidden><summary>Recording credits</summary><div></div></details>
 `;
@@ -20367,6 +20373,7 @@ function openAudioBible() {
     adjust.hidden = !follow.checked || !!chapterTimings;
     manual.parentElement.hidden = follow.checked;
     if (state.mode === "big") revealPlayer();
+    scheduleMinimize();
     panel.classList.toggle("reading-focus", state.mode !== "big" && playing && !follow.checked && manual.checked);
   }
   manual.onchange = audio.onplay = audio.onpause = updateListening;
@@ -20440,7 +20447,36 @@ function openAudioBible() {
     toggle?.focus();
   });
   const stopButton = panel.querySelector("[data-stop]");
+  // Only the chapter shortcut auto-minimizes. Explicitly reopening the pill
+  // leaves the controls available for as long as the listener wants.
+  let minimizeTimer;
+  function scheduleMinimize() {
+    clearTimeout(minimizeTimer);
+    if (!startChapter || audio.paused || !panel.isConnected || state.mode === "big") return;
+    minimizeTimer = setTimeout(() => {
+      if (!panel.isConnected || audio.paused || state.mode === "big") return;
+      if (scrubbing || panel.contains(activeSettingsChoiceMenu?.trigger) ||
+          panel.querySelector(":active, input[type=number]:focus")) {
+        scheduleMinimize();
+        return;
+      }
+      size.click();
+    }, 10000);
+  }
+  for (const event of ["pointerdown", "pointermove", "pointerup", "keydown", "focusin", "input", "click", "scroll"]) {
+    panel.addEventListener(event, scheduleMinimize, true);
+  }
+  panel.startChapter = () => {
+    if (panel.classList.contains("mini")) panel.expand();
+    startChapter = true;
+    claimPlayback();
+    background?.unlockFallback();
+    load(true);
+    scheduleMinimize();
+  };
   function setMini(mini) {
+    startChapter = false;
+    clearTimeout(minimizeTimer);
     if (mini) sleep.collapse();
     panel.classList.toggle("mini", mini);
     (mini ? miniPlay : playButton).after(stopButton);
@@ -20821,6 +20857,7 @@ function openAudioBible() {
     document.removeEventListener("pointerdown", outsideMenu, true);
     for (const event of wakeEvents) document.removeEventListener(event, wakePlayer, true);
     clearTimeout(dimTimer);
+    clearTimeout(minimizeTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
     sleep.dispose();
     clock.dispose();
@@ -20951,7 +20988,8 @@ function openAudioBible() {
     }
   };
   syncPresentation();
-  load();
+  if (startChapter) panel.startChapter();
+  else load();
   if (state.mode === "big") {
     panel.playFromVerse(state.verse);
     setMini(true);
@@ -20964,8 +21002,10 @@ function openAudioBible() {
 document.addEventListener("click", event => {
   if (!event.target.closest?.("[data-audio-bible]")) return;
   const player = document.getElementById("audioBible");
-  if (player) player.expand();
-  else openAudioBible();
+  const reader = state.mode === "reader" || state.mode === "parallel";
+  if (!player) openAudioBible(reader);
+  else if (reader) player.startChapter();
+  else player.expand();
 });
 
 function readerView() {
@@ -30762,6 +30802,9 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
     `;
   } else {
     content = `
+      <section class="presentation-settings-page-section">
+        <button class="ghost-btn presentation-help-btn" id="presentationHelpButton" type="button">?<span>Help &amp; Tour</span></button>
+      </section>
       <section class="presentation-settings-page-section">
         <h3>App update</h3>
         ${appUpdateControls("presentation")}

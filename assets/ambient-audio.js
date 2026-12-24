@@ -551,8 +551,7 @@
     </div>`;
   }
   function narrationControls(soundChoice) {
-    return `<section data-mixer aria-label="Audio mixer">
-      <div class="mix-heading"><b>Audio mixer</b><button type="button" data-mix-reset>Reset mix</button></div>
+    return `<details data-mixer class="audio-section"><summary>Audio mixer</summary>
       ${mixerRow("voice", "Narration")}
       <small data-device-volume hidden>Use your device volume for narration.</small>
       <label><input type="checkbox" data-link-ambient> Background sounds</label>
@@ -565,7 +564,8 @@
         ${downloadsMarkup()}
         <small data-ambient-credit>${selected().credit}</small>
       </section>
-    </section>`;
+      <button type="button" data-mix-reset>Reset mix</button>
+    </details>`;
   }
 
   function bindNarration(panel, audio) {

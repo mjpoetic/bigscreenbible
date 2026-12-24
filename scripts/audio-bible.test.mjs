@@ -26,7 +26,7 @@ assert.match(catalog["2 Thessalonians 3"][1], /Three/);
 console.log("Both audio catalogs cover 1,189 chapters.");
 
 const source = read("bible-app.js");
-const button = source.slice(source.indexOf("function audioBibleAvailable("), source.indexOf("function openAudioBible()"));
+const button = source.slice(source.indexOf("function audioBibleAvailable("), source.indexOf("function openAudioBible("));
 context.state = { reference: "John 3", focusMode: true, versions: ["BSB"] };
 vm.runInNewContext(button, context);
 assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
