@@ -16352,6 +16352,60 @@ kbd {
   -webkit-backdrop-filter: blur(10px);
 }
 
+@media screen {
+  .audio-chapter-title {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    left: 50%;
+    top: 18%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: 85%;
+    text-align: center;
+    font: 650 clamp(18px, 2vw, 30px)/1.25 var(--scripture-font, Georgia, serif);
+    padding: .5em 1em;
+    border-radius: 2em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--panel) 86%, transparent);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: var(--overlay-blur);
+    backdrop-filter: var(--overlay-blur);
+    animation: audio-chapter-title 2s ease both;
+  }
+  .presentation .audio-chapter-title {
+    color: var(--presentation-accent);
+    font-size: clamp(24px, 6vmin, 100px);
+    animation-duration: 1.3s;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .presentation .audio-chapter-title { top: 50%; }
+}
+@keyframes audio-chapter-title {
+  0%, 100% { opacity: 0; }
+  24%, 65% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .audio-chapter-title { animation-name: audio-chapter-static; }
+  .presentation .audio-chapter-title {
+    font-size: clamp(16px, 3vmin, 32px);
+    top: 8%;
+    color: var(--ink);
+    background: var(--panel);
+    padding: .3em .7em;
+  }
+  @keyframes audio-chapter-static { from, 99.9% { opacity: 1; } to { opacity: 0; } }
+}
+@media print { .audio-chapter-title { display: none; } }
+
 .chapter-change-indicator,
 .account-switch-indicator,
 .bible-version-loading-indicator {

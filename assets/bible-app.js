@@ -2501,8 +2501,39 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   if (state.cloudReadingPosition?.position) requestAnimationFrame(maybeOfferReadingResume);
 }
 
+function announcePresentationChapter(reference, outgoing, bounds) {
+  const stage = document.querySelector(".presentation.open .presentation-text");
+  const incoming = stage?.querySelector(".presentation-passage");
+  if (!incoming) return;
+  const title = document.createElement("div");
+  title.className = "audio-chapter-title";
+  title.setAttribute("role", "status");
+  title.textContent = localizedReference(reference);
+  stage.append(title);
+  setTimeout(() => title.remove(), 1400);
+  if (!incoming.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Crossfade only the passage. Keep the background clock and audio running.
+  const origin = stage.getBoundingClientRect();
+  outgoing.inert = true;
+  outgoing.setAttribute("aria-hidden", "true");
+  for (const node of outgoing.querySelectorAll("[id]")) node.removeAttribute("id");
+  Object.assign(outgoing.style, {
+    position: "absolute", width: bounds.width + "px", height: bounds.height + "px",
+    top: bounds.top - origin.top + stage.scrollTop + "px", left: bounds.left - origin.left + "px",
+  });
+  stage.append(outgoing);
+  const remove = () => outgoing.remove();
+  outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards" }).finished.then(remove, remove);
+  incoming.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 860, duration: 460, easing: "ease-out", fill: "backwards" });
+}
+
 function chapterChangeIndicator(change) {
   if (!change) return "";
+  if (change.transition === "audio" && state.mode === "big") return "";
+  if (change.transition === "audio" && change.showIndicator) {
+    return `<div class="audio-chapter-title" role="status">${escapeHtml(localizedReference(change.reference))}</div>`;
+  }
   const movingForward = change.direction > 0;
   const directionLabel = movingForward ? "forward" : "back";
   if (change.showIndicator === false) {
@@ -6514,6 +6545,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.5": [
+      "Automatic Audio Bible chapter changes now have a clearer chime and a brief chapter title. Turn either cue off independently in Playback settings.",
+    ],
     "2026.12.24.4": [
       "Choose background sounds directly in the Audio Bible player. On supported devices, tap the download icon beside Background sounds to manage saved tracks.",
     ],
@@ -14545,7 +14579,7 @@ function adjacentChapterReference(direction, reference = state.reference) {
 }
 
 function readerChapterTransitionClass(change) {
-  if (!change || !canUseReaderChapterSwipe()) return "";
+  if (!change || change.transition === "audio" || !canUseReaderChapterSwipe()) return "";
   if (change.transition === "swipe") {
     return change.direction > 0
       ? "chapter-swipe-enter-forward"
@@ -20196,6 +20230,7 @@ function openAudioBible(startChapter = false) {
     <details class="audio-section"><summary>Playback settings</summary>
       <label><input type="checkbox" data-next checked> Play next chapter</label>
       <label hidden><input type="checkbox" data-chime> Chapter chime</label>
+      <label hidden><input type="checkbox" data-announce> Chapter announcement</label>
       <label data-manual><input type="checkbox" checked> Reading focus while listening</label>
       <label><input type="checkbox" data-keep-visible> Keep mini player visible</label>
     </details>
@@ -20274,11 +20309,14 @@ function openAudioBible(startChapter = false) {
   const time = panel.querySelector("[data-time]");
   const advance = panel.querySelector("[data-next]");
   const chime = panel.querySelector("[data-chime]");
+  const announce = panel.querySelector("[data-announce]");
+  announce.checked = localStorage.getItem("bsbAudioChapterAnnouncement") !== "off";
+  announce.onchange = () => localStorage.setItem("bsbAudioChapterAnnouncement", announce.checked ? "on" : "off");
   const adjust = panel.querySelector("[data-adjust]");
   let cueContext;
   chime.checked = localStorage.getItem("bsbAudioChapterChime") !== "off";
   function prepareCue() {
-    chime.parentElement.hidden = !advance.checked;
+    announce.parentElement.hidden = chime.parentElement.hidden = !advance.checked;
     if (!advance.checked || !chime.checked) return;
     try {
       cueContext ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -20286,7 +20324,7 @@ function openAudioBible(startChapter = false) {
     } catch { /* Playback still works without Web Audio. */ }
   }
   advance.checked = localStorage.getItem("bsbAudioAdvance") !== "off";
-  chime.parentElement.hidden = !advance.checked;
+  announce.parentElement.hidden = chime.parentElement.hidden = !advance.checked;
   advance.onchange = () => {
     localStorage.setItem("bsbAudioAdvance", advance.checked ? "on" : "off");
     prepareCue();
@@ -20939,14 +20977,19 @@ function openAudioBible(startChapter = false) {
       }
     }
     if (chime.checked && cueContext?.state === "running") {
+      background?.duckForChapter?.();
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
-        startAt: cueContext.currentTime + 0.01 + index * 0.13, startFrequency, duration: 0.34, peakGain: 0.11,
+        startAt: cueContext.currentTime + 0.04 + index * 0.18, startFrequency, duration: 0.54, peakGain: 0.15,
       }));
     }
     if (state.mode === "big" && bigMode === "manual") return load(true, undefined, null, next);
     reference = next;
-    applyChapterMove(1, next);
+    const showTitle = announce.checked && !document.hidden;
+    const outgoing = showTitle && state.mode === "big" ? document.querySelector(".presentation.open .presentation-passage") : null;
+    const bounds = outgoing?.getBoundingClientRect();
+    applyChapterMove(1, next, { transition: "audio", showIndicator: showTitle });
     load(true);
+    if (outgoing) announcePresentationChapter(next, outgoing, bounds);
   }
   audio.onended = () => {
     updateListening();

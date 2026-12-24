@@ -270,7 +270,35 @@
       document.querySelectorAll(`[data-ambient-${kind}-output]`).forEach(node => { node.textContent = `${preferences[kind]}%`; });
     }
   }
+  let chapterRestore;
+  function restoreNativeMix() {
+    if (!chapterRestore) return;
+    clearTimeout(chapterRestore);
+    chapterRestore = null;
+    if (usingNative) scheduleVolume();
+  }
+  function duckForChapter() {
+    if (!linkedAudio || !playing || soundtrackPlaying) return;
+    if (usingNative) {
+      // A suspended web view cannot deliver a delayed native volume restore.
+      if (document.hidden) return;
+      const levels = mixLevels();
+      nativeMix.update({ ...levels, volume: levels.volume * .45, rain: levels.rain * .45 }).catch(() => {});
+      if (chapterRestore) clearTimeout(chapterRestore);
+      chapterRestore = setTimeout(restoreNativeMix, 720);
+      return;
+    }
+    // Use the trim so the sleep fade and loop envelopes remain independent.
+    const now = context.currentTime;
+    for (const voice of voices) {
+      const gain = voice.trim.gain;
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(voice.level * .45, now, .025);
+      gain.setTargetAtTime(voice.level, now + .48, .12);
+    }
+  }
   function clearVoices(fade = 0.9) {
+    restoreNativeMix();
     if (usingNative) {
       usingNative = false;
       nativeMix.stop().catch(() => {});
@@ -407,6 +435,7 @@
       const next = voice.layer === "rain" ? rainGain() : levelFor("volume");
       if (voice.level === next) continue;
       voice.level = next;
+      voice.trim.gain.cancelScheduledValues(now);
       voice.trim.gain.setTargetAtTime(next, now, 0.035);
     }
   }
@@ -541,6 +570,7 @@
     }
   });
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) restoreNativeMix();
     if (!active()) return;
     if (deadline && Date.now() >= deadline) pause("Sleep timer finished");
     else if (document.hidden && !linkedAudio) pause("Paused while away · press Play to resume");
@@ -682,6 +712,7 @@
     return {
       stop,
       unlockFallback,
+      duckForChapter,
       setSoundtrack,
       sleepFade(voiceLevel, mixLevel, until, armed) {
         // The linked mix follows the Bible timer, including untimed book stops.

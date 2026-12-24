@@ -244,3 +244,36 @@ console.log("Play from here timing and metadata handling passed.");
   timer();
   assert.deepEqual(transitions, ["audio-minimize", "audio-expand", "audio-minimize"]);
 }
+
+// Automatic advances have independent audio and visual cues. Manual presentation
+// advances the recording without changing the projected passage.
+{
+  let tones = 0, ducks = 0, loads = 0;
+  const moves = [];
+  const advanceContext = {
+    sleep: { chapterEnded: () => false },
+    advance: { checked: true }, announce: { checked: true }, chime: { checked: true },
+    reference: "John 3", edition: "BSB", state: { mode: "reader" },
+    adjacentChapterReference: () => "John 4", window: { bibleAudioFiles: { "John 4": [] } },
+    internationalAudio: () => false, document: { hidden: false },
+    cueContext: { state: "running", currentTime: 1 },
+    background: { duckForChapter: () => ducks++ }, playModeTone: () => tones++,
+    applyChapterMove: (_, ref, options) => moves.push([ref, options.transition, options.showIndicator]),
+    load: () => loads++,
+  };
+  vm.runInNewContext(audioPlayer.slice(audioPlayer.indexOf("  async function advanceChapter()"), audioPlayer.indexOf("  audio.onended =")), advanceContext);
+  await advanceContext.advanceChapter();
+  advanceContext.chime.checked = false;
+  advanceContext.state.mode = "parallel";
+  await advanceContext.advanceChapter();
+  advanceContext.announce.checked = false;
+  advanceContext.chime.checked = true;
+  await advanceContext.advanceChapter();
+  advanceContext.state.mode = "big";
+  advanceContext.bigMode = "manual";
+  await advanceContext.advanceChapter();
+  advanceContext.sleep.chapterEnded = () => true;
+  await advanceContext.advanceChapter();
+  assert.deepEqual(moves, [["John 4", "audio", true], ["John 4", "audio", true], ["John 4", "audio", false]]);
+  assert.deepEqual([tones, ducks, loads], [6, 3, 4]);
+}
