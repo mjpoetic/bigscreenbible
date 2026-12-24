@@ -395,12 +395,16 @@ bridge.downloadSound = async item => {
   return inventory;
 };
 const online = newBinding();
-change("sound", "rising-hope");
+change("sound", "thunderstorm");
 await flush();
 assert.equal(downloaded.length, 1, "Selection downloads even when playback is paused");
 const recording = downloaded[0];
-assert.equal(recording.duration, 124000);
+assert.equal(recording.duration, 56000);
 assert.equal(recording.lead, 250);
+assert.equal(recording.music, true, "Build 24 stores rain support for offline playback");
+assert.equal(online.mix.canMixRain(online.mix.selected()), true);
+assert.ok(!online.mix.selected().music, "Thunderstorm stays in Nature");
+assert.equal(online.mix.canMixRain(online.mix.catalog.find(s => s.key === "ocean")), false);
 assert.match(recording.hash, /^[0-9a-f]{64}$/);
 const { createHash } = await import("node:crypto");
 for (const sound of online.mix.catalog.filter(sound => sound.src)) {
@@ -410,7 +414,10 @@ for (const sound of online.mix.catalog.filter(sound => sound.src)) {
 narrator.dispatchEvent(new Event("playing"));
 await flush();
 assert.equal(downloaded.length, 1, "Cached playback uses no network");
-assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "rising-hope");
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "thunderstorm");
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].music, true);
+change("rain", 45, "input");
+assert.equal(calls.at(-1)[1].rain, .45);
 online.owner.dispose();
 
 inventory.downloads[0].hash = "old";
@@ -420,7 +427,7 @@ await flush();
 narrator.dispatchEvent(new Event("playing"));
 await flush();
 assert.ok(stale.mix.active(), "Update failure preserves the previous download");
-assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "rising-hope");
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "thunderstorm");
 stale.owner.dispose();
 
 sandbox.window.location = { pathname: "/offline.html" };

@@ -3,6 +3,7 @@
   "use strict";
   const catalog = [
     { key: "rain", name: "Gentle rain", src: "./assets/audio/ambient/rain.mp3", seconds: 23, credit: "Rain recording by Ylmir · CC0" },
+    { key: "thunderstorm", name: "Thunderstorm", src: "./assets/audio/ambient/thunderstorm.mp3", seconds: 56, lead: 0.25, mixRain: true, credit: "Loud Rolling Thunder With Gentle Rainfall by haruudu · Pixabay" },
     { key: "ocean", name: "Ocean waves", src: "./assets/audio/ambient/ocean.mp3", seconds: 56, credit: "Ocean recording by SamsterBirdies · CC0" },
     { key: "brown", name: "Brown noise", credit: "A deep, soft noise generated on your device" },
     { key: "pink", name: "Pink noise", credit: "A balanced noise generated on your device" },
@@ -25,6 +26,8 @@
     { key: "garden-birdsong", name: "Garden Birdsong", src: "./assets/audio/ambient/garden-birdsong.mp3", seconds: 160, lead: 0.25, credit: "Garden birdsong with Curlew by freesound_community · Pixabay" },
     { key: "night-crickets", name: "Night Crickets", src: "./assets/audio/ambient/night-crickets.mp3", seconds: 174, lead: 0.25, credit: "Night Ambience by freesound_community · Pixabay" },
   ];
+  // iOS build 24 calls the optional rain layer "music" in its bridge and offline metadata.
+  const canMixRain = sound => !!(sound.music || sound.mixRain);
   const storageKey = "bsb_ambient_preferences_v1";
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
   let stored = {};
@@ -58,6 +61,7 @@
   // Updated by version:app. A site release alone doesn't invalidate recordings.
   const hashes = {
     "rain": "336cdb947aa7e47023734d377e80920c8ad4676138b7f3b19a695b7deb91c343",
+    "thunderstorm": "073b4158deb61445b54af2d41dd59c950fc8ae10a3980651e457dc41f507c1a5",
     "ocean": "a4a2cd69ac478bbb1a825c17c19f2b6395934674d2c02d7d926cc636ccd91555",
     "still-waters": "5a625cba7be9ade5a839406128c15813733025e7f410f24397cadbe585c75040",
     "first-light": "b87c51bdd10a47836f2602184dd7bb53c34d1a1db30a7fc9e6facb884d0613b1",
@@ -123,7 +127,7 @@
     downloadNote = "";
     const pending = nativeMix.downloadSound({
       sound: key, hash: hashes[key], duration: Math.round(sound.seconds * 1000),
-      lead: Math.round((sound.lead || 0) * 1000), name: sound.name, credit: sound.credit, music: !!sound.music,
+      lead: Math.round((sound.lead || 0) * 1000), name: sound.name, credit: sound.credit, music: canMixRain(sound),
     }).then(applyInventory).catch(() => {
       downloadNote = cached(key) || bundled.has(key)
         ? "Update failed. Using the previous recording." : "Download failed. Check your connection and retry.";
@@ -236,7 +240,7 @@
       node.hidden = !active();
     });
     document.querySelectorAll("[data-ambient-quick-pause]").forEach(node => { node.hidden = !active(); });
-    document.querySelectorAll("[data-ambient-rain-group]").forEach(node => { node.hidden = !selected().music; });
+    document.querySelectorAll("[data-ambient-rain-group]").forEach(node => { node.hidden = !canMixRain(selected()); });
     document.querySelectorAll("[data-ambient-credit]").forEach(node => { node.textContent = selected().credit; });
     syncVoice?.();
     document.querySelectorAll("[data-mix-background]").forEach(node => {
@@ -431,7 +435,7 @@
     await unlockWebMix();
     if (token !== request) return;
     const [primary, rain] = await Promise.all([
-      bufferFor(sound), sound.music ? bufferFor(catalog[0]) : Promise.resolve(null),
+      bufferFor(sound), canMixRain(sound) ? bufferFor(catalog[0]) : Promise.resolve(null),
     ]);
     if (token !== request) return;
     if (!canPlay() || (context.state !== "running" && !linkedAudio)) throw new Error("Audio interrupted");
@@ -457,7 +461,7 @@
       if (mixer) {
         usingNative = true;
         try {
-          await mixer.start({ sound: sound.nativeKey || sound.key, music: !!sound.music, ...mixLevels() });
+          await mixer.start({ sound: sound.nativeKey || sound.key, music: canMixRain(sound), ...mixLevels() });
         } catch {
           if (token !== request) return;
           // Older app bundles may lack a newly added soundscape.
@@ -701,7 +705,7 @@
   }
   window.bsbAmbient = Object.freeze({
     narrationControls, bindNarration, downloadsMarkup,
-    catalog, preferences, selected, active, play, pause, syncControls,
+    catalog, preferences, selected, active, play, pause, syncControls, canMixRain,
     configure(options) { getContext = options.getContext; narrationMixer(); },
   });
 })();

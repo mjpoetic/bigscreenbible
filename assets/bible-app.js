@@ -5789,7 +5789,7 @@ function ambientSoundsMarkup(prefix = "") {
       <div class="sound-volume-heading"><label class="setting-label" for="${id("AmbientVolume")}">Ambient volume</label><output for="${id("AmbientVolume")}" data-ambient-volume-output>${ambient.preferences.volume}%</output></div>
       <input class="sound-volume-slider" id="${id("AmbientVolume")}" type="range" min="0" max="100" step="5" value="${ambient.preferences.volume}" data-ambient-volume aria-label="Ambient volume" />
     </div>
-    <div class="sound-volume-control" data-ambient-rain-group ${ambient.selected().music ? "" : "hidden"}>
+    <div class="sound-volume-control" data-ambient-rain-group ${ambient.canMixRain(ambient.selected()) ? "" : "hidden"}>
       <div class="sound-volume-heading"><label class="setting-label" for="${id("AmbientRain")}">Mix in rain</label><output for="${id("AmbientRain")}" data-ambient-rain-output>${ambient.preferences.rain}%</output></div>
       <input class="sound-volume-slider" id="${id("AmbientRain")}" type="range" min="0" max="100" step="5" value="${ambient.preferences.rain}" data-ambient-rain aria-label="Rain mix" />
     </div>
@@ -6505,6 +6505,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.10": [
+      "Find Thunderstorm under Nature. Adjust Rain to layer extra rainfall over the recording’s light rain.",
+    ],
     "2026.12.23.9": [
       "On supported iPhones, newly selected soundscapes download for native playback. Open Manage Downloads in Ambient Sounds or the Audio Bible mixer to check storage or remove recordings.",
     ],

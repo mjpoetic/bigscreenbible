@@ -78,3 +78,5 @@ Pixabay recordings adapted for narration with loudness balancing, circular cross
 - Jesus Paid It All — Jesus Paid It All by Overbrook (Pixabay 387257). Loop 208 s, 7 s crossfade.
 - Garden Birdsong — Garden birdsong with Curlew by freesound_community (Pixabay 16937). Loop 160 s, 5 s crossfade.
 - Night Crickets — Night Ambience by freesound_community (Pixabay 17064). Loop 174 s, 5 s crossfade.
+
+- Thunderstorm — Loud Rolling Thunder With Gentle Rainfall by haruudu (Pixabay 422430). Loop 56 s, 1.25 s crossfade. The optional rain layer is separate from the recorded rainfall.

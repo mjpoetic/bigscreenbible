@@ -23,27 +23,27 @@ private struct TestMixer {
 func verify() throws {
     let root = URL(fileURLWithPath: CommandLine.arguments[1])
     let store = SoundscapeStore(root: root)
-    let a = try Data(contentsOf: URL(fileURLWithPath: "assets/audio/ambient/rising-hope.mp3"))
+    let a = try Data(contentsOf: URL(fileURLWithPath: "assets/audio/ambient/thunderstorm.mp3"))
     let b = try Data(contentsOf: URL(fileURLWithPath: "assets/audio/ambient/the-ascent.mp3"))
     func install(_ data: Data, _ name: String, _ digest: String, _ duration: Int) throws {
         try store.install(data, key: name, hash: digest, duration: duration, lead: 250,
                           metadata: ["name": "Test", "music": true])
     }
-    try install(a, "test", SoundscapeStore.hash(a), 124000)
+    try install(a, "thunderstorm", SoundscapeStore.hash(a), 56000)
     let reopened = SoundscapeStore(root: root)
-    let loop = try TestMixer(store: reopened).buffer("test")
-    precondition(Double(loop.frameLength) / loop.format.sampleRate == 124)
+    let loop = try TestMixer(store: reopened).buffer("thunderstorm")
+    precondition(Double(loop.frameLength) / loop.format.sampleRate == 56)
     precondition(reopened.tracks().first?.info["bytes"] as? Int == a.count)
     precondition(reopened.tracks().first?.info["name"] as? String == "Test")
-    do { try install(b, "test", SoundscapeStore.hash(a), 153000); fatalError("Wrong hash accepted") }
+    do { try install(b, "thunderstorm", SoundscapeStore.hash(a), 153000); fatalError("Wrong hash accepted") }
     catch {}
-    do { try install(b, "test", SoundscapeStore.hash(b), 300000); fatalError("Short audio accepted") }
+    do { try install(b, "thunderstorm", SoundscapeStore.hash(b), 300000); fatalError("Short audio accepted") }
     catch {}
     precondition(store.tracks().first?.digest == SoundscapeStore.hash(a))
-    try install(b, "test", SoundscapeStore.hash(b), 153000)
+    try install(b, "thunderstorm", SoundscapeStore.hash(b), 153000)
     precondition(store.tracks().count == 1 && store.tracks()[0].digest == SoundscapeStore.hash(b))
-    try install(a, "other", SoundscapeStore.hash(a), 124000)
-    try store.remove("test")
+    try install(a, "other", SoundscapeStore.hash(a), 56000)
+    try store.remove("thunderstorm")
     precondition(store.tracks().map { $0.key } == ["other"])
     try store.remove(nil)
     let remaining = try FileManager.default.contentsOfDirectory(atPath: store.folder.path)
