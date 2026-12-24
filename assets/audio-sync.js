@@ -231,8 +231,7 @@ window.BibleAudioSync = (() => {
     return player;
   }
 
-  // Wall-clock timers count through pauses. Chapter and book timers track media
-  // time, so changing speed or seeking also moves the start of the fade.
+  // Only wall-clock timers fade before expiry. Media boundaries preserve the last words.
   function sleepPlan({ deadline, boundary, finish, position, duration, rate, starts, now, paused }) {
     const remaining = deadline ? (deadline - now) / 1000 : Infinity;
     let end = boundary ? duration : 0;
@@ -241,7 +240,7 @@ window.BibleAudioSync = (() => {
       if (at < duration) end = starts.find(([, t]) => t >= at - 0.001)?.[1] ?? duration;
     }
     const left = end > 0 ? (end - position) / rate : remaining;
-    return { end, left, gain: Math.max(0, Math.min(1, left / 15)) };
+    return { end, left, gain: boundary ? 1 : Math.max(0, Math.min(1, left / 15)) };
   }
 
   function sleepMarkup() {
@@ -312,9 +311,9 @@ window.BibleAudioSync = (() => {
         nativePlan = signature;
         const offset = audio.currentTime - clock.currentTime;
         const verses = deadline && finish.checked ? [...options.timings().map(([, t]) => t + offset), clock.duration + offset] : [];
-        audio.setSleep(deadline, deadline ? 0 : mediaEnd, verses);
+        audio.setSleep(deadline, deadline ? 0 : mediaEnd, verses, deadline ? 15 : 0);
       }
-      options.fade(audio.setSleep ? 1 : gain, gain, mode && Number.isFinite(left) && !audio.paused ? Date.now() + left * 1000 : 0, !!mode);
+      options.fade(audio.setSleep ? 1 : gain, gain, deadline && Number.isFinite(left) && !audio.paused ? Date.now() + left * 1000 : 0, !!mode);
     }
     function cancel() {
       clearInterval(ticker);
@@ -329,8 +328,9 @@ window.BibleAudioSync = (() => {
     function expire(next = false) {
       if (!mode) return;
       save(next);
+      const boundary = mode === "chapter" || mode === "book";
       mode = "";
-      options.stop();
+      options.stop(boundary);
       cancel();
       options.notice();
     }
@@ -417,6 +417,7 @@ window.BibleAudioSync = (() => {
         }
         return false;
       },
+      get atBoundary() { return mode === "chapter" || (mode === "book" && options.info().lastInBook); },
       get continueBook() { return mode === "book"; },
       dispose() {
         if (mode) save();

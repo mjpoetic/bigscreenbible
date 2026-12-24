@@ -301,7 +301,7 @@
     restoreNativeMix();
     if (usingNative) {
       usingNative = false;
-      nativeMix.stop().catch(() => {});
+      nativeMix.stop({ fadeSeconds: fade }).catch(() => {});
     }
     const now = context?.currentTime || 0;
     for (const voice of voices.splice(0)) {
@@ -313,7 +313,7 @@
       voice.source.onended = () => { voice.source.disconnect(); voice.gain.disconnect(); voice.trim.disconnect(); };
     }
   }
-  function pause(reason = "Paused") {
+  function pause(reason = "Paused", fade) {
     request++;
     linkedAudio = null;
     playing = false;
@@ -321,7 +321,7 @@
     deadline = 0;
     clearInterval(ticker);
     ticker = 0;
-    clearVoices();
+    clearVoices(fade);
     message = reason;
     publish();
   }
@@ -499,7 +499,7 @@
       if (mixer) {
         usingNative = true;
         try {
-          await mixer.start({ sound: sound.nativeKey || sound.key, music: canMixRain(sound), ...mixLevels() });
+          await mixer.start({ linked: Boolean(linkedAudio), sound: sound.nativeKey || sound.key, music: canMixRain(sound), ...mixLevels() });
         } catch {
           if (token !== request) return;
           // Older app bundles may lack a newly added soundscape.
@@ -611,7 +611,7 @@
     </details>`;
   }
 
-  function bindNarration(panel, audio) {
+  function bindNarration(panel, audio, atBoundary = () => false) {
     const link = panel.querySelector("[data-link-ambient]");
     const options = panel.querySelector("[data-soundscape-panel]");
     const levels = panel.querySelector("[data-background-levels]");
@@ -645,10 +645,10 @@
         options.hidden = levels.hidden = true;
       }
     }
-    function stop() {
+    function stop(fade) {
       if (!owned) return;
       owned = false;
-      pause();
+      pause("Paused", fade);
     }
     // Mute independent ambience only while the built-in soundtrack is playing.
     function syncSoundtrack() {
@@ -700,7 +700,7 @@
     }
     panel.querySelectorAll("[data-play], [data-mini-play]").forEach(button => button.addEventListener("click", prime, true));
     function paused() {
-      if (audio.paused && !(audio.ended && panel.querySelector("[data-next]").checked && panel.dataset.hasNext)) stop();
+      if (audio.paused && !(audio.ended && panel.querySelector("[data-next]").checked && panel.dataset.hasNext)) stop(atBoundary() ? 3 : undefined);
     }
     for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, syncSoundtrack);
     audio.addEventListener("playing", start);

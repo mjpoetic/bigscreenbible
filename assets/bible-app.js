@@ -6545,6 +6545,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.8": [
+      "Hear the full narration for Verse of the Day and end-of-chapter or end-of-book sleep stops. Background sounds fade gently afterward.",
+    ],
     "2026.12.24.7": [
       "Follow Verse of the Day audio as Reader highlights each verse and Big Screen advances through each page.",
     ],
@@ -20308,29 +20311,14 @@ function openAudioBible(startChapter = false) {
   audio.addEventListener("pause", () => {
     if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);
   });
-  const background = window.bsbAmbient?.bindNarration(panel, audio);
-  let dailyFadeTimer;
+  const background = window.bsbAmbient?.bindNarration(panel, audio, () =>
+    (daily || sleep.atBoundary) && (audio.ended || clock.currentTime >= clock.duration));
   if (daily) {
-    // The ambient mixer fades linked sounds on pause. Soften just the
-    // narration tail so short verses stay at normal volume while spoken.
-    const fadeSeconds = 0.35;
-    function fadeTail() {
-      const left = (clock.duration - clock.currentTime) / audio.playbackRate;
-      background?.sleepFade(Math.max(0, Math.min(1, left / fadeSeconds)), 1, 0, false);
-    }
+    // Keep linked ambience independent of its standalone timer. The clip
+    // clock stops playback on the web, and iOS also enforces it while locked.
+    background?.sleepFade(1, 1, 0, true);
     audio.addEventListener("playing", () => {
-      clearInterval(dailyFadeTimer);
-      if (audio.setSleep) {
-        // Keep the stop on the native clock when iOS suspends the web view.
-        audio.setSleep(0, audio.currentTime + clock.duration - clock.currentTime, [], fadeSeconds);
-      } else {
-        fadeTail();
-        dailyFadeTimer = setInterval(fadeTail, 40);
-      }
-    });
-    audio.addEventListener("pause", () => {
-      clearInterval(dailyFadeTimer);
-      background?.sleepFade(1, 1, 0, false);
+      audio.setSleep?.(0, audio.currentTime + clock.duration - clock.currentTime, [], 0);
     });
   }
   let edition = state.versions[0];
@@ -20809,10 +20797,10 @@ function openAudioBible(startChapter = false) {
       Number.isFinite(mark.seconds) && mark.seconds >= 0,
     timings: () => chapterTimings || estimatedTimings(),
     fade: (...levels) => background?.sleepFade(...levels),
-    stop() {
+    stop(boundary) {
       playAfterLoad = resumeAfterSeek = false;
+      background?.stop(boundary ? 3 : undefined);
       audio.pause();
-      background?.stop();
       updateListening();
     },
     notice: () => { status.textContent = "Sleep timer finished"; },
@@ -20994,7 +20982,6 @@ function openAudioBible(startChapter = false) {
     clearTimeout(dimTimer);
     clearTimeout(minimizeTimer);
     if (panel.contains(activeSettingsChoiceMenu?.trigger)) closeSettingsChoiceMenu();
-    clearInterval(dailyFadeTimer);
     sleep.dispose();
     clock.dispose();
     background?.dispose();
@@ -21047,7 +21034,7 @@ function openAudioBible(startChapter = false) {
   };
   async function advanceChapter() {
     if (daily) {
-      background?.stop();
+      background?.stop(3);
       updateListening();
       return;
     }

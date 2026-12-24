@@ -240,13 +240,26 @@ console.log("Narration defaults, saved choices, pause, resume, dismissal and ind
 // existing loops even when the screen locks partway through decoding.
 document.dispatchEvent = event => listeners[event.type]?.();
 const flush = () => new Promise(resolve => setImmediate(resolve));
-const newBinding = () => {
+const newBinding = atBoundary => {
   link.disabled = false;
   vm.runInContext(script, sandbox);
   const mix = sandbox.window.bsbAmbient;
-  const owner = mix.bindNarration(panel, narrator);
+  const owner = mix.bindNarration(panel, narrator, atBoundary);
   return { mix, owner };
 };
+storage.clear();
+narrator.paused = false;
+const daily = newBinding(() => true);
+daily.owner.sleepFade(1, 1, 0, true);
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+const beforeEnd = stops.length;
+assert.equal(narrator.volume, 1);
+narrator.paused = true;
+narrator.dispatchEvent(new Event("pause"));
+assert.equal(stops.length, beforeEnd + 2);
+assert.deepEqual(stops.slice(-2), Array(2).fill(audioContext.currentTime + 3), "Music and rain fade only after narration stops");
+daily.owner.dispose();
 storage.clear();
 narrator.paused = false;
 const web = newBinding();

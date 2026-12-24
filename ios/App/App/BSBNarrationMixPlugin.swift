@@ -118,13 +118,24 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     private var generation = 0
     private var timer: Timer?
     private var entrance: Timer?
+    private var linkedToNarration = false
+    private var retiredAtBoundary = false
     private var targetVolume: Float = 0
     private var previous: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
     private let decoder = DispatchQueue(label: "com.bigscreenbible.narration.mix")
 
     public override func load() {
+        NotificationCenter.default.addObserver(self, selector: #selector(narrationFinished(_:)),
+            name: Notification.Name("BSBNarrationFinished"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
             name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
+    }
+
+    // The web view may be suspended when the native player reaches its limit.
+    @objc private func narrationFinished(_ notification: Notification) {
+        guard linkedToNarration else { return }
+        retiredAtBoundary = true
+        clear(fade: true, duration: 3)
     }
 
     @objc private func interrupted(_ notification: Notification) {
@@ -216,6 +227,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         let withRain = call.getBool("music") == true
         DispatchQueue.main.async {
             self.clear(fade: true)
+            self.retiredAtBoundary = false
+            self.linkedToNarration = call.getBool("linked") == true
             let token = self.generation
             self.decoder.async {
                 let buffers = Result { try ([key] + (withRain ? ["rain"] : [])).map { try self.buffer($0) } }
@@ -300,10 +313,18 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func stop(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { self.clear(fade: true); call.resolve() }
+        let duration = min(5, max(0.1, call.getDouble("fadeSeconds") ?? 0.9))
+        DispatchQueue.main.async {
+            // A native boundary may already have retired this engine.
+            if !self.retiredAtBoundary {
+                self.clear(fade: true, duration: duration)
+            }
+            call.resolve()
+        }
     }
 
-    private func clear(fade: Bool = false) {
+    private func clear(fade: Bool = false, duration: Double = 0.9) {
+        linkedToNarration = false
         generation += 1
         entrance?.invalidate()
         entrance = nil
@@ -314,7 +335,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             let initial = outgoing.mainMixerNode.outputVolume
             let start = ProcessInfo.processInfo.systemUptime
             Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
-                let progress = min(1, (ProcessInfo.processInfo.systemUptime - start) / 0.9)
+                let progress = min(1, (ProcessInfo.processInfo.systemUptime - start) / duration)
                 outgoing.mainMixerNode.outputVolume = initial * Float(1 - progress)
                 if progress >= 1 {
                     timer.invalidate()
@@ -329,7 +350,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         rain = nil
         if fade, previous != nil {
             let token = generation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.05) { [weak self] in
                 guard let self, self.generation == token, self.engine == nil else { return }
                 self.restoreSession()
             }
@@ -428,6 +449,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private var player: AVPlayer?
     private var sleepTimer: Timer?
+    private var stopAtBoundary = false
     private var sleepGain: Float = 1
     private var voiceVolume: Float = 1
     private var source = ""
@@ -510,7 +532,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                     self.scheduleSleep(deadline: (call.getDouble("deadline") ?? 0) / 1000,
                                        end: call.getDouble("end") ?? 0,
                                        verses: call.getArray("verses", Double.self) ?? [],
-                                       fadeSeconds: max(0.1, call.getDouble("fadeSeconds") ?? 15))
+                                       fadeSeconds: max(0, call.getDouble("fadeSeconds") ?? 15))
                 case "seek":
                     let revision = call.getInt("revision") ?? 0
                     self.revision = revision
@@ -534,6 +556,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     // native playback clock and defer the final position update until JS wakes.
     private func scheduleSleep(deadline: Double, end: Double, verses: [Double], fadeSeconds: Double) {
         sleepTimer?.invalidate()
+        stopAtBoundary = deadline == 0 && end > 0
         sleepGain = 1
         player?.volume = voiceVolume
         guard deadline > 0 || end > 0 else { return }
@@ -551,8 +574,10 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard rate > 0 else { return }
                 left = (limit - position) / rate
             }
-            self.sleepGain = Float(min(1, max(0, left / fadeSeconds)))
-            player.volume = self.voiceVolume * self.sleepGain
+            if fadeSeconds > 0 {
+                self.sleepGain = Float(min(1, max(0, left / fadeSeconds)))
+                player.volume = self.voiceVolume * self.sleepGain
+            }
             if left <= 0 {
                 timer.invalidate()
                 player.pause()
@@ -563,6 +588,10 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func emit(_ type: String) {
         guard let player else { return }
+        if stopAtBoundary && (type == "sleepstop" || type == "ended") {
+            stopAtBoundary = false
+            NotificationCenter.default.post(name: Notification.Name("BSBNarrationFinished"), object: self)
+        }
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds ?? 0
         notifyListeners("transport", data: [
@@ -626,6 +655,7 @@ public final class BSBVoicePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         published = false
         sleepTimer?.invalidate()
         sleepTimer = nil
+        stopAtBoundary = false
         sleepGain = 1
         source = ""
         observers.removeAll()

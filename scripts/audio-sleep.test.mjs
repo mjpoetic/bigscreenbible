@@ -20,10 +20,11 @@ const presets = ["5","chapter","book"].map(sleep => ({dataset:{sleep}}));
 const get = key => nodes[key] ||= { querySelector: get, querySelectorAll: () => presets, setAttribute() {}, scrollIntoView() {} };
 const panel = { querySelector:get, classList:{ add(){},remove(){} } };
 const audio = Object.assign(new EventTarget(), { paused:false, currentTime:12, duration:60, playbackRate:1, readyState:4 });
+let mix, until, boundaryStop;
 const options = {
   info: () => ({reference:"John 3", nextChapter:"John 4", edition:"BSB", recording:"souer",lastInBook}),
-  valid: () => true, timings: () => starts, stop: () => { stops++; audio.paused = true; },
-  notice(){}, resume: mark => { resumed = mark; }, fade: v => { gain = v; },
+  valid: () => true, timings: () => starts, stop: boundary => { boundaryStop = boundary; stops++; audio.paused = true; },
+  notice(){}, resume: mark => { resumed = mark; }, fade: (v, m, t) => { gain = v; mix = m; until = t; },
 };
 const sleep = bindSleep(panel,audio,audio,options);
 assert.ok(!tick);
@@ -54,8 +55,12 @@ assert.equal(stops,1);
 audio.currentTime=25;
 tick();
 assert.equal(stops,2);
+audio.paused = false;
+audio.currentTime = 59.95;
 presets[1].onclick();
+assert.deepEqual([gain, mix, until], [1, 1, 0], "Chapter end keeps both levels and clears any early fade");
 assert.equal(sleep.chapterEnded(),true);
+assert.equal(boundaryStop, true);
 get("[data-sleep-resume]").onclick();
 assert.equal(resumed.reference,"John 4");
 assert.equal(resumed.seconds,0);
@@ -63,6 +68,13 @@ presets[2].onclick();
 assert.equal(sleep.continueBook,true);
 assert.equal(sleep.chapterEnded(),false);
 lastInBook=true;
+audio.paused = false;
+let nativePlan;
+audio.setSleep = (...args) => { nativePlan = args; };
+tick();
+assert.deepEqual([gain, mix, until], [1, 1, 0]);
+assert.equal(nativePlan[1], 60);
+assert.equal(nativePlan[3], 0, "Native book stop has no pre-fade");
 assert.equal(sleep.chapterEnded(),true);
 assert.equal(stops,4);
 presets[0].onclick();
