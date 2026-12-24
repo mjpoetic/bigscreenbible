@@ -5797,6 +5797,7 @@ function ambientSoundsMarkup(prefix = "") {
       ${settingsChoiceMarkup(id("AmbientTimerSelect"), String(ambient.preferences.minutes), timers, { label: "Sleep timer", wide: true }).replace("<select ", "<select data-ambient-timer ")}
     </div>
     <p class="setting-help">Fades gently at the end of the timer. Playback pauses when you leave the site or app.</p>
+    ${ambient.downloadsMarkup?.() || ""}
     <details class="ambient-credits"><summary>About these sounds</summary><p class="setting-help" data-ambient-credit>${escapeHtml(ambient.selected().credit)}</p><p class="setting-help">Nature recordings are CC0. Music includes original arrangements and adapted Pixabay tracks.</p><a href="./assets/audio/ambient/SOURCES.md" target="_blank" rel="noopener">Audio sources & credits</a></details>
   </div>`;
 }
@@ -6504,6 +6505,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.9": [
+      "On supported iPhones, newly selected soundscapes download for native playback. Open Manage Downloads in Ambient Sounds or the Audio Bible mixer to check storage or remove recordings.",
+    ],
     "2026.12.23.8": [
       "Audio Bible checks which soundscapes are installed on iOS and prepares missing sounds when you tap Play.",
     ],

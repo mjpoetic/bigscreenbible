@@ -1,7 +1,7 @@
 /* Ambient playback starts with a user action and survives Scripture rerenders. */
 (() => {
   "use strict";
-  const catalog = Object.freeze([
+  const catalog = [
     { key: "rain", name: "Gentle rain", src: "./assets/audio/ambient/rain.mp3", seconds: 23, credit: "Rain recording by Ylmir · CC0" },
     { key: "ocean", name: "Ocean waves", src: "./assets/audio/ambient/ocean.mp3", seconds: 56, credit: "Ocean recording by SamsterBirdies · CC0" },
     { key: "brown", name: "Brown noise", credit: "A deep, soft noise generated on your device" },
@@ -24,7 +24,7 @@
     { key: "jesus-paid-it-all", group: "Hymns", name: "Jesus Paid It All", src: "./assets/audio/ambient/jesus-paid-it-all.mp3", seconds: 208, lead: 0.25, music: true, credit: "Jesus Paid It All by Overbrook · Pixabay" },
     { key: "garden-birdsong", name: "Garden Birdsong", src: "./assets/audio/ambient/garden-birdsong.mp3", seconds: 160, lead: 0.25, credit: "Garden birdsong with Curlew by freesound_community · Pixabay" },
     { key: "night-crickets", name: "Night Crickets", src: "./assets/audio/ambient/night-crickets.mp3", seconds: 174, lead: 0.25, credit: "Night Ambience by freesound_community · Pixabay" },
-  ]);
+  ];
   const storageKey = "bsb_ambient_preferences_v1";
   const percent = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
   let stored = {};
@@ -48,23 +48,149 @@
   const levelFor = key => preferences.muted[key] ? 0 : preferences[key] / 100;
   // Preserve the old default rain balance (30% x 15%) without coupling the sliders.
   const rainGain = () => levelFor("rain") * 0.3;
-  const mixLevels = () => ({ volume: levelFor("volume"), rain: levelFor("rain"), independent: true, deadline, sleepDeadline });
+  const mixLevels = () => ({ volume: soundtrackPlaying ? 0 : levelFor("volume"), rain: soundtrackPlaying ? 0 : levelFor("rain"), independent: true, deadline, sleepDeadline });
   let syncVoice, sleepGain = 1, sleepDeadline = 0, narrationTimer = false;
   // Earlier TestFlight builds only know the original bundled recordings.
   // Never wait for a rejected bridge call before unlocking Web Audio on a tap.
   let bundled = new Set(["rain", "ocean", "still-waters", "first-light", "evening-stars",
     "peaceful-piano-leberch", "amazing-grace-quendel", "lofi-cafe", "lofi-daybreak",
     "lofi-unwind", "lofi-glow", "lofi-focus"]);
+  // Updated by version:app. A site release alone doesn't invalidate recordings.
+  const hashes = {
+    "rain": "336cdb947aa7e47023734d377e80920c8ad4676138b7f3b19a695b7deb91c343",
+    "ocean": "a4a2cd69ac478bbb1a825c17c19f2b6395934674d2c02d7d926cc636ccd91555",
+    "still-waters": "5a625cba7be9ade5a839406128c15813733025e7f410f24397cadbe585c75040",
+    "first-light": "b87c51bdd10a47836f2602184dd7bb53c34d1a1db30a7fc9e6facb884d0613b1",
+    "evening-stars": "02dd830ce419c84739cc20c73ee0d755713d279055222c7f64dd65d6aa35b94b",
+    "peaceful-piano-leberch": "244f5e41d720f5129e18446eeef586ec9ccde9990cedfaa43470873169ea43ae",
+    "amazing-grace-quendel": "ab1d0c9a4a3e13a214060f7203b5b705f02631b4dad3215b1484bf84183f2b16",
+    "lofi-cafe": "05dceea0b7c231377b8deb7f5ffec8c33e70799f4b2a9f8f16227e188d1a5cbf",
+    "lofi-daybreak": "67588a664b1a17031557db5bae07b058fe8c8fb0dc495d71b015a3be41bb6e11",
+    "lofi-unwind": "1f5720cc3d7359c8ae357ac06a36d5a99d80becca9a6f18bbb67020343fb764c",
+    "lofi-glow": "6cca4c8b2280963defa72020fcf63ca342b7820c0bab49f897e0ea291223ec3a",
+    "lofi-focus": "8ee900fe61af34ca1ca73d0c983fb381e45797a867b922c990d317108962792e",
+    "rising-hope": "210485458bb30ede2263e2aa5104f962f18c9169247aba0c293491b11d226b98",
+    "the-ascent": "59f2f93beca5580de48596b11a52a843b4bbd91e5e10af69eacb7dde655db0dd",
+    "day-of-awe": "71f6f4265706a1483b2b04cb65371f5a70d8a2c69420e23e86cd4e88a8fb3da1",
+    "sweet-by-and-by": "64bdc81ba681dbfa26c7a8405eeedcb9f48675e6b55a8ebe1a40bd7aad90f641",
+    "jesus-paid-it-all": "f80a3cff085b0cddf8315cfade5081024df91092c001d7cdacb50d67eb2c792b",
+    "garden-birdsong": "3a5100b25a04b5d5fca507d11f91ec1983901b2e58a3dbd7f2743c3ec4daafe2",
+    "night-crickets": "28cb709ed1489e4a0e03f5f12d1e55ab347046c6fb260bb0261669b45510b729"
+  };
+  const soundKey = sound => sound.nativeKey || sound.key;
+  let inventory = null, inventoryReady;
+  const fetching = new Map();
+  let downloadNote = "";
+  function applyInventory(data) {
+    if (Array.isArray(data.keys)) bundled = new Set(data.keys);
+    if (!data.hashes || !Array.isArray(data.downloads)) return;
+    inventory = data;
+    // The offline reader was installed with the app. Include recordings that
+    // were added to the website after this build was shipped.
+    if (window.location?.pathname === "/offline.html") {
+      for (const row of data.downloads) {
+        if (catalog.some(s => soundKey(s) === row.key)) continue;
+        catalog.push({ key: row.key, name: row.name || row.key, music: !!row.music,
+          src: "./assets/audio/ambient/" + row.key + ".mp3", credit: row.credit || "", offlineOnly: true });
+      }
+      for (const sound of catalog.filter(s => s.offlineOnly)) {
+        if (!data.downloads.some(row => row.key === sound.key)) catalog.splice(catalog.indexOf(sound), 1);
+      }
+      if (!selected()) preferences.sound = "piano";
+      document.querySelectorAll("[data-ambient-sound]").forEach(select => {
+        select.querySelectorAll("[data-offline-track]").forEach(option => option.remove());
+        for (const sound of catalog.filter(s => s.offlineOnly)) {
+          const option = new Option(sound.name, sound.key);
+          option.dataset.offlineTrack = "";
+          option.dataset.choiceLabel = sound.name;
+          option.dataset.choiceGroup = "Downloads";
+          select.append(option);
+        }
+      });
+      syncControls();
+    }
+    renderDownloads();
+  }
+  function cached(key) { return inventory?.downloads.find(row => row.key === key); }
+  function needsDownload(sound) {
+    const key = soundKey(sound);
+    return !!(inventory && sound.src && hashes[key] && window.location?.pathname !== "/offline.html"
+      && inventory.hashes[key] !== hashes[key] && cached(key)?.hash !== hashes[key]);
+  }
+  function download(sound) {
+    const key = soundKey(sound);
+    if (fetching.has(key)) return fetching.get(key);
+    downloadNote = "";
+    const pending = nativeMix.downloadSound({
+      sound: key, hash: hashes[key], duration: Math.round(sound.seconds * 1000),
+      lead: Math.round((sound.lead || 0) * 1000), name: sound.name, credit: sound.credit, music: !!sound.music,
+    }).then(applyInventory).catch(() => {
+      downloadNote = cached(key) || bundled.has(key)
+        ? "Update failed. Using the previous recording." : "Download failed. Check your connection and retry.";
+    }).finally(() => { fetching.delete(key); renderDownloads(); });
+    fetching.set(key, pending);
+    renderDownloads();
+    return pending;
+  }
+  function downloadsMarkup() {
+    return '<details class="sound-downloads" hidden><summary>Manage Downloads</summary><div data-sound-downloads></div></details>';
+  }
+  function renderDownloads() {
+    if (!inventory) return;
+    const rows = inventory.downloads;
+    const mb = bytes => (bytes / 1000000).toFixed(1) + " MB";
+    const sound = selected();
+    const signature = JSON.stringify([sound.key, rows, [...fetching.keys()], downloadNote]);
+    document.querySelectorAll("[data-sound-downloads]").forEach(box => {
+      if (box.dataset.signature === signature) return;
+      box.dataset.signature = signature;
+      box.parentElement.hidden = false;
+      box.replaceChildren();
+      function row(label, action, handler) {
+        const line = document.createElement("div");
+        const text = document.createElement("span");
+        text.textContent = label;
+        line.append(text);
+        if (action) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = action;
+          button.setAttribute("aria-label", action + " " + label);
+          button.onclick = handler;
+          line.append(button);
+        }
+        box.append(line);
+      }
+      row(mb(rows.reduce((n, r) => n + r.bytes, 0)) + " downloaded. Built-in sounds stay on this device.");
+      for (const key of fetching.keys()) row("Downloading " + (catalog.find(s => soundKey(s) === key)?.name || key) + "…");
+      if (downloadNote) row(downloadNote);
+      if (needsDownload(sound) && !fetching.has(soundKey(sound))) {
+        row(sound.name, cached(soundKey(sound)) ? "Update" : "Download", () => download(sound));
+      }
+      const remove = async key => {
+        if (!key && !window.confirm("Remove all downloaded soundscapes? Built-in sounds will remain.")) return;
+        downloadNote = "";
+        try {
+          if (selected().offlineOnly && (!key || key === selected().key) && active()) pause();
+          applyInventory(await nativeMix.removeSound(key ? { sound: key } : { all: true }));
+        } catch { downloadNote = "Unable to remove downloads. Please retry."; renderDownloads(); }
+      };
+      for (const item of rows) {
+        const title = catalog.find(s => soundKey(s) === item.key)?.name || item.name || item.key;
+        row(title + " · " + mb(item.bytes), "Remove", () => remove(item.key));
+      }
+      if (rows.length) row("All downloads", "Clear", () => remove());
+    });
+  }
   function supportsNative(sound) {
-    return !sound.src || bundled.has(sound.nativeKey || sound.key);
+    return !sound.src || bundled.has(soundKey(sound)) || !!cached(soundKey(sound));
   }
   function narrationMixer() {
     const cap = window.Capacitor;
     if (!nativeMix && cap?.getPlatform?.() === "ios" && cap.isPluginAvailable?.("BSBNarrationMix")) {
       nativeMix = cap.Plugins?.BSBNarrationMix || cap.registerPlugin?.("BSBNarrationMix");
-      nativeMix?.availableSounds?.().then(({ keys }) => {
-        if (Array.isArray(keys)) bundled = new Set(keys);
-      }).catch(() => { /* Pre-inventory build. */ });
+      inventoryReady = nativeMix?.availableSounds?.().then(applyInventory)
+        .catch(() => { /* Pre-inventory build. */ });
       nativeMix?.addListener("expired", () => {
         if (usingNative && deadline && Date.now() >= deadline) pause("Sleep timer finished");
       });
@@ -84,6 +210,7 @@
     document.dispatchEvent(new CustomEvent("bsb-ambient-change"));
   }
   function syncControls() {
+    renderDownloads();
     for (const [attribute, value] of [["sound", preferences.sound], ["timer", String(preferences.minutes)]]) {
       document.querySelectorAll(`[data-ambient-${attribute}]`).forEach(select => {
         select.value = value;
@@ -322,7 +449,11 @@
     publish();
     try {
       const sound = selected();
-      const mixer = linkedAudio && supportsNative(sound) && narrationMixer();
+      if (inventoryReady && !inventory && nativeMix && linkedAudio) await inventoryReady;
+      if (token !== request) return;
+      if (needsDownload(sound)) await download(sound);
+      if (token !== request) return;
+      const mixer = (linkedAudio || cached(soundKey(sound))) && supportsNative(sound) && narrationMixer();
       if (mixer) {
         usingNative = true;
         try {
@@ -369,7 +500,14 @@
     if (preferences.sound === key || !catalog.some(s => s.key === key)) return;
     preferences.sound = key;
     save();
-    if (active()) play(true); else syncControls();
+    if (active()) play(true);
+    else {
+      syncControls();
+      const sound = selected();
+      inventoryReady?.then(() => {
+        if (selected() === sound && needsDownload(sound)) download(sound);
+      });
+    }
   }
   document.addEventListener("change", event => {
     if (event.target.matches?.("[data-ambient-sound]")) choose(event.target.value);
@@ -420,6 +558,7 @@
         ${mixerRow("volume", "Music")}
         ${mixerRow("rain", "Rain")}
         <span data-ambient-status role="status"></span>
+        ${downloadsMarkup()}
         <small data-ambient-credit>${selected().credit}</small>
       </section>
     </section>`;
@@ -561,8 +700,8 @@
     };
   }
   window.bsbAmbient = Object.freeze({
-    narrationControls, bindNarration,
+    narrationControls, bindNarration, downloadsMarkup,
     catalog, preferences, selected, active, play, pause, syncControls,
-    configure(options) { getContext = options.getContext; },
+    configure(options) { getContext = options.getContext; narrationMixer(); },
   });
 })();

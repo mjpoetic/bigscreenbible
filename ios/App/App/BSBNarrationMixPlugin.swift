@@ -1,15 +1,92 @@
 import Accelerate
+import CryptoKit
 import AVFoundation
 import Capacitor
 import MediaPlayer
 import UIKit
+
+/// Only the mixer decoder queue accesses the soundscape directory.
+private struct SoundscapeStore {
+    struct Track {
+        let key: String
+        let digest: String
+        let duration: Int
+        let lead: Int
+        let url: URL
+
+        var info: [String: Any] {
+            let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            var result: [String: Any] = ["key": key, "hash": digest, "bytes": size ?? 0]
+            if let data = try? Data(contentsOf: metadataURL),
+               let meta = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                result.merge(meta) { current, _ in current }
+            }
+            return result
+        }
+        var metadataURL: URL { url.deletingPathExtension().appendingPathExtension("json") }
+        func remove() throws {
+            try FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: metadataURL)
+        }
+    }
+
+    let folder: URL
+    init(root: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) {
+        folder = root.appendingPathComponent("BibleSoundscapes", isDirectory: true)
+    }
+
+    static func hash(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func tracks() -> [Track] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey], options: .skipsHiddenFiles)) ?? []
+        return urls.compactMap { url in
+            let parts = url.lastPathComponent.components(separatedBy: ".")
+            guard parts.count == 5, parts[4] == "mp3", let duration = Int(parts[2]), let lead = Int(parts[3]) else { return nil }
+            return Track(key: parts[0], digest: parts[1], duration: duration, lead: lead, url: url)
+        }
+    }
+
+    func remove(_ key: String?) throws {
+        for track in tracks() where key == nil || key == track.key {
+            try track.remove()
+        }
+    }
+
+    func install(_ data: Data, key: String, hash: String, duration: Int, lead: Int, metadata: [String: Any]) throws {
+        guard Self.hash(data) == hash else { throw CocoaError(.fileReadCorruptFile) }
+        let fm = FileManager.default
+        var dir = folder
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try dir.setResourceValues(flags)
+        let url = dir.appendingPathComponent("\(key).\(hash).\(duration).\(lead).mp3")
+        let temp = dir.appendingPathComponent(".\(UUID().uuidString).mp3")
+        defer { try? fm.removeItem(at: temp) }
+        try data.write(to: temp)
+        let audio = try AVAudioFile(forReading: temp)
+        let rate = audio.processingFormat.sampleRate
+        guard (8000...48000).contains(rate), audio.processingFormat.channelCount <= 2,
+              audio.length <= Int64(rate * 365),
+              audio.length >= Int64((rate * Double(duration + lead) / 1000).rounded()) + (lead > 0 ? 128 : 0)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        // Publish the validated file before retiring the last working version.
+        if fm.fileExists(atPath: url.path) { _ = try fm.replaceItemAt(url, withItemAt: temp) }
+        else { try fm.moveItem(at: temp, to: url) }
+        let track = Track(key: key, digest: hash, duration: duration, lead: lead, url: url)
+        try JSONSerialization.data(withJSONObject: metadata).write(to: track.metadataURL, options: .atomic)
+        for old in tracks() where old.key == key && old.url.lastPathComponent != url.lastPathComponent { try? old.remove() }
+    }
+}
 
 /// Render soundscapes independently so suspending Web Audio does not silence them.
 @objc(BSBNarrationMixPlugin)
 public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BSBNarrationMixPlugin"
     public let jsName = "BSBNarrationMix"
-    public let pluginMethods = ["start", "update", "stop", "availableSounds"].compactMap {
+    public let pluginMethods = ["start", "update", "stop", "availableSounds", "downloadSound", "removeSound"].compactMap {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
 
@@ -58,12 +135,80 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    @objc public func availableSounds(_ call: CAPPluginCall) {
-        let keys = (Array(Self.files.keys) + Array(Self.loopSeconds.keys)).filter { key in
-            Bundle.main.url(forResource: Self.files[key] ?? key, withExtension: "mp3",
-                            subdirectory: "public/assets/audio/ambient") != nil
+    private let store = SoundscapeStore()
+    private var transfers: [String: URLSessionDownloadTask] = [:]
+    private var bundleHashes: [String: String]?
+
+    private func inventory() -> [String: Any] {
+        if bundleHashes == nil {
+            var result: [String: String] = [:]
+            for key in Array(Self.files.keys) + Array(Self.loopSeconds.keys) {
+                if let url = Bundle.main.url(forResource: Self.files[key] ?? key, withExtension: "mp3",
+                                             subdirectory: "public/assets/audio/ambient"),
+                   let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                    result[key] = SoundscapeStore.hash(data)
+                }
+            }
+            // Drop redundant downloads when a later binary includes the same file.
+            for track in store.tracks() where result[track.key] == track.digest { try? track.remove() }
+            bundleHashes = result
         }
-        call.resolve(["keys": keys])
+        let hashes = bundleHashes ?? [:]
+        return ["keys": Array(hashes.keys), "hashes": hashes, "downloads": store.tracks().map { $0.info }]
+    }
+
+    @objc public func availableSounds(_ call: CAPPluginCall) {
+        decoder.async { call.resolve(self.inventory()) }
+    }
+
+    @objc public func removeSound(_ call: CAPPluginCall) {
+        let key = call.getString("sound")
+        guard key != nil || call.getBool("all") == true else { call.reject("Missing sound"); return }
+        decoder.async {
+            for id in Array(self.transfers.keys) where key == nil || key == id {
+                self.transfers.removeValue(forKey: id)?.cancel()
+            }
+            do {
+                try self.store.remove(key)
+                call.resolve(self.inventory())
+            } catch { call.reject("Could not remove downloads") }
+        }
+    }
+
+    @objc public func downloadSound(_ call: CAPPluginCall) {
+        guard let key = call.getString("sound"), key.range(of: #"^[a-z0-9][a-z0-9-]{0,63}\z"#, options: .regularExpression) != nil,
+              let hash = call.getString("hash"), hash.range(of: #"^[a-f0-9]{64}\z"#, options: .regularExpression) != nil,
+              let duration = call.getInt("duration"), (1000...360000).contains(duration),
+              let lead = call.getInt("lead"), (0...2000).contains(lead),
+              let url = URL(string: "https://bigscreenbible.com/assets/audio/ambient/\(key).mp3?v=\(hash)")
+        else { call.reject("Invalid soundscape"); return }
+        decoder.async {
+            self.transfers[key]?.cancel()
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+            let task = URLSession.shared.downloadTask(with: request) { file, response, error in
+                // URLSession removes the temporary file when this callback returns.
+                self.decoder.sync {
+                    guard self.transfers[key]?.taskDescription == call.callbackId else {
+                        call.reject("Cancelled"); return
+                    }
+                    self.transfers[key] = nil
+                    do {
+                        guard error == nil, let file, response?.url == url,
+                              (response as? HTTPURLResponse)?.statusCode == 200,
+                              let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                              (1...20000000).contains(size) else { throw CocoaError(.fileReadUnknown) }
+                        try self.store.install(Data(contentsOf: file), key: key, hash: hash, duration: duration, lead: lead,
+                            metadata: ["name": String((call.getString("name") ?? key).prefix(120)),
+                                       "credit": String((call.getString("credit") ?? "").prefix(512)),
+                                       "music": call.getBool("music") == true])
+                        call.resolve(self.inventory())
+                    } catch { call.reject("Soundscape download failed") }
+                }
+            }
+            task.taskDescription = call.callbackId
+            self.transfers[key] = task
+            task.resume()
+        }
     }
 
     @objc public func start(_ call: CAPPluginCall) {
@@ -73,7 +218,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             self.clear(fade: true)
             let token = self.generation
             self.decoder.async {
-                let buffers = Result { try ([key] + (withRain ? ["rain"] : [])).map(Self.buffer) }
+                let buffers = Result { try ([key] + (withRain ? ["rain"] : [])).map { try self.buffer($0) } }
                 DispatchQueue.main.async {
                     guard token == self.generation else { call.resolve(); return }
                     do {
@@ -204,24 +349,28 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
         previous = nil
     }
 
-    private static func buffer(_ key: String) throws -> AVAudioPCMBuffer {
+    private func buffer(_ key: String) throws -> AVAudioPCMBuffer {
         let buffer: AVAudioPCMBuffer
-        let filename = loopSeconds[key] == nil ? files[key] : key
-        if let name = filename, let url = Bundle.main.url(forResource: name, withExtension: "mp3",
-                                                            subdirectory: "public/assets/audio/ambient") {
+        let cached = store.tracks().first { $0.key == key }
+        let filename = Self.loopSeconds[key] == nil ? Self.files[key] : key
+        let bundled = filename.flatMap { Bundle.main.url(forResource: $0, withExtension: "mp3",
+                                                         subdirectory: "public/assets/audio/ambient") }
+        if let url = cached?.url ?? bundled {
             let file = try AVAudioFile(forReading: url)
             guard let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
             else { throw CocoaError(.fileReadCorruptFile) }
-            if let seconds = loopSeconds[key] {
+            let lead = cached.map { Double($0.lead) / 1000 } ?? 0.25
+            if let seconds = cached.map({ Double($0.duration) / 1000 }) ?? Self.loopSeconds[key] {
                 let rate = file.processingFormat.sampleRate
-                file.framePosition = AVAudioFramePosition((rate * 0.25).rounded())
+                file.framePosition = AVAudioFramePosition((rate * lead).rounded())
                 let frames = AVAudioFrameCount((rate * seconds).rounded())
-                guard frames + 128 <= pcm.frameCapacity else { throw CocoaError(.fileReadCorruptFile) }
-                try file.read(into: pcm, frameCount: frames + 128)
-                guard pcm.frameLength == frames + 128, let data = pcm.floatChannelData else { throw CocoaError(.fileReadCorruptFile) }
+                let padding: AVAudioFrameCount = lead > 0 ? 128 : 0
+                guard frames + padding <= pcm.frameCapacity else { throw CocoaError(.fileReadCorruptFile) }
+                try file.read(into: pcm, frameCount: frames + padding)
+                guard pcm.frameLength == frames + padding, let data = pcm.floatChannelData else { throw CocoaError(.fileReadCorruptFile) }
                 for c in 0..<Int(pcm.format.channelCount) {
                     let samples = data[c]
-                    for i in 0..<128 {
+                    for i in 0..<Int(padding) {
                         samples[i] += (samples[Int(frames) + i] - samples[i]) * (1 - Float(i) / 128)
                     }
                 }

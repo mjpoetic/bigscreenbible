@@ -5633,6 +5633,17 @@ dialog.game-challenge-confirm {
 .ambient-play { min-width: 76px; min-height: 44px; flex-shrink: 0; }
 .ambient-settings .setting-help { margin: 0; }
 .ambient-status { min-height: 1.5em; }
+.sound-downloads { font-size: 13px; margin-block: 6px; }
+.sound-downloads summary { cursor: pointer; padding: 10px 0; font-weight: 650; }
+[data-sound-downloads] { max-height: 230px; overflow-y: auto; overscroll-behavior: contain; }
+[data-sound-downloads] > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-top: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere;
+}
+.sound-downloads button, #audioBible .sound-downloads button {
+  color: inherit; background: var(--panel); border: 1px solid var(--line);
+  min-height: 44px; border-radius: 10px; padding-inline: 10px; flex: none; cursor: pointer;
+}
 .ambient-credits { font-size: 12px; color: var(--muted); }
 .ambient-credits summary { cursor: pointer; padding: 6px 0; }
 .ambient-credits p { padding: 5px 0; }

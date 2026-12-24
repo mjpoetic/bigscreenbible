@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { checkReleaseNotes } from "./release-notes-check.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +13,14 @@ if (!/^[a-z0-9._-]{1,80}$/i.test(version)) {
 }
 
 checkReleaseNotes(version);
+
+// The app compares content hashes, so unrelated releases never force a download.
+const ambientPath = path.join(rootDir, "assets/ambient-audio.js");
+const ambient = readFileSync(ambientPath, "utf8");
+const hashes = Object.fromEntries(Array.from(ambient.matchAll(/assets\/audio\/ambient\/([a-z0-9-]+)\.mp3/g),
+  ([file, key]) => [key, createHash("sha256").update(readFileSync(path.join(rootDir, file))).digest("hex")]));
+const manifest = JSON.stringify(hashes, null, 2).replaceAll("\n", "\n  ");
+writeFileSync(ambientPath, ambient.replace(/const hashes = \{[^}]*\};/, `const hashes = ${manifest};`));
 
 const versionPath = path.join(rootDir, "app-version.json");
 writeFileSync(versionPath, `${JSON.stringify({ version }, null, 2)}\n`);

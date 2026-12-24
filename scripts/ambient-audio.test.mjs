@@ -382,3 +382,54 @@ await flush();
 assert.equal(starts.length, webStarts + 2, "A native decode failure still has a fallback");
 updated.owner.dispose();
 console.log("Linked background playback, hidden pause/resume, iOS mixing, timer and fallback passed");
+
+// Simulate an iOS binary that predates a site release.
+rejectNative = false;
+storage.clear();
+const downloaded = [];
+const inventory = { keys: ["rain"], hashes: { rain: "older" }, downloads: [] };
+bridge.availableSounds = async () => inventory;
+bridge.downloadSound = async item => {
+  downloaded.push(item);
+  inventory.downloads = [{ key: item.sound, hash: item.hash, bytes: 1200000 }];
+  return inventory;
+};
+const online = newBinding();
+change("sound", "rising-hope");
+await flush();
+assert.equal(downloaded.length, 1, "Selection downloads even when playback is paused");
+const recording = downloaded[0];
+assert.equal(recording.duration, 124000);
+assert.equal(recording.lead, 250);
+assert.match(recording.hash, /^[0-9a-f]{64}$/);
+const { createHash } = await import("node:crypto");
+for (const sound of online.mix.catalog.filter(sound => sound.src)) {
+  const digest = createHash("sha256").update(readFileSync(new URL("../" + sound.src, import.meta.url))).digest("hex");
+  assert.ok(script.includes(`"${sound.nativeKey || sound.key}": "${digest}"`), sound.name + " fingerprint");
+}
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(downloaded.length, 1, "Cached playback uses no network");
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "rising-hope");
+online.owner.dispose();
+
+inventory.downloads[0].hash = "old";
+bridge.downloadSound = async () => { throw new Error("Offline"); };
+const stale = newBinding();
+await flush();
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.ok(stale.mix.active(), "Update failure preserves the previous download");
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "rising-hope");
+stale.owner.dispose();
+
+sandbox.window.location = { pathname: "/offline.html" };
+inventory.downloads = [{ key: "future-track", name: "Future track", music: true, bytes: 42 }];
+const offline = newBinding();
+await flush();
+change("sound", "future-track");
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "future-track");
+offline.owner.dispose();
+console.log("Native selection, reuse, stale download and offline catalog passed");
