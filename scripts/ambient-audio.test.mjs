@@ -269,13 +269,14 @@ assert.equal(starts.length, before + 2, "Returning does not duplicate the loops"
 hiddenWeb.owner.dispose();
 
 const calls = [], events = {};
-let rejectNative = false;
+let rejectNative = false, attempts = 0;
 sandbox.window.Capacitor = {
   getPlatform: () => "ios",
   isPluginAvailable: name => name === "BSBNarrationMix",
   Plugins: { BSBNarrationMix: {
     addListener(name, listener) { events[name] = listener; },
     async start(data) {
+      attempts++;
       if (rejectNative) throw new Error("Not bundled");
       calls.push(["start", data]);
     },
@@ -337,8 +338,18 @@ assert.equal(link.checked, false);
 native.owner.dispose();
 
 rejectNative = true;
+const previousAttempts = attempts;
+let playGesture;
+panel.querySelectorAll = selector => selector.includes("[data-mini-play]")
+  ? [{ addEventListener(_, fn) { playGesture = fn; } }] : [];
+narrator.paused = true;
 const fallback = newBinding();
 change("sound", "rising-hope");
+audioContext.state = "suspended";
+playGesture();
+assert.equal(audioContext.state, "running", "Unlock the missing track synchronously on the play gesture");
+assert.equal(starts.length, nativeStart, "Do not play ahead of narration");
+narrator.paused = false;
 narrator.dispatchEvent(new Event("playing"));
 await flush();
 assert.equal(starts.length, nativeStart + 2, "Missing bundled sounds fall back to Web Audio");
@@ -348,5 +359,26 @@ for (const sound of additions) {
   assert.ok(fallback.mix.active() && link.checked && !narrator.paused, sound.key);
   assert.equal(fallback.mix.preferences.sound, sound.key);
 }
+assert.equal(attempts, previousAttempts, "Older native mixers never receive missing track IDs");
 fallback.owner.dispose();
+
+rejectNative = false;
+const bridge = sandbox.window.Capacitor.Plugins.BSBNarrationMix;
+bridge.availableSounds = async () => ({ keys: [...additions.map(s => s.key), "rain"] });
+const updated = newBinding();
+await flush();
+const webStarts = starts.length;
+narrator.dispatchEvent(new Event("playing"));
+await flush();
+for (const sound of additions) {
+  change("sound", sound.key);
+  await flush();
+  assert.equal(calls.filter(([action]) => action === "start").at(-1)[1].sound, sound.key);
+}
+assert.equal(starts.length, webStarts, "Updated builds use bundled loops without Web Audio");
+rejectNative = true;
+change("sound", "rising-hope");
+await flush();
+assert.equal(starts.length, webStarts + 2, "A native decode failure still has a fallback");
+updated.owner.dispose();
 console.log("Linked background playback, hidden pause/resume, iOS mixing, timer and fallback passed");

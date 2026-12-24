@@ -30,3 +30,10 @@ def ignored_files(directory, names):
 if destination.exists():
     shutil.rmtree(destination)
 shutil.copytree(source, destination, ignore=ignored_files)
+
+# Live builds can use a newer native mixer than the last Capacitor web sync.
+# Stage the matching recordings from this checkout, even with a stale public tree.
+ambient = Path("assets/audio/ambient")
+for track in (repo / ambient).glob("*.mp3"):
+    (destination / ambient).mkdir(parents=True, exist_ok=True)
+    shutil.copy2(track, destination / ambient / track.name)

@@ -9,7 +9,7 @@ import UIKit
 public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BSBNarrationMixPlugin"
     public let jsName = "BSBNarrationMix"
-    public let pluginMethods = ["start", "update", "stop"].compactMap {
+    public let pluginMethods = ["start", "update", "stop", "availableSounds"].compactMap {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
 
@@ -56,6 +56,14 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
             self.clear()
             self.notifyListeners("interrupted", data: [:])
         }
+    }
+
+    @objc public func availableSounds(_ call: CAPPluginCall) {
+        let keys = (Array(Self.files.keys) + Array(Self.loopSeconds.keys)).filter { key in
+            Bundle.main.url(forResource: Self.files[key] ?? key, withExtension: "mp3",
+                            subdirectory: "public/assets/audio/ambient") != nil
+        }
+        call.resolve(["keys": keys])
     }
 
     @objc public func start(_ call: CAPPluginCall) {

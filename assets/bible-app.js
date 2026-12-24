@@ -6504,6 +6504,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.23.8": [
+      "Audio Bible checks which soundscapes are installed on iOS and prepares missing sounds when you tap Play.",
+    ],
     "2026.12.23.7": [
       "Stop and hide the Audio Bible directly from the mini player. On iOS, background sounds now share playback with the native narrator without requesting a second playback session.",
     ],
@@ -20834,6 +20837,7 @@ function openAudioBible() {
   retry.onclick = () => load(true, undefined, pendingVerse, reference);
   panel.playFromVerse = number => {
     claimPlayback();
+    background?.unlockFallback();
     revealPlayer();
     if (reference !== state.reference || edition !== state.versions[0] || !retry.hidden) {
       load(true, undefined, number);

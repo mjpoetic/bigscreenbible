@@ -50,10 +50,21 @@
   const rainGain = () => levelFor("rain") * 0.3;
   const mixLevels = () => ({ volume: levelFor("volume"), rain: levelFor("rain"), independent: true, deadline, sleepDeadline });
   let syncVoice, sleepGain = 1, sleepDeadline = 0, narrationTimer = false;
+  // Earlier TestFlight builds only know the original bundled recordings.
+  // Never wait for a rejected bridge call before unlocking Web Audio on a tap.
+  let bundled = new Set(["rain", "ocean", "still-waters", "first-light", "evening-stars",
+    "peaceful-piano-leberch", "amazing-grace-quendel", "lofi-cafe", "lofi-daybreak",
+    "lofi-unwind", "lofi-glow", "lofi-focus"]);
+  function supportsNative(sound) {
+    return !sound.src || bundled.has(sound.nativeKey || sound.key);
+  }
   function narrationMixer() {
     const cap = window.Capacitor;
     if (!nativeMix && cap?.getPlatform?.() === "ios" && cap.isPluginAvailable?.("BSBNarrationMix")) {
       nativeMix = cap.Plugins?.BSBNarrationMix || cap.registerPlugin?.("BSBNarrationMix");
+      nativeMix?.availableSounds?.().then(({ keys }) => {
+        if (Array.isArray(keys)) bundled = new Set(keys);
+      }).catch(() => { /* Pre-inventory build. */ });
       nativeMix?.addListener("expired", () => {
         if (usingNative && deadline && Date.now() >= deadline) pause("Sleep timer finished");
       });
@@ -274,7 +285,7 @@
     // Keep the looping sources intact instead of turning off the user's mix.
     context.resume().catch(() => {});
   }
-  async function startWebMix(token, sound) {
+  async function unlockWebMix() {
     if (!context || context.state === "closed") {
       const Constructor = window.AudioContext || window.webkitAudioContext;
       context = getContext?.() || (Constructor ? new Constructor() : null);
@@ -287,7 +298,10 @@
         else if (playing) pause("Audio interrupted · press Play to resume");
       });
     }
-    await context.resume();
+    if (context.state !== "running") await context.resume();
+  }
+  async function startWebMix(token, sound) {
+    await unlockWebMix();
     if (token !== request) return;
     const [primary, rain] = await Promise.all([
       bufferFor(sound), sound.music ? bufferFor(catalog[0]) : Promise.resolve(null),
@@ -308,7 +322,7 @@
     publish();
     try {
       const sound = selected();
-      const mixer = linkedAudio && narrationMixer();
+      const mixer = linkedAudio && supportsNative(sound) && narrationMixer();
       if (mixer) {
         usingNative = true;
         try {
@@ -486,8 +500,16 @@
       refresh();
     };
     // Unlock Web Audio in the same gesture as the narrator, including on iOS.
+    narrationMixer();
+    function unlockFallback() {
+      if (!link.disabled && link.checked && nativeMix && !supportsNative(selected())) {
+        unlockWebMix().catch(() => { /* Retry when the narrator starts. */ });
+      }
+    }
     function prime() {
-      if (audio.paused && !narrationMixer()) start();
+      if (!audio.paused) return;
+      if (!nativeMix) start();
+      else unlockFallback();
     }
     panel.querySelectorAll("[data-play], [data-mini-play]").forEach(button => button.addEventListener("click", prime, true));
     function paused() {
@@ -502,6 +524,7 @@
     refresh();
     return {
       stop,
+      unlockFallback,
       setSoundtrack,
       sleepFade(voiceLevel, mixLevel, until, armed) {
         // The linked mix follows the Bible timer, including untimed book stops.
