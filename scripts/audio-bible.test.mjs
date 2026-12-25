@@ -37,6 +37,8 @@ for (const version of ["KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
   context.state.versions = [version];
   assert.match(context.audioBibleButton(), /Audio Bible/);
 }
+for (const code of ["KJV", "BSB", "NASB2020", "LBLA", "NVIES", "TSI"]) assert.ok(context.versionHasAudio(code));
+for (const code of ["NKJV", "NLT", "AMP", "ASV"]) assert.ok(!context.versionHasAudio(code));
 let probes = 0;
 context.window.BigScreenBibleSupabase = { anonKey: "public" };
 context.escapeHtml = value => value;
@@ -325,5 +327,5 @@ console.log("Daily Reader highlighting, Big Screen page transitions and replay p
   advanceContext.sleep.chapterEnded = () => true;
   await advanceContext.advanceChapter();
   assert.deepEqual(moves, [["John 4", "audio", true], ["John 4", "audio", true], ["John 4", "audio", false]]);
-  assert.deepEqual([tones, ducks, loads], [6, 3, 4]);
+  assert.deepEqual([tones, ducks, loads], [6, 0, 4], "Chapter cues leave the background mix untouched");
 }

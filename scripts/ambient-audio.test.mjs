@@ -38,8 +38,6 @@ const sandbox = vm.createContext({
   localStorage: { getItem: key => storage.get(key) ?? null, setItem: (k, v) => storage.set(k, v) },
   CustomEvent: function (name) { this.type = name; },
   Date: { now: () => now },
-  setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
-  clearTimeout: id => timers.delete(id),
   setInterval(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
   clearInterval: id => timers.delete(id),
   fetch: async () => {
@@ -322,15 +320,8 @@ narrator.dispatchEvent(new Event("playing"));
 await flush();
 assert.equal(calls[0][1].sound, "peaceful-piano-leberch");
 assert.equal(calls[0][1].rain, .15);
-native.owner.duckForChapter();
-assert.equal(calls.at(-1)[1].volume, .5 * .45);
-assert.equal(calls.at(-1)[1].rain, .15 * .45);
-timers.get(nextTimer)();
-assert.equal(calls.at(-1)[1].volume, .5);
-native.owner.duckForChapter();
 document.hidden = true;
 listeners.visibilitychange();
-assert.equal(calls.at(-1)[1].volume, .5, "Restore before the web view sleeps");
 assert.equal(calls.filter(([k]) => k === "stop").length, 0);
 assert.equal(starts.length, nativeStart, "Native playback never doubles the web mix");
 narrator.paused = true;

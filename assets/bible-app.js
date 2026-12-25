@@ -4900,6 +4900,7 @@ function recentVersionButtons(buttons) {
     shortcut.type = "button";
     shortcut.textContent = translationDisplayCode(code);
     shortcut.title = translationLookup[code].name;
+    addVersionAudioBadge(shortcut, code);
     shortcut.addEventListener("pointerdown", event => event.preventDefault());
     shortcut.addEventListener("click", () => option.click());
     row.appendChild(shortcut);
@@ -4926,6 +4927,10 @@ function groupBibleVersionOptions(list, buttons) {
     heading.className = "settings-choice-group-label";
     heading.setAttribute("aria-hidden", "true");
     heading.textContent = label;
+    for (const [code, button] of options) {
+      const label = button.querySelector(".settings-choice-version-code") || button.querySelector("small")?.previousElementSibling;
+      addVersionAudioBadge(label, code);
+    }
     group.append(heading, ...options.map(([, button]) => button));
     list.append(group);
     groups.push(group);
@@ -6545,6 +6550,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.11": [
+      "Look for headphones beside translations with Audio Bible recordings. Chapter coverage may vary.",
+      "The two-note chapter chime is slightly louder while music and rain stay at your chosen volume.",
+    ],
     "2026.12.24.10": [
       "BSB Psalm introductions now appear above verse 1 with section headings enabled. Selecting or copying verse 1 includes only the verse.",
     ],
@@ -20148,9 +20157,19 @@ async function syncNowAccount() {
 function audioBibleAvailable(verse) {
   const edition = state.versions[0];
   const supported = edition === "KJV" ? window.kjvAudio?.chapters[state.reference]?.[verse || 1] != null
-    : internationalAudio(edition) || ["BSB", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(edition);
+    : versionHasAudio(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
     && !state.sharedPassage && (!state.isVerseOfDayActive || (verse == null && edition !== "WEB"));
+}
+
+// Version pickers describe the catalog. Only the player probes individual chapters.
+function versionHasAudio(version) {
+  return internationalAudio(version) || ["BSB", "KJV", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(version);
+}
+
+function addVersionAudioBadge(label, code) {
+  if (!label || !versionHasAudio(code) || label.querySelector(".version-audio-badge")) return;
+  label.insertAdjacentHTML("beforeend", `<span class="version-audio-badge" role="img" aria-label="Audio Bible available" title="Audio Bible available · Chapter coverage may vary">${audioHeadphonesIcon()}</span>`);
 }
 
 function internationalAudio(version) {
@@ -21055,9 +21074,8 @@ function openAudioBible(startChapter = false) {
       }
     }
     if (chime.checked && cueContext?.state === "running") {
-      background?.duckForChapter?.();
       [523.25, 783.99].forEach((startFrequency, index) => playModeTone(cueContext, {
-        startAt: cueContext.currentTime + 0.04 + index * 0.18, startFrequency, duration: 0.54, peakGain: 0.15,
+        startAt: cueContext.currentTime + 0.04 + index * 0.18, startFrequency, duration: 0.54, peakGain: 0.18,
       }));
     }
     if (state.mode === "big" && bigMode === "manual") return load(true, undefined, null, next);
