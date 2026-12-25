@@ -6575,6 +6575,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.11": [
+      "Shared passages keep the linked view. Links without a view use your last Big Screen or Reader view when available.",
+      "A small indicator shows when iOS share sheet highlights, bookmarks and notes are importing. Controls refresh once after a batch.",
+    ],
     "2026.12.25.10": [
       "Explore 500 topics, including Belonging, in a refreshed Topical Bible with frosted glass controls and semibold text.",
     ],
@@ -38978,7 +38982,8 @@ async function applyStartupExperience({ updateReload = false } = {}) {
     const parsed = parsePassageReference(sharedRef);
     const verses = selected.length ? selected : parsed.hasExplicitVerses ? parsed.verses : currentChapter().verses.map((verse) => verse.n);
     await applySharedVersionFromUrl(verses);
-    state.mode = ["parallel", "big", "memorize", "trivia"].includes(requestedMode) ? requestedMode : "reader";
+    const lastView = !requestedMode && (localStorage.getItem("lw_last_passage_view") || localStorage.getItem("lw_last_used_mode"));
+    state.mode = requestedMode || (lastView === "big" ? "big" : "reader");
     state.sharedPassage = state.mode === "reader" ? { verses } : null;
     state.selectedVerses = state.mode === "reader" ? [] : verses;
     state.pendingVerseFocus = ["parallel", "big"].includes(state.mode);
@@ -44610,6 +44615,9 @@ function updateShareUrl() {
 }
 
 function syncModeUrl() {
+  if (["reader", "big"].includes(state.mode) && localStorage.getItem("lw_last_passage_view") !== state.mode) {
+    localStorage.setItem("lw_last_passage_view", state.mode);
+  }
   if (!window.history?.replaceState) return;
   const url = new URL(window.location.href);
   if (url.searchParams.get("mode") === state.mode && !url.searchParams.has("view")) return;

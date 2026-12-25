@@ -46,6 +46,8 @@ const receiver = ui.slice(ui.indexOf('  function saveImportedBookmarks('), ui.in
 const stored = new Map();
 let received, receivedAction, bookmarkSyncs = 0;
 const app = {
+  clearTimeout() {}, setTimeout() {},
+  document: { createElement: () => ({ setAttribute() {} }), body: { append() {} } },
   window: {}, dataLoading: true, bibleData: { 'Luke 1': { verses: [{ n: 37 }] }, 'John 3': { verses: [{ n: 16 }] } }, bookAliases: { luke: 'Luke', john: 'John' }, dialog: null,
   state: { bookmarks: ['Psalm 23:1'] }, scheduleCloudSync() { bookmarkSyncs++; }, renderPreservingReaderScroll() {}, showToast() {},
   localStorage: { getItem(key) { return stored.get(key) || null; }, setItem(key, value) { stored.set(key, value); } },

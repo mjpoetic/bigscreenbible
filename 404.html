@@ -37,7 +37,7 @@
       .daily { display: block; text-align: center; margin-top: 24px; font-size: 14px; }
       @media (max-width: 380px) { .destinations { grid-template-columns: 1fr; } }
     </style>
-    <script src="/assets/theme-catalog.js?v=2026.12.25.10"></script>
+    <script src="/assets/theme-catalog.js?v=2026.12.25.11"></script>
     <script>
       try {
         const appearance = window.BigScreenBibleThemeCatalog?.applyStoredTheme({ migrate: false });
@@ -55,8 +55,8 @@
         try { passage = decodeURIComponent(source.pathname); } catch { return null; }
         passage = passage.replace(/^\/+|\/+$/g, "");
         // Accept both /Pro3:5-6/parallel and /parallel/Pro3:5-6.
-        const modeSuffix = passage.match(/\/(reader|parallel)$/i);
-        const modePrefix = passage.match(/^(reader|parallel)\//i);
+        const modeSuffix = passage.match(/\/(reader|parallel|big)$/i);
+        const modePrefix = passage.match(/^(reader|parallel|big)\//i);
         const mode = (modeSuffix?.[1] || modePrefix?.[1] || "").toLowerCase();
         if (modeSuffix) passage = passage.slice(0, modeSuffix.index);
         if (modePrefix) passage = passage.slice(modePrefix[0].length);

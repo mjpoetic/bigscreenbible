@@ -3,10 +3,18 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const source = read('assets/passage-import-ui.js');
-const receiver = source.slice(source.indexOf('  window.bsbReceiveShareReaderChange ='), source.indexOf('  const params ='));
+const receiver = source.slice(source.indexOf('  let importTimer'), source.indexOf('  const params ='));
 const storage = new Map();
 let failKey = '', syncs = 0;
+let pending, statuses = 0, paints = 0;
 const context = vm.createContext({
+  clearTimeout(id) { if (id === pending) pending = null; },
+  setTimeout(fn, delay) { assert.ok(delay > 500); assert.equal(pending, null); return pending = fn; },
+  document: {
+    createElement: () => ({ setAttribute() {}, remove() { statuses--; } }),
+    body: { append() { statuses++; } },
+  },
+  renderPreservingReaderScroll(options) { assert.ok(options.preserveFloatingControls); paints++; },
   window: {}, dataLoading: false,
   bibleData: { 'John 3': { verses: [{ n: 16 }, { n: 17 }] } }, bookAliases: { john: 'John' },
   state: { bookmarks: ['Psalm 23:1'], highlights: { 'Psalm 23:1': '#bfdbfe' }, notes: { 'Psalm 23:1': 'Keep me' } },
@@ -63,4 +71,9 @@ for (const color of ['yellow', 'blue', 'pink', 'green', 'orange', 'purple']) {
   assert.equal(receive('highlights', ['John 3:16'], color, 'site-' + color), true);
   assert.equal(context.state.highlights['John 3:16'], color, 'Preserve the site default highlight identity');
 }
+assert.equal(statuses, 1);
+assert.equal(paints, 0);
+pending();
+assert.equal(paints, 1);
+assert.equal(statuses, 0);
 console.log('Share Reader annotations: merge, ranges, validation, multiline notes, removal, replay, readiness, storage rollback and retry passed.');

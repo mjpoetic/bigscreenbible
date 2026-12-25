@@ -238,6 +238,13 @@ for (const mode of ['reader', 'parallel', 'big']) {
     assert.deepEqual([...landing.state.sharedPassage.verses], [16,17]);
   }
 }
+for (const view of ['big', 'reader', null]) {
+  landing.state.startupApplied = false;
+  landing.requestedModeFromUrl = () => '';
+  landing.localStorage = { getItem: () => view };
+  await landing.applyStartupExperience();
+  assert.equal(landing.state.mode, view || 'reader');
+}
 landing.currentChapter = () => ({ verses: [{n:16, BSB:'Fallback'}, {n:17, BSB:'Fallback', NASB2020:'Partial'}] });
 await landing.applySharedVersionFromUrl([16,17]);
 assert.equal(landing.state.versions[0], 'BSB', 'Incomplete provider text must fall back to BSB');

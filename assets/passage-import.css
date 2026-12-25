@@ -67,3 +67,34 @@ html[data-control-material="glass"] .passage-import-dialog ::file-selector-butto
   font: inherit;
   cursor: pointer;
 }
+
+.share-import-status {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 24px;
+  background: rgba(28, 32, 42, .92);
+  color: white;
+  font: 500 13px system-ui;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.share-import-status::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff55;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: share-import-spin .8s linear infinite;
+}
+@keyframes share-import-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .share-import-status::before { animation: none; }
+}

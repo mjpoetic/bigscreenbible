@@ -170,7 +170,7 @@
   document.addEventListener('click', event => {
     if (event.target.closest('[data-open-passage-import]')) compose();
   });
-  function saveImportedBookmarks(refs) {
+  function saveImportedBookmarks(refs, fromShareSheet = false) {
     const missing = [...new Set(refs)].filter(ref => !state.bookmarks.includes(ref));
     if (!missing.length) { showToast('All passages are already saved as bookmarks.'); return true; }
     const next = [...missing, ...state.bookmarks];
@@ -179,6 +179,10 @@
     if (typeof recordAnnotationDate === 'function') missing.forEach(ref => recordAnnotationDate('bookmarks', ref));
     state.bookmarks = next;
     scheduleCloudSync();
+    if (fromShareSheet) {
+      queueAnnotationRefresh();
+      return true;
+    }
     renderPreservingReaderScroll();
     showToast(`${missing.length} ${missing.length === 1 ? 'passage saved' : 'passages saved'} as bookmarks`);
     return true;
@@ -191,7 +195,7 @@
     if (action === 'bookmarks') {
       let entries;
       try { entries = BSBPassageImport.extract(text, bookAliases, bibleData); } catch { return false; }
-      if (entries.length && entries.every(entry => !entry.error)) return saveImportedBookmarks(entries.map(entry => entry.ref));
+      if (entries.length && entries.every(entry => !entry.error)) return saveImportedBookmarks(entries.map(entry => entry.ref), true);
     }
     try {
       const draft = JSON.parse(localStorage.getItem('lw_passage_import_draft') || '{}');
@@ -207,6 +211,24 @@
     if (typeof loadBibleVersion !== 'function' || typeof loadedVersionData === 'undefined' || loadedVersionData.has('KJV')) return;
     void loadBibleVersion('KJV').then(() => rebuildBibleData()).catch(() => {});
   }
+  // iOS delivers one edit every 500 ms. Keep a single status outside the
+  // replaceable app shell and wait for a quiet interval before repainting.
+  let importTimer, importStatus;
+  function queueAnnotationRefresh() {
+    clearTimeout(importTimer);
+    importTimer = setTimeout(() => {
+      importStatus?.remove();
+      importStatus = null;
+      renderPreservingReaderScroll({ preserveFloatingControls: true, preferLastReaderAnchor: true });
+    }, 900);
+    if (importStatus) return;
+    importStatus = document.createElement('div');
+    importStatus.className = 'share-import-status';
+    importStatus.setAttribute('role', 'status');
+    importStatus.textContent = 'Importing shared annotations…';
+    document.body.append(importStatus);
+  }
+
   // Acknowledge only after both the change and replay receipt are durable.
   window.bsbReceiveShareReaderChange = (text, id) => {
     if (dataLoading || !Object.keys(bibleData).length || typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id)
@@ -252,7 +274,8 @@
       state[change.kind] = next;
     } catch { return false; }
     // Persistence succeeded. A rendering or sync failure must not replay an edit.
-    try { scheduleCloudSync(); render(); } catch {}
+    try { scheduleCloudSync(); } catch {}
+    try { queueAnnotationRefresh(); } catch {}
     return true;
   };
 

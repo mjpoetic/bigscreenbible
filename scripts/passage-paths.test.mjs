@@ -63,7 +63,7 @@ for (const path of ['games/missing', 'memorization/missing', 'unknown', 'toStrin
 }
 console.log('Direct area path tests passed');
 
-for (const mode of ['reader', 'parallel']) {
+for (const mode of ['reader', 'parallel', 'big']) {
   for (const path of [`matthew28verse19/${mode}`, `Pro3:5-6/${mode}`, `${mode}/Pro3:5-6`, `Pro3:5-6/KJV/${mode}/`, `${mode}/Pro3:5-6/KJV`]) {
     const result = new URL(context.passagePathDestination(`https://bigscreenbible.com/${path}?mode=big&view=games`));
     assert.equal(result.searchParams.get('ref'), path.includes('matthew') ? 'matthew 28:19' : 'Pro 3:5-6');
@@ -72,4 +72,4 @@ for (const mode of ['reader', 'parallel']) {
     assert.equal(result.searchParams.get('version'), path.includes('KJV') ? 'KJV' : null);
   }
 }
-console.log('Reader and parallel passage paths passed');
+console.log('Reader, parallel and Big Screen passage paths passed');
