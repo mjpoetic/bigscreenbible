@@ -19,6 +19,19 @@ function extractFunction(name) {
   throw new Error(`Could not extract ${name} from bible-app.js`);
 }
 
+const settings = { autoScrollEnabled: true, sharedPassage: {}, passageAutoScrollEnabled: false };
+const controlsEnabled = vm.runInNewContext(`
+  ${extractFunction("readerAutoScrollEnabled")}
+  ${extractFunction("readerAutoScrollControlsEnabled")}
+  readerAutoScrollControlsEnabled
+`, { state: settings });
+assert.equal(controlsEnabled(), false);
+settings.passageAutoScrollEnabled = true;
+settings.autoScrollEnabled = false;
+assert.equal(controlsEnabled(), true);
+settings.sharedPassage = null;
+assert.equal(Boolean(controlsEnabled()), false);
+
 const normalizeContext = {};
 vm.createContext(normalizeContext);
 vm.runInContext(`
@@ -93,7 +106,7 @@ assert.match(source, /id="readerAutoScrollButton"/);
 assert.match(source, /\{ code: "slow", name: "Slow", pixelsPerSecond: 10 \}/);
 assert.match(source, /\{ code: "normal", name: "Normal", pixelsPerSecond: 24 \}/);
 assert.match(source, /\{ code: "fast", name: "Fast", pixelsPerSecond: 48 \}/);
-assert.match(extractFunction("readerAutoScrollButton"), /if \(!state\.autoScrollEnabled && !\(state\.focusMode && state\.focusReading\)\) return ""/);
+assert.match(extractFunction("readerAutoScrollButton"), /if \(!readerAutoScrollControlsEnabled\(\)\)/);
 assert.match(source, /aria-pressed="\$\{active \? "true" : "false"\}"/);
 assert.match(source, /\["A", "Start or pause Reader \/ Parallel auto-scroll"\]/);
 assert.match(
@@ -103,7 +116,7 @@ assert.match(
 assert.match(extractFunction("handleReaderGestureEnd"), /toggleReaderAutoScrollFromGesture\(\)/);
 assert.match(extractFunction("finishReaderBlankTap"), /toggleReaderFocusFromGesture\(\)/);
 assert.doesNotMatch(extractFunction("readerAutoScrollStep"), /moveChapter/);
-assert.match(extractFunction("startReaderAutoScroll"), /if \(!state\.autoScrollEnabled && !focusReadingActive\)/);
+assert.match(extractFunction("startReaderAutoScroll"), /if \(!readerAutoScrollControlsEnabled\(\)\)/);
 assert.match(source, /autoScrollEnabled: state\.autoScrollEnabled/);
 assert.match(source, /localStorage\.setItem\("lw_auto_scroll_enabled", String\(state\.autoScrollEnabled\)\)/);
 assert.match(source, /autoScrollSpeed: state\.autoScrollSpeed/);

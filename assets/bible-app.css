@@ -21252,6 +21252,8 @@ svg {
 }
 
 /* Keep page navigation on the right, clear of the Reader's left navigation rail. */
+.reader-page-controls[hidden] { display: none !important; }
+
 .reader-page-controls {
   position: fixed;
   right: max(24px, var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
@@ -24527,7 +24529,8 @@ svg {
 
 /* Shared links keep chapter navigation out of the passage's reading space. */
 .shared-passage-active > .chapter-tools-region,
-.shared-passage-active > .reader-auto-scroll-button,
+.shared-passage-active > .reader-auto-scroll-button:not(#readerAutoScrollButton),
+.shared-passage-active.passage-fits > :is(#readerAutoScrollButton, .beside-auto-scroll),
 .shared-passage-active > .reader-selection-tools-button {
   display: none;
 }

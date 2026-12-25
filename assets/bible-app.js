@@ -886,6 +886,7 @@ const state = {
   modeTransitionSounds: localStorage.getItem("lw_mode_transition_sounds") === "true",
   modeTransitionVolume: normalizedSoundVolume(localStorage.getItem("lw_mode_transition_volume")),
   autoScrollActive: false,
+  passageAutoScrollEnabled: localStorage.getItem("lw_passage_auto_scroll_enabled") === "true",
   autoScrollEnabled: localStorage.getItem("lw_auto_scroll_enabled") === "true",
   autoScrollSpeed: normalizedAutoScrollSpeed(localStorage.getItem("lw_auto_scroll_speed")),
   readerPageScrollSpeed: normalizedReaderPageScrollSpeed(localStorage.getItem("lw_page_scroll_speed")),
@@ -5989,14 +5990,14 @@ function readingSettings(prefix = "", options = {}) {
     </div>
     <div class="setting-group settings-section-subgroup">
       <label class="setting-checkbox">
-        <input type="checkbox" id="${controlId("AutoScrollEnabledToggle")}" ${state.autoScrollEnabled ? "checked" : ""} />
-        <span>Enable auto-scroll controls</span>
+        <input type="checkbox" id="${controlId("AutoScrollEnabledToggle")}" ${readerAutoScrollEnabled() ? "checked" : ""} />
+        <span>Enable auto-scroll controls${state.sharedPassage ? " for passage-only Reader" : ""}</span>
       </label>
-      <p class="setting-help">Shows the floating Play/Pause button in Reader and Parallel. You can also use the A key or a two-finger tap. In Focus Mode, double tap with two fingers to toggle Focus Reading. While scrolling, the screen stays awake on supported browsers.</p>
+      <p class="setting-help">${state.sharedPassage ? "Applies only to passage links on this device." : "Shows the floating Play/Pause button in Reader and Parallel."} You can also use the A key or a two-finger tap. In Focus Mode, double tap with two fingers to toggle Focus Reading. While scrolling, the screen stays awake on supported browsers.</p>
       <span class="setting-label" id="${controlId("AutoScrollSpeedLabel")}">Auto-scroll speed</span>
-      <div class="theme-mode-segment auto-scroll-speed-segment" role="group" aria-labelledby="${controlId("AutoScrollSpeedLabel")}" aria-disabled="${state.autoScrollEnabled ? "false" : "true"}">
+      <div class="theme-mode-segment auto-scroll-speed-segment" role="group" aria-labelledby="${controlId("AutoScrollSpeedLabel")}" aria-disabled="${readerAutoScrollEnabled() ? "false" : "true"}">
         ${autoScrollSpeeds.map((speed) => `
-          <button class="theme-mode-button ${speed.code === state.autoScrollSpeed ? "active" : ""}" type="button" data-auto-scroll-speed="${speed.code}" aria-pressed="${speed.code === state.autoScrollSpeed ? "true" : "false"}" ${state.autoScrollEnabled ? "" : "disabled"}>${speed.name}</button>
+          <button class="theme-mode-button ${speed.code === state.autoScrollSpeed ? "active" : ""}" type="button" data-auto-scroll-speed="${speed.code}" aria-pressed="${speed.code === state.autoScrollSpeed ? "true" : "false"}" ${readerAutoScrollEnabled() ? "" : "disabled"}>${speed.name}</button>
         `).join("")}
       </div>
       <p class="setting-help">${selectedAutoScrollSpeed.name} speed.</p>
@@ -6578,6 +6579,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.15": [
+      "Passage links now show page arrows only for long readings. To show auto-scroll controls, enable them in Reading & navigation while viewing a passage link.",
+    ],
     "2026.12.25.14": [
       "Fixed a brief flash of Reader text and controls when rotating in Big Screen.",
     ],
@@ -11752,6 +11756,14 @@ function activeAutoScrollSpeed() {
   return { name: `${multiplier}×`, pixelsPerSecond: multiplier * 24 };
 }
 
+function readerAutoScrollEnabled() {
+  return state.sharedPassage ? state.passageAutoScrollEnabled : state.autoScrollEnabled;
+}
+
+function readerAutoScrollControlsEnabled() {
+  return readerAutoScrollEnabled() || (!state.sharedPassage && state.focusMode && state.focusReading);
+}
+
 function readerAutoScrollSurface() {
   if (!["reader", "parallel"].includes(state.mode)) return null;
   return document.querySelector(".scripture");
@@ -11867,7 +11879,7 @@ function readerAutoScrollStep(timestamp) {
 
 function startReaderAutoScroll({ announce = true } = {}) {
   const focusReadingActive = state.focusMode && state.focusReading;
-  if (!state.autoScrollEnabled && !focusReadingActive) {
+  if (!readerAutoScrollControlsEnabled()) {
     if (announce) showToast("Enable auto-scroll in Settings first");
     return false;
   }
@@ -11929,7 +11941,14 @@ function setReaderPageScrollSpeed(speed) {
 
 function setReaderAutoScrollEnabled(enabled) {
   const nextEnabled = Boolean(enabled);
-  if (nextEnabled === state.autoScrollEnabled) return;
+  if (nextEnabled === readerAutoScrollEnabled()) return;
+  if (state.sharedPassage) {
+    state.passageAutoScrollEnabled = nextEnabled;
+    localStorage.setItem("lw_passage_auto_scroll_enabled", String(nextEnabled));
+    if (!nextEnabled) pauseReaderAutoScroll({ updateControl: false });
+    renderPreservingReaderScroll();
+    return;
+  }
   state.autoScrollEnabled = nextEnabled;
   localStorage.setItem("lw_auto_scroll_enabled", String(state.autoScrollEnabled));
   scheduleCloudSync();
@@ -11962,6 +11981,11 @@ function updateReaderTopButton() {
     : Math.max(document.scrollingElement?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
   const clientHeight = scriptureScrolls ? scripture.clientHeight : window.innerHeight;
   const maxScrollTop = Math.max(0, scrollHeight - clientHeight);
+  if (state.sharedPassage) {
+    scripture.closest(".reader")?.classList.toggle("passage-fits", !scriptureScrolls);
+    const controls = (topButton || downButton).closest(".reader-page-controls");
+    if (controls) controls.hidden = clientHeight <= 0 || maxScrollTop < clientHeight;
+  }
   const availability = [
     [topButton, scrollTop > 160],
     [downButton, maxScrollTop - scrollTop > 160],
@@ -14686,14 +14710,14 @@ function reader(chapterChange = null) {
       ${readerChapterPullIndicators()}
       ${versionLoadingState ? bibleVersionLoadingIndicator(versionLoadingState) : chapterChangeIndicator(chapterChange)}
       ${state.mode === "reader" || state.mode === "parallel" ? `
-        ${scriptureReaderQuickButton(`reader-auto-scroll-button scripture-reader-launcher ${state.autoScrollEnabled || (state.focusMode && state.focusReading) ? "beside-playback" : ""}`)}
+        ${scriptureReaderQuickButton(`reader-auto-scroll-button scripture-reader-launcher ${readerAutoScrollControlsEnabled() ? "beside-playback" : ""}`)}
         ${readerAutoScrollButton()}
         ${readerControlsFadeInRail() ? "" : readerControlsFadeButton()}
         ${readerControlsFadePopover()}
         ${readerSelectionToolsButton()}
         ${readerReturnButton()}
         ${readerForwardButton()}
-        <div class="reader-page-controls" aria-label="Reading controls" role="group">
+        <div class="reader-page-controls" aria-label="Reading controls" role="group" ${state.sharedPassage ? "hidden" : ""}>
           <button class="reader-top-button reader-page-button" id="readerTopButton" type="button" aria-label="Page up; press twice for top" data-tooltip="Page up · twice for top">
             ${icons.arrowUp}
           </button>
@@ -14982,7 +15006,7 @@ function bindReaderControlsFadeToggle() {
 }
 
 function readerAutoScrollButton() {
-  if (!state.autoScrollEnabled && !(state.focusMode && state.focusReading)) return "";
+  if (!readerAutoScrollControlsEnabled()) return "";
   const speed = activeAutoScrollSpeed();
   const active = state.autoScrollActive;
   const action = active ? "Pause" : "Start";
@@ -20629,7 +20653,7 @@ function openAudioBible(startChapter = false) {
   const miniFollow = panel.querySelector("[data-mini-follow]");
   panel.syncScrollTools = () => {
     readerButton.hidden = !state.scriptureScreenReading;
-    const enabled = state.autoScrollEnabled || (state.focusMode && state.focusReading);
+    const enabled = readerAutoScrollControlsEnabled();
     scrollButton.textContent = !enabled ? "Enable Auto Scroll" : state.autoScrollActive ? "Pause Auto Scroll" : "Start Auto Scroll";
     scrollButton.setAttribute("aria-pressed", String(state.autoScrollActive));
     scrollSpeed.parentElement.hidden = !enabled;
@@ -20653,7 +20677,7 @@ function openAudioBible(startChapter = false) {
     showMiniMenu();
   };
   scrollButton.onclick = () => {
-    if (!state.autoScrollEnabled && !(state.focusMode && state.focusReading)) {
+    if (!readerAutoScrollControlsEnabled()) {
       setReaderAutoScrollEnabled(true);
       panel.syncScrollTools();
       return;
@@ -45848,6 +45872,7 @@ shortLandscapeQuery?.addEventListener("change", () => {
   state.parallelVersionMenuPosition = null;
   renderAfterViewportChangePreservingReaderScroll();
 });
+window.addEventListener("resize", updateReaderTopButton);
 window.addEventListener("scroll", updateReaderTopButton, { passive: true });
 document.addEventListener("scroll", scheduleReadingControlDimming, { passive: true, capture: true });
 window.addEventListener("resize", scheduleReadingControlDimming, { passive: true });
