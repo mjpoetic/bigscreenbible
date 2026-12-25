@@ -33397,3 +33397,14 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
 }
 .motion-gallery [data-motion-choice=stars][aria-pressed=true] span { background-size: 31px 23px,13px 17px,cover !important; }
 @keyframes motion-preview { to { background-position: 100% 50%; } }
+
+/* During rotation the fixed stage can lag behind the native viewport.
+   Keep Reader layout intact but expose only the themed page underneath. */
+#app .app-shell[data-view="big"] {
+  background: transparent;
+}
+
+#app .app-shell[data-view="big"] > :is(.topbar, .main-grid, .footer-region),
+#app .app-shell[data-view="big"] > :is(.topbar, .main-grid, .footer-region) * {
+  visibility: hidden !important;
+}

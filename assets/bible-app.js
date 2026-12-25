@@ -6578,6 +6578,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.14": [
+      "Fixed a brief flash of Reader text and controls when rotating in Big Screen.",
+    ],
     "2026.12.25.13": [
       "Tap the sparkle beside Big Screen settings to explore Motion. Try Aurora with five color palettes, or choose another background from the gallery.",
     ],
