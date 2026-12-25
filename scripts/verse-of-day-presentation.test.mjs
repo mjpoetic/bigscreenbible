@@ -114,7 +114,7 @@ const navigationContext = {
 };
 vm.createContext(navigationContext);
 const handlersStart = source.indexOf('  document.querySelectorAll("[data-presentation-book-option]")');
-const handlersEnd = source.indexOf('  document.getElementById("presentationBackgroundMotionSelect")', handlersStart);
+const handlersEnd = source.indexOf('  document.getElementById("presentationAuroraPalette")', handlersStart);
 vm.runInContext(source.slice(handlersStart, handlersEnd), navigationContext);
 for (const [type, expectedReference, expectedVerse] of [
   ["book", "John 1", 1],

@@ -410,6 +410,8 @@ console.log("Presentation display tests passed");
 
 const motionContext = { motionClock: { time: 0, sampled: 0, rate: 1, target: 1, frame: 0 }, clamp: (value, min, max) => Math.min(max, Math.max(min, value)), state: { mode: "big", presentationBackgroundMotion: "off", presentationMotionIntensity: "subtle" }, performance: { now: () => 12500 } };
 vm.createContext(motionContext);
+vm.runInContext(`${source.match(/const auroraPalettes = .*;/)[0]}
+${extractFunction("normalizeAuroraPalette")}`, motionContext);
 vm.runInContext(`${extractFunction("normalizePresentationBackgroundMotion")}
 ${extractFunction("normalizePresentationStarCount")}
 ${extractFunction("normalizePresentationMotionIntensity")}
@@ -419,6 +421,13 @@ ${extractFunction("presentationBackgroundMotionMarkup")}
 globalThis.normalizeMotion = normalizePresentationBackgroundMotion; globalThis.motionMarkup = presentationBackgroundMotionMarkup;`, motionContext);
 for (const invalid of [null, undefined, "unknown", "<script>"]) assert.equal(motionContext.normalizeMotion(invalid), "off");
 assert.equal(motionContext.motionMarkup(), "");
+motionContext.state.presentationBackgroundMotion = "aurora";
+for (const palette of ["northern", "heavenly", "gold", "twilight", "theme", "unknown"]) {
+  motionContext.state.presentationAuroraPalette = palette;
+  const curtains = motionContext.motionMarkup();
+  assert.equal((curtains.match(/class="aurora-curtain"/g) || []).length, 3);
+  assert.ok(curtains.includes(`data-palette="${palette === "unknown" ? "northern" : palette}"`));
+}
 motionContext.state.presentationBackgroundMotion = "stars";
 const starMarkup = motionContext.motionMarkup();
 assert.equal((starMarkup.match(/<i style=/g) || []).length, 120);
@@ -531,6 +540,7 @@ console.log("Version reference inputs and Big Screen range boundaries passed");
 
 // Exercise the explicit presentation state and gesture, including accidental drags.
 const minimalContext = {
+  discoverMotion() {},
   state: { mode: "big", presentationNoButtons: false, presentationSearchOpen: true, accountOpen: true },
   document: { getElementById: () => ({ focus() {}, classList: { add() {} } }) },
   clearTimeout() {}, setTimeout() {}, render() {},

@@ -856,6 +856,8 @@ function normalizeStartupMode(value, legacyBigScreen) {
 
 const motionClock = { time: 0, sampled: 0, rate: 1, target: 1, frame: 0 };
 
+const auroraPalettes = { northern: "Northern Lights", heavenly: "Heavenly", gold: "Golden Glory", twilight: "Twilight", theme: "Theme Match" };
+
 const state = {
   memoryPractice: null,
   memorySearch: "",
@@ -932,6 +934,7 @@ const state = {
   presentationControlsVisible: !isCompactScreen(),
   presentationPart: 0,
   presentationTheme: initialResolvedAppearance.presentationTheme,
+  presentationAuroraPalette: normalizeAuroraPalette(localStorage.getItem("lw_aurora_palette")),
   presentationBackgroundMotion: normalizePresentationBackgroundMotion(localStorage.getItem("lw_presentation_background_motion")),
   presentationVideoUrlDraft: null,
   presentationVideoUrl: normalizePresentationVideoUrl(localStorage.getItem("lw_presentation_video_url")),
@@ -6575,6 +6578,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.13": [
+      "Tap the sparkle beside Big Screen settings to explore Motion. Try Aurora with five color palettes, or choose another background from the gallery.",
+    ],
     "2026.12.25.12": [
       "Shared verses now open in the Big Screen or Reader view you last used, even when the sender used the other view.",
     ],
@@ -19596,6 +19602,7 @@ function captureCloudSnapshot() {
       sideToolbarPosition: state.sideToolbarPosition,
       focusMode: state.focusMode,
       libraryOpen: state.libraryOpen,
+      presentationAuroraPalette: state.presentationAuroraPalette,
       presentationBackgroundMotion: state.presentationBackgroundMotion,
       presentationVideoUrl: state.presentationVideoUrl,
       presentationVideoDim: state.presentationVideoDim,
@@ -19881,6 +19888,7 @@ function applyCloudSnapshot(snapshot) {
   state.sideToolbarPosition = settings.sideToolbarPosition === "right" ? "right" : "left";
   state.focusMode = Boolean(settings.focusMode);
   state.libraryOpen = settings.libraryOpen !== false;
+  state.presentationAuroraPalette = normalizeAuroraPalette(settings.presentationAuroraPalette ?? localStorage.getItem("lw_aurora_palette"));
   state.presentationBackgroundMotion = normalizePresentationBackgroundMotion(settings.presentationBackgroundMotion ?? localStorage.getItem("lw_presentation_background_motion"));
   state.presentationVideoUrl = normalizePresentationVideoUrl(settings.presentationVideoUrl ?? localStorage.getItem("lw_presentation_video_url"));
   state.presentationVideoDim = normalizePresentationVideoDim(settings.presentationVideoDim ?? localStorage.getItem("lw_presentation_video_dim"));
@@ -20007,6 +20015,7 @@ function persistCloudSnapshotLocally(snapshot) {
   localStorage.setItem("lw_presentation_text_alignment", state.presentationTextAlignment);
   localStorage.setItem("lw_presentation_reference_position", state.presentationReferencePosition);
   localStorage.setItem("lw_presentation_theme", state.presentationTheme);
+  localStorage.setItem("lw_aurora_palette", state.presentationAuroraPalette);
   localStorage.setItem("lw_presentation_background_motion", state.presentationBackgroundMotion);
   localStorage.setItem("lw_presentation_video_url", String(state.presentationVideoUrl));
   localStorage.setItem("lw_presentation_video_dim", String(state.presentationVideoDim));
@@ -30774,7 +30783,25 @@ function presentationSettingsDisclosure(key, label, content) {
   `;
 }
 
+const motionGlyph = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M10 4Q11 12 18 13Q11 14 10 22Q9 14 2 13Q9 12 10 4ZM19 2L20 5L23 6L20 7L19 10L18 7L15 6L18 5Z"/></svg>';
+const motionStyles = { off: "Off", flow: "Flowing Light", stars: "Starlight", vapor: "Vapor", aurora: "Aurora", video: "Video Loop" };
+function normalizeAuroraPalette(value) {
+  return typeof value === "string" && Object.hasOwn(auroraPalettes, value) ? value : "northern";
+}
+
+function discoverMotion() {
+  if (state.mode !== "big" || state.presentationNoButtons || !state.presentationControlsVisible ||
+      state.presentationSettingsOpen || state.accountOpen || state.presentationSearchOpen ||
+      localStorage.getItem("lw_motion_discovered")) return;
+  const button = document.getElementById("presentationMotionToggle");
+  if (!button?.getClientRects().length) return;
+  button.classList.add("discover-motion");
+  localStorage.setItem("lw_motion_discovered", "1");
+  setTimeout(() => button.classList.remove("discover-motion"), 3000);
+}
+
 const presentationSettingsPages = Object.freeze({
+  motion: "Motion",
   accessibility: "Accessibility",
   sounds: "Sounds",
   notifications: "Notifications",
@@ -30786,7 +30813,8 @@ const presentationSettingsPages = Object.freeze({
 
 function presentationSettingsDestinationRow(page, title, summary) {
   const searchTerms = {
-    look: "theme family color palette appearance background motion flowing light starlight stars vapor video loop intensity dim blur popup text font size zoom settings spotlight",
+    motion: "animation background motion flowing light starlight stars vapor aurora palette video loop intensity dim blur",
+    look: "theme family color palette appearance popup text font size zoom settings spotlight",
     accessibility: "screen reading screen reader selection speak VoiceOver native speech",
     presenting: "no buttons interface copy sharing Bible text format sound mode transition volume haptics vibration",
     sounds: "ambient rain white pink brown noise sleep timer volume",
@@ -30795,7 +30823,7 @@ function presentationSettingsDestinationRow(page, title, summary) {
     app: "help tour about update version keyboard shortcuts",
   };
   const glyphs = settingsDestinationGlyphs();
-  const glyph = page === "look" ? glyphs.appearance : page === "presenting" ? icons.screen : page === "offline" ? icons.book : page === "notifications" ? glyphs.startup : glyphs[page];
+  const glyph = page === "motion" ? motionGlyph : page === "look" ? glyphs.appearance : page === "presenting" ? icons.screen : page === "offline" ? icons.book : page === "notifications" ? glyphs.startup : glyphs[page];
   return `
     <button class="presentation-settings-destination" type="button" data-presentation-settings-page="${page}" data-settings-search-item data-settings-search-text="${escapeHtml(`${title} ${summary} ${searchTerms[page] || ""}`)}">
       <span class="presentation-settings-destination-icon" aria-hidden="true">${glyph || icons.settings}</span>
@@ -30806,7 +30834,7 @@ function presentationSettingsDestinationRow(page, title, summary) {
 }
 
 function normalizePresentationBackgroundMotion(value) {
-  return ["flow", "stars", "vapor", "video"].includes(value) ? value : "off";
+  return ["flow", "stars", "vapor", "aurora", "video"].includes(value) ? value : "off";
 }
 
 function normalizePresentationStarCount(value) {
@@ -30918,7 +30946,12 @@ function presentationBackgroundMotionMarkup() {
     `--period:${seconds}s;--phase:-${(elapsed + offset) % (seconds * 2)}s`;
   const motion = normalizePresentationBackgroundMotion(state.presentationBackgroundMotion);
   let layers = "";
-  if (motion === "vapor") {
+  if (motion === "aurora") {
+    const palette = normalizeAuroraPalette(state.presentationAuroraPalette);
+    layers = [0, 1, 2].map(index =>
+      `<div class="aurora-curtain" data-palette="${palette}" style="${timing(duration * (1 + index * .21), index * 11)}"></div>`
+    ).join("");
+  } else if (motion === "vapor") {
     // Reuse baked alpha masks even when menu renders replace the presentation.
     layers = [0, 1, 2].map(index =>
       `<div class="presentation-mist" style="${timing(duration, duration * (index + .35) / 3)}"></div>`
@@ -30994,6 +31027,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         </div>
         <button class="ghost-btn presentation-help-btn" data-settings-search-item data-settings-search-text="Help tour tutorial" id="presentationHelpButton" type="button">?<span>Help & Tour</span></button>
         <nav class="presentation-settings-destinations" aria-label="More Big Screen settings">
+          ${presentationSettingsDestinationRow("motion", "Motion", motionStyles[state.presentationBackgroundMotion])}
           ${presentationSettingsDestinationRow("look", "Look & Feel", "Colors · Popup text")}
           ${presentationSettingsDestinationRow("accessibility", "Accessibility", `Screen reading ${state.scriptureScreenReading ? "on" : "off"}`)}
           ${presentationSettingsDestinationRow("presenting", "Presenting", `No buttons · Sharing · Sound ${state.modeTransitionSounds ? "on" : "off"}`)}
@@ -31051,16 +31085,22 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
             selectClass: "presentation-theme-select",
           })}
         </div>
-      <div class="presentation-settings-choice-field">
-        <span>Background Motion</span>
-        ${settingsChoiceMarkup("presentationBackgroundMotionSelect", state.presentationBackgroundMotion, [
-          { value: "off", label: "Off" },
-          { value: "flow", label: "Flowing Light" },
-          { value: "stars", label: "Starlight" },
-          { value: "vapor", label: "Vapor" },
-          { value: "video", label: "Video Loop" },
-        ], { label: "Background Motion", ariaLabel: "Background Motion", selectClass: "presentation-theme-select" })}
+      ${popupTextSettingsMarkup("presentation")}
+    `;
+  } else if (page === "motion") {
+    content = `
+      <div class="motion-gallery" role="group" aria-label="Background Motion">
+        ${Object.entries(motionStyles).map(([id, name]) => `
+          <button type="button" data-motion-choice="${id}" aria-pressed="${state.presentationBackgroundMotion === id}">
+            <span aria-hidden="true">${id === "video" ? "▷" : id === "off" ? "⊘" : ""}</span>${name}
+          </button>`).join("")}
       </div>
+      ${state.presentationBackgroundMotion === "aurora" ? `<div class="presentation-settings-choice-field">
+        <span>Color palette</span>
+        ${settingsChoiceMarkup("presentationAuroraPalette", state.presentationAuroraPalette,
+          Object.entries(auroraPalettes).map(([value, label]) => ({ value, label })),
+          { label: "Aurora palette", ariaLabel: "Aurora palette", selectClass: "presentation-theme-select" })}
+      </div>` : ""}
       ${!["off", "video"].includes(state.presentationBackgroundMotion) ? `<div class="presentation-settings-choice-field">
         <span>Motion intensity</span>
         ${settingsChoiceMarkup("presentationMotionIntensitySelect", state.presentationMotionIntensity, [
@@ -31082,8 +31122,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         <input id="presentationVideoBlur" type="range" min="0" max="20" value="${state.presentationVideoBlur}" />
         <button type="button" class="ghost-btn" id="presentationVideoPlay">Play video</button>
       </div>` : ""}
-      <p class="setting-help">Gentle motion behind Scripture, using your theme colors. Motion stops when reduced motion is enabled.</p>
-      ${popupTextSettingsMarkup("presentation")}
+      <p class="setting-help">Motion stops when reduced motion is enabled.</p>
     `;
   } else if (page === "presenting") {
     content = `
@@ -31369,6 +31408,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const settingsMenu = `
     <div class="presentation-settings-menu presentation-bottom-settings-menu">
       ${scriptureReaderQuickButton("ghost-btn")}
+      <button class="ghost-btn presentation-settings-toggle" type="button" id="presentationMotionToggle" aria-label="Motion" aria-haspopup="dialog" aria-expanded="${state.presentationSettingsOpen && state.presentationSettingsPage === "motion"}" aria-controls="presentationSettingsPopover" data-tooltip="Motion">${motionGlyph}</button>
       <button class="ghost-btn presentation-settings-toggle ${state.presentationSettingsOpen ? "active" : ""}" type="button" id="presentationSettingsToggle" aria-keyshortcuts="Meta+." aria-label="Big Screen settings" aria-haspopup="dialog" aria-expanded="${state.presentationSettingsOpen ? "true" : "false"}" aria-controls="presentationSettingsPopover" data-tooltip="Big Screen settings">${icons.settings}</button>
       <div class="presentation-settings-popover ${state.presentationSettingsOpen ? "open" : ""} ${settingsPanelRerender ? "settings-panel-rerender" : ""}" id="presentationSettingsPopover" role="dialog" aria-label="Big Screen settings" aria-hidden="${state.presentationSettingsOpen ? "false" : "true"}">
         <button class="presentation-popover-close glass-close-control" id="presentationSettingsClose" type="button" aria-label="Close Big Screen settings">${icons.clear}</button>
@@ -33781,12 +33821,19 @@ function bindEvents() {
       render();
     });
   });
-  document.getElementById("presentationBackgroundMotionSelect")?.addEventListener("change", (event) => {
-    state.presentationBackgroundMotion = normalizePresentationBackgroundMotion(event.target.value);
-    localStorage.setItem("lw_presentation_background_motion", state.presentationBackgroundMotion);
+  document.getElementById("presentationAuroraPalette")?.addEventListener("change", event => {
+    state.presentationAuroraPalette = normalizeAuroraPalette(event.target.value);
+    localStorage.setItem("lw_aurora_palette", state.presentationAuroraPalette);
     scheduleCloudSync();
     render();
   });
+  document.querySelectorAll("[data-motion-choice]").forEach(button => button.addEventListener("click", () => {
+    state.presentationBackgroundMotion = normalizePresentationBackgroundMotion(button.dataset.motionChoice);
+    localStorage.setItem("lw_presentation_background_motion", state.presentationBackgroundMotion);
+    scheduleCloudSync();
+    render();
+    document.querySelector('[data-motion-choice][aria-pressed="true"]')?.focus({ preventScroll: true });
+  }));
   document.getElementById("presentationMotionIntensitySelect")?.addEventListener("change", (event) => {
     state.presentationMotionIntensity = normalizePresentationMotionIntensity(event.target.value);
     localStorage.setItem("lw_presentation_motion_intensity", state.presentationMotionIntensity);
@@ -33860,18 +33907,22 @@ function bindEvents() {
   bindCustomScriptureFontWeight(true);
   bindCustomScriptureFontInput("presentationCustomScriptureFontInput");
   document.getElementById("presentationFullscreenQuick")?.addEventListener("click", toggleFullscreen);
-  document.getElementById("presentationSettingsToggle")?.addEventListener("click", () => {
-    if (state.presentationSettingsOpen) return closePresentationSettings();
+  function openPresentationPanel(page) {
+    if (state.presentationSettingsOpen && (page === "root" || state.presentationSettingsPage === page)) return closePresentationSettings();
+    closeSettingsChoiceMenu();
     state.presentationSettingsOpen = true;
     state.settingsSearchQuery = "";
-    state.presentationSettingsPage = "root";
+    state.presentationSettingsPage = page;
     state.presentationVersionMenuOpen = "";
     state.presentationReferenceMenuOpen = "";
     state.accountOpen = false;
     state.presentationSearchOpen = false;
     state.presentationSearchResultsOpen = false;
     render();
-  });
+  }
+  discoverMotion();
+  document.getElementById("presentationMotionToggle")?.addEventListener("click", () => openPresentationPanel("motion"));
+  document.getElementById("presentationSettingsToggle")?.addEventListener("click", () => openPresentationPanel("root"));
   document.getElementById("presentationSettingsClose")?.addEventListener("click", closePresentationSettings);
   document.querySelectorAll("[data-presentation-settings-page]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -40776,7 +40827,7 @@ function closePresentationSettings() {
 function closePresentationSettingsOnOutsidePointerDown(event) {
   if (
     !state.presentationSettingsOpen
-    || event.target.closest?.(".presentation-settings-popover.open, .settings-choice-menu, #presentationSettingsToggle")
+    || event.target.closest?.(".presentation-settings-popover.open, .settings-choice-menu, #presentationSettingsToggle, #presentationMotionToggle")
   ) return;
   closePresentationSettings();
 }
@@ -41275,6 +41326,7 @@ function revealPresentationControls(duration = 3200) {
     state.presentationControlsVisible = true;
     document.getElementById("presentation")?.classList.add("controls-visible");
   }
+  discoverMotion();
   presentationControlsTimer = setTimeout(() => {
     if (state.mode !== "big" || showBibleReturnHint() || state.presentationSearchOpen || state.presentationSearchResultsOpen || state.presentationSettingsOpen || state.accountOpen || state.presentationVersionMenuOpen || state.presentationReferenceMenuOpen) return;
     state.presentationControlsVisible = false;
