@@ -44,6 +44,7 @@ self.addEventListener("notificationclick", (event) => {
 
 // Installed PWAs receive text without placing a devotional in browser history.
 self.addEventListener('fetch', event => {
+  if (event.request.method === 'GET') return offlineReaderFallback(event);
   const url = new URL(event.request.url);
   if (event.request.method !== 'POST' || url.origin !== self.location.origin || url.pathname !== '/' || url.searchParams.get('import') !== 'share') return;
   event.respondWith((async () => {
@@ -61,3 +62,24 @@ self.addEventListener('fetch', event => {
     } catch { return new Response('Could not receive shared text. Please use Import from text.', { status: 400 }); }
   })());
 });
+
+// Network first. Only the opt-in reader's public files are eligible for fallback.
+function offlineReaderFallback(event) {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const home = request.mode === "navigate" && ["/", "/index.html"].includes(url.pathname);
+  if (!home && !url.pathname.startsWith("/assets/")) return;
+  event.respondWith(fetch(request).catch(async error => {
+    const names = (await caches.keys()).filter(name => name.startsWith("bsb-reader-")).reverse();
+    for (const name of names) {
+      const cache = await caches.open(name);
+      const shell = await cache.match("./index.html");
+      if (!shell) continue;
+      if (home) return shell;
+      const asset = await cache.match(request, { ignoreSearch: true });
+      if (asset) return asset;
+    }
+    throw error;
+  }));
+}

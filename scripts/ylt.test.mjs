@@ -44,7 +44,7 @@ function extract(name) {
 Object.assign(context, { bibleIndex: index, bibleParagraphs: {}, bibleSectionHeadings: {}, bibleRedLetters: {} });
 context.loadedVersionData.set("YLT", ylt);
 context.loadedVersionData.set("KJV", kjv);
-vm.runInContext(["chapterKeys", "rebuildBibleData", "applyParagraphMetadata", "applySectionHeadingMetadata", "applyRedLetterMetadata", "applyFootnoteMetadata", "getVerseText", "normalizedPuzzleCustomVersion", "bundledPuzzleVersions"].map(extract).join("\n"), context);
+vm.runInContext(["chapterKeys", "rebuildBibleData", "applyParagraphMetadata", "applySectionHeadingMetadata", "applyRedLetterMetadata", "applyFootnoteMetadata", "getVerseText", "isGameBible", "normalizedPuzzleCustomVersion", "bundledPuzzleVersions"].map(extract).join("\n"), context);
 evaluate("rebuildBibleData()");
 assert.equal(evaluate('getVerseText(bibleData["John 3"].verses[15], "YLT")'), ylt.chapters["John 3"].verses[15].text);
 assert.equal(evaluate('getVerseText(bibleData["John 3"].verses[15], "KJV")'), kjv.chapters["John 3"].verses[15].text);

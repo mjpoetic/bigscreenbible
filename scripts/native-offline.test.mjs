@@ -192,7 +192,7 @@ for (const file of music) {
 assert.ok(existsSync(new URL("../www/assets/icons/icon-source.png", import.meta.url)));
 assert.ok(!existsSync(new URL("../www/assets/brand-mark-source.png", import.meta.url)));
 const manifest = JSON.parse(read("www/offline-bibles.json"));
-assert.deepEqual(manifest.versions.map(item => item.code), ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT"]);
+assert.deepEqual(manifest.versions.map(item => item.code), ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT", "NEN", "CUVS", "CUVT", "IRVHI", "BMYO", "SRK", "RUSV"]);
 assert.equal(manifest.version, JSON.parse(read("app-version.json")).version);
 for (const { code, bytes, sha256 } of manifest.versions) {
   const file = read(`www/assets/bibles/${code}.js`);

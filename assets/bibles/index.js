@@ -369,6 +369,48 @@ window.BIGSCREEN_BIBLE_INDEX={
       "source": "https://ebible.org/engylt/",
       "chapters": 1189,
       "verses": 31102
+    },
+    "NEN": {
+      "name": "Open Kiswahili Contemporary Version 2015",
+      "source": "https://ebible.org/swhonen/",
+      "chapters": 1189,
+      "verses": 31103
+    },
+    "CUVS": {
+      "name": "新标点和合本 · Chinese Union Version (Simplified)",
+      "source": "https://ebible.org/cmn-cu89s/",
+      "chapters": 1189,
+      "verses": 31092
+    },
+    "CUVT": {
+      "name": "新標點和合本 · Chinese Union Version (Traditional)",
+      "source": "https://ebible.org/cmn-cu89t/",
+      "chapters": 1189,
+      "verses": 31092
+    },
+    "IRVHI": {
+      "name": "इंडियन रिवाइज्ड वर्जन · Hindi 2019",
+      "source": "https://ebible.org/hin2017/",
+      "chapters": 1189,
+      "verses": 31104
+    },
+    "BMYO": {
+      "name": "Open Yoruba Contemporary Bible 2017",
+      "source": "https://ebible.org/yor/",
+      "chapters": 1189,
+      "verses": 31087
+    },
+    "SRK": {
+      "name": "Sabon Rai Don Kowa 2020",
+      "source": "https://ebible.org/hausa/",
+      "chapters": 1189,
+      "verses": 31087
+    },
+    "RUSV": {
+      "name": "Синодальный перевод · Russian Synodal",
+      "source": "https://ebible.org/russyn/",
+      "chapters": 1189,
+      "verses": 31107
     }
   }
 };

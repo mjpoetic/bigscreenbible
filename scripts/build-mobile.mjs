@@ -88,7 +88,7 @@ const offlineHTML = readFileSync(path.join(outDir, "index.html"), "utf8")
   .replace(/<link\b[^>]*\bhref="https:\/\/fonts\.[^\"]*"[^>]*>/g, "")
   .replace("</head>", '<link rel="stylesheet" href="./assets/fonts/offline.css" />\n</head>');
 writeFileSync(path.join(outDir, "offline.html"), offlineHTML);
-const versions = ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT"].map(code => {
+const versions = ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT", "NEN", "CUVS", "CUVT", "IRVHI", "BMYO", "SRK", "RUSV"].map(code => {
   const data = readFileSync(path.join(outDir, "assets/bibles", `${code}.js`));
   return { code, bytes: data.length, sha256: createHash("sha256").update(data).digest("hex") };
 });

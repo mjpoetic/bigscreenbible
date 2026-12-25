@@ -54,6 +54,13 @@ const searchScopeBookGroups = {
 };
 
 const localizedBooks = {
+  "sw": "Mwanzo|Kutoka|Mambo Ya Walawi|Hesabu|Kumbukumbu La Torati|Yoshua|Waamuzi|Ruthu|1 Samweli|2 Samweli|1 Wafalme|2 Wafalme|1 Mambo Ya Nyakati|2 Mambo Ya Nyakati|Ezra|Nehemia|Esta|Ayubu|Zaburi|Mithali|Mhubiri|Wimbo Ulio Bora|Isaya|Yeremia|Maombolezo|Ezekieli|Danieli|Hosea|Yoeli|Amosi|Obadia|Yona|Mika|Nahumu|Habakuki|Sefania|Hagai|Zekaria|Malaki|Mathayo|Marko|Luka|Yohana|Matendo Ya Mitume|Warumi|1 Wakorintho|2 Wakorintho|Wagalatia|Waefeso|Wafilipi|Wakolosai|1 Wathesalonike|2 Wathesalonike|1 Timotheo|2 Timotheo|Tito|Filemoni|Waebrania|Yakobo|1 Petro|2 Petro|1 Yohana|2 Yohana|3 Yohana|Yuda|Ufunuo".split("|"),
+  "zh-Hans": "创世记|出埃及记|利未记|民数记|申命记|约书亚记|士师记|路得记|撒母耳记上|撒母耳记下|列王纪上|列王纪下|历代志上|历代志下|以斯拉记|尼希米记|以斯帖记|约伯记|诗篇|箴言|传道书|雅歌|以赛亚书|耶利米书|耶利米哀歌|以西结书|但以理书|何西阿书|约珥书|阿摩司书|俄巴底亚书|约拿书|弥迦书|那鸿书|哈巴谷书|西番雅书|哈该书|撒迦利亚书|玛拉基书|马太福音|马可福音|路加福音|约翰福音|使徒行传|罗马书|哥林多前书|哥林多后书|加拉太书|以弗所书|腓立比书|歌罗西书|帖撒罗尼迦前书|帖撒罗尼迦后书|提摩太前书|提摩太后书|提多书|腓利门书|希伯来书|雅各书|彼得前书|彼得后书|约翰一书|约翰二书|约翰三书|犹大书|启示录".split("|"),
+  "zh-Hant": "創世記|出埃及記|利未記|民數記|申命記|約書亞記|士師記|路得記|撒母耳記上|撒母耳記下|列王紀上|列王紀下|歷代志上|歷代志下|以斯拉記|尼希米記|以斯帖記|約伯記|詩篇|箴言|傳道書|雅歌|以賽亞書|耶利米書|耶利米哀歌|以西結書|但以理書|何西阿書|約珥書|阿摩司書|俄巴底亞書|約拿書|彌迦書|那鴻書|哈巴谷書|西番雅書|哈該書|撒迦利亞書|瑪拉基書|馬太福音|馬可福音|路加福音|約翰福音|使徒行傳|羅馬書|哥林多前書|哥林多後書|加拉太書|以弗所書|腓立比書|歌羅西書|帖撒羅尼迦前書|帖撒羅尼迦後書|提摩太前書|提摩太後書|提多書|腓利門書|希伯來書|雅各書|彼得前書|彼得後書|約翰一書|約翰二書|約翰三書|猶大書|啟示錄".split("|"),
+  "hi": "उत्पत्ति|निर्गमन|लैव्यव्यवस्था|गिनती|व्यवस्थाविवरण|यहोशू|न्यायियों|रूत|1 शमूएल|2 शमूएल|1 राजाओं|2 राजाओं|1 इतिहास|2 इतिहास|एज्रा|नहेम्याह|एस्तेर|अय्यूब|भजन संहिता|नीतिवचन|सभोपदेशक|श्रेष्ठगीत|यशायाह|यिर्मयाह|विलापगीत|यहेजकेल|दानिय्येल|होशे|योएल|आमोस|ओबद्याह|योना|मीका|नहूम|हबक्कूक|सपन्याह|हाग्गै|जकर्याह|मलाकी|मत्ती|मरकुस|लूका|यूहन्ना|प्रेरितों के काम|रोमियों|1 कुरिन्थियों|2 कुरिन्थियों|गलातियों|इफिसियों|फिलिप्पियों|कुलुस्सियों|1 थिस्सलुनीकियों|2 थिस्सलुनीकियों|1 तीमुथियुस|2 तीमुथियुस|तीतुस|फिलेमोन|इब्रानियों|याकूब|1 पतरस|2 पतरस|1 यूहन्ना|2 यूहन्ना|3 यूहन्ना|यहूदा|प्रकाशितवाक्य".split("|"),
+  "yo": "Gẹnẹsisi|Eksodu|Lefitiku|Numeri|Deuteronomi|Joṣua|Onidajọ|Rutu|1 Samuẹli|2 Samuẹli|1 Ọba|2 Ọba|1 Kronika|2 Kronika|Esra|Nehemiah|Esteri|Jobu|Saamu|Òwe|Oniwaasu|Orin Solomoni|Isaiah|Jeremiah|Ẹkún Jeremiah|Esekiẹli|Daniẹli|Hosea|Joẹli|Amosi|Obadiah|Jona|Mika|Nahumu|Habakuku|Sefaniah|Hagai|Sekariah|Malaki|Matiu|Marku|Luku|Johanu|Ìṣe àwọn Aposteli|Romu|1 Kọrinti|2 Kọrinti|Galatia|Efesu|Filipi|Kolose|1 Tẹsalonika|2 Tẹsalonika|1 Timotiu|2 Timotiu|Titu|Filemoni|Heberu|Jakọbu|1 Peteru|2 Peteru|1 Johanu|2 Johanu|3 Johanu|Juda|Ìfihàn".split("|"),
+  "ha": "Farawa|Fitowa|Firistoci|Ƙidaya|Maimaitawar Shari’a|Yoshuwa|Mahukunta|Rut|1 Sama’ila|2 Sama’ila|1 Sarakuna|2 Sarakuna|1 Tarihi|2 Tarihi|Ezra|Nehemiya|Esta|Ayuba|Zabura|Karin Magana|Mai Hadishi|Waƙar Waƙoƙi|Ishaya|Irmiya|Makoki|Ezekiyel|Daniyel|Hosiya|Yowel|Amos|Obadiya|Yunana|Mika|Nahum|Habakkuk|Zefaniya|Haggai|Zakariya|Malaki|Mattiyu|Markus|Luka|Yohanna|Ayyukan Manzanni|Romawa|1 Korintiyawa|2 Korintiyawa|Galatiyawa|Afisawa|Filibbiyawa|Kolossiyawa|1 Tessalonikawa|2 Tessalonikawa|1 Timoti|2 Timoti|Titus|Filemon|Ibraniyawa|Yaƙub|1 Bitrus|2 Bitrus|1 Yohanna|2 Yohanna|3 Yohanna|Yahuda|Ru’uya ta Yohanna".split("|"),
+  "ru": "Бытие|Исход|Левит|Числа|Второзаконие|Иисус Навин|Судьи|Руфь|1 Царств|2 Царств|3 Царств|4 Царств|1 Паралипоменон|2 Паралипоменон|Ездра|Неемия|Есфирь|Иов|Псалтирь|Притчи|Екклесиаст|Песнь Песней|Исаия|Иеремия|Плач Иеремии|Иезекииль|Даниил|Осия|Иоиль|Амос|Авдий|Иона|Михей|Наум|Аввакум|Софония|Аггей|Захария|Малахия|Матфея|Марка|Луки|Иоанна|Деяния|Римлянам|1 Коринфянам|2 Коринфянам|Галатам|Ефесянам|Филиппийцам|Колоссянам|1 Фессалоникийцам|2 Фессалоникийцам|1 Тимофею|2 Тимофею|Титу|Филимону|Евреям|Иакова|1 Петра|2 Петра|1 Иоанна|2 Иоанна|3 Иоанна|Иуды|Откровение".split("|"),
   tl: "Genesis|Exodo|Levitico|Mga Bilang|Deuteronomio|Josue|Mga Hukom|Ruth|1 Samuel|2 Samuel|1 Mga Hari|2 Mga Hari|1 Mga Cronica|2 Mga Cronica|Ezra|Nehemias|Ester|Job|Mga Awit|Mga Kawikaan|Mangangaral|Awit ng mga Awit|Isaias|Jeremias|Mga Panaghoy|Ezekiel|Daniel|Oseas|Joel|Amos|Obadias|Jonas|Mikas|Nahum|Habakuk|Zefanias|Hagai|Zacarias|Malakias|Mateo|Marcos|Lucas|Juan|Mga Gawa|Roma|1 Corinto|2 Corinto|Galacia|Efeso|Filipos|Colosas|1 Tesalonica|2 Tesalonica|1 Timoteo|2 Timoteo|Tito|Filemon|Hebreo|Santiago|1 Pedro|2 Pedro|1 Juan|2 Juan|3 Juan|Judas|Pahayag".split("|"),
   de: "1. Mose|2. Mose|3. Mose|4. Mose|5. Mose|Josua|Richter|Rut|1. Samuel|2. Samuel|1. Könige|2. Könige|1. Chronik|2. Chronik|Esra|Nehemia|Ester|Hiob|Psalmen|Sprüche|Prediger|Hohelied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zefanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|1. Korinther|2. Korinther|Galater|Epheser|Philipper|Kolosser|1. Thessalonicher|2. Thessalonicher|1. Timotheus|2. Timotheus|Titus|Philemon|Hebräer|Jakobus|1. Petrus|2. Petrus|1. Johannes|2. Johannes|3. Johannes|Judas|Offenbarung".split("|"),
   id: "Kejadian|Keluaran|Imamat|Bilangan|Ulangan|Yosua|Hakim-hakim|Rut|1 Samuel|2 Samuel|1 Raja-raja|2 Raja-raja|1 Tawarikh|2 Tawarikh|Ezra|Nehemia|Ester|Ayub|Mazmur|Amsal|Pengkhotbah|Kidung Agung|Yesaya|Yeremia|Ratapan|Yehezkiel|Daniel|Hosea|Yoel|Amos|Obaja|Yunus|Mikha|Nahum|Habakuk|Zefanya|Hagai|Zakharia|Maleakhi|Matius|Markus|Lukas|Yohanes|Kisah Para Rasul|Roma|1 Korintus|2 Korintus|Galatia|Efesus|Filipi|Kolose|1 Tesalonika|2 Tesalonika|1 Timotius|2 Timotius|Titus|Filemon|Ibrani|Yakobus|1 Petrus|2 Petrus|1 Yohanes|2 Yohanes|3 Yohanes|Yudas|Wahyu".split("|"),
@@ -70,6 +77,8 @@ for (const names of Object.values(localizedBooks)) {
   });
 }
 Object.assign(bookAliases, {
+  "от иоанна": "John", "иоанн": "John", "ин": "John", "псалом": "Psalm", "псалтырь": "Psalm",
+  "约": "John", "約": "John", "诗": "Psalm", "詩": "Psalm",
   awit: "Psalm", kawikaan: "Proverbs", gawa: "Acts", bilang: "Numbers",
   "1 hari": "1 Kings", "2 hari": "2 Kings", "1 cronica": "1 Chronicles", "2 cronica": "2 Chronicles",
   "kisah rasul": "Acts",
@@ -112,8 +121,16 @@ const bibleProviders = {
   },
 };
 
-const bibleLanguages = { en: "English", es: "Español", pt: "Português", fr: "Français", tl: "Tagalog", de: "Deutsch", id: "Bahasa Indonesia" };
+const bibleLanguages = { en: "English", es: "Español", pt: "Português", fr: "Français", tl: "Tagalog", de: "Deutsch", id: "Bahasa Indonesia",
+  sw: "Kiswahili", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", hi: "हिन्दी", yo: "Yorùbá", ha: "Hausa", ru: "Русский" };
 const translations = [
+  { code: "NEN", name: "Open Kiswahili Contemporary Version 2015", language: "sw", provider: "local", source: "https://ebible.org/swhonen/", credit: "© 1984, 1989, 2009, 2015 Biblica, Inc." },
+  { code: "CUVS", name: "新标点和合本 · Chinese Union Version (Simplified)", language: "zh-Hans", provider: "local", source: "https://ebible.org/cmn-cu89s/" },
+  { code: "CUVT", name: "新標點和合本 · Chinese Union Version (Traditional)", language: "zh-Hant", provider: "local", source: "https://ebible.org/cmn-cu89t/" },
+  { code: "IRVHI", name: "इंडियन रिवाइज्ड वर्जन · Hindi 2019", language: "hi", provider: "local", source: "https://ebible.org/hin2017/", credit: "© 2017, 2018, 2019 Bridge Connectivity Solutions" },
+  { code: "BMYO", name: "Open Yoruba Contemporary Bible 2017", language: "yo", provider: "local", source: "https://ebible.org/yor/", credit: "© 2009, 2017 Biblica, Inc." },
+  { code: "SRK", name: "Sabon Rai Don Kowa 2020", language: "ha", provider: "local", source: "https://ebible.org/hausa/", credit: "© 2009, 2020 Biblica, Inc." },
+  { code: "RUSV", name: "Синодальный перевод · Russian Synodal", language: "ru", provider: "local", source: "https://ebible.org/russyn/" },
   { code: "ASD", name: "Ang Salita ng Diyos", language: "tl", provider: "youVersion" },
   { code: "TLAB", name: "Ang Biblia", language: "tl", provider: "youVersion" },
   { code: "HFA", displayCode: "Hfa", name: "Hoffnung für alle", language: "de", provider: "youVersion" },
@@ -156,9 +173,11 @@ const isRemoteTranslation = (version) => translationProvider(version).type === "
 const isBundledTranslation = (version) => translationProvider(version).type === "bundled";
 
 function initialBibleVersions() {
-  const language = navigator.language?.split("-")[0];
-  const primary = { es: "NVIES", pt: "NVIPT", fr: "LSG", tl: "ASD", fil: "ASD", de: "HFA", id: "TSI" }[language];
-  return primary && !window.bsbOffline?.active && navigator.onLine !== false ? [primary, "BSB"] : ["BSB", "KJV"];
+  const locale = navigator.language || "";
+  const language = locale.split("-")[0];
+  const chinese = /-(Hant|TW|HK|MO)\b/i.test(locale) ? "CUVT" : "CUVS";
+  const primary = { es: "NVIES", pt: "NVIPT", fr: "LSG", tl: "ASD", fil: "ASD", de: "HFA", id: "TSI", sw: "NEN", zh: chinese, hi: "IRVHI", yo: "BMYO", ha: "SRK", ru: "RUSV" }[language];
+  return primary && (isBundledTranslation(primary) || (!window.bsbOffline?.active && navigator.onLine !== false)) ? [primary, "BSB"] : ["BSB", "KJV"];
 }
 
 function translationOptionDetailsMarkup(version) {
@@ -4988,9 +5007,9 @@ function bindBibleVersionSearch(menu) {
   primePassageScrollAudio();
   const resetFeedback = bindPassageScrollFeedback(list);
   const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s.-]+/g, "");
-  const terms = code => [code, translationDisplayCode(code), translationLookup[code].name].map(normalize);
+  const terms = code => [code, translationDisplayCode(code), translationLookup[code].name, bibleLanguages[translationLookup[code].language || "en"]].map(normalize);
   language.addEventListener("change", () => {
-    globe.dataset.language = language.value.toUpperCase();
+    globe.dataset.language = ({ "zh-Hans": "简", "zh-Hant": "繁" })[language.value] || language.value.toUpperCase();
     language.title = bibleLanguages[language.value] || "Filter by language";
     input.dispatchEvent(new Event("input"));
   });
@@ -6550,6 +6569,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.1": [
+      "Read seven more offline editions in Kiswahili, Simplified and Traditional Chinese, Hindi, Yoruba, Hausa and Russian. Search with local book names and pair them in Big Screen.",
+    ],
     "2026.12.24.12": [
       "Listen to Ron Altman read the ASV or choose British or Indian English synthetic narration for the BBE.",
       "Follow along, scrub by verse or choose Play from here with all three recordings.",
@@ -8399,6 +8421,15 @@ function appUpdateSettings(prefix = "", options = {}) {
 }
 
 function offlineBibleSettings(prefix = "") {
+  if (window.bsbWebLibrary || window.bsbOffline?.browser) {
+    return `<section class="settings-page-section" id="${settingsControlId(prefix, "OfflineBibles")}">
+      <h3>Offline Bibles</h3>
+      <p class="setting-help">The offline reader includes ${translationCodes.filter(isBundledTranslation).map(translationDisplayCode).join(", ")}.</p>
+      ${window.bsbWebLibrary ? `<p class="setting-help">Save about 100 MB in this browser. Open the site again without internet to read. Clearing site data removes this download.</p>
+      <button class="ghost-btn" type="button" data-download-library>${window.bsbWebLibrary.label()}</button>`
+      : '<button class="ghost-btn" type="button" data-offline-reconnect>Return online</button>'}
+      <p><a href="./assets/bibles/credits.html">Sources and licenses</a></p></section>`;
+  }
   const manifest = window.bsbOffline?.manifest;
   if (!manifest) return "";
   return `<section class="settings-page-section" id="${settingsControlId(prefix, "OfflineBibles")}">
@@ -8408,7 +8439,7 @@ function offlineBibleSettings(prefix = "") {
       <span><strong>${escapeHtml(translationDisplayCode(code))}</strong><small>${escapeHtml(translationLookup[code]?.name || code)}</small></span>
       <span><strong>Installed</strong><small>${(bytes / 1048576).toFixed(1)} MB</small></span>
     </li>`).join("")}</ul>
-    <p class="setting-help">Included Bibles update with this app and cannot be removed separately. AMP, CEV, ESV, NASB95, NASB20, NIV, NIrV, NKJV and NLT require internet.</p>
+    <p class="setting-help">Included Bibles update with this app and cannot be removed separately. Other translations require internet.</p>
     <p class="setting-help">Offline edition: ${escapeHtml(manifest.version)}. The default reading and interface fonts are included; other fonts may use a system fallback.</p>
     <button class="ghost-btn" type="button" ${window.bsbOffline.active ? "data-offline-reconnect" : "data-offline-open"}>${window.bsbOffline.active ? "Return online" : "Open offline reader"}</button>
   </section>`;
@@ -9312,7 +9343,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("startup", "PushFriendRequestToggle", "Friend request notifications", "Startup & Notifications", "social activity sign in")}
       ${result("startup", "PushGameChallengeToggle", "Game challenge notifications", "Startup & Notifications", "social activity sign in")}
       ${result("startup", "PushChallengeAcceptedToggle", "Accepted challenge notifications", "Startup & Notifications", "social activity sign in")}
-      ${window.bsbOffline ? result("offline", "OfflineBibles", "Offline Bibles", "Offline Bibles", "download internet storage airplane") : ""}
+      ${window.bsbOffline || window.bsbWebLibrary ? result("offline", "OfflineBibles", "Offline Bibles", "Offline Bibles", "download internet storage airplane") : ""}
       ${result("app", "AppUpdateButton", "Check for app updates", "App, Help & Legal", "refresh installed version")}
       ${result("app", "SettingsHelpButton", "Help & Tour", "App, Help & Legal", "keyboard shortcuts guidance")}
       ${result("app", "SettingsAboutButton", "About Big Screen Bible", "App, Help & Legal", "information")}
@@ -9372,7 +9403,7 @@ function mainSettingsRootMarkup(prefix = "") {
       ${settingsDestinationRow("sounds", "Sounds", `Transitions ${state.modeTransitionSounds ? "on" : "off"} · Games ${state.gameVolume}%`, "sounds ambient still waters first light evening stars background soundscapes rain ocean white pink brown noise peaceful piano hymn lo-fi sleep timer audio volume transition game music result feedback word search")}
       ${settingsDestinationRow("sharing", "Sharing & Printing", `${selectedShareFormat} · ${selectedPrintLayout}`, "copy sharing share format printing print layout verse numbers version name")}
       ${settingsDestinationRow("startup", "Startup & Notifications", startupSummary, "startup reminders notifications morning evening friend requests game challenges streak quiet mode verse of the day")}
-      ${window.bsbOffline ? settingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device", "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
+      ${window.bsbOffline || window.bsbWebLibrary ? settingsDestinationRow("offline", "Offline Bibles", window.bsbWebLibrary ? "Manage browser download" : `${window.bsbOffline.manifest?.versions?.length || translationCodes.filter(isBundledTranslation).length} Bibles included on this device`, "offline download downloaded internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
       ${settingsDestinationRow("app", "App, Help & Legal", `Version ${appVersion}`, "app updates check refresh help tour keyboard shortcuts about support contact email legal privacy terms")}
       ${settingsStoreBadgesMarkup()}
     </nav>
@@ -12363,7 +12394,7 @@ function versePickerPanel() {
     </div>
     <div class="library-footer">
       <strong>${activeVersions().map(translationDisplayCode).join(" + ")}</strong>
-      <span>KJV, BSB, WEB, ASV, BBE, and YLT are bundled as full texts from public-domain/open Scripture sources.</span>
+      <span>Included Bibles use public-domain and openly licensed sources. <a href="./assets/bibles/credits.html">Translation credits and licenses</a></span>
       <span>Strong's dictionary lookups use the Open Scriptures Strong's dictionaries when the site can load them.</span>
       <span>Verse of the Day comes from VerseoftheDay.com / Heartlight via RSS, with the local curated schedule as a fallback.</span>
     </div>
@@ -15355,6 +15386,8 @@ function getVerseText(verse, version, chapterKey = state.reference) {
     return "";
   }
   if (loadingVersions.has(version)) return "";
+  // A missing verse in an international edition must never display English under its label.
+  if (translationLookup[version]?.source) return "";
   return verse.KJV || verse.WEB || verse.ASV || verse.BSB || verse.BBE || "";
 }
 
@@ -16787,7 +16820,7 @@ function activeGameChallenge() {
 }
 
 function challengeGameConfigFromState() {
-  const version = state.versions.find(isBundledTranslation) || "BSB";
+  const version = state.versions.find(isGameBible) || "BSB";
   return {
     game_type: state.triviaGameType,
     category: state.triviaGameType === "trivia" ? state.triviaCategory : "Mixed",
@@ -21211,7 +21244,7 @@ function readerView() {
   if (state.isVerseOfDayActive && state.verseOfDayItem) return verseOfDayReaderView(true);
   const version = state.versions[0] || "BSB";
   if (window.bsbOffline?.active && isRemoteTranslation(version)) {
-    return `<h1 class="section-title">${escapeHtml(state.reference)}</h1><p class="offline-version-unavailable">${escapeHtml(translationDisplayCode(version))} requires internet. Choose BSB, KJV, WEB, ASV, BBE or YLT in the Bible version menu to keep reading offline.</p>`;
+    return `<h1 class="section-title">${escapeHtml(state.reference)}</h1><p class="offline-version-unavailable">${escapeHtml(translationDisplayCode(version))} requires internet. Choose an included Bible in the version menu to keep reading offline.</p>`;
   }
   const chapter = currentChapter();
   const useParagraphs = shouldUseParagraphLayout(version, chapter);
@@ -21525,13 +21558,18 @@ function normalizedPuzzleCustomReference(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 80);
 }
 
+// Word games still use English word lists and ASCII letter tiles.
+function isGameBible(version) {
+  return isBundledTranslation(version) && !translationLookup[version]?.language;
+}
+
 function normalizedPuzzleCustomVersion(value) {
   const version = String(value || "").trim().toUpperCase();
-  return translationCodes.includes(version) && isBundledTranslation(version) ? version : "";
+  return translationCodes.includes(version) && isGameBible(version) ? version : "";
 }
 
 function bundledPuzzleVersions() {
-  return translationCodes.filter(isBundledTranslation);
+  return translationCodes.filter(isGameBible);
 }
 
 function puzzleCreatorVersion() {
@@ -23618,7 +23656,7 @@ function normalizeWordSearchWord(value) {
 }
 
 function wordSearchVersion() {
-  return state.versions.find(isBundledTranslation) || "BSB";
+  return state.versions.find(isGameBible) || "BSB";
 }
 
 function wordSearchPassageVerses(pack, version) {
@@ -30448,13 +30486,14 @@ function presentationTextPartsWithOffsets(value, pairedText = "") {
     // combined verse in the other edition. Never split a word to match it.
     const longest = Math.max(text.length, pairedText.length);
     const count = longest <= budget * 1.15 ? 1 : Math.ceil(longest / budget);
-    const size = Math.min(count, text.split(" ").length, pairedText.trim().split(/\s+/).length);
+    const capacity = value => /\p{Script=Han}/u.test(value) ? Array.from(value).length : value.trim().split(/\s+/).length;
+    const size = Math.min(count, capacity(text), capacity(pairedText));
     const chunks = splitPairedVerse(text, size);
     let offset = 0;
     return chunks.map(chunk => {
-      const start = offset;
-      offset += chunk.length + 1;
-      return { text: chunk, start, end: offset - 1 };
+      const start = text.indexOf(chunk, offset);
+      offset = start + chunk.length;
+      return { text: chunk, start, end: offset };
     });
   }
   if (text.length <= budget * 1.15) return [{ text, start: 0, end: text.length }];
@@ -30492,6 +30531,12 @@ function presentationTextPartsWithOffsets(value, pairedText = "") {
 }
 
 function splitPairedVerse(value, count) {
+  if (/\p{Script=Han}/u.test(value)) {
+    const characters = Array.from(value.trim());
+    return Array.from({ length: count }, (_, i) => characters.slice(
+      Math.floor(i * characters.length / count), Math.floor((i + 1) * characters.length / count)
+    ).join(""));
+  }
   const words = value.trim().split(/\s+/);
   const parts = [];
   let start = 0;
@@ -30890,7 +30935,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${presentationSettingsDestinationRow("presenting", "Presenting", `No buttons · Sharing · Sound ${state.modeTransitionSounds ? "on" : "off"}`)}
           ${presentationSettingsDestinationRow("sounds", "Sounds", "Ambient sounds · Sleep timer")}
           ${presentationSettingsDestinationRow("notifications", "Notifications", "Push notifications · Reminder times")}
-          ${window.bsbOffline ? presentationSettingsDestinationRow("offline", "Offline Bibles", "6 Bibles included on this device") : ""}
+          ${window.bsbOffline || window.bsbWebLibrary ? presentationSettingsDestinationRow("offline", "Offline Bibles", window.bsbWebLibrary ? "Manage browser download" : `${window.bsbOffline.manifest?.versions?.length || translationCodes.filter(isBundledTranslation).length} Bibles included on this device`) : ""}
           ${presentationSettingsDestinationRow("app", "Help & App", `Version ${appVersion}`)}
           ${settingsStoreBadgesMarkup()}
         </nav>
@@ -34676,7 +34721,7 @@ function referenceRushDifficultyDescription(difficulty) {
 function referenceRushVersion() {
   const challengeVersion = activeGameChallenge()?.version;
   if (challengeVersion && isBundledTranslation(challengeVersion)) return challengeVersion;
-  return state.versions.find(isBundledTranslation) || "BSB";
+  return state.versions.find(isGameBible) || "BSB";
 }
 
 function referenceRushPools() {
@@ -35613,7 +35658,7 @@ function startVerseOrderGame({ render = true } = {}) {
 function verseOrderGameVersion() {
   const challengeVersion = activeGameChallenge()?.version;
   if (challengeVersion && isBundledTranslation(challengeVersion)) return challengeVersion;
-  return state.versions.find(isBundledTranslation) || state.versions[0] || "BSB";
+  return state.versions.find(isGameBible) || "BSB";
 }
 
 function verseOrderPool() {
@@ -38720,7 +38765,7 @@ function searchTokens(query) {
 function normalizeSearchText(value) {
   return String(value || "")
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+    .normalize("NFC").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -39512,11 +39557,13 @@ function parsePassageReference(value, validate = false) {
     .replace(/,?\s+verses?\s+/i, ":")
     .replace(/\s+(?:through|to)\s+/gi, "-")
     .replace(/\s+and\s+/gi, ",");
+  cleaned = cleaned.replace(/([\p{Script=Han}])(?=\d)/gu, "$1 ").replace(/：/g, ":")
+    .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966));
   // German references commonly use a comma between chapter and verse.
   if (!cleaned.includes(":")) cleaned = cleaned.replace(/^(.*\s\d{1,3}),\s*(\d+(?:-\d+)?)$/, "$1:$2");
   const bookOnly = normalizeBookName(cleaned);
   if (bookOnly) cleaned = `${bookOnly} 1`;
-  const match = cleaned.match(/^((?:[1-5]\.?\s*)?[A-Za-zÀ-ÿ. -]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/);
+  const match = cleaned.match(/^((?:[1-5]\.?\s*)?[\p{L}\p{M}.’' -]+?)\s+(\d+)(?::([0-9,\-\s]+))?$/u);
   if (!match) return null;
   const book = normalizeBookName(match[1]);
   if (!book) return null;
@@ -45227,6 +45274,15 @@ function apiBibleAttributionMarkup(versions, className = "", chapterKey = state.
   };
   versions.forEach((version) => {
     const provider = translationProvider(version);
+    const edition = translationLookup[version];
+    if (edition?.source) {
+      if (edition.credit) {
+        notices.push(`<span>${escapeHtml(edition.credit)}</span>`);
+        links.set("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0");
+      }
+      links.set("./assets/bibles/credits.html#" + version, version + " source & license");
+      return;
+    }
     if (!provider.showsAttribution) return;
     const payload = remoteVersionData.get(remoteVersionLoadKey(version, chapterKey));
     // Publisher destinations are fixed; provider metadata is always escaped text.
@@ -45487,6 +45543,7 @@ function rebuildBibleData() {
           targetChapter.verses.push(verse);
         }
         verse[version] = text;
+        if (sourceVerse.range) (verse.verseRanges ||= {})[version] = sourceVerse.range;
         if (Array.isArray(sourceVerse.strong)) {
           verse.strong = verse.strong || {};
           verse.strong[version] = sourceVerse.strong;

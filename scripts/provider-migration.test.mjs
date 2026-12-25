@@ -59,6 +59,7 @@ assert.equal(vm.runInContext("expandedVersionVerseNumbers('John 3',[24],'CEV').j
 console.log('Combined-verse merge and cross-translation isolation tests passed');
 
 const attributionContext = vm.createContext({
+  translationLookup: evaluate("translationLookup"),
   state: {reference: 'John 3'},
   remoteVersionData: new Map([
     ['NIV', {copyright: '<script>unsafe</script>'}],
@@ -80,6 +81,9 @@ assert.ok(mixedAttribution.includes('href="https://api.bible/"'));
 assert.ok(attribution(['ESV']).includes('ESV® Bible © 2001 by Crossway'));
 assert.ok(attribution(['ESV']).includes('/terms/#bible-rights'));
 assert.equal(attribution(['WEB']), '');
+assert.match(attribution(['NEN']), /Biblica, Inc/);
+assert.match(attribution(['NEN']), /CC BY-SA 4.0/);
+assert.match(attribution(['CUVT']), /credits.html#CUVT/);
 for (const version of ['CEV', 'NKJV', 'NASB2020']) {
   assert.ok(attribution([version]).includes('rel="noopener noreferrer"'));
 }
