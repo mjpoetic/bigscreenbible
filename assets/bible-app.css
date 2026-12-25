@@ -14551,7 +14551,7 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 .presentation.presentation-swipe-commit-next .presentation-passage,
 .presentation.presentation-swipe-commit-previous .presentation-passage {
   opacity: 0;
-  transition: opacity 180ms ease, transform 180ms var(--motion-ease);
+  transition: opacity 110ms ease, transform 110ms var(--motion-ease);
   will-change: opacity, transform;
 }
 
@@ -14564,11 +14564,11 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 }
 
 .presentation.presentation-enter-next .presentation-passage {
-  animation: presentation-slide-in-next 300ms var(--motion-ease) backwards;
+  animation: presentation-slide-in-next 220ms var(--motion-ease) backwards;
 }
 
 .presentation.presentation-enter-previous .presentation-passage {
-  animation: presentation-slide-in-previous 300ms var(--motion-ease) backwards;
+  animation: presentation-slide-in-previous 220ms var(--motion-ease) backwards;
 }
 
 .presentation-scale-feedback {
@@ -25601,27 +25601,34 @@ html[data-theme="dark"] .app-shell {
   100% { transform: translate(12%, -40%) scale(1.3); opacity: 0; }
 }
 
+/* Keep the light filament tied to the short side in either orientation.
+   The glow is part of the same static texture as the filament. */
 .presentation-motion .presentation-wave {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  width: 98vmax;
+  height: 38vmin;
+  left: calc(50% - 49vmax);
+  top: calc(50% - 19vmin);
+  background: radial-gradient(ellipse 80% 100% at 50% 110%,
+    transparent 43%, color-mix(in srgb, currentColor 18%, transparent) 63%,
+    color-mix(in srgb, currentColor 37%, transparent) 68.8%, currentColor 70%,
+    color-mix(in srgb, currentColor 37%, transparent) 71.2%,
+    color-mix(in srgb, currentColor 18%, transparent) 77%, transparent 97%);
+  mask-image: linear-gradient(90deg, transparent, black 34% 66%, transparent);
   animation: presentation-swell var(--period) ease-in-out var(--phase) infinite alternate;
 }
-.presentation-wave path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 520 1080;
-  opacity: .5;
-  animation: presentation-travel var(--period) linear var(--phase) infinite;
+.presentation-wave:first-child { --tilt: -25deg; --lift: 0vh; }
+.presentation-wave:nth-child(2) { --tilt: -16deg; --lift: -17vh; }
+.presentation-wave:nth-child(3) { --tilt: -32deg; --lift: 19vh; }
+@media (orientation: portrait) {
+  .presentation-wave:first-child { --tilt: -51deg; }
+  .presentation-wave:nth-child(2) { --tilt: -39deg; }
+  .presentation-wave:nth-child(3) { --tilt: -62deg; }
 }
-.presentation-wave path:last-child { opacity: .96; }
 @keyframes presentation-swell {
-  from { transform: translateY(-7%) skewY(-5deg); }
-  to { transform: translateY(9%) skewY(6deg); }
+  from { transform: translateY(var(--lift)) rotate(calc(var(--tilt) - 8deg)) translate3d(-43%, -16%, 0); }
+  to { transform: translateY(var(--lift)) rotate(calc(var(--tilt) + 8deg)) translate3d(43%, 16%, 0); }
 }
-@keyframes presentation-travel { to { stroke-dashoffset: -1600; } }
 
 .presentation-sky {
   position: absolute;
@@ -25648,7 +25655,7 @@ html[data-theme="dark"] .app-shell {
 @media (prefers-reduced-motion: reduce) {
   .presentation-motion * { animation: none !important; }
   .presentation-mist { opacity: .4; }
-  .presentation-wave path { stroke-dasharray: none; }
+  .presentation-motion .presentation-wave { transform: translateY(var(--lift)) rotate(var(--tilt)); }
 }
 @media print { .presentation-motion { display: none !important; } }
 

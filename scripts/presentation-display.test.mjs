@@ -153,7 +153,12 @@ assert.match(styles, /\.presentation\.presentation-pointer-dragging \.presentati
 assert.match(styles, /\.presentation\.presentation-pointer-dragging \{[\s\S]*?user-select: none;/);
 assert.match(styles, /\.presentation\.presentation-enter-next \.presentation-passage/);
 assert.match(styles, /@keyframes presentation-slide-in-next/);
-assert.doesNotMatch(styles, /presentation-slide-in-next 300ms[^;]* both/);
+assert.doesNotMatch(styles, /presentation-slide-in-next [^;]* both/);
+const swipeDuration = Number(source.match(/const presentationSwipeCommitMs = (\d+);/)[1]);
+assert.ok(styles.includes(`transition: opacity ${swipeDuration}ms ease, transform ${swipeDuration}ms var(--motion-ease)`));
+assert.match(extractFunction("presentation"), /state.presentationSettingsOpen \? presentationSettingsPanelMarkup/);
+assert.match(extractFunction("presentationReferencePicker"), /!open \? "" : values.map/);
+assert.match(extractFunction("presentationVersionPicker"), /!open \? "" : translationCodes/);
 assert.match(styles, /\.presentation-scale-feedback\.show/);
 assert.match(styles, /\.presentation-settings-popover \{[\s\S]*?max-height: calc\(100dvh - 165px - var\(--app-safe-area-top, env\(safe-area-inset-top, 0px\)\) - var\(--app-safe-area-bottom, env\(safe-area-inset-bottom, 0px\)\)\)/);
 assert.match(styles, /\.presentation-settings-popover \{[\s\S]*?overflow-y: auto/);
@@ -454,7 +459,7 @@ for (const [intensity, duration] of [["subtle", 32], ["medium", 22], ["strong", 
   motionContext.state.presentationMotionIntensity = intensity;
   const flow = motionContext.motionMarkup();
   assert.equal(flow.match(/class="presentation-wave"/g).length, 3);
-  assert.equal(flow.match(/<path /g).length, 9);
+  assert.doesNotMatch(flow, /<svg|<path|filter:|blur\(/);
   assert.ok(flow.includes(`--period:${duration / 3}s`));
   motionContext.state.presentationBackgroundMotion = "vapor";
   const mist = motionContext.motionMarkup();
@@ -684,7 +689,7 @@ const navigationContext = {
   clearTimeout() {},
   setTimeout: (callback) => { finishTransition = callback; return 1; },
   presentationTransitionTimer: 0,
-  presentationSwipeCommitMs: 180,
+  presentationSwipeCommitMs: swipeDuration,
   presentationEnterDirection: 0,
   document: { getElementById: () => ({ classList: {
     contains: name => classes.has(name),

@@ -678,7 +678,7 @@ const appVersion = document.querySelector('meta[name="app-version"]')?.content |
 const horizontalSwipeMaxMs = 850;
 const horizontalSwipeMinPx = 56;
 const horizontalSwipeDominance = 1.35;
-const presentationSwipeCommitMs = 180;
+const presentationSwipeCommitMs = 110;
 const readerChapterSwipeCommitMs = 180;
 const readerChapterPullStartPx = 7;
 const readerChapterPullThresholdPx = 76;
@@ -2304,21 +2304,23 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   document.getElementById("audioBible")?.syncReader();
   // Opening each panel already calls render(). Avoid parsing and binding its
   // hidden controls on every chapter change and Reader / Parallel switch.
+  // Big Screen has its own controls. Rebuild the Reader chapter and its
+  // navigation only when we return to it, never during a verse swipe.
   const deferHiddenPanels = document.documentElement.dataset.readerPlatform === "android"
     && ["reader", "parallel"].includes(state.mode);
   app.innerHTML = `
     <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
       ${state.scriptureScreenReading && state.mode !== "trivia" ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
-      ${topbar(settingsPanelRerender, accountPanelRerender, deferHiddenPanels)}
+      ${state.mode === "big" ? "" : `${topbar(settingsPanelRerender, accountPanelRerender, deferHiddenPanels)}
       ${state.mode === "parallel" ? `<button class="parallel-header-toggle" id="parallelHeaderToggle" type="button" aria-controls="appHeader" aria-expanded="${!state.parallelHeaderCollapsed}" aria-label="${state.parallelHeaderCollapsed ? "Show" : "Hide"} header"><span aria-hidden="true">${state.parallelHeaderCollapsed ? "⌄" : "⌃"}</span> ${state.parallelHeaderCollapsed ? "Show" : "Hide"} header</button>` : ""}
       <section class="${mainGridClass()}" style="${textFontVars()}">
         ${state.focusMode || ["trivia", "memorize"].includes(state.mode) ? "" : rail()}
         ${state.focusMode || ["trivia", "memorize"].includes(state.mode) || !state.libraryOpen ? "" : library()}
         ${reader(chapterChange)}
         ${accountSwitchNotification()}
-      </section>
+      </section>`}
       ${gameChallengePopup()}
-      ${bottombar(deferHiddenPanels)}
+      ${state.mode === "big" ? "" : bottombar(deferHiddenPanels)}
       ${focusPanelHandles()}
       ${state.mode === "big" ? "" : searchReturnAction()}
       ${focusPassageNotch()}
@@ -6579,6 +6581,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.17": [
+      "Flowing Light uses thinner, softer rays on phones. Big Screen changes verses faster, even with Motion off.",
+    ],
     "2026.12.25.16": [
       "ESV and WEB now play the Verse of the Day with estimated start and end times.",
     ],
@@ -30758,7 +30763,7 @@ function presentationVersionPicker(surface, version = state.versions[0] || "BSB"
   const open = state.presentationVersionMenuOpen === surface;
   const menuId = `presentation${surface.charAt(0).toUpperCase() + surface.slice(1)}VersionMenu`;
   const toggleId = `presentation${surface.charAt(0).toUpperCase() + surface.slice(1)}VersionToggle`;
-  const options = translationCodes
+  const options = !open ? "" : translationCodes
     .filter(code => code !== (surface === "second" ? state.versions[0] : secondPresentationVersion()))
     .map((code) => `
       <button class="primary-version-option ${translationRecommendation(code) ? "recommended" : ""} ${code === version ? "active" : ""}" type="button" data-presentation-version-option="${code}" data-presentation-version-surface="${surface}" role="option" aria-selected="${code === version ? "true" : "false"}">
@@ -30796,7 +30801,7 @@ function presentationReferencePicker(type, values, selectedValue, second = "") {
     <div class="presentation-reference-picker presentation-${type}-picker ${open ? "open" : ""}">
       <button class="presentation-reference-toggle" id="${toggleId}" data-reference-picker="${key}" type="button" aria-label="Change ${label}, currently ${selectedLabel}" aria-haspopup="listbox" aria-expanded="${open ? "true" : "false"}" aria-controls="${menuId}">${selectedLabel}</button>
       <div class="presentation-reference-menu" id="${menuId}" role="listbox" aria-label="Choose ${label}">
-        ${values.map((value) => `
+        ${!open ? "" : values.map((value) => `
           <button class="presentation-reference-option ${String(value) === String(selectedValue) ? "active" : ""}" type="button" data-presentation-${type}-option="${escapeHtml(value)}" role="option" aria-selected="${String(value) === String(selectedValue) ? "true" : "false"}">${display(value)}</button>
         `).join("")}
       </div>
@@ -30990,13 +30995,11 @@ function presentationBackgroundMotionMarkup() {
       `<div class="presentation-mist" style="${timing(duration, duration * (index + .35) / 3)}"></div>`
     ).join("");
   } else if (motion === "flow") {
-    layers = ["var(--presentation-accent)", "#74adff", "#ffdfac"].map((color, index) => {
-      const curve = `M-300 ${450 - index * 70} C200 ${640 - index * 120} 430 ${-180 + index * 180} 1100 ${80 + index * 75}`;
-      const travel = timing(duration / (1.6 + index * .3), 3 + index * 2);
-      return `<svg class="presentation-wave" style="${timing(duration / (3 + index), index * 3)}" viewBox="0 0 800 450" preserveAspectRatio="none">
-        ${[85, 24, 3].map(width => `<path d="${curve}" stroke="${color}" stroke-width="${width}" style="${travel};filter:blur(${width * .36}px)"/>`).join("")}
-      </svg>`;
-    }).join("");
+    // Move three fixed gradients. Animated SVG dashes invalidate the entire
+    // blur on every frame, and some WebKit versions expose the wide strokes.
+    layers = ["var(--presentation-accent)", "#74adff", "#ffdfac"].map((color, index) =>
+      `<div class="presentation-wave" style="color:${color};${timing(duration / (3 + index), index * 3)}"></div>`
+    ).join("");
   } else if (motion === "stars") {
     // Seeded positions keep existing stars in place when the count changes.
     let seed = 123;
@@ -31357,7 +31360,8 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const fullscreenIcon = fullscreenActive ? icons.fullscreenExit : icons.fullscreenEnter;
   const fullscreenLabel = fullscreenActive ? "Exit fullscreen" : "Enter fullscreen";
   const presentationBook = currentBookName();
-  const availableBooks = books.filter((book) => focusVersePickerChapterNumbers(book).length);
+  const availableBooks = ["book", "secondBook"].includes(state.presentationReferenceMenuOpen)
+    ? books.filter((book) => focusVersePickerChapterNumbers(book).length) : [];
   const chapters = focusVersePickerChapterNumbers(presentationBook);
   const presentationChapter = Number(state.reference.slice(presentationBook.length + 1)) || chapters[0] || 1;
   const verses = currentChapter().verses.map((item) => item.n);
@@ -31445,7 +31449,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
       <button class="ghost-btn presentation-settings-toggle ${state.presentationSettingsOpen ? "active" : ""}" type="button" id="presentationSettingsToggle" aria-keyshortcuts="Meta+." aria-label="Big Screen settings" aria-haspopup="dialog" aria-expanded="${state.presentationSettingsOpen ? "true" : "false"}" aria-controls="presentationSettingsPopover" data-tooltip="Big Screen settings">${icons.settings}</button>
       <div class="presentation-settings-popover ${state.presentationSettingsOpen ? "open" : ""} ${settingsPanelRerender ? "settings-panel-rerender" : ""}" id="presentationSettingsPopover" role="dialog" aria-label="Big Screen settings" aria-hidden="${state.presentationSettingsOpen ? "false" : "true"}">
         <button class="presentation-popover-close glass-close-control" id="presentationSettingsClose" type="button" aria-label="Close Big Screen settings">${icons.clear}</button>
-        ${presentationSettingsPanelMarkup(version, customFontField)}
+        ${state.presentationSettingsOpen ? presentationSettingsPanelMarkup(version, customFontField) : ""}
       </div>
     </div>
   `;
