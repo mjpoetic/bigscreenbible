@@ -24,7 +24,7 @@ window.topicBrowser = (() => {
       <small>Adapted from ${credit}</small></section>`;
   }
 
-  function open(initial = "") {
+  function open(initial = "", saved = null) {
     if (document.querySelector(".topic-dialog")) return;
     const dialog = document.createElement("dialog");
     dialog.className = "topic-dialog";
@@ -40,8 +40,10 @@ window.topicBrowser = (() => {
     const controls = dialog.querySelector(".topic-controls");
     const list = dialog.querySelector(".topic-list");
     const nav = dialog.querySelector("nav");
-    let letter = "";
-    let scroll = 0;
+    let letter = saved?.letter || "";
+    let scroll = saved?.browseScroll || 0;
+    let currentLabel = "";
+    input.value = saved?.query || "";
     const chip = name => `<button class="search-filter-chip" data-label="${escapeHtml(name)}">${escapeHtml(name)}</button>`;
     function browse() {
       controls.hidden = false;
@@ -54,8 +56,9 @@ window.topicBrowser = (() => {
           <div class="topic-grid">${matches.map(chip).join("")}</div>`;
       list.scrollTop = 0;
     }
-    function detail(label) {
-      scroll = list.scrollTop;
+    function detail(label, browsePosition = controls.hidden ? scroll : list.scrollTop) {
+      scroll = browsePosition;
+      currentLabel = label;
       controls.hidden = true;
       const refs = topics[label];
       // Keep crisis topics available through deliberate lookup only.
@@ -92,16 +95,25 @@ window.topicBrowser = (() => {
       }
       if (data.label) detail(data.label);
       if (data.ref) {
+        const topicReturn = {
+          label: currentLabel, query: input.value, letter, browseScroll: scroll,
+          detailScroll: list.scrollTop, ref: data.ref, mode: data.modeTarget,
+        };
         dialog.close();
         state.presentationSearchOpen = state.presentationSearchResultsOpen = false;
         state.focusReferenceOpen = state.focusSearchResultsOpen = false;
         switchMode(data.modeTarget, {immediate:true});
-        gotoReference(data.ref, {closeLibrary:true});
+        gotoReference(data.ref, {closeLibrary:true, topicReturn});
       }
     };
     dialog.showModal();
-    if (initial) detail(initial);
-    else browse();
+    if (initial) {
+      detail(initial, scroll);
+      if (saved) {
+        list.scrollTop = saved.detailScroll;
+        list.querySelector(`[data-ref="${saved.ref}"][data-mode-target="${saved.mode}"]`)?.focus({preventScroll:true});
+      }
+    } else browse();
   }
   document.addEventListener("click", event => {
     const trigger = event.target.closest("[data-topics]");

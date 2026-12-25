@@ -1023,6 +1023,7 @@ const state = {
   tutorialMode: "app",
   tutorialRestoreState: null,
   searchQuery: "",
+  topicReturn: null,
   searchReturnAvailable: false,
   searchReturnScroll: null,
   searchResultsQuery: "",
@@ -6583,6 +6584,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.19": [
+      "Use Back to results in Reader or Big Screen to return to your place in the Topical Bible.",
+    ],
     "2026.12.25.18": [
       "Big Screen briefly shows the new book and chapter when you swipe forward or back across a chapter boundary.",
     ],
@@ -31278,14 +31282,21 @@ function dismissBibleReturnHint() {
 }
 
 function searchReturnAction() {
-  if (!state.searchReturnAvailable || !state.searchResultsQuery) return "";
+  if (!state.topicReturn && (!state.searchReturnAvailable || !state.searchResultsQuery)) return "";
   if (!["reader", "parallel", "big"].includes(state.mode)) return "";
   if (state.libraryOpen && state.activeRail === "Search" && !state.focusMode && state.mode !== "big") return "";
   if (state.focusSearchResultsOpen || state.presentationSearchResultsOpen) return "";
-  return `<button type="button" class="search-return-action" data-search-return>${icons.arrowLeft}<span>Back to search results</span></button>`;
+  return `<button type="button" class="search-return-action" data-search-return>${icons.arrowLeft}<span>${state.topicReturn ? "Back to results" : "Back to search results"}</span></button>`;
 }
 
 function returnToSearchResults() {
+  if (state.topicReturn) {
+    const saved = state.topicReturn;
+    state.topicReturn = null;
+    renderPreservingReaderScroll();
+    window.topicBrowser.open(saved.label, saved);
+    return;
+  }
   state.searchQuery = state.searchResultsQuery;
   if (state.mode === "big") {
     state.presentationSearchResultsOpen = true;
@@ -37827,6 +37838,8 @@ function gotoReference(value, options = {}) {
   const shouldTrackReturn = options.returnNavigation !== false;
   const returnTarget = shouldTrackReturn ? captureReaderReturnTarget() : null;
   if (!setReferenceFromString(passages ? passages[0].key : cleaned)) return false;
+  state.topicReturn = options.topicReturn || null;
+  if (state.topicReturn) state.searchReturnAvailable = false;
   if (options.recordSearch) rememberSearch({ query: options.searchQuery || cleaned, source: "passage" });
   if (passages) {
     state.mode = "reader";
@@ -38273,6 +38286,7 @@ function openSearchResults(focusResults, presentationResults) {
 async function runPhraseSearch(value, options = {}) {
   const query = value.trim().replace(/\s+/g, " ");
   if (!query) return;
+  state.topicReturn = null;
   if (!options.preserveStrongReturn) state.strongSearchReturn = null;
   const requestedSource = normalizedSearchSource(options.source ?? state.searchSource);
   const source = requestedSource === "notes" && !noteSearchAvailable() ? "scripture" : requestedSource;
@@ -38518,6 +38532,7 @@ function updateChapterFindDraft(value) {
 
 function runInlineChapterSearch(query, searchChapter = state.reference) {
   searchRequestId += 1;
+  state.topicReturn = null;
   state.searchReturnAvailable = false;
   state.searchReturnScroll = null;
   state.searchQuery = query;
@@ -38555,6 +38570,7 @@ function moveChapterFind(direction) {
 }
 
 function clearSearchResults() {
+  state.topicReturn = null;
   state.searchReturnAvailable = false;
   state.searchReturnScroll = null;
   state.strongSearchReturn = null;

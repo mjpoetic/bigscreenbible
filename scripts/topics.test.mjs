@@ -33,3 +33,50 @@ assert.match(scoped, /Philippians 4:6-7/);
 assert.doesNotMatch(scoped, /1 Peter/);
 assert.equal(bibleTopics["Suicide"][0], "Psalm 34:17-18");
 console.log("Topic labels, references, question matching and scope checks passed");
+
+// Exercise the dialog and shared return action without an ordinary search query.
+const app = readFileSync(new URL("../assets/bible-app.js", import.meta.url), "utf8");
+vm.runInContext(app.slice(app.indexOf("function searchReturnAction()"), app.indexOf("function secondPresentationVersion()")), context);
+let dialog, input, list, focused;
+Object.assign(context, {
+  icons: { arrowLeft: "" }, translationDisplayCode: code => code,
+  state: { versions: ["BSB"] }, renderPreservingReaderScroll() {},
+  switchMode(mode) { context.state.mode = mode; },
+  gotoReference(ref, options) { context.state.topicReturn = options.topicReturn; },
+});
+Object.assign(context.document, {
+  body: { append() {} }, querySelector() { return dialog; },
+  createElement() {
+    input = { focus() {} };
+    list = { scrollTop: 0, querySelector(selector) { return { focus() { focused = selector; } }; } };
+    const elements = { input, ".topic-list": list, ".topic-controls": {}, nav: { querySelector: () => input } };
+    dialog = { setAttribute() {}, addEventListener() {}, showModal() {}, close() { dialog = null; },
+      querySelector: selector => elements[selector] };
+    return dialog;
+  },
+});
+const click = dataset => dialog.onclick({ target: { closest: () => ({ dataset }) } });
+for (const mode of ["reader", "big"]) {
+  context.window.topicBrowser.open();
+  if (mode === "reader") {
+    input.value = "anx";
+    input.oninput();
+  } else click({ letter: "A" });
+  list.scrollTop = 125;
+  click({ label: "Anxiety" });
+  list.scrollTop = 320;
+  const ref = bibleTopics.Anxiety[3];
+  click({ ref, modeTarget: mode });
+  assert.match(context.searchReturnAction(), /Back to results/);
+  context.returnToSearchResults();
+  assert.equal(context.searchReturnAction(), "");
+  assert.match(list.innerHTML, /Anxiety/);
+  assert.equal(list.scrollTop, 320);
+  assert.equal(focused, `[data-ref="${ref}"][data-mode-target="${mode}"]`);
+  click({ back: "" });
+  assert.equal(list.scrollTop, 125);
+  if (mode === "reader") assert.equal(input.value, "anx");
+  else assert.doesNotMatch(list.innerHTML, /data-label="Hope"/);
+  dialog.close();
+}
+console.log("Topical Bible returns to the selected passage and filtered list in Reader and Big Screen.");
