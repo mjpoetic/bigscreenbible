@@ -6579,6 +6579,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.16": [
+      "ESV and WEB now play the Verse of the Day with estimated start and end times.",
+    ],
     "2026.12.25.15": [
       "Passage links now show page arrows only for long readings. To show auto-scroll controls, enable them in Reading & navigation while viewing a passage link.",
     ],
@@ -20298,7 +20301,7 @@ function audioBibleAvailable(verse) {
   const editions = mappedNarrators(edition, state.reference, verse);
   const supported = editions ? editions.length > 0 : versionHasAudio(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
-    && !state.sharedPassage && (!state.isVerseOfDayActive || (verse == null && edition !== "WEB"));
+    && !state.sharedPassage && (!state.isVerseOfDayActive || verse == null);
 }
 
 // Each narrator has independent track boundaries. Never reuse another voice’s timings.
@@ -21125,23 +21128,26 @@ function openAudioBible(startChapter = false) {
     // Use the same bounded media clock as chapters sharing a KJV track.
     // Seeking and replay then remain relative to the daily passage.
     if (daily) {
-      const parsed = parsePassageReference(daily.reference);
-      const numbers = parsed.verses.length ? parsed.verses : [parsed.verse];
       const first = numbers[0], last = numbers.at(-1);
-      const start = chapterTimings?.find(([n]) => n === first)?.[1];
       const finalVerse = bibleData[reference].verses.at(-1).n === last;
-      const end = chapterTimings?.find(([n]) => n === last + 1)?.[1];
-      if (start == null || (!finalVerse && !(end > start)) || numbers.some((n, i) => n !== first + i || !chapterTimings.some(([v]) => v === n))) {
-        audio.pause();
-        playButton.disabled = miniPlay.disabled = true;
-        status.textContent = "Choose a recording with verse timings to hear this passage.";
-        panel.expand();
-        return;
-      }
+      const estimateDaily = !chapterTimings && ["WEB", "ESV"].includes(edition);
+      if (estimateDaily) status.append(" · Estimated passage timing");
+      // Estimate against the full chapter before switching to the passage clock.
       audio.addEventListener("loadedmetadata", () => {
+        const starts = estimateDaily ? estimatedTimings() : chapterTimings;
+        const start = starts?.find(([n]) => n === first)?.[1];
+        const end = finalVerse ? clock.duration : starts?.find(([n]) => n === last + 1)?.[1];
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start ||
+            numbers.some((n, i) => n !== first + i || !starts.some(([v]) => v === n))) {
+          audio.pause();
+          playButton.disabled = miniPlay.disabled = true;
+          status.textContent = "Choose a recording with verse timings to hear this passage.";
+          panel.expand();
+          return;
+        }
         const base = segment?.start || 0;
-        const clip = { start: base + start, end: finalVerse ? segment?.end ?? audio.duration : base + end };
-        dailyTimings = chapterTimings.filter(([n]) => n >= first && n <= last)
+        const clip = { start: base + start, end: base + end };
+        dailyTimings = starts.filter(([n]) => n >= first && n <= last)
           .map(([n, seconds]) => [n, seconds - start]);
         clock.setSegment(clip);
         clock.currentTime = 0;

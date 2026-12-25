@@ -110,7 +110,8 @@ const controls = {
   readerAutoScrollSpeedLabel: () => "1×", activeAutoScrollSpeed: () => ({ pixelsPerSecond: 24 }),
   state: {},
 };
-vm.runInNewContext(dock, controls);
+vm.runInNewContext(source.slice(source.indexOf("function readerAutoScrollEnabled("),
+  source.indexOf("function readerAutoScrollSurface(")) + dock, controls);
 for (const scriptureScreenReading of [true, false]) {
   for (const autoScrollEnabled of [false, true]) {
     Object.assign(controls.state, { scriptureScreenReading, autoScrollEnabled });
@@ -354,4 +355,35 @@ console.log("Daily Reader highlighting, Big Screen page transitions and replay p
   await advanceContext.advanceChapter();
   assert.deepEqual(moves, [["John 4", "audio", true], ["John 4", "audio", true], ["John 4", "audio", false]]);
   assert.deepEqual([tones, ducks, loads], [6, 0, 4], "Chapter cues leave the background mix untouched");
+}
+
+// Exercise the daily metadata handler with the real chapter-relative media clock.
+Object.assign(context, { clearTimeout, setTimeout });
+const estimateSource = source.slice(source.indexOf("  function estimatedTimings()"), source.indexOf("  function verseStartTime("));
+const dailySource = source.slice(source.indexOf("    if (daily) {", source.indexOf("// Seeking and replay")),
+  source.indexOf("    // Adjacent chapters often"));
+for (const edition of ["ESV", "WEB", "BSB"]) {
+  const reference = "Isaiah 9";
+  const state = { reference, mode: "big", versions: [edition], isVerseOfDayActive: true };
+  const verses = Array.from({ length: 21 }, (_, i) => ({ n: i + 1, [edition]: "two words" }));
+  const audio = Object.assign(new EventTarget(), {
+    duration: 210, paused: false, pause() { this.paused = true; },
+  });
+  const clock = context.window.BibleAudioSync.createClock(audio, () => {});
+  const player = {
+    window: context.window, state, edition, reference, bibleData: { [reference]: { verses } },
+    daily: true, numbers: [6], audio, clock, segment: null, dailyTimings: null,
+    chapterTimings: edition === "BSB" ? [[6, 52], [7, 65]] : null,
+    request: new AbortController(), status: { append() {} }, updateProgress() {},
+  };
+  vm.runInNewContext(button + estimateSource + dailySource, player);
+  assert.match(player.audioBibleButton(), /data-audio-bible/);
+  audio.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(audio.currentTime, edition === "BSB" ? 52 : 50);
+  assert.equal(clock.duration, edition === "BSB" ? 13 : 10);
+  assert.equal(JSON.stringify(player.dailyTimings), "[[6,0]]");
+  audio.currentTime += clock.duration;
+  audio.dispatchEvent(new Event("timeupdate"));
+  assert.equal(audio.paused, true);
+  clock.dispose();
 }
