@@ -24882,7 +24882,7 @@ svg {
   width: min(330px, 100vw - 16px);
   box-shadow: 0 4px 18px #0003;
 }
-.quick-action-search-form > label { font-size: 14px; font-weight: 650; }
+.quick-action-search-form label { font-size: 14px; font-weight: 650; }
 .quick-action-search-close {
   display: grid;
   place-items: center;
@@ -30139,7 +30139,7 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
   padding: 16px;
 }
 
-.focus-portrait-search .quick-action-search-form > label {
+.focus-portrait-search .quick-action-search-form label {
   font-size: max(16px, var(--interface-text-16, 16px));
 }
 
@@ -33079,16 +33079,14 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   .topic-dialog { height: 96dvh; }
 }
 
-.search-filter-row:has(+ .search-results .search-study-tools) { margin-bottom: 2px; }
-.search-study-tools, .topic-suggestions .topic-heading {
+.topic-suggestions .topic-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0 10px;
 }
-.search-study-tools { border-bottom: 1px solid var(--line); }
-.search-study-tools > button, .search-study-tools summary, .topic-heading button {
+.topic-heading button {
   background: transparent;
   color: color-mix(in srgb, var(--teal) 55%, var(--ink));
   border: none;
@@ -33097,8 +33095,7 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   font: 600 14px/1.4 system-ui, sans-serif;
   cursor: pointer;
 }
-.search-study-tools > button:hover, .topic-heading button:hover { text-decoration: underline; }
-.search-study-tools details[open] { flex-basis: 100%; padding-bottom: 10px; }
+.topic-heading button:hover { text-decoration: underline; }
 .topic-suggestions {
   margin: 0;
   padding: 4px 12px 10px;
@@ -33109,7 +33106,117 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
 .topic-suggestions .search-filter-chip { background: var(--panel); border-color: color-mix(in srgb, var(--teal) 35%, var(--line)); }
 .topic-suggestions small { padding-top: 6px; }
 .search-results .topic-suggestions + .search-passages-label { margin-top: 2px; }
-#presentation .presentation-search-results :is(.search-study-tools > button, .topic-heading button) {
+#presentation .presentation-search-results .topic-heading button {
   background: transparent;
   color: color-mix(in srgb, var(--teal) 55%, var(--ink));
+}
+
+/* Size tools against the results panel, which can be narrower than the viewport. */
+.search-filter-row { container-type: inline-size; gap: 4px; }
+.search-filter-row .search-filter-chip {
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 9px;
+  cursor: pointer;
+}
+.search-filter-row svg, .search-tips-popup svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+[data-open-search-history] { justify-content: center; min-width: 36px; padding-inline: 8px; vertical-align: middle; }
+[data-open-search-history] svg { width: 17px; height: 17px; }
+.search-filter-row [data-strong-search-shortcut] svg { width: 22px; }
+@container (max-width: 350px) {
+  .search-filter-row :is([data-topics],[data-expand-scripture-search]) svg { display: none; }
+  .search-filter-row .search-filter-chip { padding-inline: 7px; }
+}
+@container (max-width: 330px) {
+  .search-filter-row .search-filter-chip { padding-inline: 4px; font-size: 12px; gap: 2px; }
+
+}
+/* Anchor outside the scrolling body. Leave room to scroll the last result clear. */
+:is(.library-drawer, .mobile-focus-search-results):has(> [data-search-tips]) .search-results {
+  padding-bottom: 36px;
+}
+:is(#presentation, #app, body) button[data-search-tips] {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line));
+  background: color-mix(in srgb, var(--panel) 94%, var(--teal));
+  color: color-mix(in srgb, var(--teal) 66%, var(--ink));
+  font: 650 16px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 6px #0002;
+  cursor: pointer;
+}
+button[data-search-tips]::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
+.search-tips-popup {
+  width: min(360px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  margin: auto;
+  padding: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 12px 45px #0003;
+  font: 15px/1.45 system-ui, sans-serif;
+}
+.search-tips-popup header { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
+.search-tips-popup::backdrop { background: #07182055; }
+.search-tips-popup .search-examples { display: grid; gap: 6px; }
+.search-tips-popup .search-examples button { white-space: normal; text-align: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .search-tips-popup[open] { animation: search-tips-open 170ms ease-out; }
+  @keyframes search-tips-open { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+  .search-filter-chip, [data-search-tips], .topic-suggestions, .topic-heading button, .search-results .search-result {
+    transition: background-color 160ms, color 160ms, border-color 160ms, box-shadow 160ms, transform 160ms;
+  }
+  :is(.search-filter-chip, [data-search-tips], .search-results .search-result):active { transform: scale(.97); }
+  .topic-heading button:hover { transform: translateX(2px); }
+}
+@media (hover: hover) {
+  :is(#presentation, #app, body) :is(.search-filter-row .search-filter-chip, [data-open-search-history], [data-search-tips], .search-tips-popup button):enabled:hover {
+    background: color-mix(in srgb, var(--teal) 16%, var(--panel));
+    border-color: var(--teal);
+    box-shadow: inset 0 0 0 1px var(--teal);
+  }
+  .topic-suggestions:hover {
+    border-color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 13%, var(--panel));
+    box-shadow: 0 3px 14px color-mix(in srgb, var(--teal) 18%, transparent);
+  }
+  :is(#presentation, #app, body) .topic-suggestions .search-filter-chip:hover {
+    color: var(--accent-ink);
+    background: var(--teal);
+  }
+  .search-results .search-result:hover { box-shadow: inset 3px 0 var(--teal); }
+}
+:is(#presentation, #app, body) .search-filter-chip:is(:active, [aria-expanded=true], [aria-busy=true]) {
+  background: var(--teal);
+  color: var(--accent-ink);
+}
+:is(.search-filter-chip, [data-search-tips], .topic-heading button, .search-results .search-result, .search-tips-popup button):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+@container (min-width: 351px) and (max-width: 410px) {
+  .search-filter-row .search-filter-chip { padding-inline: 3px; gap: 2px; }
+  .search-filter-row :is([data-topics],[data-expand-scripture-search]) svg { width: 15px; }
+}
+@container (max-width: 319px) {
+  .search-filter-row [data-strong-search-shortcut] svg { display: none; }
+  .search-filter-row .search-filter-chip { padding-inline: 3px; }
 }

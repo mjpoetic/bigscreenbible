@@ -3871,7 +3871,7 @@ function focusSearchPanelMarkup() {
   return `
     <section class="mobile-focus-search-results focus-portrait-search ${canFindInChapter() ? "chapter-find-open" : ""}" id="mobileFocusSearchResults" role="dialog" aria-labelledby="focusSearchTitle">
       <form class="quick-action-search-form" id="mobileFocusPassagePopover" role="search">
-        <label id="focusSearchTitle" for="mobileFocusPassageInput">Search the Bible</label>
+        <div><label id="focusSearchTitle" for="mobileFocusPassageInput">Search the Bible</label> ${searchHistoryButton()}</div>
         <button class="quick-action-search-close glass-close-control" id="mobileFocusSearchResultsClose" type="button" aria-label="Close search">${icons.clear}</button>
         <div class="quick-action-search-row">
           <input id="mobileFocusPassageInput" type="search" value="${escapeHtml(query)}" placeholder="${placeholder}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
@@ -3883,7 +3883,8 @@ function focusSearchPanelMarkup() {
       ${state.focusSearchResultsOpen && state.searchResultsQuery ? `
         <div class="mobile-focus-search-results-body" aria-live="polite" aria-busy="${state.searchPending}">
           <div class="search-results">${searchResultsMarkup()}</div>
-        </div>` : ""}
+        </div>
+        ${searchTipsButton()}` : ""}
     </section>`;
 }
 
@@ -4212,6 +4213,7 @@ function mobileFocusSearchResults() {
           ${searchResultsMarkup()}
         </div>
       </div>
+      ${searchTipsButton()}
     </section>
   `;
 }
@@ -4236,6 +4238,7 @@ function presentationSearchResults() {
           ${searchResultsMarkup()}
         </div>
       </div>
+      ${searchTipsButton()}
     </section>
   `;
 }
@@ -6569,6 +6572,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.6": [
+      "Find History in the search header and use All Versions or Word Study to explore your search. Search tips stay in the lower corner as you scroll.",
+      "Use the compact search toolbar and open search tips without moving your results. Single-version matches now show simpler references.",
+    ],
     "2026.12.25.3": [
       "Find Topical Bible, Strong’s and search tips together above the results. Tinted suggestions separate topic references from translation matches.",
       "Browse the Topical Bible from the search menu or type a topic like feeling alone to see suggested passages in your search results.",
@@ -12366,6 +12373,7 @@ function library() {
         </div>
         ${libraryContent()}
       </aside>
+      ${state.activeRail === "Search" ? searchTipsButton() : ""}
     </div>
   `;
 }
@@ -12427,18 +12435,52 @@ function crossReferencesPanel() {
 
 function searchScopeControls({ showResults = true, showClear = false } = {}) {
   const search = state.scriptureSearch;
-  const expandMarkup = showResults && state.searchResultsQuery && search && !search.expanded && !state.searchPending
-    ? `<button class="search-filter-chip" type="button" data-expand-scripture-search aria-busy="${Boolean(search.expanding)}" ${search.expanding ? "disabled" : ""}>${search.expanding ? '<span class="search-translations-spinner" aria-hidden="true"></span>Searching all translations…' : "Search all translations"}</button>`
-    : "";
-  const clearMarkup = showClear
-    ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>'
-    : "";
-  return `<div class="search-filter-row"><button class="search-filter-chip" type="button" data-search-scope-trigger data-search-scope-control data-search-scope="${normalizedSearchScope(state.searchScope)}" data-search-source="${escapeHtml(state.searchSource)}" aria-label="Choose search source, current ${escapeHtml(activeSearchSourceLabel())}" aria-haspopup="listbox" aria-expanded="false"><span data-search-scope-label>${escapeHtml(activeSearchSourceLabel())}</span><span aria-hidden="true">⌄</span></button>${showResults && state.searchResultsQuery && normalizedSearchSource(state.searchResultsSource) === "scripture" ? "" : '<button type="button" class="search-filter-chip" data-topics>Topical Bible</button>'}${expandMarkup}${clearMarkup}${searchHistoryButton()}</div>`;
+  const query = showResults && state.searchResultsQuery;
+  const strong = query && normalizedSearchSource(state.searchResultsSource) === "scripture"
+    ? strongSearchShortcutMarkup(query) : "";
+  const expand = query && search && !search.expanded && !state.searchPending;
+  return `<div class="search-filter-row">
+    <button class="search-filter-chip" type="button" data-search-scope-trigger data-search-scope-control data-search-scope="${normalizedSearchScope(state.searchScope)}" data-search-source="${escapeHtml(state.searchSource)}" aria-label="Choose search source, current ${escapeHtml(activeSearchSourceLabel())}" aria-haspopup="listbox" aria-expanded="false"><span data-search-scope-label>${escapeHtml(activeSearchSourceLabel())}</span><span aria-hidden="true">⌄</span></button>
+    ${expand ? `<button class="search-filter-chip" type="button" data-expand-scripture-search
+      title="Search across all Bible translations" aria-label="All Versions — search across all Bible translations" aria-busy="${Boolean(search.expanding)}" ${search.expanding ? "disabled" : ""}>
+      ${search.expanding ? '<span class="search-translations-spinner" aria-hidden="true"></span>' : icons.layers}All Versions</button>` : ""}
+    <button type="button" class="search-filter-chip" data-topics title="Topical Bible">${icons.book}Topics</button>
+    ${strong}
+    ${showClear ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>' : ""}
+  </div>`;
+}
+
+function searchTipsButton() {
+  return `<button type="button" data-search-tips aria-haspopup="dialog" aria-label="Search tips" title="Search tips"><span aria-hidden="true">?</span></button>`;
+}
+
+function openSearchTips() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "search-tips-popup";
+  dialog.setAttribute("aria-labelledby", "searchTipsHeading");
+  dialog.innerHTML = `<header><strong id="searchTipsHeading">Search tips</strong>
+    <button class="icon-btn" type="button" aria-label="Close tips" data-close-tips>${icons.clear}</button></header>
+    ${searchGuidanceMarkup()}`;
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), {once: true});
+  dialog.addEventListener("keydown", event => event.stopPropagation());
+  dialog.onclick = event => {
+    event.stopPropagation();
+    const example = event.target.closest("[data-search-example]");
+    if (example || event.target.closest("[data-close-tips]")) dialog.close();
+    else if (event.target === dialog) {
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    }
+    if (example) runReferenceOrPhraseSearch(example.dataset.searchExample, {source: "scripture"});
+  };
+  dialog.showModal();
 }
 
 function searchResultsClearControl() {
   const canClear = Boolean(state.searchResultsQuery || activeInlineSearchQuery());
-  return `<button class="icon-btn glass-close-control" type="button" data-clear-search-results ${canClear ? "" : "disabled"} aria-label="Clear search results" data-tooltip="Clear search results">${icons.clear}</button>`;
+  return `${searchHistoryButton()}<button class="icon-btn glass-close-control" type="button" data-clear-search-results ${canClear ? "" : "disabled"} aria-label="Clear search results" data-tooltip="Clear search results">${icons.clear}</button>`;
 }
 
 function searchClearControl(value = "") {
@@ -29260,7 +29302,6 @@ function searchResultsMarkup() {
   ));
   const matchedAnswer = window.BigScreenBibleSearchQuery?.matchVerifiedAnswer(query, eligibleQuestions);
   const verifiedAnswer = matchedAnswer && referenceMatchesSearchScope(matchedAnswer.reference, scope, searchChapter) ? matchedAnswer : null;
-  const strongLookup = strongSearchShortcutMarkup(query);
   const search = state.scriptureSearch;
   const translationLabel = search?.expanded ? "All translations" : search && translationDisplayCode(search.version);
   const translationMarkup = translationLabel ? `${escapeHtml(translationLabel)} · ` : "";
@@ -29289,7 +29330,7 @@ function searchResultsMarkup() {
     const versions = result.matches || [result];
     const resultButton = (match) => `
       <button type="button" class="search-result" data-goto="${escapeHtml(match.goto || match.ref)}" data-search-result="true">
-        <div class="ref-title">${escapeHtml(match.ref)} · ${escapeHtml(match.version)}${match.matchType ? ` · ${escapeHtml(match.matchType)}` : ""}</div>
+        <div class="ref-title">${escapeHtml(match.ref)}${match.version && (search?.expanded || versions.length > 1 || match.version !== translationLabel) ? ` · ${escapeHtml(match.version)}` : ""}</div>
         <div class="ref-copy">${highlightSearchTerms(match.text, query)}</div>
       </button>`;
     return `<article class="search-verse-group">
@@ -29301,11 +29342,6 @@ function searchResultsMarkup() {
     </article>`;
   }).join("")).join("");
   return `
-    <div class="search-study-tools">
-      <button type="button" data-topics>Topical Bible</button>
-      ${strongLookup}
-      <details class="search-guidance-disclosure"><summary>Search tips</summary>${searchGuidanceMarkup()}</details>
-    </div>
     ${answerMarkup}
     ${topics}
     ${emptyMarkup}
@@ -29323,8 +29359,8 @@ function strongSearchShortcutMarkup(query) {
     || !/\p{L}/u.test(text) || parseReference(text)
     || window.BigScreenBibleSearchQuery?.analyze(text)?.isQuestion
   ))) return "";
-  const label = code ? `View ${code} in Strong’s →` : `Look up “${text}” in Strong’s →`;
-  return `<button type="button" data-strong-search-shortcut aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">Strong’s ↗</button>`;
+  const label = code ? `View ${code} in Strong’s →` : `Look up “${text}” in Strong’s Hebrew and Greek dictionaries`;
+  return `<button type="button" class="search-filter-chip" data-strong-search-shortcut aria-label="Word Study — ${escapeHtml(label)}" title="${escapeHtml(label)}"><svg aria-hidden="true" viewBox="0 0 28 20" fill="currentColor" font-family="serif" font-size="19"><text x="0" y="16" text-anchor="end" direction="rtl">א</text><text x="14" y="16">α</text></svg>Word Study</button>`;
 }
 
 function openStrongSearchShortcut() {
@@ -33460,6 +33496,7 @@ function bindEvents() {
     document.getElementById("notesFilterInput")?.focus({ preventScroll: true });
   });
   updateNotesFilterDom(state.noteFilterQuery);
+  document.querySelectorAll("[data-search-tips]").forEach(button => button.addEventListener("click", openSearchTips));
   document.querySelectorAll("[data-expand-scripture-search]").forEach((button) => {
     button.addEventListener("click", expandScriptureSearch);
   });
@@ -33548,7 +33585,7 @@ function bindEvents() {
   document.querySelectorAll("[data-open-search-history]").forEach((button) => {
     button.addEventListener("click", openSearchHistory);
   });
-  document.querySelectorAll("[data-search-example]").forEach((button) => {
+  document.querySelectorAll("#app [data-search-example]").forEach((button) => {
     button.addEventListener("click", () => runReferenceOrPhraseSearch(button.dataset.searchExample, {
       source: "scripture",
     }));
@@ -37823,7 +37860,7 @@ function rememberSearch(entry) {
 }
 
 function searchHistoryButton() {
-  return '<button class="search-filter-chip" type="button" data-open-search-history aria-haspopup="dialog" aria-label="Search history">History</button>';
+  return `<button class="search-filter-chip" type="button" data-open-search-history aria-haspopup="dialog" aria-label="Search history" title="Search history">${icons.history}</button>`;
 }
 
 function searchHistoryEntryLabel({ source, scope, chapter }) {
