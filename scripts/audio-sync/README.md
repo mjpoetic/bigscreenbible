@@ -33,3 +33,19 @@ Review `report.json` locally. Check unmatched words, unusual durations, credits,
 `transcribe.py` outputs a track duration, timestamped words and silence intervals. `align.py` accepts those and an ordered dictionary of chapter references to verse strings. It aligns in reading order and adjusts the beginnings to nearby speech onsets. A different recognizer can supply the same input format.
 
 For a new recording, supply its own track partition, source URLs and corrections. The compact rows consumed by `BibleAudioSync.chapter` contain the track identifier, absolute verse starts in seconds and an exclusive end. Missing verses use null and keep their verse numbers. The player converts them to chapter-relative time for seeking and following. Provider-supplied timings still take precedence on existing recordings. Untimed whole chapters retain the word-count estimate.
+
+## ASV and Bible in Basic English
+
+Use the same model and environment as above. Store the following inputs outside the checkout.
+
+- [Ron Altman’s ASV](https://librivox.org/holy-bible-complete-american-standard-version/) uses 129 multi-chapter tracks from Internet Archive item `bible_asv_complete_2112_librivox`. Save `bible_001_asv_64kb.mp3` through `bible_129_asv_64kb.mp3` as `asv/001.mp3` through `asv/129.mp3`. The first chapter of each track is in `altman-tracks.json`.
+- Save the [British BBE catalog](https://publicdomainaudiobibles.com/content/mp3/BBE/chapters.json) and [Indian BBE catalog](https://publicdomainaudiobibles.com/content/mp3/BBE/BBEI/chapters.json) as `BBE-chapters.json` and `BBEI-chapters.json`. In each catalog's book and chapter order, save the MP3 URLs relative to https://publicdomainaudiobibles.com as `uk/0001.mp3` through `uk/1189.mp3` and likewise for `in/`.
+
+```sh
+python -B scripts/audio-sync/transcribe.py "$MODEL" "$WORK"/{asv,uk,in}/*.mp3
+python -B scripts/audio-sync/public_recordings.py "$WORK" --review
+python -B scripts/audio-sync/public_recordings.py "$WORK"
+node scripts/audio-bible.test.mjs
+```
+
+Inspect each voice's errors and report before publishing. Corrections in `public-corrections.json` use one-based spoken line numbers after excluding punctuation-only placeholders. Values are absolute seconds within the source MP3. Null marks reviewed omissions. The generated player maps restore canonical verse numbering and leave absent verses untimed.

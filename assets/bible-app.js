@@ -6550,6 +6550,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.24.12": [
+      "Listen to Ron Altman read the ASV or choose British or Indian English synthetic narration for the BBE.",
+      "Follow along, scrub by verse or choose Play from here with all three recordings.",
+    ],
     "2026.12.24.11": [
       "Look for headphones beside translations with Audio Bible recordings. Chapter coverage may vary.",
       "The two-note chapter chime is slightly louder while music and rain stay at your chosen volume.",
@@ -20156,15 +20160,32 @@ async function syncNowAccount() {
 
 function audioBibleAvailable(verse) {
   const edition = state.versions[0];
-  const supported = edition === "KJV" ? window.kjvAudio?.chapters[state.reference]?.[verse || 1] != null
-    : versionHasAudio(edition);
+  const editions = mappedNarrators(edition, state.reference, verse);
+  const supported = editions ? editions.length > 0 : versionHasAudio(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
     && !state.sharedPassage && (!state.isVerseOfDayActive || (verse == null && edition !== "WEB"));
 }
 
+// Each narrator has independent track boundaries. Never reuse another voice’s timings.
+function mappedNarrators(edition, ref, verse) {
+  const maps = window.publicBibleAudio;
+  const narrators = {
+    KJV: [{ value: "armenta", label: "Michael Armenta", map: window.kjvAudio }],
+    ASV: [{ value: "altman", label: "Ron Altman", map: maps?.asv }],
+    BBE: [
+      { value: "british", label: "British English · Synthetic", map: maps?.uk },
+      { value: "indian", label: "Indian English · Synthetic", map: maps?.in },
+    ],
+  }[edition];
+  return narrators?.filter(item => {
+    const row = item.map?.chapters[ref];
+    return row && (verse == null || (verse > 0 && verse < row.length - 1 && row[verse] != null));
+  });
+}
+
 // Version pickers describe the catalog. Only the player probes individual chapters.
 function versionHasAudio(version) {
-  return internationalAudio(version) || ["BSB", "KJV", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(version);
+  return internationalAudio(version) || ["BSB", "KJV", "ASV", "BBE", "WEB", "NIV", "NASB1995", "NASB2020", "ESV"].includes(version);
 }
 
 function addVersionAudioBadge(label, code) {
@@ -20682,7 +20703,7 @@ function openAudioBible(startChapter = false) {
   }
   function verseStartTime(number) {
     const exact = chapterTimings?.find(([n]) => n === number);
-    if (exact || edition === "KJV") return exact?.[1];
+    if (exact || ["KJV", "ASV", "BBE"].includes(edition)) return exact?.[1];
     return estimatedTimings().find(([n]) => n === number)?.[1];
   }
   function followPresentation(seconds) {
@@ -20864,12 +20885,20 @@ function openAudioBible(startChapter = false) {
     const [bsb, web] = window.bibleAudioFiles[reference];
     const bsbOptions = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
     const localBSB = edition === "BSB" && choice !== "hays";
-    recording = edition === "BSB" ? (localBSB ? "souer" : "hays") : choice;
-    const segment = edition === "KJV" ? window.BibleAudioSync.chapter(window.kjvAudio, reference) : null;
+    const options = mappedNarrators(edition, reference);
+    if (options && !options.length) return unavailable();
+    // A few British BBE chapters lack their final verse. Use the other
+    // recording for a requested passage without changing the saved voice.
+    const requested = daily ? parsePassageReference(daily.reference) : null;
+    const numbers = requested ? (requested.verses.length ? requested.verses : [requested.verse]) : [verse];
+    const playable = options?.filter(item => numbers.every(n => n == null || item.map.chapters[reference][n] != null));
+    const selectedVoice = playable?.find(item => item.value === choice) || playable?.[0] || options?.[0];
+    recording = edition === "BSB" ? (localBSB ? "souer" : "hays") : selectedVoice?.value || choice;
+    const segment = window.BibleAudioSync.chapter(selectedVoice?.map, reference);
     clock.setSegment(segment);
     const remote = !localBSB && edition !== "WEB" && !segment;
     if (edition === "BSB") narratorChoices(localBSB ? "souer" : "hays", bsbOptions);
-    else if (segment) narratorChoices("armenta", [{ label: segment.supplement?.reader || "Michael Armenta" }]);
+    else if (options) narratorChoices(recording, segment?.supplement ? [{ label: segment.supplement.reader }] : options);
     else if (edition === "WEB") narratorChoices("web", [{ label: "Winfred W. Henson" }]);
     else if (availableNarrators.length) narratorChoices(choice, availableNarrators);
     else narrator.textContent = translationDisplayCode(edition);
@@ -20888,13 +20917,22 @@ function openAudioBible(startChapter = false) {
     if (segment) {
       url = segment.url;
       chapterTimings = segment.timings;
-      const book = segment.supplement?.book || "bible-complete-king-james-version";
-      status.innerHTML = `Audio from <a href="https://librivox.org/${book}/" target="_blank" rel="noopener">LibriVox</a>`;
+      const book = segment.supplement?.book || (edition === "ASV"
+        ? "holy-bible-complete-american-standard-version" : "bible-complete-king-james-version");
+      const [provider, link, credit] = edition === "BBE"
+        ? ["Public Domain Audio Bibles", `https://publicdomainaudiobibles.com/${recording === "indian" ? "BBEI" : "BBE"}.html`,
+          "Bible in Basic English · " + selectedVoice.label + ". Public domain recording, 2018."]
+        : ["LibriVox", `https://librivox.org/${book}/`,
+            (segment.supplement?.reader || selectedVoice.label) + ". LibriVox recording in the U.S. public domain, streamed from the Internet Archive."];
+      status.innerHTML = `Audio from <a href="${link}" target="_blank" rel="noopener">${provider}</a>`;
       if (segment.missing.length) {
-        const label = segment.missing.length === 1 ? "verse" : "verses";
-        status.append(" · Recording skips " + label + " " + segment.missing.join(", ") + ".");
+        status.append(" · Untimed verses: " + segment.missing.join(", ") + ".");
+        if (edition === "BBE" && recording === "british" && options.some(item =>
+          segment.missing.some(n => item.map.chapters[reference][n] != null))) {
+          status.append(" Select Indian English to hear the final verse.");
+        }
       }
-      credits.querySelector("div").textContent = "King James Version. LibriVox recording in the U.S. public domain, streamed from the Internet Archive. Verse timings are automatically aligned and may vary.";
+      credits.querySelector("div").textContent = credit + " Verse timings are automatically aligned and may vary.";
       credits.hidden = false;
     } else if (remote) {
       audio.pause();
@@ -21042,7 +21080,8 @@ function openAudioBible(startChapter = false) {
     claimPlayback();
     background?.unlockFallback();
     revealPlayer();
-    if (reference !== state.reference || edition !== state.versions[0] || !retry.hidden) {
+    if (reference !== state.reference || edition !== state.versions[0] || !retry.hidden
+        || (edition === "BBE" && verseStartTime(number) == null)) {
       load(true, undefined, number);
       return;
     }
@@ -44896,6 +44935,15 @@ async function loadBibleVersion(version) {
     await loadBibleBundleScript(version);
     const data = window[`BIGSCREEN_BIBLE_${version}`];
     if (!data) throw new Error(`${version} script did not initialize`);
+    // The bundled BBE uses plural psalm keys. Audio and navigation use Psalm.
+    if (version === "BBE" && data.chapters["Psalms 1"]) {
+      for (let n = 1; n <= 150; n++) {
+        const ref = "Psalm " + n;
+        const source = data.chapters["Psalms " + n];
+        data.chapters[ref] = { ...source, title: ref };
+        delete data.chapters["Psalms " + n];
+      }
+    }
     loadedVersionData.set(version, data);
   } catch (error) {
     console.error(error);

@@ -7,6 +7,7 @@ const context = { window: {} };
 vm.runInNewContext(read("audio-chapters.js"), context);
 vm.runInNewContext(read("audio-sync.js"), context);
 vm.runInNewContext(read("kjv-audio.js"), context);
+vm.runInNewContext(read("public-bible-audio.js"), context);
 const catalog = context.window.bibleAudioFiles;
 const definitions = JSON.parse(read("bible-app.js").match(/const bookDefinitions = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
 const files = new Set();
@@ -33,12 +34,37 @@ assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
 assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 3);
 context.state.versions = ["NKJV", "WEB"];
 assert.equal(context.audioBibleButton(), "");
-for (const version of ["KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
+for (const version of ["ASV", "BBE", "KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {
   context.state.versions = [version];
   assert.match(context.audioBibleButton(), /Audio Bible/);
 }
 for (const code of ["KJV", "BSB", "NASB2020", "LBLA", "NVIES", "TSI"]) assert.ok(context.versionHasAudio(code));
-for (const code of ["NKJV", "NLT", "AMP", "ASV"]) assert.ok(!context.versionHasAudio(code));
+for (const code of ["NKJV", "NLT", "AMP"]) assert.ok(!context.versionHasAudio(code));
+assert.equal(context.mappedNarrators("ASV", "John 3")[0].label, "Ron Altman");
+assert.deepEqual(Array.from(context.mappedNarrators("BBE", "John 3"), n => n.value), ["british", "indian"]);
+for (const [key, count] of [["asv", 129], ["uk", 1189], ["in", 1189]]) {
+  const map = context.window.publicBibleAudio[key];
+  const tracks = new Map();
+  assert.equal(Object.keys(map.chapters).length, 1189);
+  for (const ref of Object.keys(catalog)) {
+    const segment = context.window.BibleAudioSync.chapter(map, ref);
+    assert.ok(segment, key + " " + ref);
+    const {url, start, end, timings} = segment;
+    assert.match(url, /^https:\/\/.+\.mp3$/);
+    assert.ok(start >= (tracks.get(url) || 0) && start < end, key + " " + ref);
+    assert.equal(timings[0][1], 0);
+    for (const [i, [verse, time]] of timings.entries()) {
+      assert.ok(time > (timings[i - 1]?.[1] ?? -1) && time < end - start);
+      assert.equal(time, map.chapters[ref][verse] - start);
+    }
+    tracks.set(url, end);
+  }
+  assert.equal(tracks.size, count);
+}
+for (const [ref, n] of [["Job 6", 30], ["Job 16", 22], ["Job 23", 17]]) {
+  assert.equal(context.mappedNarrators("BBE", ref).length, 2);
+  assert.deepEqual(Array.from(context.mappedNarrators("BBE", ref, n), v => v.value), ["indian"]);
+}
 let probes = 0;
 context.window.BigScreenBibleSupabase = { anonKey: "public" };
 context.escapeHtml = value => value;

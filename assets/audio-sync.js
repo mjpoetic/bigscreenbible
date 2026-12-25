@@ -4,7 +4,9 @@ window.BibleAudioSync = (() => {
   function chapter(recording, reference) {
     const row = recording?.chapters[reference];
     if (!row) return null;
-    const [track, start] = row;
+    const track = row[0];
+    const start = row.slice(1, -1).find(time => time != null);
+    if (start == null) return null;
     const end = row.at(-1);
     return {
       url: recording.trackUrl(track), start, end,
