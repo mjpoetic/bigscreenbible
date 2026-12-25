@@ -11,7 +11,7 @@ for (const mode of ['reader', 'parallel', 'big', 'trivia']) {
     sessionStorage: { setItem: (_, value) => { saved = value; }, getItem: () => saved },
     window: { performance: { getEntriesByType: () => [{ type: 'reload' }] } },
     bibleData: { 'John 3': {} }, currentChapter: () => ({ verses: [{ n: 16 }] }),
-    sharedReferenceFromUrl: () => 'Psalm 23:1', requestedModeFromUrl: () => mode,
+    sharedReferenceFromUrl: () => '', requestedModeFromUrl: () => mode,
     isCompactScreen: () => false,
   };
   vm.createContext(context);
@@ -29,14 +29,17 @@ for (const mode of ['reader', 'parallel', 'big', 'trivia']) {
   context.window.performance.getEntriesByType = () => [{ type: 'reload' }];
   assert.equal(context.refreshModeFromSession(), null, 'Incoming native passage must override a saved session on reload');
   context.state = { mode: 'big', startupApplied: false };
+  context.sharedReferenceFromUrl = () => 'Psalm 23:1';
+  context.requestedModeFromUrl = () => mode === 'parallel' ? 'parallel' : 'reader';
+  context.localStorage = { getItem: () => mode };
   context.setReferenceFromString = ref => { context.state.reference = ref; return true; };
   context.sharedVersesFromUrl = () => [];
   context.parsePassageReference = () => ({ verses: [1], hasExplicitVerses: true });
   context.applySharedVersionFromUrl = async () => {};
   await context.applyStartupExperience();
   assert.equal(context.state.reference, 'Psalm 23:1');
-  assert.equal(context.state.mode, mode === 'parallel' ? 'parallel' : 'reader');
-  if (mode === 'parallel') {
+  assert.equal(context.state.mode, mode === 'trivia' ? 'reader' : mode);
+  if (mode === 'parallel' || mode === 'big') {
     assert.equal(context.state.sharedPassage, null);
     assert.deepEqual([...context.state.selectedVerses], [1]);
     assert.equal(context.state.pendingVerseFocus, true);

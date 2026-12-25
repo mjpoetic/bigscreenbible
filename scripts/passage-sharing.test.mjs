@@ -239,11 +239,16 @@ for (const mode of ['reader', 'parallel', 'big']) {
   }
 }
 for (const view of ['big', 'reader', null]) {
-  landing.state.startupApplied = false;
-  landing.requestedModeFromUrl = () => '';
-  landing.localStorage = { getItem: () => view };
-  await landing.applyStartupExperience();
-  assert.equal(landing.state.mode, view || 'reader');
+  for (const linked of ['', 'reader', 'big', 'parallel']) {
+    landing.state.startupApplied = false;
+    landing.requestedModeFromUrl = () => linked;
+    landing.localStorage = { getItem: () => view };
+    await landing.applyStartupExperience();
+    const expectedMode = linked === 'parallel' ? linked : view || linked || 'reader';
+    assert.equal(landing.state.mode, expectedMode, `Last view ${view}, linked view ${linked}`);
+    assert.equal(Boolean(landing.state.sharedPassage), expectedMode === 'reader');
+    assert.equal(landing.state.pendingVerseFocus, expectedMode !== 'reader');
+  }
 }
 landing.currentChapter = () => ({ verses: [{n:16, BSB:'Fallback'}, {n:17, BSB:'Fallback', NASB2020:'Partial'}] });
 await landing.applySharedVersionFromUrl([16,17]);

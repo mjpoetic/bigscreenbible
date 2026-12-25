@@ -6575,6 +6575,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.12": [
+      "Shared verses now open in the Big Screen or Reader view you last used, even when the sender used the other view.",
+    ],
     "2026.12.25.11": [
       "Shared passages keep the linked view. Links without a view use your last Big Screen or Reader view when available.",
       "A small indicator shows when iOS share sheet highlights, bookmarks and notes are importing. Controls refresh once after a batch.",
@@ -38982,8 +38985,11 @@ async function applyStartupExperience({ updateReload = false } = {}) {
     const parsed = parsePassageReference(sharedRef);
     const verses = selected.length ? selected : parsed.hasExplicitVerses ? parsed.verses : currentChapter().verses.map((verse) => verse.n);
     await applySharedVersionFromUrl(verses);
-    const lastView = !requestedMode && (localStorage.getItem("lw_last_passage_view") || localStorage.getItem("lw_last_used_mode"));
-    state.mode = requestedMode || (lastView === "big" ? "big" : "reader");
+    state.mode = requestedMode || "reader";
+    if (state.mode === "reader" || state.mode === "big") {
+      const lastView = globalThis.localStorage?.getItem("lw_last_passage_view") || globalThis.localStorage?.getItem("lw_last_used_mode");
+      if (lastView === "big" || lastView === "reader") state.mode = lastView;
+    }
     state.sharedPassage = state.mode === "reader" ? { verses } : null;
     state.selectedVerses = state.mode === "reader" ? [] : verses;
     state.pendingVerseFocus = ["parallel", "big"].includes(state.mode);
