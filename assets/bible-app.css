@@ -30155,7 +30155,7 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
   margin: 0;
 }
 
-.focus-portrait-search .search-filter-chip {
+.focus-portrait-search .search-filter-row .search-filter-chip {
   min-height: 44px;
 }
 
@@ -31523,12 +31523,14 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   padding-inline: 10px;
 }
 
+.search-history-dialog .search-filter-chip[data-clear-search-history],
 .focus-portrait-search .search-filter-chip[data-clear-search-results] {
   color: var(--red-letter);
   border-color: color-mix(in srgb, var(--red-letter) 34%, var(--line));
   background: color-mix(in srgb, var(--red-letter) 9%, var(--panel));
 }
 
+.search-history-dialog .search-filter-chip[data-clear-search-history]:is(:hover, :focus-visible, :active),
 .focus-portrait-search .search-filter-chip[data-clear-search-results]:is(:hover, :focus-visible, :active) {
   background: color-mix(in srgb, var(--red-letter) 16%, var(--panel));
 }
@@ -31620,15 +31622,49 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   font-size: 1rem;
 }
 
+.search-history-dialog [data-clear-search-history] { font-weight: 600; }
+
+.search-history-viewport {
+  position: relative;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--teal) 10%, var(--panel));
+}
+.search-history-track {
+  position: absolute;
+  inset: 8px 5px 8px auto;
+  width: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  pointer-events: none;
+}
+.search-history-track::before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  top: var(--thumb-start);
+  height: var(--thumb-size);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--teal) 74%, transparent);
+}
 .search-history-list {
   display: grid;
   gap: 4px;
   max-height: min(48dvh, 25rem);
   overflow: auto;
-  margin: 12px 0;
-  padding: 3px;
+  margin: 0;
+  padding: 7px;
+  border-radius: inherit;
+  overscroll-behavior: contain;
   list-style: none;
 }
+
+@media (pointer: coarse) {
+  .search-history-list { scrollbar-width: none; }
+  .search-history-list::-webkit-scrollbar { display: none; }
+}
+
+.search-history-viewport:has(.search-history-track:not([hidden])) .search-history-list { padding-right: 15px; }
 
 .search-history-list li {
   position: relative;
@@ -31689,7 +31725,7 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   cursor: pointer;
 }
 
-.search-history-list [data-replay-search] { padding-right: 5.5em; }
+.search-history-list [data-replay-search] { padding-right: 5.5em; background: color-mix(in srgb, var(--teal) 4%, var(--panel)); }
 .search-history-list [data-replay-search]:is(:hover, :focus-visible) { background: var(--soft); }
 .search-history-list small,
 .search-history-empty { color: var(--muted); }
@@ -33124,7 +33160,20 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   height: 17px;
   flex: none;
 }
-[data-open-search-history] { justify-content: center; min-width: 36px; padding-inline: 8px; vertical-align: middle; }
+#referenceInput, #mobileFocusPassageInput, #presentationSearchInput,
+.search-filter-row .search-filter-chip { font-weight: 600; }
+.search-results-actions button[data-open-search-history] {
+  box-sizing: border-box;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
 [data-open-search-history] svg { width: 17px; height: 17px; }
 .search-filter-row [data-strong-search-shortcut] svg { width: 22px; }
 @container (max-width: 350px) {
@@ -33218,5 +33267,5 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
 }
 @container (max-width: 319px) {
   .search-filter-row [data-strong-search-shortcut] svg { display: none; }
-  .search-filter-row .search-filter-chip { padding-inline: 3px; }
+  .search-filter-row .search-filter-chip { padding-inline: 3px; letter-spacing: -0.02em; }
 }

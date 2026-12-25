@@ -3871,8 +3871,11 @@ function focusSearchPanelMarkup() {
   return `
     <section class="mobile-focus-search-results focus-portrait-search ${canFindInChapter() ? "chapter-find-open" : ""}" id="mobileFocusSearchResults" role="dialog" aria-labelledby="focusSearchTitle">
       <form class="quick-action-search-form" id="mobileFocusPassagePopover" role="search">
-        <div><label id="focusSearchTitle" for="mobileFocusPassageInput">Search the Bible</label> ${searchHistoryButton()}</div>
-        <button class="quick-action-search-close glass-close-control" id="mobileFocusSearchResultsClose" type="button" aria-label="Close search">${icons.clear}</button>
+        <label id="focusSearchTitle" for="mobileFocusPassageInput">Search the Bible</label>
+        <div class="search-results-actions">
+          ${searchHistoryButton()}
+          <button class="quick-action-search-close glass-close-control" id="mobileFocusSearchResultsClose" type="button" aria-label="Close search">${icons.clear}</button>
+        </div>
         <div class="quick-action-search-row">
           <input id="mobileFocusPassageInput" type="search" value="${escapeHtml(query)}" placeholder="${placeholder}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
           <button class="primary-btn" type="submit" aria-label="Search">${icons.search}</button>
@@ -6572,6 +6575,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.9": [
+      "Search history now has a tinted list, a scroll indicator and a red Clear history button.",
+      "Find History beside Close in portrait search. Semibold search text and toolbar labels improve readability.",
+    ],
     "2026.12.25.7": [
       "Change Bible scopes or switch between Scripture and Strong’s to refresh the same search. Close Topics to return to your results.",
     ],
@@ -37957,6 +37964,20 @@ function openSearchHistory() {
   const dialog = document.createElement("dialog");
   dialog.className = "quick-action-search-dialog search-history-dialog";
   dialog.setAttribute("aria-labelledby", "searchHistoryTitle");
+  const resize = new ResizeObserver(() => {
+    const list = dialog.querySelector(".search-history-list");
+    if (list) updateScrollIndicator(list);
+  });
+  function updateScrollIndicator(list) {
+    const track = list.nextElementSibling;
+    // Keep native desktop scrollbars when they already occupy a gutter.
+    track.hidden = list.scrollHeight <= list.clientHeight || list.offsetWidth > list.clientWidth;
+    if (track.hidden) return;
+    const size = Math.max(0.08, list.clientHeight / list.scrollHeight);
+    const progress = Math.max(0, Math.min(1, list.scrollTop / (list.scrollHeight - list.clientHeight)));
+    track.style.setProperty("--thumb-size", (size * 100) + "%");
+    track.style.setProperty("--thumb-start", (progress * (1 - size) * 100) + "%");
+  }
   const paint = () => {
     const entries = recentSearchEntries(key);
     const available = entries.filter(({ source }) => source !== "notes" || noteSearchAvailable());
@@ -37966,17 +37987,26 @@ function openSearchHistory() {
         <button class="quick-action-search-close glass-close-control" type="button" aria-label="Close search history" autofocus>${icons.clear}</button>
       </header>
       ${available.length ? `
-        <ul class="search-history-list">
+        <div class="search-history-viewport">
+        <ul class="search-history-list" tabindex="0" aria-label="Recent searches">
           ${available.map((entry, index) => `<li><button type="button" data-replay-search="${index}">
             <span>${escapeHtml(entry.query)}</span>
             <small>${escapeHtml(searchHistoryEntryLabel(entry))}</small>
           </button>
           <button type="button" data-delete-search="${index}" aria-label="Delete search ${escapeHtml(entry.query)}">Delete</button></li>`).join("")}
-        </ul>` : '<p class="search-history-empty">No recent searches here.</p>'}
+        </ul>
+        <span class="search-history-track" aria-hidden="true" hidden></span>
+        </div>` : '<p class="search-history-empty">No recent searches here.</p>'}
       ${entries.length ? '<button class="search-filter-chip" type="button" data-clear-search-history>Clear history</button>' : ""}
     `;
     const list = dialog.querySelector(".search-history-list");
-    if (list) bindSearchHistorySwipe(list);
+    resize.disconnect();
+    if (list) {
+      bindSearchHistorySwipe(list);
+      list.addEventListener("scroll", () => updateScrollIndicator(list), { passive: true });
+      resize.observe(list);
+      for (const row of list.children) resize.observe(row);
+    }
     return available;
   };
   let available = paint();
@@ -38053,7 +38083,7 @@ function openSearchHistory() {
       if (entry && key === searchHistoryStorageKey()) replaySearchHistoryEntry(entry);
     }
   });
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener("close", () => { resize.disconnect(); dialog.remove(); }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
 }
