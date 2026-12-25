@@ -29,6 +29,8 @@ for row in rows[1:]:
     if end:
         ref += '-' + end.split('.')[-1]
     data.setdefault(label, {})[ref] = int(score)
+# Curated passages for an approved topic missing from the source.
+data["Belonging"] = dict.fromkeys(['Ephesians 2:19-22', '1 Corinthians 12:12-13', 'Romans 12:4-5', 'Galatians 3:26-29', '1 Peter 2:9-10', 'John 1:12', 'Psalm 68:6', 'Romans 15:7'], 0)
 ranked = {label: sorted(scores, key=scores.get, reverse=True) for label, scores in sorted(data.items())}
 # Keep support-focused passages for crisis topics, independent of voting.
 for label in ('Suicide', 'Thoughts of suicide', 'Self harm'):

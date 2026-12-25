@@ -6575,6 +6575,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.10": [
+      "Explore 500 topics, including Belonging, in a refreshed Topical Bible with frosted glass controls and semibold text.",
+    ],
     "2026.12.25.9": [
       "Search history now has a tinted list, a scroll indicator and a red Clear history button.",
       "Find History beside Close in portrait search. Semibold search text and toolbar labels improve readability.",

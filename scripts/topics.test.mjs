@@ -13,6 +13,8 @@ for (const file of ["topic-data", "topics"]) {
   vm.runInContext(readFileSync(new URL(`../assets/${file}.js`, import.meta.url), "utf8"), context);
 }
 const { bibleTopics, topicBrowser: { match, results } } = context.window;
+assert.ok(Object.keys(bibleTopics).length >= 500);
+assert.equal(match("verses about belonging"), "Belonging");
 const approved = new Set(readFileSync(new URL("./topic-labels.txt", import.meta.url), "utf8").toLowerCase().split("\n"));
 for (const [label, refs] of Object.entries(bibleTopics)) {
   assert.ok(approved.has(label.toLowerCase()), label);

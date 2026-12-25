@@ -33083,10 +33083,14 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   padding: 0;
   margin: auto;
   background: var(--panel);
+  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--teal) 14%, transparent), transparent 65%),
+    color-mix(in srgb, var(--panel) 90%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  box-shadow: 0 20px 80px #0003;
+  border: 1px solid #ffffff59;
+  border-radius: 24px;
+  box-shadow: inset 0 1px 1px #ffffff66, 0 20px 80px #0004;
   font: 16px/1.4 system-ui, sans-serif;
 }
 .topic-dialog[open] { display: flex; flex-direction: column; }
@@ -33099,10 +33103,24 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
 .topic-controls input { width: 100%; font: inherit; background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .topic-controls nav, .topic-links, .topic-suggestions div { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
 .topic-controls nav button { flex: 1 0 32px; min-height: 34px; border: none; border-radius: 8px; color: inherit; background: var(--soft); }
-.topic-controls nav button[aria-pressed=true], .topic-dialog button:hover { background: var(--teal); color: var(--accent-ink); }
+.topic-dialog :is(button, input, h3) { font-weight: 600; }
+.topic-controls input::placeholder { font-weight: inherit; color: var(--muted); opacity: 1; }
+.topic-dialog :is(button, input) {
+  background: linear-gradient(155deg, #ffffff24, transparent 65%),
+    color-mix(in srgb, var(--soft) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  box-shadow: inset 0 1px 1px #ffffff52, 0 2px 4px #001c3010;
+}
+.topic-controls input { background: color-mix(in srgb, var(--panel) 78%, transparent); }
+.topic-dialog :is(button, input):focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.topic-controls nav button[aria-pressed=true], .topic-dialog button:hover {
+  background: linear-gradient(165deg, #ffffff14, transparent 70%), var(--teal);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
 .topic-list { overflow-y: auto; overscroll-behavior: contain; flex: 1; padding: 8px 18px 20px; }
 .topic-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr)); gap: 6px; }
-.topic-grid button { border-radius: 10px; text-align: left; min-height: 44px; font-size: 15px; }
+.topic-grid button { border-radius: 14px; text-align: left; min-height: 44px; font-size: 15px; }
 .topic-ref { flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .topic-ref strong { flex: 1 0 105px; font-size: 15px; }
 .topic-dialog [data-back] { margin-bottom: 12px; }

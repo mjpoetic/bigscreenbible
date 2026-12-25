@@ -702,6 +702,16 @@ window.bibleTopics = {
     "James 2:22",
     "John 1:12"
   ],
+  "Belonging": [
+    "Ephesians 2:19-22",
+    "1 Corinthians 12:12-13",
+    "Romans 12:4-5",
+    "Galatians 3:26-29",
+    "1 Peter 2:9-10",
+    "John 1:12",
+    "Psalm 68:6",
+    "Romans 15:7"
+  ],
   "Betrayal": [
     "Proverbs 19:5",
     "Ephesians 6:10-18",
