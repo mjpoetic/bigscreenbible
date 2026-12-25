@@ -6569,6 +6569,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.3": [
+      "Find Topical Bible, Strong’s and search tips together above the results. Tinted suggestions separate topic references from translation matches.",
+      "Browse the Topical Bible from the search menu or type a topic like feeling alone to see suggested passages in your search results.",
+    ],
     "2026.12.25.1": [
       "Read seven more offline editions in Kiswahili, Simplified and Traditional Chinese, Hindi, Yoruba, Hausa and Russian. Search with local book names and pair them in Big Screen.",
     ],
@@ -12429,7 +12433,7 @@ function searchScopeControls({ showResults = true, showClear = false } = {}) {
   const clearMarkup = showClear
     ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>'
     : "";
-  return `<div class="search-filter-row"><button class="search-filter-chip" type="button" data-search-scope-trigger data-search-scope-control data-search-scope="${normalizedSearchScope(state.searchScope)}" data-search-source="${escapeHtml(state.searchSource)}" aria-label="Choose search source, current ${escapeHtml(activeSearchSourceLabel())}" aria-haspopup="listbox" aria-expanded="false"><span data-search-scope-label>${escapeHtml(activeSearchSourceLabel())}</span><span aria-hidden="true">⌄</span></button>${expandMarkup}${clearMarkup}${searchHistoryButton()}</div>`;
+  return `<div class="search-filter-row"><button class="search-filter-chip" type="button" data-search-scope-trigger data-search-scope-control data-search-scope="${normalizedSearchScope(state.searchScope)}" data-search-source="${escapeHtml(state.searchSource)}" aria-label="Choose search source, current ${escapeHtml(activeSearchSourceLabel())}" aria-haspopup="listbox" aria-expanded="false"><span data-search-scope-label>${escapeHtml(activeSearchSourceLabel())}</span><span aria-hidden="true">⌄</span></button>${showResults && state.searchResultsQuery && normalizedSearchSource(state.searchResultsSource) === "scripture" ? "" : '<button type="button" class="search-filter-chip" data-topics>Topical Bible</button>'}${expandMarkup}${clearMarkup}${searchHistoryButton()}</div>`;
 }
 
 function searchResultsClearControl() {
@@ -29259,8 +29263,9 @@ function searchResultsMarkup() {
   const strongLookup = strongSearchShortcutMarkup(query);
   const search = state.scriptureSearch;
   const translationLabel = search?.expanded ? "All translations" : search && translationDisplayCode(search.version);
-  const translationMarkup = translationLabel ? `<div class="search-passages-label">${escapeHtml(translationLabel)}</div>` : "";
-  const emptyMarkup = !state.searchResults.length && !verifiedAnswer && !state.searchPending
+  const translationMarkup = translationLabel ? `${escapeHtml(translationLabel)} · ` : "";
+  const topics = window.topicBrowser?.results(query, scope, searchChapter) || "";
+  const emptyMarkup = !topics && !state.searchResults.length && !verifiedAnswer && !state.searchPending
     ? `<div class="empty-state">No matches found in ${escapeHtml(scopeLabel)} for ${escapeHtml(query)}.</div>` : "";
   const answerMarkup = verifiedAnswer ? `
     <article class="verified-answer" aria-label="Answer from Scripture">
@@ -29280,7 +29285,7 @@ function searchResultsMarkup() {
     ["Meaning matches", search ? removeRedundantSemanticResults([...state.searchResults, ...search.meaningResults])
       .filter((result) => result.matchType === "Meaning match") : []],
   ];
-  const passageMarkup = resultGroups.filter(([, results]) => results.length).map(([label, results]) => `<div class="search-passages-label">${label} (${results.length})</div>` + results.map((result) => {
+  const passageMarkup = resultGroups.filter(([, results]) => results.length).map(([label, results]) => `<div class="search-passages-label">${translationMarkup}${label} (${results.length})</div>` + results.map((result) => {
     const versions = result.matches || [result];
     const resultButton = (match) => `
       <button type="button" class="search-result" data-goto="${escapeHtml(match.goto || match.ref)}" data-search-result="true">
@@ -29296,10 +29301,13 @@ function searchResultsMarkup() {
     </article>`;
   }).join("")).join("");
   return `
-    ${strongLookup}
+    <div class="search-study-tools">
+      <button type="button" data-topics>Topical Bible</button>
+      ${strongLookup}
+      <details class="search-guidance-disclosure"><summary>Search tips</summary>${searchGuidanceMarkup()}</details>
+    </div>
     ${answerMarkup}
-    <details class="search-guidance-disclosure"><summary>Tips for questions and topics</summary>${searchGuidanceMarkup()}</details>
-    ${translationMarkup}
+    ${topics}
     ${emptyMarkup}
     ${passageMarkup}
     ${state.searchPending ? `<div class="empty-state search-pending" role="status">Searching ${escapeHtml(scopeLabel)}…</div>` : ""}
@@ -29316,7 +29324,7 @@ function strongSearchShortcutMarkup(query) {
     || window.BigScreenBibleSearchQuery?.analyze(text)?.isQuestion
   ))) return "";
   const label = code ? `View ${code} in Strong’s →` : `Look up “${text}” in Strong’s →`;
-  return `<button class="ghost-btn strong-search-action" type="button" data-strong-search-shortcut>${escapeHtml(label)}</button>`;
+  return `<button type="button" data-strong-search-shortcut aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">Strong’s ↗</button>`;
 }
 
 function openStrongSearchShortcut() {
@@ -35153,6 +35161,7 @@ function openSearchScopeMenu(trigger, options = {}) {
     </div>`;
   };
   menu.innerHTML = searchScopeDefinitions.filter(({ code }) => Object.hasOwn(scopeIcons, code)).map(scopeOption).join("")
+    + sourceGroup("topics", "Explore", "Topical Bible", icons.book)
     + testamentGroup("ot")
     + testamentGroup("nt")
     + (notesAvailable ? sourceGroup("notes", "Personal", "My Notes", icons.note) : "")
@@ -35174,7 +35183,12 @@ function openSearchScopeMenu(trigger, options = {}) {
     button.addEventListener("click", () => applySearchOption(() => setSearchScope(button.dataset.searchScopeOption)));
   });
   menu.querySelectorAll("[data-search-source-option]").forEach((button) => {
-    button.addEventListener("click", () => applySearchOption(() => setSearchSource(button.dataset.searchSourceOption)));
+    button.addEventListener("click", () => {
+      if (button.dataset.searchSourceOption === "topics") {
+        closeSearchScopeMenu({ restoreFocus: true });
+        window.topicBrowser.open();
+      } else applySearchOption(() => setSearchSource(button.dataset.searchSourceOption));
+    });
   });
   menu.addEventListener("keydown", handleSearchScopeMenuKeydown);
   document.addEventListener("pointerdown", closeSearchScopeMenuOnOutside, true);
@@ -37809,7 +37823,7 @@ function rememberSearch(entry) {
 }
 
 function searchHistoryButton() {
-  return '<button class="search-filter-chip" type="button" data-open-search-history aria-haspopup="dialog">Search history</button>';
+  return '<button class="search-filter-chip" type="button" data-open-search-history aria-haspopup="dialog" aria-label="Search history">History</button>';
 }
 
 function searchHistoryEntryLabel({ source, scope, chapter }) {

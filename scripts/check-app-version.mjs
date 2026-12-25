@@ -14,6 +14,8 @@ const releaseManagedFiles = [
   "assets/bible-app.js",
   "assets/crossrefs.js",
   "assets/search-query.js",
+  "assets/topics.js",
+  "assets/topic-data.js",
   "assets/search-answers.js",
   "assets/hebrew-occurrences.js",
   "assets/supabase-config.js",
