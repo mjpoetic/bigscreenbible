@@ -53,6 +53,7 @@ assert.equal(state.focusReferenceOpen, true, 'Tapping the portrait input or subm
 state.focusReferenceOpen = false;
 state.focusSearchResultsOpen = true;
 clickInside(".search-scope-popover");
+clickInside(".topic-dialog");
 assert.equal(state.focusSearchResultsOpen, true, 'Choosing a scope keeps results open');
 assert.equal(dismissRenders, 0);
 clickInside(".focus-backdrop");

@@ -209,7 +209,7 @@ Object.assign(searchContext, {
   ensureAllSearchVersionsLoaded() { throw new Error("Strong's search must not load Bible versions"); },
   runInlineChapterSearch() { throw new Error("Strong's search must bypass chapter highlighting"); },
 });
-for (const name of ["normalizedSearchSource", "noteSearchAvailable", "runPhraseSearch"]) {
+for (const name of ["normalizedSearchSource", "noteSearchAvailable", "openSearchResults", "runPhraseSearch"]) {
   const start = appSource.indexOf(`${name === "runPhraseSearch" ? "async " : ""}function ${name}(`);
   vm.runInContext(appSource.slice(start, appSource.indexOf("\n}\n", start) + 2), searchContext);
 }

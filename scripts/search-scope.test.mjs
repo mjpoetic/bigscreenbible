@@ -283,9 +283,9 @@ assert.match(extractFunction("runPhraseSearch"), /scope === "chapter"/);
 assert.match(extractFunction("runReferenceOrPhraseSearch"), /presentationResults: state\.mode === "big"/);
 assert.match(extractFunction("runPhraseSearch"), /presentationResults = Boolean\(options\.presentationResults && state\.mode === "big"\)/);
 assert.match(extractFunction("runPhraseSearch"), /scope === "chapter" && !options.showChapterResults\s+&& !presentationResults/);
-assert.match(extractFunction("runPhraseSearch"), /else if \(presentationResults\)[\s\S]*?presentationSearchResultsOpen = true/);
+assert.match(extractFunction("openSearchResults"), /else if \(presentationResults\)[\s\S]*?presentationSearchResultsOpen = true/);
 assert.doesNotMatch(
-  extractFunction("runPhraseSearch").match(/else if \(presentationResults\)([\s\S]*?)\n  \} else \{/)[1],
+  extractFunction("openSearchResults").match(/else if \(presentationResults\)([\s\S]*?)\n  \} else \{/)[1],
   /state\.mode\s*=/,
 );
 assert.match(extractFunction("runPhraseSearch"), /advanceInlineChapterSearch\(query, searchChapter\)/);
@@ -525,7 +525,7 @@ const progressiveSearch = vm.createContext({
   searchSemanticBible: () => new Promise((resolve) => { finishMeaningSearch = resolve; }),
 });
 vm.runInContext([
-  "runPhraseSearch", "searchScriptureTranslation", "loadScriptureMeaningMatches", "expandScriptureSearch", "resolveSearchHistoryEntry", "replaySearchHistoryEntry",
+  "openSearchResults", "runPhraseSearch", "searchScriptureTranslation", "loadScriptureMeaningMatches", "expandScriptureSearch", "resolveSearchHistoryEntry", "replaySearchHistoryEntry",
 ].map(extractFunction).join("\n"), progressiveSearch);
 await progressiveSearch.runPhraseSearch("What about wisdom?", { scope: "book", chapter: "Proverbs 1" });
 assert.deepEqual(translationCalls, ["BSB"]);
@@ -588,4 +588,26 @@ for (const mode of ["reader", "parallel"]) {
     assert.equal(clearing.state.inlineSearchQuery, "");
     assert.equal(scrollTop, 640, `Clearing ${inlineSearchQuery ? "chapter" : "Scripture"} search in ${mode} preserves scroll`);
   }
+}
+
+const applyOption = openScopeMenu.match(/const applySearchOption = ([\s\S]*?\n  });/)[1];
+for (const surface of ["focus", "presentation", "library"]) {
+  const route = vm.runInNewContext('(' + applyOption + ')', {
+    trigger: { closest: () => null },
+    state: {
+      searchResultsQuery: "anxiety", searchSource: "strongs",
+      focusSearchResultsOpen: surface === "focus",
+      presentationSearchResultsOpen: surface === "presentation",
+      libraryOpen: surface === "library", activeRail: "Search",
+    },
+    closeSearchScopeMenu() {},
+    runPhraseSearch: (query, options) => ({ query, ...options }),
+  });
+  const result = route("scripture", "chapter");
+  assert.equal(result.query, "anxiety");
+  assert.equal(result.source, "scripture");
+  assert.equal(result.scope, "chapter");
+  assert.equal(result.showChapterResults, true);
+  assert.equal(result.focusResults, surface === "focus");
+  assert.equal(result.presentationResults, surface === "presentation");
 }

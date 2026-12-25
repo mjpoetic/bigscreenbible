@@ -6572,6 +6572,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.7": [
+      "Change Bible scopes or switch between Scripture and Strong’s to refresh the same search. Close Topics to return to your results.",
+    ],
     "2026.12.25.6": [
       "Find History in the search header and use All Versions or Word Study to explore your search. Search tips stay in the lower corner as you scroll.",
       "Use the compact search toolbar and open search tips without moving your results. Single-version matches now show simpler references.",
@@ -29379,7 +29382,7 @@ function returnToBibleSearchResults() {
   const previous = state.strongSearchReturn;
   if (!previous) return;
   return runPhraseSearch(previous.query, {
-    source: "scripture", scope: previous.scope, chapter: previous.chapter, recordSearch: false,
+    source: "scripture", scope: previous.scope, chapter: previous.chapter, recordSearch: false, showChapterResults: true,
     focusResults: state.focusMode, presentationResults: state.mode === "big",
   });
 }
@@ -35207,24 +35210,32 @@ function openSearchScopeMenu(trigger, options = {}) {
   activeSearchScopeMenu = { menu, trigger };
   trigger.setAttribute("aria-expanded", "true");
   trigger.setAttribute("aria-controls", menu.id);
-  const applySearchOption = (apply) => {
+  const applySearchOption = (source, scope) => {
     const panel = trigger.closest(".focus-portrait-search");
-    const query = panel?.querySelector("input")?.value.trim();
-    const rerun = panel && state.focusSearchResultsOpen && query === state.searchResultsQuery;
-    if (panel && !state.focusSearchResultsOpen) state.focusReferenceOpen = true;
-    apply();
+    const resultsOpen = state.focusSearchResultsOpen || state.presentationSearchResultsOpen
+      || (state.libraryOpen && state.activeRail === "Search" && !state.focusMode && state.mode !== "big");
+    const query = panel?.querySelector("input")?.value.trim() ?? state.searchResultsQuery;
     closeSearchScopeMenu({ restoreFocus: true });
-    if (rerun) runPhraseSearch(query, { focusResults: true, recordSearch: false });
+    if (resultsOpen && query && query === state.searchResultsQuery) {
+      return runPhraseSearch(query, {
+        source, scope, showChapterResults: true, recordSearch: false,
+        focusResults: state.focusSearchResultsOpen,
+        presentationResults: state.presentationSearchResultsOpen,
+      });
+    }
+    if (panel && !state.focusSearchResultsOpen) state.focusReferenceOpen = true;
+    if (scope) setSearchScope(scope);
+    else setSearchSource(source);
   };
   menu.querySelectorAll("[data-search-scope-option]").forEach((button) => {
-    button.addEventListener("click", () => applySearchOption(() => setSearchScope(button.dataset.searchScopeOption)));
+    button.addEventListener("click", () => applySearchOption("scripture", button.dataset.searchScopeOption));
   });
   menu.querySelectorAll("[data-search-source-option]").forEach((button) => {
     button.addEventListener("click", () => {
       if (button.dataset.searchSourceOption === "topics") {
         closeSearchScopeMenu({ restoreFocus: true });
         window.topicBrowser.open();
-      } else applySearchOption(() => setSearchSource(button.dataset.searchSourceOption));
+      } else applySearchOption(button.dataset.searchSourceOption);
     });
   });
   menu.addEventListener("keydown", handleSearchScopeMenuKeydown);
@@ -38100,6 +38111,32 @@ async function runReferenceOrPhraseSearch(value, options = {}) {
   });
 }
 
+function openSearchResults(focusResults, presentationResults) {
+  if (focusResults) {
+    state.focusReferenceOpen = false;
+    state.focusSearchResultsOpen = true;
+    resetFocusToolSurfaces();
+    renderPreservingReaderScroll();
+  } else if (presentationResults) {
+    state.presentationSearchOpen = false;
+    state.presentationSearchResultsOpen = true;
+    state.presentationSettingsOpen = false;
+    state.presentationControlsVisible = true;
+    render();
+  } else {
+    state.mode = state.mode === "big" ? "reader" : state.mode;
+    if (state.focusMode) {
+      state.focusMode = false;
+      localStorage.setItem("lw_focus_mode", "false");
+    }
+    state.libraryOpen = true;
+    state.activeRail = "Search";
+    state.pendingPanelFocus = "Search";
+    localStorage.setItem("lw_library_open", "true");
+    render();
+  }
+}
+
 async function runPhraseSearch(value, options = {}) {
   const query = value.trim().replace(/\s+/g, " ");
   if (!query) return;
@@ -38125,18 +38162,7 @@ async function runPhraseSearch(value, options = {}) {
     state.searchResultsChapter = searchChapter;
     state.searchResults = searchSavedNotes(query);
     state.searchPending = false;
-    if (focusResults) {
-      state.focusReferenceOpen = false;
-      state.focusSearchResultsOpen = true;
-      resetFocusToolSurfaces();
-      renderPreservingReaderScroll();
-    } else {
-      state.libraryOpen = true;
-      state.activeRail = "Search";
-      state.pendingPanelFocus = "Search";
-      localStorage.setItem("lw_library_open", "true");
-      render();
-    }
+    openSearchResults(focusResults, presentationResults);
     return;
   }
   if (source === "scripture" && scope === "chapter" && !options.showChapterResults
@@ -38184,29 +38210,7 @@ async function runPhraseSearch(value, options = {}) {
     meaningPending: false, expanded: false, expanding: false,
   } : null;
   localStorage.setItem("lw_search_scope", scope);
-  if (focusResults) {
-    state.focusReferenceOpen = false;
-    state.focusSearchResultsOpen = true;
-    resetFocusToolSurfaces();
-    renderPreservingReaderScroll();
-  } else if (presentationResults) {
-    state.presentationSearchOpen = false;
-    state.presentationSearchResultsOpen = true;
-    state.presentationSettingsOpen = false;
-    state.presentationControlsVisible = true;
-    render();
-  } else {
-    state.mode = state.mode === "big" ? "reader" : state.mode;
-    if (state.focusMode) {
-      state.focusMode = false;
-      localStorage.setItem("lw_focus_mode", "false");
-    }
-    state.libraryOpen = true;
-    state.activeRail = "Search";
-    state.pendingPanelFocus = "Search";
-    localStorage.setItem("lw_library_open", "true");
-    render();
-  }
+  openSearchResults(focusResults, presentationResults);
   try {
     let results;
     if (source === "strongs") {
@@ -40744,7 +40748,7 @@ function closeAccountPopoverOnOutsidePointerDown(event) {
 function closePresentationSearchOnOutsideClick(event) {
   if (
     (!state.presentationSearchOpen && !state.presentationSearchResultsOpen)
-    || event.target.closest?.(".presentation-search-slot, .presentation-search-results")
+    || event.target.closest?.(".presentation-search-slot, .presentation-search-results, .search-scope-popover, .topic-dialog")
   ) return;
   state.presentationSearchOpen = false;
   state.presentationSearchResultsOpen = false;
@@ -45853,7 +45857,7 @@ document.addEventListener("click", (event) => {
 });
 function closeFocusSearchOnOutsideClick(event) {
   if (!state.focusReferenceOpen && !state.focusSearchResultsOpen) return;
-  if (event.target.closest?.(".mobile-focus-passage-control, .focus-portrait-search, .search-scope-popover")) return;
+  if (event.target.closest?.(".mobile-focus-passage-control, .focus-portrait-search, .search-scope-popover, .topic-dialog")) return;
   if (state.focusSearchResultsOpen && event.target.closest?.(".mobile-focus-search-results, .topbar .search")) return;
   state.focusReferenceOpen = false;
   state.focusSearchResultsOpen = false;
