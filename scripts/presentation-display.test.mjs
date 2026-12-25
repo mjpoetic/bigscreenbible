@@ -494,7 +494,19 @@ assert.match(extractFunction("captureCloudSnapshot"), /presentationStarCount: st
 assert.match(extractFunction("applyCloudSnapshot"), /state.presentationStarCount = normalizePresentationStarCount/);
 assert.match(extractFunction("persistCloudSnapshotLocally"), /lw_presentation_star_count/);
 
+const chapterTitles = [];
 const passageContext = {
+  presentationEnterDirection: -1,
+  localizedReference: reference => reference,
+  matchMedia: () => ({ matches: false }),
+  setTimeout() {},
+  document: {
+    createElement: () => ({ setAttribute() {} }),
+    querySelector: () => ({
+      querySelector: () => ({ animate: (_, timing) => assert.equal(timing.delay, 860) }),
+      append: title => chapterTitles.push(title.textContent),
+    }),
+  },
   translations: [
     { code: "KJV", name: "King James Version" },
     { code: "NIV", name: "New International Version" },
@@ -507,7 +519,7 @@ const passageContext = {
 };
 vm.createContext(passageContext);
 vm.runInContext([
-  "escapeRegExp", "passageSearchInput", "presentationChapterVerses", "continuePresentationChapter", "presentationChapterEdge", "adjacentChapterReference", "moveVerse",
+  "announcePresentationChapter", "escapeRegExp", "passageSearchInput", "presentationChapterVerses", "continuePresentationChapter", "presentationChapterEdge", "adjacentChapterReference", "moveVerse",
 ].map(extractFunction).join("\n"), passageContext);
 for (const [input, version] of [
   ["NIV John 3:16-18", "NIV"], ["John 3:16 (KJV)", "KJV"],
@@ -541,6 +553,9 @@ passageContext.moveVerse(1);
 assert.equal(passageContext.state.reference, "Hebrews 11");
 assert.equal(passageContext.state.verse, 1);
 assert.equal(passageContext.state.presentationPart, 0);
+assert.equal(passageContext.presentationEnterDirection, 0);
+passageContext.moveVerse(1);
+assert.deepEqual(chapterTitles, ["Hebrews 10", "Hebrews 11"]);
 console.log("Version reference inputs and Big Screen range boundaries passed");
 
 // Exercise the explicit presentation state and gesture, including accidental drags.

@@ -2538,18 +2538,20 @@ function announcePresentationChapter(reference, outgoing, bounds) {
   setTimeout(() => title.remove(), 1400);
   if (!incoming.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  // Crossfade only the passage. Keep the background clock and audio running.
-  const origin = stage.getBoundingClientRect();
-  outgoing.inert = true;
-  outgoing.setAttribute("aria-hidden", "true");
-  for (const node of outgoing.querySelectorAll("[id]")) node.removeAttribute("id");
-  Object.assign(outgoing.style, {
-    position: "absolute", width: bounds.width + "px", height: bounds.height + "px",
-    top: bounds.top - origin.top + stage.scrollTop + "px", left: bounds.left - origin.left + "px",
-  });
-  stage.append(outgoing);
-  const remove = () => outgoing.remove();
-  outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards" }).finished.then(remove, remove);
+  // Swipes already moved the old passage offscreen. Only audio needs its fade-out.
+  if (outgoing) {
+    const origin = stage.getBoundingClientRect();
+    outgoing.inert = true;
+    outgoing.setAttribute("aria-hidden", "true");
+    for (const node of outgoing.querySelectorAll("[id]")) node.removeAttribute("id");
+    Object.assign(outgoing.style, {
+      position: "absolute", width: bounds.width + "px", height: bounds.height + "px",
+      top: bounds.top - origin.top + stage.scrollTop + "px", left: bounds.left - origin.left + "px",
+    });
+    stage.append(outgoing);
+    const remove = () => outgoing.remove();
+    outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards" }).finished.then(remove, remove);
+  }
   incoming.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 860, duration: 460, easing: "ease-out", fill: "backwards" });
 }
 
@@ -6581,6 +6583,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.18": [
+      "Big Screen briefly shows the new book and chapter when you swipe forward or back across a chapter boundary.",
+    ],
     "2026.12.25.17": [
       "Flowing Light uses thinner, softer rays on phones. Big Screen changes verses faster, even with Motion off.",
     ],
@@ -44053,6 +44058,7 @@ function moveVerse(direction, options = {}) {
   if (nextIndex === index) {
     const edge = state.mode === "big" && presentationChapterEdge(direction);
     if (!edge) return;
+    presentationEnterDirection = 0;
     state.reference = edge.reference;
     state.verse = edge.verse.n;
     state.selectedVerses = [];
@@ -44060,6 +44066,7 @@ function moveVerse(direction, options = {}) {
     state.presentationPart = direction < 0 ? Math.max(0, currentPresentationParts().length - 1) : 0;
     recordHistory();
     renderMove();
+    announcePresentationChapter(edge.reference);
     return;
   }
   const previousVerse = state.verse;
