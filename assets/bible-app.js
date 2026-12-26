@@ -2287,6 +2287,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     app.innerHTML = loadingScreen();
     return;
   }
+  globalThis.window?.BSBPresenter?.sync();
   const chapterChange = pendingChapterChange;
   pendingChapterChange = null;
   enforceVersionLimit();
@@ -6592,6 +6593,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.3": [
+      "In Big Screen settings, open Presenter Remote to start a button-free presentation. Open Presenter Remote in Settings on a second device signed into the same account.",
+      "Preview Scripture privately, prepare a queue, control the display or switch to large one-handed controls. Double-tap the display or press Escape to end remote control.",
+    ],
     "2026.12.26.2": [
       "Press Command+F on macOS or Ctrl+F elsewhere to search the current chapter in Reader or Parallel.",
     ],
@@ -9477,6 +9482,7 @@ function mainSettingsRootMarkup(prefix = "") {
   ].join(" · ");
   return `
     ${settingsSearchMarkup(prefix)}
+    ${globalThis.window?.BSBPresenter?.settingsRow(false) || ""}
     <div class="settings-quick-controls" aria-label="Quick settings" data-settings-search-group>
       <div class="setting-group" data-settings-search-item data-settings-search-text="Bible version translation">
         <span class="setting-label">Bible version</span>
@@ -16381,7 +16387,9 @@ async function initializeSupabaseAuth() {
     resumeAccountDeletion(session);
     client.auth.onAuthStateChange((event, session) => {
       const previousUserId = state.authUser?.id || "";
-      if (keepOpenGamesDrawerOnAuthRefresh(event, session)) {
+      const presenting = globalThis.window?.BSBPresenter?.active && previousUserId === session?.user?.id
+        && ["TOKEN_REFRESHED", "SIGNED_IN"].includes(event);
+      if (presenting || keepOpenGamesDrawerOnAuthRefresh(event, session)) {
         state.authUser = session.user;
         rememberAuthenticatedSession(session);
         return;
@@ -19325,6 +19333,7 @@ function openDeleteAccountDialog(appleProof = null) {
       localStorage.setItem(rememberedAccountsStorageKey, JSON.stringify(rememberedAccounts().filter(item => item.userId !== userId)));
       localStorage.removeItem(accountSnapshotStorageKey(userId));
       globalThis.window?.BSBPlanJournal?.forget(userId);
+      globalThis.window?.BSBPresenter?.forget(userId);
       localStorage.removeItem(`lw_synced_reading_position:${userId}`);
       localStorage.removeItem(`lw_reading_resume_seen:${userId}`);
       removeRememberedAccountSession(userId);
@@ -21276,6 +21285,7 @@ function openAudioBible(startChapter = false) {
     panel.remove();
     syncPresentationMotion();
   }
+  panel.dismiss = dismiss;
   stopButton.onclick = () => {
     dismiss();
     document.querySelector(state.mode === "big" ? ".presentation.open [data-audio-bible]" : "[data-audio-bible]")?.focus({ preventScroll: true });
@@ -31096,6 +31106,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
     return `
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
+        ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {
@@ -40059,6 +40070,7 @@ function persistPresentationTextScale() {
 }
 
 function adjustPresentationTextScale(delta, { feedback = false } = {}) {
+  if (globalThis.window?.BSBPresenter?.frozen) return;
   state.presentationTextScale = clampPresentationTextScale(Math.round((state.presentationTextScale + delta) * 100) / 100);
   persistPresentationTextScale();
   render();
@@ -40066,6 +40078,7 @@ function adjustPresentationTextScale(delta, { feedback = false } = {}) {
 }
 
 function resetPresentationTextScale({ feedback = false } = {}) {
+  if (globalThis.window?.BSBPresenter?.frozen) return;
   state.presentationTextScale = defaultPresentationTextScale;
   persistPresentationTextScale();
   render();
@@ -41544,6 +41557,7 @@ function beginPresentationPinch(event) {
 }
 
 function handlePresentationTouchStart(event) {
+  if (globalThis.window?.BSBPresenter?.frozen) return;
   revealPresentationControls();
   const presentationElement = document.getElementById("presentation");
   if (
@@ -41648,6 +41662,7 @@ function finishPresentationPinch() {
   presentationTouchStart = null;
   if (!gesture?.active) return;
   persistPresentationTextScale();
+  globalThis.window?.BSBPresenter?.sync();
   // Recheck once the final touch and any pending iOS line wrapping settle.
   schedulePresentationViewportFit();
   showPresentationTextScaleFeedback({ settle: true, atMaximum: state.presentationTextScale >= gesture.maxScale });
@@ -41701,6 +41716,7 @@ function cancelPresentationTouch() {
 }
 
 function handlePresentationPointerDown(event) {
+  if (globalThis.window?.BSBPresenter?.frozen) return;
   const initialPresentationElement = event.currentTarget;
   const canBeginDrag = event.pointerType === "mouse"
     && event.button === 0
@@ -43438,6 +43454,7 @@ function cancelReaderTouchGesture() {
 }
 
 function handleGamesEscapeKeydown(event) {
+  if (globalThis.window?.BSBPresenter?.open) return;
   if (document.getElementById("appVersionDialog")?.open) return;
   if (state.mode !== "trivia" || event.key !== "Escape"
     || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -43455,6 +43472,7 @@ function handleGamesEscapeKeydown(event) {
 }
 
 function handleGlobalShortcuts(event) {
+  if (globalThis.window?.BSBPresenter?.open) return;
   if (document.getElementById("appVersionDialog")?.open) return;
   if (event.shiftKey && event.key.toLowerCase() === "i" && handleScriptureReaderShortcut(event)) return;
   const noButtonsToggle = state.mode === "big" && event.shiftKey && event.key.toLowerCase() === "n"
@@ -44134,6 +44152,7 @@ function scrollInlineSearchHitIntoView(index, { smooth = true } = {}) {
 }
 
 function moveVerse(direction, options = {}) {
+  if (globalThis.window?.BSBPresenter?.frozen) return;
   if (state.mode === "big" && options.animate) {
     if (adjacentPresentationContent(direction)) commitPresentationSwipe(direction);
     return;

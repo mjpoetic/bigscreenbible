@@ -39,7 +39,8 @@
     "test:page-navigation": "node scripts/page-navigation.test.mjs && node scripts/reader-history.test.mjs",
     "test:push": "node scripts/push-notifications.test.mjs",
     "test:reference-preview": "node scripts/reference-preview.test.mjs",
-    "test:presentation": "node scripts/presentation-display.test.mjs",
+    "test:presentation": "node scripts/presentation-display.test.mjs && node scripts/presenter-authorization.test.mjs",
+    "test:presenter-browser": "node scripts/presenter-browser.test.mjs",
     "test:passage-picker": "node scripts/passage-picker.test.mjs",
     "test:reader-lifecycle": "node scripts/reader-lifecycle-scroll.test.mjs",
     "test:search": "node scripts/search-query.test.mjs && node scripts/topics.test.mjs && node scripts/search-scope.test.mjs && node scripts/note-search.test.mjs && node scripts/semantic-search-corpus.test.mjs && node scripts/semantic-search-quality.test.mjs && deno test supabase/functions/youversion-passage/search.test.ts",
@@ -104,6 +105,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.4.1",
-    "@electric-sql/pglite": "^0.5.8"
+    "@electric-sql/pglite": "^0.5.8",
+    "playwright-core": "1.66.1"
   }
 }

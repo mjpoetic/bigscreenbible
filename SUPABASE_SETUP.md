@@ -39,6 +39,12 @@ Game-room policies enforce that:
 
 The schema also adds both room tables to the `supabase_realtime` publication. The app listens for authorized Postgres changes so invitations, ready state, progress, scores, and final results update without a manual refresh. Private Realtime Presence channels show which joined players are currently online in a lobby.
 
+### Presenter Remote
+
+For existing projects, apply `supabase/migrations/20261226160627_presentation_remote.sql`. The full schema includes the same policies. They authorize private Realtime Broadcast reads and writes on `bsb-presentation:<account UUID>` only for the signed-in owner. Keep the game-room policies separate. No additional table or Edge Function is needed.
+
+Sign in on both devices. On the display choose **Big Screen → Settings → Presenter Remote → Start presentation**. On the controller choose **Settings → Presenter Remote** and select the display. Test a page change, Blackout and Restore, then disconnect the controller and double-tap the display to recover local controls. A different account should see no display.
+
 ### Existing projects: enable multiplayer rooms
 
 Pushing the website does not update an existing Supabase database. Before using multiplayer rooms, rerun the current `supabase/schema.sql` in the Supabase SQL Editor. It upgrades existing 1v1 challenges into two-seat rooms, preserves their participant state, installs the 2–10 player RPCs and Row Level Security policies, and authorizes private lobby Presence channels.

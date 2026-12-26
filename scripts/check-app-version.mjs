@@ -12,6 +12,8 @@ const releaseManagedFiles = [
   ...htmlFiles,
   "assets/bible-app.css",
   "assets/bible-app.js",
+  "assets/presenter.js",
+  "assets/presenter.css",
   "assets/reading-plans",
   "assets/crossrefs.js",
   "assets/search-query.js",

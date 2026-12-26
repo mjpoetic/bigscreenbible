@@ -2,6 +2,14 @@
 
 A clean Bible web app that focuses on displaying Scripture for screens big and small as distraction-free as possible.
 
+## Presenter Remote
+
+Sign in to the same account on two online devices. On the display choose **Big Screen → Settings → Presenter Remote → Start presentation**. Open **Settings → Presenter Remote** on the other device and choose the display. Closing the remote leaves Scripture on screen. **End session**, Escape or a double-tap on the display restores local controls.
+
+Search privately or preview a bookmark, then choose **Present now** or add it to a queue. Named queues store references and translations on the controller for that account. Start an item with **Present** and **Next** will step through its pages and verses before advancing to the next item. Choose **Minimal** for large controls. **Clear** keeps the background, **Blackout** hides everything, and **Freeze** prevents passage changes.
+
+See [Supabase setup](SUPABASE_SETUP.md#presenter-remote) for channel policies. Run `npm run test:presentation` for display and authorization tests. For the two-tab test, install Chromium once with `npx playwright-core install chromium --only-shell` and run `npm run test:presenter-browser`. The browser test simulates the authenticated channel locally.
+
 ## GitHub Pages
 
 This project is a static site. To publish it with GitHub Pages:
