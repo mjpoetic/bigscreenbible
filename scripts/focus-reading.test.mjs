@@ -353,3 +353,24 @@ const guideVisibilitySelector = stylesheet.match(/([^{}]+)> \.focus-reading-guid
 assert.ok(guideVisibilitySelector, 'Committed chapter exits still hide the old guide');
 assert.match(guideVisibilitySelector, /\.reader-chapter-swipe-commit-forward\b/);
 assert.doesNotMatch(guideVisibilitySelector, /\.reader-chapter-(?:swiping|swipe-settling)\b/);
+
+const findActions = [];
+Object.assign(shortcuts, {
+  navigator: { platform: 'MacIntel' },
+  canFindInChapter: (source, scope) => source === 'scripture' && scope === 'chapter' && ['reader','parallel'].includes(shortcutState.mode),
+  setSearchScope: scope => findActions.push(scope),
+  shortcutWorkspace: target => findActions.push(target),
+});
+shortcuts.document.querySelector = () => null;
+Object.assign(shortcutState, { mode: 'reader', focusMode: true, settingsOpen: false });
+assert.equal(key('f', { metaKey: true }), true);
+assert.equal(key('f', { ctrlKey: true }), false);
+shortcuts.navigator.platform = 'Win32';
+shortcutState.mode = 'parallel';
+assert.equal(key('F', { ctrlKey: true }), true);
+assert.equal(key('f', { metaKey: true }), false);
+assert.equal(key('f', { ctrlKey: true, shiftKey: true }), false);
+assert.equal(key('f', { ctrlKey: true, target: { tagName: 'INPUT' } }), false);
+shortcutState.mode = 'big';
+assert.equal(key('f', { ctrlKey: true }), false);
+assert.deepEqual(findActions, ['chapter', 'Search', 'chapter', 'Search']);

@@ -6592,6 +6592,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.2": [
+      "Press Command+F on macOS or Ctrl+F elsewhere to search the current chapter in Reader or Parallel.",
+    ],
     "2026.12.26.1": [
       "Choose Reflect & Pray after a plan reading for a Scripture passage, a reflection question and a guided prayer. Quiet time gives you a full screen for prayer.",
       "Open Journal in Reading Plans to search entries and track prayer requests and answers. Sign in before writing to sync entries across devices.",
@@ -43523,8 +43526,25 @@ function handleGlobalShortcuts(event) {
     return;
   }
 
-  // Leave browser and operating-system shortcuts alone. This keeps common
-  // commands such as Cmd/Ctrl+F, Cmd/Ctrl+P, Cmd/Ctrl+R, and Alt+Arrow working.
+  if (key === "f" && event.metaKey !== event.ctrlKey && !event.shiftKey && !event.altKey
+      && !event.isComposing && !event.defaultPrevented
+      && (!typing || ["referenceInput", "mobileFocusPassageInput", "studySearchInput"].includes(event.target?.id))
+      && !state.settingsOpen && !state.accountOpen && !state.pushPromptVisible && !state.shortcutsOpen
+      && !state.aboutMenuOpen && !state.tutorialActive && !state.tutorialIntroVisible
+      && canFindInChapter("scripture", "chapter") && !document.querySelector("dialog[open], #studyPopup")) {
+    const platform = navigator.userAgentData?.platform || navigator.platform;
+    const macOS = /^Mac/i.test(platform) && !(navigator.maxTouchPoints > 1);
+    if (macOS ? event.metaKey : event.ctrlKey) {
+      event.preventDefault();
+      if (event.repeat) return;
+      setSearchScope("chapter");
+      shortcutWorkspace("Search");
+      if (!state.focusMode) document.getElementById("referenceInput")?.select();
+      return;
+    }
+  }
+
+  // Leave other modified shortcuts to the browser and operating system.
   if (event.metaKey || event.ctrlKey || event.altKey) return;
 
   if (event.key === "Escape") {
