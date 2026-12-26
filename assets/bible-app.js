@@ -6587,6 +6587,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.22": [
+      "Tinted buttons for returning to search results, topics and games stay visible when other reading controls fade.",
+    ],
     "2026.12.25.21": [
       "Find Reading Plans (Beta) in the view menu. Explore 14 illustrated plans, choose a start date and read or listen in Reader.",
       "Track chapters, pause your schedule or move your next reading to today. Sign in to sync progress across devices.",

@@ -27006,7 +27006,7 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
 }
 #app .presentation.no-buttons .presentation-reference-label { cursor: default; }
 #app .presentation.no-buttons :is(.presentation-search-slot, .presentation-actions,
-  .presentation-bottom, .presentation-reference-mobile-share, .shared-version-notice,
+  .presentation-bottom, .search-return-action, .presentation-reference-mobile-share, .shared-version-notice,
   .presentation-verse-of-day-label,
   .presentation-attribution, .presentation-scale-feedback, .presentation-swipe-preview,
   .presentation-search-results, .bible-version-loading-indicator) { display: none !important; }
@@ -29445,17 +29445,36 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 .bible-return-hint button { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 8px; padding: 6px 12px; }
 .search-return-action { position: fixed; z-index: 65; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: 90vw; padding: 9px 14px; border-radius: 20px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 3px 14px #0002; font-size: 13px; }
 .search-return-action svg { width: 18px; height: 18px; }
-.presentation .search-return-action {
+/* Keep the way back readable over Scripture, even when other controls hide. */
+#app .app-shell :is(.search-return-action, .game-return-button) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--teal) 18%, var(--panel));
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--panel));
+  pointer-events: auto;
+}
+#app .app-shell :is(.search-return-action, .game-return-button):is(.focus-control-faded, .focus-control-hidden),
+#app .presentation:not(.controls-visible):not(:focus-within) :is(.search-return-action, .game-return-button):where(:not(:hover, :active)) {
+  opacity: clamp(0.72, calc(var(--reading-faded-opacity, 0.18) + 0.15), 1);
+}
+#app .app-shell :is(.search-return-action, .game-return-button):is(:hover, :focus-visible, :active),
+#app .presentation:is(.controls-visible, :focus-within) :is(.search-return-action, .game-return-button) {
+  opacity: 1;
+}
+
+/* Fade siblings instead of the whole bar when it contains a game return. */
+.presentation .presentation-bottom:has(.game-return-button) {
+  opacity: 1;
+  transform: none;
+}
+.presentation:not(.controls-visible):not(:focus-within) .presentation-bottom:has(.game-return-button) :is(.presentation-brand, .presentation-bottom-settings-menu, .presentation-controls > :not(.game-return-button)) {
   opacity: 0;
   pointer-events: none;
 }
-.presentation.controls-visible .search-return-action,
-.presentation:focus-within .search-return-action {
-  opacity: 1;
-  pointer-events: auto;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .presentation .search-return-action { transition: opacity 600ms ease; }
+  .presentation .search-return-action,
+  .presentation .presentation-bottom:has(.game-return-button) :is(.presentation-brand, .presentation-bottom-settings-menu, .presentation-controls > *) {
+    transition: opacity 600ms ease;
+  }
 }
 @keyframes bible-return-glow {
   0% { opacity: 0; transform: scale(0.96); }
