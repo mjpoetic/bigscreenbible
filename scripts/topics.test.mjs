@@ -55,7 +55,11 @@ Object.assign(context.document, {
     return dialog;
   },
 });
-const click = dataset => dialog.onclick({ target: { closest: () => ({ dataset }) } });
+const click = dataset => {
+  let stopped = false;
+  dialog.onclick({ target: { closest: () => ({ dataset }) }, stopPropagation() { stopped = true; } });
+  return stopped;
+};
 for (const mode of ["reader", "big"]) {
   context.window.topicBrowser.open();
   if (mode === "reader") {
@@ -65,8 +69,8 @@ for (const mode of ["reader", "big"]) {
   list.scrollTop = 125;
   click({ label: "Anxiety" });
   list.scrollTop = 320;
-  const ref = bibleTopics.Anxiety[3];
-  click({ ref, modeTarget: mode });
+  const ref = "Philippians 4:6-7";
+  assert.ok(click({ ref, modeTarget: mode }), "Range navigation must not bubble to outside-click dismissal");
   assert.match(context.searchReturnAction(), /Back to results/);
   context.returnToSearchResults();
   assert.equal(context.searchReturnAction(), "");

@@ -4018,14 +4018,19 @@ function desktopFocusTools() {
   `;
 }
 
+function topicalBibleButton(buttonClass = "", index = null) {
+  return `<button type="button" class="${buttonClass}" data-topics aria-label="Topical Bible" aria-haspopup="dialog" data-tooltip="Topical Bible"${index === null ? "" : ` style="--focus-tool-index: ${index}"`}>${icons.compass}</button>`;
+}
+
 function focusWorkspaceToolButtons(buttonClass) {
   const tools = [
     ["Verse", "Verse picker", icons.book],
+    ["Topics"],
     ["History", "Reading History", icons.history],
     ["Bookmarks", "Bookmarks", icons.bookmark],
     ["Annotations", "Annotations", icons.note],
   ];
-  return `<button class="${buttonClass}" type="button" data-focus-reading-toggle style="--focus-tool-index: 0" aria-label="Focus Reading" aria-keyshortcuts="Shift+R" aria-pressed="${state.focusReading}" data-tooltip="Focus Reading · Shift+R">${icons.focus}</button>` + tools.map(([label, tooltip, icon], index) => `
+  return `<button class="${buttonClass}" type="button" data-focus-reading-toggle style="--focus-tool-index: 0" aria-label="Focus Reading" aria-keyshortcuts="Shift+R" aria-pressed="${state.focusReading}" data-tooltip="Focus Reading · Shift+R">${icons.focus}</button>` + tools.map(([label, tooltip, icon], index) => label === "Topics" ? topicalBibleButton(buttonClass, index + 1) : `
     <button
       class="${buttonClass} ${state.focusWorkspacePanel === label ? "active" : ""}"
       type="button"
@@ -6587,6 +6592,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.23": [
+      "Open the Topical Bible from the Reader sidebar or Focus tools. Reader now spotlights every verse in a topic range.",
+      "Search history has a blue tint to match the other search controls.",
+    ],
     "2026.12.25.22": [
       "Tinted buttons for returning to search results, topics and games stay visible when other reading controls fade.",
     ],
@@ -12414,6 +12423,7 @@ function rail() {
     ["Annotations", icons.note],
     ["Cross-Refs", icons.layers],
     ["History", icons.history],
+    ["Topics"],
     ["Search", icons.search],
   ];
   const currentSide = effectiveSideToolbarPosition();
@@ -12424,6 +12434,7 @@ function rail() {
   const sideToggleEnabled = isSideToolbarToggleEnabled() && (!autoPositioned || Boolean(window.bsbIOSCameraSide));
   const sideToggleDisabledAttrs = sideToggleEnabled ? "" : ' disabled aria-disabled="true"';
   return `<aside class="rail"><div class="rail-tools" role="group" aria-label="Study tools">${items.map(([label, icon]) => {
+    if (label === "Topics") return topicalBibleButton();
     const active = state.activeRail === label || (label === "Annotations" && state.activeRail === "Notes");
     const title = label === "History" ? "Reading History" : label;
     return `<button class="${active ? "active" : ""}" data-rail="${label}" aria-label="${title}" aria-pressed="${active ? "true" : "false"}" data-tooltip="${title}">${icon}</button>`;
@@ -12531,7 +12542,7 @@ function searchScopeControls({ showResults = true, showClear = false } = {}) {
     ${expand ? `<button class="search-filter-chip" type="button" data-expand-scripture-search
       title="Search across all Bible translations" aria-label="All Versions — search across all Bible translations" aria-busy="${Boolean(search.expanding)}" ${search.expanding ? "disabled" : ""}>
       ${search.expanding ? '<span class="search-translations-spinner" aria-hidden="true"></span>' : icons.layers}All Versions</button>` : ""}
-    <button type="button" class="search-filter-chip" data-topics title="Topical Bible">${icons.book}Topics</button>
+    <button type="button" class="search-filter-chip" data-topics title="Topical Bible">${icons.compass}Topics</button>
     ${strong}
     ${showClear ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>' : ""}
   </div>`;

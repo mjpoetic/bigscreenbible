@@ -95,6 +95,8 @@ window.topicBrowser = (() => {
       }
       if (data.label) detail(data.label);
       if (data.ref) {
+        // Keep the document's outside-click handler from clearing the new range.
+        event.stopPropagation();
         const topicReturn = {
           label: currentLabel, query: input.value, letter, browseScroll: scroll,
           detailScroll: list.scrollTop, ref: data.ref, mode: data.modeTarget,
