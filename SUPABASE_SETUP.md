@@ -49,7 +49,7 @@ Run `npm run test:reading-groups` and `npm run test:reading-groups-browser` with
 
 ### Presenter Remote
 
-For existing projects, apply `supabase/migrations/20261226160627_presentation_remote.sql`. The full schema includes the same policies. They authorize private Realtime Broadcast reads and writes on `bsb-presentation:<account UUID>` only for the signed-in owner. Keep the game-room policies separate. No additional table or Edge Function is needed.
+For existing projects, apply `supabase/migrations/20261226220420_fix_presenter_authorization.sql`. The full schema includes the same policies. They authorize private Realtime Broadcast reads and writes on `bsb-presentation:<account UUID>` only for the signed-in owner. Keep the game-room policies separate. No additional table or Edge Function is needed.
 
 Sign in on both devices. On the display choose **Big Screen → Settings → Presenter Remote → Start presentation**. On the controller choose **Settings → Presenter Remote** and select the display. Test a page change, Blackout and Restore, then disconnect the controller and double-tap the display to recover local controls. A different account should see no display.
 

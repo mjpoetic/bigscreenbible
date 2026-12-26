@@ -6593,6 +6593,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.5": [
+      "Fixed a connection issue that kept Start presentation disabled for signed-in devices.",
+    ],
     "2026.12.26.4": [
       "Open Together in Reading Plans to start a group or accept an invitation. Invite friends or share a seven-day link or QR code. Follow one schedule or read at your own pace.",
       "Post a reflection for the day, reply or leave a heart. Review a separate copy before sharing from your journal. Your prayers and reading progress stay private.",
