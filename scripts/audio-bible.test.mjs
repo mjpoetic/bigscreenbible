@@ -322,6 +322,7 @@ console.log("Daily Reader highlighting, Big Screen page transitions and replay p
   const moves = [];
   const advanceContext = {
     daily: null,
+    planChapter: null,
     sleep: { chapterEnded: () => false },
     advance: { checked: true }, announce: { checked: true }, chime: { checked: true },
     reference: "John 3", edition: "BSB", state: { mode: "reader" },
@@ -342,6 +343,11 @@ console.log("Daily Reader highlighting, Big Screen page transitions and replay p
   assert.equal(stops, 1);
   assert.equal(moves.length, 1, "Daily playback cannot auto-advance");
   advanceContext.daily = null;
+  advanceContext.planChapter = { ref: "John 4" };
+  await advanceContext.advanceChapter();
+  assert.equal(stops, 2);
+  assert.equal(moves.length, 1, "Plan playback stops at the chosen chapter until the reader marks it read");
+  advanceContext.planChapter = null;
   advanceContext.chime.checked = false;
   advanceContext.state.mode = "parallel";
   await advanceContext.advanceChapter();

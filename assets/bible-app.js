@@ -1588,6 +1588,7 @@ function recordReadingStreak(date = new Date()) {
 }
 
 const icons = {
+  plans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>',
   adminDashboard: '<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="11" rx="2"/><rect x="14" y="3" width="7" height="6" rx="2"/><rect x="3" y="18" width="7" height="3" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="2"/></svg>',
   artistPalette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1a2.5 2.5 0 0 0 1.8-4.2 1.6 1.6 0 0 1 1.1-2.8H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><circle cx="7" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/><circle cx="7" cy="15" r="1"/></svg>`,
   email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>',
@@ -1899,6 +1900,7 @@ function activePassageLabel() {
 }
 
 function mainGridClass() {
+  if (state.mode === "plans") return "main-grid focus-mode plans-grid";
   if (state.mode === "memorize") return "main-grid focus-mode memorize-grid";
   if (state.mode === "trivia") return "main-grid focus-mode trivia-grid";
   if (state.focusMode) return "main-grid focus-mode";
@@ -2310,13 +2312,13 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   const deferHiddenPanels = document.documentElement.dataset.readerPlatform === "android"
     && ["reader", "parallel"].includes(state.mode);
   app.innerHTML = `
-    <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : ""} ${state.focusMode && !["trivia", "memorize"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
-      ${state.scriptureScreenReading && state.mode !== "trivia" ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
+    <main data-view="${state.mode}" data-camera-side="${window.bsbIOSCameraSide || "none"}" class="app-shell ${state.mode === "memorize" ? "memorize-shell" : state.mode === "plans" ? "plans-shell" : ""} ${state.focusMode && !["trivia", "memorize", "plans"].includes(state.mode) ? "focus-shell" : ""} ${state.mode === "trivia" ? "trivia-shell" : ""} ${state.mode === "parallel" && state.parallelHeaderCollapsed ? "parallel-header-collapsed" : ""} ${state.footerCollapsed ? "footer-collapsed" : ""} ${(animateSearchRow ? wasSearchCollapsed : searchCollapsed) ? "portrait-search-collapsed" : ""} ${state.mobileControlsOpen ? "mobile-controls-open" : ""} ${state.selectedVerses.length ? "has-selection" : ""} ${selectionToolsCollapsedClass}" data-theme="${state.theme}" data-verse-selection-style="${localStorage.getItem("lw_verse_selection_style") === "outline" ? "outline" : "classic"}" data-theme-preset="${state.themePreset}" data-theme-family="${state.appearance.themeFamily}" data-theme-customized="${hasAppearanceOverrides(state.appearance) ? "true" : "false"}" data-scripture-font="${state.scriptureFont}" data-interface-text-size="${state.interfaceTextSize}" data-side-toolbar-position="${sideToolbarPosition}" data-side-toolbar-preference="${state.sideToolbarPosition}" style="--popup-text-scale: ${state.popupTextScale}; --text-scale: ${state.textScale}">
+      ${state.scriptureScreenReading && !["trivia", "plans"].includes(state.mode) ? `<nav class="scripture-skip-links" aria-label="Scripture reading shortcuts"><button type="button" data-scripture-start="passage">Go to passage</button><button type="button" data-scripture-start="verse">Go to current verse</button></nav>` : ""}
       ${state.mode === "big" ? "" : `${topbar(settingsPanelRerender, accountPanelRerender, deferHiddenPanels)}
       ${state.mode === "parallel" ? `<button class="parallel-header-toggle" id="parallelHeaderToggle" type="button" aria-controls="appHeader" aria-expanded="${!state.parallelHeaderCollapsed}" aria-label="${state.parallelHeaderCollapsed ? "Show" : "Hide"} header"><span aria-hidden="true">${state.parallelHeaderCollapsed ? "⌄" : "⌃"}</span> ${state.parallelHeaderCollapsed ? "Show" : "Hide"} header</button>` : ""}
       <section class="${mainGridClass()}" style="${textFontVars()}">
-        ${state.focusMode || ["trivia", "memorize"].includes(state.mode) ? "" : rail()}
-        ${state.focusMode || ["trivia", "memorize"].includes(state.mode) || !state.libraryOpen ? "" : library()}
+        ${state.focusMode || ["trivia", "memorize", "plans"].includes(state.mode) ? "" : rail()}
+        ${state.focusMode || ["trivia", "memorize", "plans"].includes(state.mode) || !state.libraryOpen ? "" : library()}
         ${reader(chapterChange)}
         ${accountSwitchNotification()}
       </section>`}
@@ -3052,7 +3054,7 @@ function playReadyModeTransitionSound(context, mode) {
   if (!state.modeTransitionSounds || state.modeTransitionVolume <= 0 || !context || context.state !== "running") return;
   const now = context.currentTime + 0.006;
   const duration = modeTransitionSoundDuration(mode);
-  if (mode === "reader") {
+  if (mode === "reader" || mode === "plans") {
     playModePaperSweep(context, now, duration, 0.016);
     return;
   }
@@ -3148,7 +3150,7 @@ function setModeTransitionVolume(value, options = {}) {
 }
 
 function switchMode(nextMode, options = {}) {
-  if (!["reader", "parallel", "big", "trivia", "memorize"].includes(nextMode)) return;
+  if (!["reader", "parallel", "big", "trivia", "memorize", "plans"].includes(nextMode)) return;
   const openVerseOfDayPassage = ["reader", "parallel"].includes(nextMode)
     && state.isVerseOfDayActive
     && Boolean(state.verseOfDayItem);
@@ -3178,6 +3180,7 @@ function switchMode(nextMode, options = {}) {
     if (nextMode === "trivia" && previousMode !== "trivia") requestGameMusicRestart();
     state.mode = nextMode;
     if (nextMode === "memorize") void syncMemoryOnOpen();
+    if (nextMode === "plans") void window.BSBReadingPlans.refresh();
     localStorage.setItem("lw_last_used_mode", nextMode);
     state.sharedPassage = null;
     if (presentationPassage) {
@@ -3901,7 +3904,7 @@ function focusSearchPanelMarkup() {
 }
 
 function mobileFocusOverlayControls() {
-  if (["big", "memorize", "trivia"].includes(state.mode)) return "";
+  if (["big", "memorize", "trivia", "plans"].includes(state.mode)) return "";
   const strongSearchSource = normalizedSearchSource(state.searchSource) === "strongs";
   const notesSearchSource = normalizedSearchSource(state.searchSource) === "notes";
   const activeSearchLabel = activeSearchSourceLabel();
@@ -3992,7 +3995,7 @@ function mobileFocusTools() {
 }
 
 function desktopFocusTools() {
-  if (!state.focusMode || ["big", "memorize"].includes(state.mode)) return "";
+  if (!state.focusMode || ["big", "memorize", "plans"].includes(state.mode)) return "";
   return `
     <div class="desktop-focus-tools-control ${state.focusToolsOpen ? "expanded" : ""}">
       <button
@@ -6584,6 +6587,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.21": [
+      "Find Reading Plans (Beta) in the view menu. Explore 14 illustrated plans, choose a start date and read or listen in Reader.",
+      "Track chapters, pause your schedule or move your next reading to today. Sign in to sync progress across devices.",
+    ],
     "2026.12.25.20": [
       "Big Screen now starts with Flowing Light unless you’ve already chosen a background motion or turned motion off.",
     ],
@@ -8859,7 +8866,7 @@ function applyAppUpdateRestoreState(restoreState) {
     const restoredVerse = Number(restoreState.verse);
     if (verses.some((verse) => verse.n === restoredVerse)) state.verse = restoredVerse;
   }
-  if (["reader", "parallel", "big", "trivia", "memorize"].includes(restoreState.mode)) state.mode = restoreState.mode;
+  if (["reader", "parallel", "big", "trivia", "memorize", "plans"].includes(restoreState.mode)) state.mode = restoreState.mode;
   state.selectedVerses = Array.isArray(restoreState.selectedVerses)
     ? restoreState.selectedVerses.map(Number).filter(Number.isFinite)
     : [];
@@ -9644,6 +9651,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
     ["reader", "Reader", icons.book],
     ["parallel", "Parallel Study", icons.parallel],
     ["big", "Big Screen", icons.screen],
+    ["plans", "Reading Plans", icons.plans],
     ["memorize", "Memorize", icons.memorize],
     ["trivia", "Games", icons.games],
   ];
@@ -9686,9 +9694,9 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
       <div class="portrait-navigation ${state.portraitNavigationOpen ? "open" : ""}">
         <button class="primary-version-toggle portrait-navigation-toggle" id="portraitNavigationToggle" type="button" aria-expanded="${state.portraitNavigationOpen ? "true" : "false"}" aria-controls="headerModeNavigation" aria-label="${currentModeOption[1]}. Choose view mode"><span class="current-mode-icon" data-mode-icon="${currentModeOption[0]}" aria-hidden="true">${currentModeOption[2]}</span><span class="current-mode-label">${currentModeOption[1]}</span><span aria-hidden="true">⌄</span></button>
       <nav class="mode-tabs" id="headerModeNavigation" aria-label="View mode">
-        ${modeOptions.map(([mode, label, icon]) => `<button class="${state.mode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span></button>`).join("")}
+        ${modeOptions.map(([mode, label, icon]) => `<button class="${state.mode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span>${mode === "plans" ? '<span class="rp-beta">Beta</span>' : ""}</button>`).join("")}
         <button class="mobile-mode-focus ${state.focusMode ? "active" : ""}" id="mobileFocusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}<span class="mode-label">${focusLabel}</span></button>
-        ${["memorize", "trivia"].includes(state.mode) ? `<button class="mode-workspace-settings" type="button" data-workspace-settings>${icons.settings}<span class="mode-label">Settings</span></button>` : ""}
+        ${["memorize", "trivia", "plans"].includes(state.mode) ? `<button class="mode-workspace-settings" type="button" data-workspace-settings>${icons.settings}<span class="mode-label">Settings</span></button>` : ""}
       </nav>
       </div>
       <button class="icon-btn focus-toggle ${state.focusMode ? "active" : ""}" id="focusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}</button>
@@ -9880,6 +9888,7 @@ function accountDataOwner() {
 function setAccountDataOwner(owner = guestDataOwner) {
   const normalizedOwner = String(owner || guestDataOwner).trim() || guestDataOwner;
   if (accountDataOwner() !== normalizedOwner) {
+    globalThis.window?.BSBPlansView?.reset();
     document.getElementById("readingResumeDialog")?.close("account-change");
     state.cloudReadingPosition = null;
     state.memoryPractice = null;
@@ -9935,6 +9944,7 @@ function blankLocalSnapshot(sourceSnapshot = captureCloudSnapshot()) {
       studyToolbarLayouts: {},
       coloringProgress: {},
       memoryPassages: [],
+      readingPlans: {},
       annotationDates: {},
       versionsUpdatedAt: "",
     },
@@ -12087,6 +12097,7 @@ function handleTopbarScrollTap(event) {
     ".account-popover",
   ].join(", "));
   if (interactiveTarget) return;
+  if (state.mode === "plans") return document.querySelector(".rp-reader")?.scrollTo({ top: 0 });
   scrollReaderToTop();
 }
 
@@ -14652,11 +14663,13 @@ function bindMemorization() {
 }
 
 function reader(chapterChange = null) {
+  if (state.mode === "plans") return window.BSBPlansView.view();
   if (state.mode === "memorize") return memorizationView();
   if (state.mode === "trivia") return triviaView();
   const chapter = currentChapter();
   const chapterKeys = currentBookChapterKeys();
   const readerContent = state.mode === "parallel" ? parallelView() : readerView();
+  const planBars = globalThis.window?.BSBPlansView?.readerBars();
   const focusReadingActive = state.focusMode && state.focusReading;
   const versionLoadingState = ["reader", "parallel"].includes(state.mode)
     ? activeBibleVersionLoadingState()
@@ -14724,7 +14737,9 @@ function reader(chapterChange = null) {
       ${["reader", "parallel"].includes(state.mode) ? mobileChapterFindToolbar() : ""}
       <article id="scriptureReadingRegion" tabindex="-1" aria-label="${escapeHtml(activePassageLabel())} Scripture" class="scripture ${state.mode === "parallel" ? "parallel-mode" : ""} ${versionLoadingState ? "bible-version-loading" : ""} ${readerChapterTransitionClass(chapterChange)}" data-spotlight-strength="${storedSpotlightSettingValue(verseSpotlightSettings.Strength)}" data-spotlight-effect="${storedSpotlightSettingValue(verseSpotlightSettings.Effect)}">
         ${state.sharedPassage ? "" : sharedVersionReturnButton("reader")}
+        ${planBars?.top || ""}
         ${readerContent}
+        ${planBars?.bottom || ""}
       </article>
       ${readerChapterSwipeIndicators()}
       ${readerChapterPullIndicators()}
@@ -19603,6 +19618,7 @@ function captureCloudSnapshot() {
       annotationDates: state.annotationDates,
       gameRecords: captureGameRecords(),
       memoryPassages: captureMemoryPassages(),
+      readingPlans: globalThis.window?.BSBReadingPlans?.capture(),
       coloringProgress: globalThis.window?.BSBColoring?.captureProgress(),
       versions: persistentVersions(),
       versionsUpdatedAt: state.versionsUpdatedAt,
@@ -19718,6 +19734,7 @@ function mergeCloudSnapshots(cloudRow, localSnapshot) {
       annotationDates: mergeAnnotationDates(cloud.settings.annotationDates, localSnapshot.settings.annotationDates),
       gameRecords: mergeGameRecords(cloud.settings.gameRecords, localSnapshot.settings.gameRecords),
       memoryPassages: mergeMemoryPassages(cloud.settings.memoryPassages, localSnapshot.settings.memoryPassages),
+      readingPlans: globalThis.window?.BSBReadingPlans?.merge(cloud.settings.readingPlans, localSnapshot.settings.readingPlans),
       coloringProgress: globalThis.window?.BSBColoring?.mergeProgress(cloud.settings.coloringProgress, localSnapshot.settings.coloringProgress),
       wordSearchRecentPassages: mergeWordSearchRecentPassages(
         cloud.settings.wordSearchRecentPassages,
@@ -20009,6 +20026,7 @@ function persistCloudSnapshotLocally(snapshot) {
   const migratedSnapshot = { ...snapshot, settings };
   applyGameRecords(settings.gameRecords);
   applyMemoryPassages(mergeMemoryPassages(settings.memoryPassages));
+  globalThis.window?.BSBReadingPlans?.apply(settings.readingPlans);
   globalThis.window?.BSBColoring?.applyProgress(settings.coloringProgress, false, accountDataOwner());
   localStorage.setItem("lw_word_marks", JSON.stringify(state.wordMarks));
   localStorage.setItem("lw_annotation_dates", JSON.stringify(state.annotationDates));
@@ -20157,7 +20175,7 @@ function applyOfflineChanges(merged, base, local) {
     const before = base[field] || {};
     const after = local[field] || {};
     for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-      if (["wordMarks", "gameRecords", "coloringProgress", "memoryPassages", "studyToolbarLayouts", "wordSearchRecentPassages", "annotationDates", "scriptureFontWeights", "presentationScriptureFontWeights"].includes(key) && field === "settings") continue;
+      if (["wordMarks", "gameRecords", "coloringProgress", "memoryPassages", "readingPlans", "studyToolbarLayouts", "wordSearchRecentPassages", "annotationDates", "scriptureFontWeights", "presentationScriptureFontWeights"].includes(key) && field === "settings") continue;
       if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
       if (Object.hasOwn(after, key)) result[field][key] = after[key];
       else delete result[field][key];
@@ -20216,6 +20234,9 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
       wordMarks: mergeWordMarks(current?.settings?.wordMarks, snapshot.settings?.wordMarks),
       gameRecords: mergeGameRecords(current?.settings?.gameRecords, snapshot.settings?.gameRecords, captureGameRecords()),
       memoryPassages: mergeMemoryPassages(current?.settings?.memoryPassages, snapshot.settings?.memoryPassages, captureMemoryPassages()),
+      readingPlans: globalThis.window?.BSBReadingPlans?.merge(
+        current?.settings?.readingPlans, snapshot.settings?.readingPlans, window.BSBReadingPlans.capture(),
+      ),
       coloringProgress: globalThis.window?.BSBColoring?.mergeProgress(
         current?.settings?.coloringProgress, snapshot.settings?.coloringProgress,
         globalThis.window?.BSBColoring?.captureProgress(),
@@ -20241,6 +20262,7 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
   applyGameRecords(mergeGameRecords(savedSnapshot.settings.gameRecords, captureGameRecords()));
   applyStudyToolbarLayouts(mergeStudyToolbarLayouts(savedSnapshot.settings.studyToolbarLayouts, captureStudyToolbarLayouts()));
   applySyncedMemoryPassages(savedSnapshot.settings.memoryPassages);
+  globalThis.window?.BSBReadingPlans?.receive(savedSnapshot.settings.readingPlans);
   const coloring=globalThis.window?.BSBColoring;
   coloring?.applyProgress(coloring.mergeProgress(savedSnapshot.settings.coloringProgress,coloring.captureProgress()), true);
   state.syncStatus = "synced";
@@ -20401,6 +20423,7 @@ function audioBibleButton() {
 
 // Keep the media element outside #app so ordinary reader renders don't interrupt playback.
 function openAudioBible(startChapter = false) {
+  const planChapter = window.BSBPlansView?.reading();
   const daily = state.isVerseOfDayActive ? state.verseOfDayItem : null;
   const panel = document.createElement("aside");
   panel.id = "audioBible";
@@ -20473,7 +20496,7 @@ function openAudioBible(startChapter = false) {
   const mediaElement = panel.querySelector("audio");
   const audio = window.BibleAudioSync.narrationTransport(mediaElement);
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
-  if (daily) {
+  if (daily || planChapter) {
     panel.querySelector("[data-next]").parentElement.hidden = true;
     for (const selector of ["[data-big-start]", "[data-sleep-toggle]"]) {
       panel.querySelector(selector).style.setProperty("display", "none", "important");
@@ -20513,8 +20536,8 @@ function openAudioBible(startChapter = false) {
     if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);
   });
   const background = window.bsbAmbient?.bindNarration(panel, audio, () =>
-    (daily || sleep.atBoundary) && (audio.ended || clock.currentTime >= clock.duration));
-  if (daily) {
+    (daily || planChapter || sleep.atBoundary) && (audio.ended || clock.currentTime >= clock.duration));
+  if (daily || planChapter) {
     // Keep linked ambience independent of its standalone timer. The clip
     // clock stops playback on the web, and iOS also enforces it while locked.
     background?.sleepFade(1, 1, 0, true);
@@ -20549,7 +20572,7 @@ function openAudioBible(startChapter = false) {
       cueContext.resume().catch(() => {});
     } catch { /* Playback still works without Web Audio. */ }
   }
-  advance.checked = !daily && localStorage.getItem("bsbAudioAdvance") !== "off";
+  advance.checked = !daily && !planChapter && localStorage.getItem("bsbAudioAdvance") !== "off";
   announce.parentElement.hidden = chime.parentElement.hidden = !advance.checked;
   advance.onchange = () => {
     localStorage.setItem("bsbAudioAdvance", advance.checked ? "on" : "off");
@@ -20983,7 +21006,7 @@ function openAudioBible(startChapter = false) {
     retry.hidden = false;
   }
   let recording, pendingResume;
-  const sleep = daily ? {
+  const sleep = daily || planChapter ? {
     collapse() {}, beforeLoad() {}, loaded() { return true; }, dispose() {},
   } : window.BibleAudioSync.bindSleep(panel, audio, clock, {
     info() {
@@ -21032,7 +21055,7 @@ function openAudioBible(startChapter = false) {
     offset = 0;
     previewVerse = null;
     previewOrigin = null;
-    panel.dataset.hasNext = !daily && window.bibleAudioFiles[adjacentChapterReference(1, chapter)] ? "yes" : "";
+    panel.dataset.hasNext = !daily && !planChapter && window.bibleAudioFiles[adjacentChapterReference(1, chapter)] ? "yes" : "";
     reference = chapter;
     if (edition !== state.versions[0]) availableNarrators = [];
     edition = state.versions[0];
@@ -21253,7 +21276,7 @@ function openAudioBible(startChapter = false) {
     if (updateProgress() !== false && audio.paused) playButton.click();
   };
   async function advanceChapter() {
-    if (daily) {
+    if (daily || planChapter) {
       background?.stop(3);
       updateListening();
       return;
@@ -21332,6 +21355,7 @@ function openAudioBible(startChapter = false) {
     size.click();
   };
   panel.syncReader = () => {
+    if (planChapter !== window.BSBPlansView?.reading()) return dismiss();
     if (daily !== (state.isVerseOfDayActive ? state.verseOfDayItem : null)) return dismiss();
     syncPresentation();
     requestAnimationFrame(observeControls);
@@ -29655,8 +29679,8 @@ function compactFooterReference(label) {
 }
 
 function bottombar(deferHiddenPanels = false) {
-  if (state.mode === "memorize") return `
-    <div class="footer-region"><footer class="bottombar memory-footer" id="footerBar"><span class="memory-footer-label">${icons.memorize}<span>Memorize</span></span>
+  if (["memorize", "plans"].includes(state.mode)) return `
+    <div class="footer-region"><footer class="bottombar memory-footer" id="footerBar"><span class="memory-footer-label">${icons[state.mode]}<span>${state.mode === "plans" ? "Reading Plans" : "Memorize"}</span></span>
           <div class="bottom-actions" role="group" aria-label="Help and information">
             <button class="ghost-btn bottom-action bottom-help-link" id="footerHelpButton" type="button" aria-label="Help &amp; Tour" aria-haspopup="dialog" aria-expanded="${state.shortcutsOpen ? "true" : "false"}" data-tooltip="Help &amp; Tour">
               <span class="bottom-action-icon" aria-hidden="true">${icons.help}</span>
@@ -32035,6 +32059,7 @@ function bindEvents() {
     openSettingsFromMobileControls();
   });
   bindMemorization();
+  window.BSBPlansView?.bind();
   bindScriptureReadingAccessibility();
   bindFocusReading();
   bindSettingsScrollContainment();
@@ -32062,6 +32087,10 @@ function bindEvents() {
   document.querySelectorAll("[data-mode]").forEach((button) => {
     button.addEventListener("click", () => {
       closePortraitNavigation(true);
+      if (button.dataset.mode === "plans") {
+        window.BSBPlansView.reset();
+        if (state.mode === "plans") return render();
+      }
       switchMode(button.dataset.mode, { audible: true });
     });
   });
@@ -39006,6 +39035,7 @@ function levenshteinDistance(a, b, limit = 2) {
 function rememberRefreshMode() {
   try {
     sessionStorage.setItem("lw_refresh_mode", JSON.stringify({
+      plan: globalThis.window?.BSBPlansView?.reading(),
       mode: state.mode,
       game: state.triviaGameType,
       reference: state.reference,
@@ -39020,7 +39050,7 @@ function refreshModeFromSession() {
   if (window.performance?.getEntriesByType?.("navigation")?.[0]?.type !== "reload") return null;
   try {
     const saved = JSON.parse(sessionStorage.getItem("lw_refresh_mode") || "null");
-    return saved && ["reader", "parallel", "big", "trivia", "memorize"].includes(saved.mode) ? saved : null;
+    return saved && ["reader", "parallel", "big", "trivia", "memorize", "plans"].includes(saved.mode) ? saved : null;
   } catch { return null; }
 }
 
@@ -39073,6 +39103,7 @@ async function applyStartupExperience({ updateReload = false } = {}) {
     state.mode = refreshMode.mode;
     if (bibleData[refreshMode.reference]) {
       state.reference = refreshMode.reference;
+      if (refreshMode.plan) window.BSBPlansView.restore(refreshMode.plan);
       state.verse = currentChapter().verses.some((verse) => verse.n === refreshMode.verse) ? refreshMode.verse : 1;
     }
     if (["word-search", "crossword", "hidden-word", "trivia", "verse-order", "reference-rush", "book-sprint", "who-said-it"].includes(refreshMode.game)) {
@@ -39113,7 +39144,7 @@ async function applyStartupExperience({ updateReload = false } = {}) {
   if (requestedMode) state.mode = requestedMode;
   else if (state.startupMode === "last") {
     const lastMode = localStorage.getItem("lw_last_used_mode");
-    state.mode = ["reader", "parallel", "big", "trivia", "memorize"].includes(lastMode) ? lastMode : "big";
+    state.mode = ["reader", "parallel", "big", "trivia", "memorize", "plans"].includes(lastMode) ? lastMode : "big";
   } else {
     state.mode = state.startupMode;
   }
@@ -39336,6 +39367,7 @@ function requestedModeFromUrl() {
   if (["parallel", "study", "parallel-study"].includes(requestedMode)) return "parallel";
   if (["trivia", "games", "game"].includes(requestedMode)) return "trivia";
   if (requestedMode === "memorize") return "memorize";
+  if (["plans", "reading-plans"].includes(requestedMode)) return "plans";
   if (["vod", "verseoftheday"].includes(requestedMode)) return "vod";
   return "";
 }
@@ -43578,6 +43610,10 @@ function handleGlobalShortcuts(event) {
   }
 
   if (typing || state.pushPromptVisible || state.shortcutsOpen || state.aboutMenuOpen || state.tutorialActive || state.tutorialIntroVisible) return;
+  if (state.mode === "plans") {
+    if (event.key === "Escape" && !event.repeat) window.BSBPlansView.back();
+    return;
+  }
 
   if (event.shiftKey && key === "d" && ["reader", "parallel"].includes(state.mode) && canUseReaderKeyboardNavigation()) {
     event.preventDefault();
@@ -46042,6 +46078,7 @@ document.addEventListener("selectionchange", syncNativeReaderWordSpotlight);
 document.addEventListener("fullscreenchange", render);
 document.addEventListener("webkitfullscreenchange", render);
 window.setInterval(() => {
+  if (state.mode === "plans" && !document.hidden) window.BSBPlansView.refreshDate();
   if (pruneExpiredRemoteVersionData()) {
     closeStudyPopup(true);
     activeVersions().filter(isRemoteTranslation).forEach((version) => {
@@ -46053,6 +46090,7 @@ window.setInterval(() => {
 window.addEventListener("online",()=>{
   if(document.getElementById("coloringBook"))void syncColoringOnOpen();
   void syncMemoryOnOpen();
+  if (localStorage.getItem("lw_reading_plans") || state.mode === "plans") void window.BSBReadingPlans.refresh();
   void refreshStudyToolbarLayouts();
   void refreshCloudReadingPosition();
 });
@@ -46076,6 +46114,8 @@ document.addEventListener("visibilitychange", () => {
   }
   void refreshStudyToolbarLayouts();
   void refreshCloudReadingPosition();
+  if (state.mode === "plans") window.BSBPlansView.refreshDate();
+  if (state.mode === "plans" || window.BSBPlansView?.reading()) void window.BSBReadingPlans.refresh();
   if (nativePushPlugin() && !state.pushBusy) initializePushNotifications().then(() => {
     if (state.settingsOpen) renderPreservingReaderScroll();
   });

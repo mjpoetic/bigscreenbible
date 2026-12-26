@@ -37,7 +37,7 @@
       .daily { display: block; text-align: center; margin-top: 24px; font-size: 14px; }
       @media (max-width: 380px) { .destinations { grid-template-columns: 1fr; } }
     </style>
-    <script src="/assets/theme-catalog.js?v=2026.12.25.20"></script>
+    <script src="/assets/theme-catalog.js?v=2026.12.25.21"></script>
     <script>
       try {
         const appearance = window.BigScreenBibleThemeCatalog?.applyStoredTheme({ migrate: false });
@@ -85,7 +85,7 @@
       function areaPathDestination(href) {
         const source = new URL(href);
         const area = source.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
-        const mode = ["verseoftheday", "vod"].includes(area) ? "vod" : area === "games" ? "trivia" : area === "memorization" ? "memorize" : ["reader", "parallel"].includes(area) ? area : "";
+        const mode = ["verseoftheday", "vod"].includes(area) ? "vod" : area === "games" ? "trivia" : area === "memorization" ? "memorize" : ["plans", "reading-plans"].includes(area) ? "plans" : ["reader", "parallel"].includes(area) ? area : "";
         if (!mode) return null;
         const destination = new URL("/", source.origin);
         destination.search = source.search;

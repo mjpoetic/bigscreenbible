@@ -24,6 +24,9 @@ const client = { from() {
     insert(value) { operation = 'insert'; payload = clone(value); return this; },
     async maybeSingle() {
       if (failReads) return { error: new Error('offline') };
+      if (columns === 'plans:settings->readingPlans') {
+        return { data: clone({ plans: row?.settings.readingPlans }) };
+      }
       if (columns === 'reading_position:settings->readingPosition') {
         return { data: clone({ reading_position: row?.settings.readingPosition }) };
       }
@@ -57,6 +60,13 @@ function device() {
     mergeWordSearchRecentPassages: () => [], mergeHistory: () => [], mergeStreaks: () => ({}),
   });
   vm.runInContext(coloringSource,ctx);
+  vm.runInContext(source.slice(source.indexOf('const bookDefinitions'), source.indexOf('const books =')), ctx);
+  for (const name of ['localDateKey', 'dateFromKey', 'dateKeyOffset', 'isDateKey', 'daysBetweenDateKeys', 'applyOfflineChanges']) {
+    vm.runInContext(extract(name), ctx);
+  }
+  for (const file of ['catalog', 'progress']) {
+    vm.runInContext(readFileSync(new URL('../assets/reading-plans/' + file + '.js', import.meta.url), 'utf8'), ctx);
+  }
   vm.runInContext(source.match(/const studyToolbarColors = \{[^]*?\n\};/)[0], ctx);
   for (const name of ['gameRecordStorageKeys','compareGamePoints','mergeGameRecords',
     'captureGameRecords','applyGameRecords','captureCloudSnapshot','normalizeCloudRow',
@@ -225,6 +235,37 @@ assert.equal(phone.readStudyToolbarLayout('verse').controls[0].visible, false);
 phone.applyStudyToolbarLayouts(undefined);
 assert.equal(phone.localStorage.getItem('lw_toolbar_palette'), undefined);
 console.log('Toolbar color linking and separate palettes sync without changing button visibility.');
+
+// Use the same conditional save and account snapshot code as the live app.
+const first = mac.window.BSBReadingPlans, second = phone.window.BSBReadingPlans;
+const plan = mac.window.BSBPlanCatalog()[0];
+first.save(plan, undefined, 'start', '2020-01-01');
+await mac.upsertCloudSnapshot();
+await second.refresh();
+const run = first.capture()[plan.id].run;
+assert.equal(second.capture()[plan.id].run, run);
+const baseSnapshot = phone.captureCloudSnapshot();
+first.save(plan, run, 'read', 'Luke 5');
+second.save(plan, run, 'read', 'John 4');
+const localSnapshot = phone.captureCloudSnapshot();
+const offlineMerge = phone.applyOfflineChanges(phone.mergeCloudSnapshots(mac.captureCloudSnapshot(), localSnapshot), baseSnapshot, localSnapshot);
+assert.equal(second.status(plan, offlineMerge.settings.readingPlans[plan.id]).done, 2);
+await Promise.all([mac.upsertCloudSnapshot(), phone.upsertCloudSnapshot()]);
+await first.refresh();
+await second.refresh();
+assert.equal(first.status(plan, first.capture()[plan.id]).done, 2);
+assert.equal(second.status(plan, second.capture()[plan.id]).done, 2);
+first.save(plan, run, 'pause');
+second.save(plan, run, 'undo', 'Luke 5');
+await Promise.all([mac.upsertCloudSnapshot(), phone.upsertCloudSnapshot()]);
+assert.ok(row.settings.readingPlans[plan.id].paused);
+assert.equal(first.status(plan, row.settings.readingPlans[plan.id]).done, 1);
+first.save(plan, run, 'remove');
+await mac.upsertCloudSnapshot();
+await phone.upsertCloudSnapshot();
+assert.equal(second.capture()[plan.id].removed, true);
+assert.deepEqual(clone(mac.blankLocalSnapshot().settings.readingPlans), {});
+console.log('Reading Plans sync passed for concurrent updates, offline changes, pause, undo, removal and a clean account.');
 
 const beforeSwitch = clone(row);
 mac.authenticatedSupabaseSession = async () => { mac.state.authUser = {id: 'b'}; return {user: {id: 'b'}}; };

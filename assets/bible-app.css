@@ -25406,8 +25406,8 @@ html[data-android-edge-to-edge="true"] .trivia-reader {
 
 /* Compact workspace menus open inward from the same anchor as reading modes. */
 @media (max-width: 840px) and (orientation: landscape) {
-  .app-shell:is(.trivia-shell, .memorize-shell) .topbar .portrait-navigation { margin-left: auto; }
-  .app-shell:is(.trivia-shell, .memorize-shell) .topbar .portrait-navigation .mode-tabs {
+  .app-shell:is(.trivia-shell, .memorize-shell, .plans-shell) .topbar .portrait-navigation { margin-left: auto; }
+  .app-shell:is(.trivia-shell, .memorize-shell, .plans-shell) .topbar .portrait-navigation .mode-tabs {
     left: auto;
     right: 0;
     max-width: calc(100vw - 110px - var(--app-safe-area-left, env(safe-area-inset-left, 0px)) - var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
@@ -28845,7 +28845,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
     padding-left: var(--app-safe-area-left, env(safe-area-inset-left, 0px));
     padding-right: var(--app-safe-area-right, env(safe-area-inset-right, 0px));
   }
-  .app-shell:is(.memorize-shell, [data-view="reader"], [data-view="parallel"]) > .topbar {
+  .app-shell:is(.memorize-shell, .plans-shell, [data-view="reader"], [data-view="parallel"]) > .topbar {
     padding-left: max(8px, var(--app-safe-area-left, env(safe-area-inset-left, 0px)));
     padding-right: max(8px, var(--app-safe-area-right, env(safe-area-inset-right, 0px)));
   }
@@ -28868,7 +28868,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 }
 .memory-phrase-bank { display: grid; grid-template-columns: minmax(0, 1fr); }
 .memory-phrase-bank button { justify-content: flex-start; padding: 10px 16px; text-align: start; }
-.app-shell:is(.memorize-shell, .trivia-shell) :is(#focusToggle, .mobile-mode-focus) { display: none; }
+.app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) :is(#focusToggle, .mobile-mode-focus) { display: none; }
 
 .memory-word-field { position: relative; display: inline-flex; flex-direction: column; vertical-align: middle; max-width: 100%; margin: 12px 3px; }
 .memory-word-field input { width: var(--memory-word-width, 8ch); max-width: 100%; min-height: 44px; padding: 6px 9px; border: 1px solid color-mix(in srgb, var(--ink) 40%, var(--panel)); border-bottom: 2px solid var(--teal); border-radius: 8px; background: var(--panel); color: var(--ink); font-family: inherit; font-size: max(16px, .85em); line-height: 1.4; }
@@ -28919,7 +28919,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 
 
 /* Shared header slots keep navigation stable when a workspace has no Bible search. */
-.app-shell:is(.memorize-shell, .trivia-shell) .topbar :is(.search, .versions, .portrait-search-collapse-toggle) { display: none; }
+.app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) .topbar :is(.search, .versions, .portrait-search-collapse-toggle) { display: none; }
 .mode-tabs .mode-workspace-settings { display: none; }
 @media (min-width: 841px) {
   .app-shell .topbar {
@@ -28945,22 +28945,22 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
   .app-shell .topbar .portrait-navigation .mode-tabs { grid-column: auto; grid-row: auto; }
 }
 @media (max-width: 840px) and (orientation: portrait) {
-  .app-shell:is(.memorize-shell, .trivia-shell) .topbar {
+  .app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) .topbar {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 64px 44px;
     grid-template-rows: 44px;
     justify-content: stretch;
     align-content: center;
   }
-  .app-shell:is(.memorize-shell, .trivia-shell) { --topbar-height: calc(54px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))); }
-  .app-shell:is(.memorize-shell, .trivia-shell) .topbar { height: var(--topbar-height); min-height: 0; }
-  .app-shell:is(.memorize-shell, .trivia-shell) .topbar #settingsToggle { display: none; }
+  .app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) { --topbar-height: calc(54px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))); }
+  .app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) .topbar { height: var(--topbar-height); min-height: 0; }
+  .app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) .topbar #settingsToggle { display: none; }
 }
 @media (max-width: 1759px) {
   .app-shell .topbar .portrait-navigation .mode-tabs .mode-workspace-settings { display: flex; }
 }
 @media (max-width: 840px) and (orientation: landscape) {
-  .app-shell:is(.memorize-shell, .trivia-shell) .topbar .portrait-navigation { margin-left: auto; }
+  .app-shell:is(.memorize-shell, .trivia-shell, .plans-shell) .topbar .portrait-navigation { margin-left: auto; }
 }
 @media (min-width: 1321px) {
   .app-shell .topbar .mode-tabs #mobileFocusToggle { display: none; }
@@ -31741,19 +31741,19 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 .search-history-empty { color: var(--muted); }
 
 @media (max-width: 840px) and (orientation: portrait) {
-  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell) .topbar {
+  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell) .topbar {
     grid-template-rows: 44px 44px;
     transition: grid-template-rows 220ms ease, row-gap 220ms ease;
   }
-  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell).portrait-search-collapsed .topbar {
+  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell).portrait-search-collapsed .topbar {
     grid-template-rows: 44px 0px;
     row-gap: 0;
   }
-  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell) .topbar > :is(.search, .versions) {
+  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell) .topbar > :is(.search, .versions) {
     opacity: 1;
     transition: opacity 180ms ease, transform 220ms ease;
   }
-  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell).portrait-search-collapsed .topbar > :is(.search, .versions) {
+  .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell).portrait-search-collapsed .topbar > :is(.search, .versions) {
     opacity: 0;
     transform: translateY(-8px);
     pointer-events: none;
@@ -31764,8 +31764,8 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
     visibility: visible;
   }
   @media (prefers-reduced-motion: reduce) {
-    .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell) .topbar,
-    .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell) .topbar > :is(.search, .versions) {
+    .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell) .topbar,
+    .app-shell:not(.focus-shell, .memorize-shell, .trivia-shell, .plans-shell) .topbar > :is(.search, .versions) {
       transition: none !important;
     }
   }
