@@ -424,7 +424,9 @@ ${extractFunction("presentationMotionSeconds")}
 ${extractFunction("syncPresentationMotion")}
 ${extractFunction("presentationBackgroundMotionMarkup")}
 globalThis.normalizeMotion = normalizePresentationBackgroundMotion; globalThis.motionMarkup = presentationBackgroundMotionMarkup;`, motionContext);
-for (const invalid of [null, undefined, "unknown", "<script>"]) assert.equal(motionContext.normalizeMotion(invalid), "off");
+for (const missing of [null, undefined]) assert.equal(motionContext.normalizeMotion(missing), "flow");
+for (const saved of ["off", "flow", "stars", "vapor", "aurora", "video"]) assert.equal(motionContext.normalizeMotion(saved), saved);
+for (const invalid of ["unknown", "<script>"]) assert.equal(motionContext.normalizeMotion(invalid), "off");
 assert.equal(motionContext.motionMarkup(), "");
 motionContext.state.presentationBackgroundMotion = "aurora";
 for (const palette of ["northern", "heavenly", "gold", "twilight", "theme", "unknown"]) {

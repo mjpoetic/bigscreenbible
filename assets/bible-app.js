@@ -6584,6 +6584,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.20": [
+      "Big Screen now starts with Flowing Light unless you’ve already chosen a background motion or turned motion off.",
+    ],
     "2026.12.25.19": [
       "Use Back to results in Reader or Big Screen to return to your place in the Topical Bible.",
     ],
@@ -30881,6 +30884,7 @@ function presentationSettingsDestinationRow(page, title, summary) {
 }
 
 function normalizePresentationBackgroundMotion(value) {
+  if (value == null) return "flow";
   return ["flow", "stars", "vapor", "aurora", "video"].includes(value) ? value : "off";
 }
 
