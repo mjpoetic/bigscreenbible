@@ -6,14 +6,15 @@ const read = name => readFileSync(new URL("../assets/" + name, import.meta.url),
 const app = read("bible-app.js");
 const data = new Map();
 const ctx = vm.createContext({
-  window: {}, document: { querySelector: () => null }, icons: {},
+  window: { addEventListener() {} }, document: { querySelector: () => null }, icons: {},
   state: { mode: "plans" }, accountDataOwner: () => "guest",
   localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) },
   scheduleCloudSync() {}, showToast() {}, renderPreservingReaderScroll() {},
 });
 vm.runInContext(app.slice(app.indexOf("const bookDefinitions"), app.indexOf("const books =")), ctx);
 vm.runInContext(app.slice(app.indexOf("function localDateKey("), app.indexOf("function nativeWidgetBackground(")), ctx);
-for (const file of ["bibles/index.js", "audio-chapters.js", "reading-plans/catalog.js", "reading-plans/progress.js", "reading-plans/view.js"]) {
+for (const file of ["bibles/index.js", "audio-chapters.js", "reading-plans/catalog.js", "reading-plans/progress.js",
+  "reading-plans/guides.js", "reading-plans/journal.js", "reading-plans/journal-view.js", "reading-plans/view.js"]) {
   vm.runInContext(read(file), ctx);
 }
 const catalog = ctx.window.BSBPlanCatalog();
@@ -24,6 +25,8 @@ const refs = id => Array.from(find(id).days).flatMap(day => [...day.chapters]);
 const chapters = Array.from(ctx.window.BIGSCREEN_BIBLE_INDEX.books).flatMap(({ name, chapters }) =>
   Array.from({ length: chapters }, (_, i) => name + " " + (i + 1)));
 const available = new Set(chapters);
+const guides = new Map();
+const journal = ctx.window.BSBPlanJournal;
 const home = view.view();
 assert.equal(catalog.length, 14);
 assert.equal(new Set(catalog.map(plan => plan.art)).size, catalog.length);
@@ -36,8 +39,23 @@ for (const plan of catalog) {
   for (const ref of keys) {
     assert.ok(available.has(ref), ref);
     assert.ok(ctx.window.bibleAudioFiles[ref], ref);
+    const guide = ctx.window.BSBPlanGuide(plan.id, ref);
+    assert.ok(available.has(guide.chapter), ref);
+    assert.match(guide.question, /\?/);
+    assert.ok(guide.prayer.length > 15);
+    assert.ok(Number.isInteger(guide.from) && guide.from > 0 && (guide.to ?? guide.from) >= guide.from);
+    if (plan.id !== "whole-bible") assert.equal(guide.chapter, ref);
+    guides.set(guide.chapter + ":" + guide.from + "-" + (guide.to ?? guide.from), guide);
+  }
+  for (const [index, day] of plan.days.entries()) {
+    for (const [slot, ref] of day.chapters.entries()) {
+      const key = journal.keyFor(plan, 123, index, slot);
+      assert.equal(journal.context(key).ref, ref);
+    }
   }
 }
+assert.match(home, /data-id="journal"/);
+assert.notEqual(ctx.window.BSBPlanGuide("life", "John 4").question, ctx.window.BSBPlanGuide("meet-jesus", "John 4").question);
 assert.equal(chapters.length, 1189);
 assert.deepEqual(refs("whole-bible"), chapters);
 assert.deepEqual(refs("new-testament"), chapters.slice(chapters.indexOf("Matthew 1")));
@@ -60,15 +78,23 @@ ctx.loadBibleBundleScript = code => {
 vm.runInContext(app.slice(app.indexOf("async function loadBibleVersion("), app.indexOf("function loadBibleVersionInline(")), ctx);
 const bundles = readdirSync(new URL("../assets/bibles/", import.meta.url)).filter(file => /^[A-Z]+\.js$/.test(file));
 assert.ok(bundles.includes("BSB.js") && bundles.includes("BBE.js"));
+const missing = [];
 for (const file of bundles) {
   const code = file.slice(0, -3);
   await ctx.loadBibleVersion(code);
   const loaded = ctx.loadedVersionData.get(code);
   for (const key of chapters) assert.ok(loaded.chapters[key]?.verses?.length, code + " " + key);
+  for (const { chapter, from, to = from } of guides.values()) {
+    for (let n = from; n <= to; n++) {
+      if (!loaded.chapters[chapter].verses.some(v => v.n === n && v.text?.trim())) missing.push(code + " " + chapter + ":" + n);
+    }
+  }
   ctx.loadedVersionData.clear();
   delete ctx.window["BIGSCREEN_BIBLE_" + code];
 }
 console.log("All 1,189 plan chapters are available in each of the " + bundles.length + " bundled translations.");
+assert.deepEqual(missing.filter(key => key.startsWith("BSB ")), [], "Every guided passage must have text in the fallback Bible");
+console.log(guides.size + " guided passages checked in all bundles. Verses requiring fallback:", missing);
 
 const plan = find("whole-bible");
 const start = "2028-02-28";
@@ -123,6 +149,10 @@ ctx.state.reference = "Luke 5";
 view.restore({ id: key, index: 0, ref: "Luke 5", owner: "guest" });
 assert.match(view.readerBars().top, /Day 1 of 7/);
 assert.doesNotMatch(view.readerBars().bottom, /Mark as read/);
+assert.doesNotMatch(view.readerBars().bottom, /data-plan="reflect"/);
+assert.ok(plans.save(small, undefined, "start", "2020-01-01"));
+view.restore({ id: key, run: plans.capture()[key].run, index: 0, ref: "Luke 5", owner: "guest" });
+assert.match(view.readerBars().bottom, /data-plan="reflect"/);
 ctx.state.reference = "Luke 6";
 assert.equal(view.readerBars(), null);
 ctx.state.reference = "Luke 5";

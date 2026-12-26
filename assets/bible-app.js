@@ -6592,6 +6592,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.1": [
+      "Choose Reflect & Pray after a plan reading for a Scripture passage, a reflection question and a guided prayer. Quiet time gives you a full screen for prayer.",
+      "Open Journal in Reading Plans to search entries and track prayer requests and answers. Sign in before writing to sync entries across devices.",
+    ],
     "2026.12.25.25": [
       "A larger, centered notice dims Scripture and controls while shared highlights, bookmarks and notes import.",
     ],
@@ -10132,6 +10136,7 @@ function forgetRememberedAccount(userId) {
   const nextAccounts = rememberedAccounts().filter((item) => item.userId !== normalizedUserId);
   localStorage.setItem(rememberedAccountsStorageKey, JSON.stringify(nextAccounts));
   localStorage.removeItem(accountSnapshotStorageKey(normalizedUserId));
+  globalThis.window?.BSBPlanJournal?.forget(normalizedUserId);
   removeRememberedAccountSession(normalizedUserId);
   showToast("Account forgotten on this browser");
   renderPreservingReaderScroll();
@@ -19316,6 +19321,7 @@ function openDeleteAccountDialog(appleProof = null) {
       applyCloudSnapshot(guestBrowserSnapshot() || blankLocalSnapshot());
       localStorage.setItem(rememberedAccountsStorageKey, JSON.stringify(rememberedAccounts().filter(item => item.userId !== userId)));
       localStorage.removeItem(accountSnapshotStorageKey(userId));
+      globalThis.window?.BSBPlanJournal?.forget(userId);
       localStorage.removeItem(`lw_synced_reading_position:${userId}`);
       localStorage.removeItem(`lw_reading_resume_seen:${userId}`);
       removeRememberedAccountSession(userId);
@@ -19725,8 +19731,12 @@ function captureCloudSnapshot() {
 }
 
 function normalizeCloudRow(row = {}) {
+  // Journal text has its own owner-scoped cache. Never copy it into transferable
+  // browser settings, guest snapshots or offline settings diffs.
+  const settings = { ...migrateAppearanceSettings(row.settings) };
+  delete settings.planJournal;
   return {
-    settings: migrateAppearanceSettings(row.settings),
+    settings,
     bookmarks: Array.isArray(row.bookmarks) ? row.bookmarks : [],
     notes: row.notes && typeof row.notes === "object" ? row.notes : {},
     highlights: row.highlights && typeof row.highlights === "object" ? row.highlights : {},
@@ -20161,6 +20171,7 @@ async function loadCloudSync() {
       .maybeSingle();
     if (error) throw error;
     if (state.authUser?.id !== userId || accountDataOwner() !== userId) return;
+    globalThis.window?.BSBPlanJournal?.receive(userId, data?.settings?.planJournal);
     const latestLocal = captureCloudSnapshot();
     const offlineKey = `lw_offline_changes:${userId}`;
     const offlineChanges = localStorage.getItem(offlineKey);
@@ -20257,6 +20268,7 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
       readingPlans: globalThis.window?.BSBReadingPlans?.merge(
         current?.settings?.readingPlans, snapshot.settings?.readingPlans, window.BSBReadingPlans.capture(),
       ),
+      planJournal: globalThis.window?.BSBPlanJournal?.forUpload(userId, current?.settings?.planJournal) ?? current?.settings?.planJournal,
       coloringProgress: globalThis.window?.BSBColoring?.mergeProgress(
         current?.settings?.coloringProgress, snapshot.settings?.coloringProgress,
         globalThis.window?.BSBColoring?.captureProgress(),
@@ -20283,6 +20295,7 @@ async function upsertCloudSnapshot(snapshot = captureCloudSnapshot(), options = 
   applyStudyToolbarLayouts(mergeStudyToolbarLayouts(savedSnapshot.settings.studyToolbarLayouts, captureStudyToolbarLayouts()));
   applySyncedMemoryPassages(savedSnapshot.settings.memoryPassages);
   globalThis.window?.BSBReadingPlans?.receive(savedSnapshot.settings.readingPlans);
+  globalThis.window?.BSBPlanJournal?.receive(userId, savedSnapshot.settings.planJournal);
   const coloring=globalThis.window?.BSBColoring;
   coloring?.applyProgress(coloring.mergeProgress(savedSnapshot.settings.coloringProgress,coloring.captureProgress()), true);
   state.syncStatus = "synced";
@@ -46110,7 +46123,7 @@ window.setInterval(() => {
 window.addEventListener("online",()=>{
   if(document.getElementById("coloringBook"))void syncColoringOnOpen();
   void syncMemoryOnOpen();
-  if (localStorage.getItem("lw_reading_plans") || state.mode === "plans") void window.BSBReadingPlans.refresh();
+  if (state.authUser || state.mode === "plans") void window.BSBReadingPlans.refresh();
   void refreshStudyToolbarLayouts();
   void refreshCloudReadingPosition();
 });

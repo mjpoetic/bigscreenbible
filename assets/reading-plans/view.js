@@ -1,13 +1,14 @@
 (() => {
   "use strict";
   const progress = window.BSBReadingPlans;
+  const journal = window.BSBJournalView;
   const pageSize = 14;
   const collections = [
     ["Start with a week", ["peace", "parables", "storms", "prayer", "gratitude"]],
     ["Growing in faith", ["fruit", "rooted", "life", "wisdom"]],
     ["Journey through Scripture", ["gospels", "new-testament", "psalms", "whole-bible"]],
   ];
-  const tabs = { discover: "Discover", mine: "My Plans", completed: "Completed" };
+  const tabs = { discover: "Discover", mine: "My Plans", completed: "Completed", journal: "Journal" };
   const catalog = window.BSBPlanCatalog;
   const find = id => catalog().find(plan => plan.id === id);
   const status = plan => progress.status(plan, progress.capture()[plan.id]);
@@ -21,6 +22,7 @@
   function reset() {
     tab = detail = session = confirmAction = startDate = page = null;
     positions.clear();
+    journal?.reset();
   }
 
   function art(plan) {
@@ -103,7 +105,9 @@
     const completed = catalog().filter(({ id }) => statuses[id]?.complete).sort(latest);
     const selected = tab || (active.length ? "mine" : "discover");
     let body;
-    if (selected === "discover") {
+    if (selected === "journal") {
+      body = journal.library();
+    } else if (selected === "discover") {
       body = feature(catalog()[0], statuses[catalog()[0].id]) + collections.map(row => shelf(row, statuses)).join("");
     } else if (selected === "mine" && active.length) {
       body = `<h2>Continue reading</h2><div class="rp-cards">${active.map(plan => myPlan(plan, statuses[plan.id])).join("")}</div>`;
@@ -130,14 +134,14 @@
   function actions(plan, p) {
     if (!p || confirmAction === "restart") {
       return `<form class="rp-start" data-plan-start>
-        ${p ? "<p>Restarting clears your progress for this plan. Start over?</p>" : ""}
+        ${p ? "<p>Restarting clears progress and keeps your journal entries. Start over?</p>" : ""}
         <label>Start date <input type="date" required min="1000-01-01" max="9998-12-31" value="${startDate || localDateKey()}"></label>
         <button type="submit" class="rp-button rp-primary">${p ? "Restart plan" : "Start plan"} ${icons.chevron}</button>
         ${p ? '<button type="button" class="rp-button" data-plan="cancel">Cancel</button>' : ""}
       </form>`;
     }
     if (confirmAction === "remove") {
-      return `<div class="rp-controls"><p>Remove this plan and clear its progress?</p>
+      return `<div class="rp-controls"><p>Remove this plan and clear progress? Your journal entries will stay.</p>
         <button type="button" class="rp-button" data-plan="cancel">Cancel</button>
         <button type="button" class="rp-button rp-primary" data-plan="remove">Remove plan</button></div>`;
     }
@@ -164,6 +168,7 @@
   function schedule(plan, p) {
     const pages = Math.ceil(plan.days.length / pageSize);
     const start = page * pageSize;
+    const saved = p && journal?.entries();
     const rows = plan.days.slice(start, start + pageSize).map(({ title, chapters }, i) => {
       const index = i + start;
       const today = p && !p.record.paused && index === p.dayIndex;
@@ -178,9 +183,16 @@
           ${!canMark && read ? icons.done : ""}${ref}${canMark ? "" : icons.chevron}
         </button></span>`;
       }).join("");
+      const written = saved && chapters.some((_, slot) => window.BSBPlanJournal.hasText(
+        saved[window.BSBPlanJournal.keyFor(plan, p.record.run, index, slot)]));
+      const reflect = saved && (!p.future || written)
+        ? `<button type="button" data-plan="reflect" data-index="${index}" class="rp-day-journal"
+            aria-label="${written ? "Open journal" : "Reflect and pray"} for day ${index + 1}">
+            ${written ? icons.noteSaved : icons.noteAdd} ${written ? "View entry" : "Reflect &amp; pray"}
+          </button>` : "";
       return `<li ${today ? 'aria-current="date"' : ""}>
         <span class="rp-day">Day ${index + 1}${date ? `<small>${today ? "Today" : dateLabel(date)}</small>` : ""}</span>
-        <div>${title ? `<strong>${title}</strong>` : ""}<div class="rp-links">${links}</div></div>
+        <div>${title ? `<strong>${title}</strong>` : ""}<div class="rp-links">${links}</div></div>${reflect}
       </li>`;
     }).join("");
     return `<section class="rp-schedule" data-run="${p?.record.run || ""}" aria-label="Reading schedule">
@@ -218,9 +230,11 @@
     if (old) positions.set(old.dataset.location, {
       top: old.scrollTop, left: [...old.querySelectorAll(".rp-shelf")].map(el => el.scrollLeft),
     });
-    const content = detail ? details(detail) : landing();
-    return `<section class="rp-reader" aria-label="Reading Plans" data-location="${detail?.id || tab || "home"}">
-      <div class="rp-wrap ${detail ? "rp-inside" : ""}">${content}</div></section>`;
+    const editor = journal?.editor();
+    const content = editor || (detail ? details(detail) : landing());
+    const location = editor ? "entry" : detail?.id || tab || "home";
+    return `<section class="rp-reader" aria-label="Reading Plans" data-location="${location}">
+      <div class="rp-wrap ${editor ? "rp-writing" : detail ? "rp-inside" : ""}">${content}</div></section>`;
   }
 
   function refreshDate() {
@@ -240,6 +254,7 @@
   }
 
   function back() {
+    if (journal?.back()) return;
     if (confirmAction) {
       confirmAction = startDate = null;
       render();
@@ -316,7 +331,9 @@
       </div>`,
       bottom: `<div class="rp-context rp-end rp-glass">
         <span><strong>${title || ref}</strong><small>${label}</small></span>
-        <button type="button" class="rp-button" data-plan="return">Back to plan</button>${action}
+        <button type="button" class="rp-button" data-plan="return">Back to plan</button>
+        ${canMark ? `<button type="button" class="rp-button rp-reflect" data-plan="reflect">${icons.noteAdd} Reflect &amp; pray</button>` : ""}
+        ${action}
       </div>`,
     };
   }
@@ -332,13 +349,40 @@
       return;
     }
     if (action === "return") return showDetails(plan, index, true);
-    if (!progress.save(plan, run, action, ref)) return;
+    if (action === "reflect") {
+      const scroll = document.querySelector(".scripture")?.scrollTop || 0;
+      return journal.open(plan, run, index, ref, "reader", scroll);
+    }
+    markReading(plan, run, index, ref, action);
+  }
+
+  function markReading(plan, run, index, ref, action) {
+    if (!progress.save(plan, run, action, ref)) return false;
     const p = status(plan);
     const next = plan.days[index].chapters.find(key => !(p.record.marks[key] > 0));
     if (action === "read" && next) return openReading(plan, index, next);
     tab = p.complete ? "completed" : "mine";
     showDetails(plan, p.next?.index);
     showToast(action === "undo" ? "Marked unread" : p.complete ? "Plan complete · " + plan.title : `Day ${index + 1} complete`);
+  }
+
+  function returnFromJournal({ plan, run, index, ref, origin, scroll, key }, mark) {
+    if (origin === "journal") {
+      render();
+      (document.querySelector(`[data-entry="${key}"]`) || document.querySelector(".rp-wrap h1"))?.focus({ preventScroll: true });
+    } else if (status(plan)?.record.run !== run) {
+      showDetails(plan);
+    } else if (mark) {
+      if (markReading(plan, run, index, ref, "read") === false) showDetails(plan, index);
+    } else if (origin === "reader") {
+      const saved = positions.get(plan.id);
+      openReading(plan, index, ref);
+      if (saved) positions.set(plan.id, saved);
+      const scripture = document.querySelector(".scripture");
+      if (scripture) scripture.scrollTop = scroll;
+    } else {
+      showDetails(plan, index, true);
+    }
   }
 
   function setPage(number) {
@@ -375,6 +419,7 @@
       return;
     }
     if (action === "tab") {
+      if (id === "journal") journal.reset();
       tab = id;
       render();
       document.querySelector('.rp-tabs [aria-pressed="true"]').focus({ preventScroll: true });
@@ -394,6 +439,7 @@
     const p = status(plan);
     if (!p) return render();
     const run = Number(button.closest("[data-run]").dataset.run);
+    if (action === "reflect") return journal.open(plan, run, Number(index), null, "schedule");
     if (action === "read" || action === "undo") {
       if (!progress.save(plan, run, action, ref)) return;
       const updated = status(plan);
@@ -438,6 +484,7 @@
     root.querySelector("[data-plan-page]")?.addEventListener("change", e => setPage(Number(e.target.value)));
     const saved = positions.get(root.dataset.location);
     root.scrollTop = saved?.top || 0;
+    journal?.bind(root);
     observer = new ResizeObserver(entries => entries.forEach(({ target }) => syncShelf(target)));
     root.querySelectorAll(".rp-shelf").forEach((shelf, i) => {
       shelf.scrollLeft = saved?.left?.[i] || 0;
@@ -455,5 +502,5 @@
     controls.lastElementChild.disabled = shelf.scrollLeft >= max - 1;
   }
 
-  window.BSBPlansView = { view, bind, reset, back, reading, restore, readerBars, refreshDate };
+  window.BSBPlansView = { view, bind, reset, back, reading, restore, readerBars, refreshDate, art, returnFromJournal };
 })();

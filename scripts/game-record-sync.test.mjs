@@ -24,8 +24,8 @@ const client = { from() {
     insert(value) { operation = 'insert'; payload = clone(value); return this; },
     async maybeSingle() {
       if (failReads) return { error: new Error('offline') };
-      if (columns === 'plans:settings->readingPlans') {
-        return { data: clone({ plans: row?.settings.readingPlans }) };
+      if (columns === 'plans:settings->readingPlans,journal:settings->planJournal') {
+        return { data: clone({ plans: row?.settings.readingPlans, journal: row?.settings.planJournal }) };
       }
       if (columns === 'reading_position:settings->readingPosition') {
         return { data: clone({ reading_position: row?.settings.readingPosition }) };
@@ -64,7 +64,7 @@ function device() {
   for (const name of ['localDateKey', 'dateFromKey', 'dateKeyOffset', 'isDateKey', 'daysBetweenDateKeys', 'applyOfflineChanges']) {
     vm.runInContext(extract(name), ctx);
   }
-  for (const file of ['catalog', 'progress']) {
+  for (const file of ['catalog', 'progress', 'journal']) {
     vm.runInContext(readFileSync(new URL('../assets/reading-plans/' + file + '.js', import.meta.url), 'utf8'), ctx);
   }
   vm.runInContext(source.match(/const studyToolbarColors = \{[^]*?\n\};/)[0], ctx);
@@ -266,6 +266,74 @@ await phone.upsertCloudSnapshot();
 assert.equal(second.capture()[plan.id].removed, true);
 assert.deepEqual(clone(mac.blankLocalSnapshot().settings.readingPlans), {});
 console.log('Reading Plans sync passed for concurrent updates, offline changes, pause, undo, removal and a clean account.');
+
+// A plan may be removed or restarted while an old journal entry is still in use.
+const journal = mac.window.BSBPlanJournal, mobileJournal = phone.window.BSBPlanJournal;
+const entryKey = journal.keyFor(plan, run, 0, 0);
+const write = (store, field, value, key = entryKey) => {
+  const before = store.capture()[key];
+  const result = store.save('a', key, field, value, before);
+  assert.ok(result.entry, result.error);
+  return result.entry;
+};
+const oldest = write(journal, 'reflection', 'A long night');
+write(mobileJournal, 'prayer', 'Give me patience');
+write(mobileJournal, 'request', 'open');
+await Promise.all([mac.upsertCloudSnapshot(), phone.upsertCloudSnapshot()]);
+await first.refresh();
+await second.refresh();
+assert.deepEqual(clone(journal.capture()), clone(mobileJournal.capture()));
+assert.equal(journal.capture()[entryKey].prayer.value, 'Give me patience');
+assert.equal(mobileJournal.capture()[entryKey].reflection.value, 'A long night');
+assert.equal(row.settings.planJournal[entryKey].request.value, 'open');
+assert.ok(!JSON.stringify(mac.captureCloudSnapshot()).includes('A long night'));
+assert.ok(!JSON.stringify(mac.normalizeCloudRow(row)).includes('A long night'));
+assert.equal(row.settings.planJournal[entryKey].reflection.value, 'A long night');
+phone.state.authUser = null;
+phone.window.bsbOffline = {active: true};
+write(mobileJournal, 'request', 'answered');
+write(journal, 'reflection', 'A new morning');
+await mac.upsertCloudSnapshot();
+phone.state.authUser = {id: 'a'};
+phone.window.bsbOffline.active = false;
+await phone.upsertCloudSnapshot();
+await first.refresh();
+assert.equal(journal.capture()[entryKey].request.value, 'answered');
+assert.equal(mobileJournal.capture()[entryKey].reflection.value, 'A new morning');
+assert.ok(journal.save('a', entryKey, 'reflection', 'Outdated draft', oldest).conflict);
+write(journal, 'delete');
+await mac.upsertCloudSnapshot();
+write(mobileJournal, 'prayer', 'Delayed edit from an offline phone');
+await phone.upsertCloudSnapshot();
+assert.equal(journal.hasText(mobileJournal.capture()[entryKey]), false);
+assert.deepEqual(Object.keys(row.settings.planJournal[entryKey]), ['deleted']);
+write(journal, 'reflection', 'A fresh entry');
+await mac.upsertCloudSnapshot();
+await second.refresh();
+assert.equal(mobileJournal.capture()[entryKey].reflection.value, 'A fresh entry');
+assert.equal(mobileJournal.capture()[entryKey].prayer, undefined);
+const anotherRun = journal.keyFor(plan, run + 1, 0, 0);
+write(journal, 'prayer', 'A separate prayer', anotherRun);
+assert.equal(Object.keys(journal.capture()).length, 2);
+assert.deepEqual(clone(journal.merge({ ['__proto__']: {}, 'peace:1:0:3': oldest, [entryKey]: { prayer: {value: {}, at: -1} } })), {});
+assert.equal(journal.receive('b', journal.capture()), false);
+assert.equal(journal.save('b', entryKey, 'prayer', 'Wrong account').entry, undefined);
+mac.state.authUser = null;
+assert.equal(journal.owner(), null, 'Do not disclose a signed-in journal before authentication');
+mac.accountDataOwner = () => 'guest';
+assert.deepEqual(clone(journal.capture()), {});
+assert.ok(journal.save('guest', entryKey, 'reflection', 'Guest writing').entry);
+mac.accountDataOwner = () => 'b';
+mac.state.authUser = {id: 'b'};
+assert.deepEqual(clone(journal.capture()), {});
+mac.state.authUser = {id: 'a'};
+mac.accountDataOwner = () => 'a';
+await mac.upsertCloudSnapshot();
+assert.ok(!JSON.stringify(row).includes('Guest writing'));
+assert.equal(journal.capture()[anotherRun].prayer.value, 'A separate prayer');
+journal.forget('a');
+assert.deepEqual(clone(journal.capture()), {});
+console.log('Private plan journals sync per field, preserve prior runs, handle offline deletions and isolate owners.');
 
 const beforeSwitch = clone(row);
 mac.authenticatedSupabaseSession = async () => { mac.state.authUser = {id: 'b'}; return {user: {id: 'b'}}; };

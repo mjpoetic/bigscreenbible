@@ -73,13 +73,14 @@
     if (!client) return;
     try {
       const { data, error } = await client.from(cloudSyncTable)
-        .select("plans:settings->readingPlans").eq("user_id", userId).maybeSingle();
+        .select("plans:settings->readingPlans,journal:settings->planJournal").eq("user_id", userId).maybeSingle();
       if (error) throw error;
       if (state.authUser?.id !== userId || accountDataOwner() !== userId) return;
       receive(data?.plans);
+      const journalChanged = window.BSBPlanJournal?.receive(userId, data?.journal);
       // Retry changes made without a connection, including removals and restarts.
       const remote = merge(data?.plans);
-      if (Object.entries(capture()).some(([id, item]) => JSON.stringify(item) !== JSON.stringify(remote[id]))) {
+      if (journalChanged || Object.entries(capture()).some(([id, item]) => JSON.stringify(item) !== JSON.stringify(remote[id]))) {
         scheduleCloudSync();
       }
     } catch (error) {
