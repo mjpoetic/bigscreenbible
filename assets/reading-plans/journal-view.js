@@ -100,7 +100,7 @@
       ${matches.length > count ? '<button type="button" class="rp-button rp-more" data-journal="more">More entries</button>' : ""}`;
   }
 
-  function open(plan, run, index, ref, origin, scroll = 0, field = "reflection") {
+  function open(plan, run, index, ref, origin, scroll = 0, field = "reflection", groupId = null) {
     const data = entries();
     if (!data) return showToast("Your journal couldn’t be opened. Check your account and device storage.");
     const { chapters } = plan.days[index];
@@ -110,7 +110,7 @@
     if (!context) return;
     const entry = data[context.key];
     if (!entry?.reflection?.value.trim() && entry?.prayer?.value.trim()) field = "prayer";
-    current = { ...context, owner: store.owner(), origin, scroll, field, entry, guided: true };
+    current = { ...context, owner: store.owner(), origin, scroll, field, entry, guided: true, groupId };
     if (state.mode === "plans") render();
     else switchMode("plans", { immediate: true });
     const root = document.querySelector(".rp-reader");
@@ -151,8 +151,8 @@
     const p = progress.status(plan, progress.capture()[plan.id]);
     const mark = origin === "reader" && p?.record.run === run && !p.future && !p.record.paused && !(p.record.marks[ref] > 0);
     const more = mark && chapters.some(ch => ref !== ch && !(p.record.marks[ch] > 0));
-    const backLabel = { reader: "Back to reading", schedule: "Back to plan", journal: "Journal" }[origin];
-    const buttons = origin === "schedule" && chapters.length > 1
+    const backLabel = { reader: "Back to reading", schedule: "Back to plan", journal: "Journal", group: "Back to group" }[origin];
+    const buttons = (origin === "schedule" || origin === "group") && chapters.length > 1
       ? `<nav class="rp-slots" aria-label="Reading for this entry">${chapters.map((ch, i) =>
         `<button type="button" data-journal="chapter" data-slot="${i}" aria-pressed="${slot === i}">
           ${ch}${store.hasText(saved?.[store.keyFor(plan, run, index, i)]) ? icons.noteSaved : ""}</button>`).join("")}</nav>` : "";
@@ -190,8 +190,10 @@
               ${mark ? (more ? "Mark read &amp; continue" : "Mark as read") : "Done"} ${icons.done}
             </button>
           </div>
+          ${!pray && owner !== "guest" && window.BSBPlanGroups?.canShare(plan.id, current.groupId)
+            ? `<button type="button" class="rp-back" data-journal="share" disabled>${icons.people} Share reflection…</button>` : ""}
           ${owner === "guest" ? "" : privacy()}
-          ${origin === "journal" ? (confirming ? `<div class="rp-controls rp-delete"><p>Delete this reflection and prayer for ${ref}?</p>
+          ${origin === "journal" ? (confirming ? `<div class="rp-controls rp-delete"><p>Delete this reflection and prayer for ${ref}? Copies posted to groups will stay.</p>
             <button type="button" class="rp-button" data-journal="cancel">Cancel</button>
             <button type="button" class="rp-button" data-journal="delete">Delete entry</button></div>`
             : '<button type="button" class="rp-remove" data-journal="confirm">Delete entry</button>') : ""}
@@ -211,6 +213,8 @@
     const message = failure ? "" : entry?.[field]?.value.trim() ? "Saved on device" : "Optional";
     if (message !== status.textContent) status.textContent = message;
     const request = root.querySelector("[data-request]");
+    const share = root.querySelector('[data-journal="share"]');
+    if (share) share.disabled = !!failure || !entry?.reflection?.value.trim();
     if (request) {
       request.disabled = !(draft ?? entry?.prayer?.value)?.trim();
       if (request.disabled) request.value = "";
@@ -295,11 +299,15 @@
       return render();
     }
     if (current.failure) return document.querySelector("[data-save-error] button")?.focus();
+    if (journal === "share" && current.field === "reflection") {
+      const { plan, index, groupId, entry } = current;
+      return window.BSBPlanGroups.share(plan, index, groupId, entry.reflection.value);
+    }
     if (journal === "back" || journal === "cancel") return back();
     if (journal === "done" || journal === "mark") return finish(journal === "mark");
     if (journal === "chapter") {
       const { plan, run, index, origin } = current;
-      return open(plan, run, index, plan.days[index].chapters[+slot], origin);
+      return open(plan, run, index, plan.days[index].chapters[+slot], origin, 0, "reflection", current.groupId);
     }
     if (journal === "quiet") {
       current.quiet = true;

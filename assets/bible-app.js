@@ -6593,6 +6593,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.4": [
+      "Open Together in Reading Plans to start a group or accept an invitation. Invite friends or share a seven-day link or QR code. Follow one schedule or read at your own pace.",
+      "Post a reflection for the day, reply or leave a heart. Review a separate copy before sharing from your journal. Your prayers and reading progress stay private.",
+    ],
     "2026.12.26.3": [
       "In Big Screen settings, open Presenter Remote to start a button-free presentation. Open Presenter Remote in Settings on a second device signed into the same account.",
       "Preview Scripture privately, prepare a queue, control the display or switch to large one-handed controls. Double-tap the display or press Escape to end remote control.",
@@ -10344,7 +10348,7 @@ function socialProfileCard(prefix = "") {
   const moreAvatarSelected = socialAvatarMoreOptions.some((option) => option.key === draft.avatarKey);
   const profileStatus = state.socialProfileMessage || (hasProfile
     ? `Your profile is saved as @${state.socialProfile.username}.`
-    : "Create a profile if you want to add friends or play challenges. You can skip this and still sync your reading and study data. Friends see your profile name, and your email stays private.");
+    : "Create a profile to join reading groups, add friends or play challenges. You can still sync your study data without one. Your email is never shown on your profile.");
   return `
     <details class="account-card social-profile-card" data-social-profile-disclosure ${state.socialProfileOpen ? "open" : ""}>
       <summary class="social-profile-summary">
@@ -11289,7 +11293,7 @@ function friendsCard(prefix = "") {
       </section>
     `;
   }
-  if (!state.socialSafetyReady || !state.socialConsent || !state.socialAccessAllowed) return `<section class="account-card friends-card"><strong>Community Standards</strong><p>${state.socialConsent && !state.socialAccessAllowed ? 'Social access is suspended. Contact support@bigscreenbible.com for help or an appeal.' : state.socialSafetyReady ? 'Return to Social Profile to accept the Community Standards and use friends and games.' : 'Social safety settings are loading or unavailable. Try signing in again.'}</p></section>`;
+  if (!state.socialSafetyReady || !state.socialConsent || !state.socialAccessAllowed) return `<section class="account-card friends-card"><strong>Community Standards</strong><p>${state.socialConsent && !state.socialAccessAllowed ? 'Social access is suspended. Contact support@bigscreenbible.com for help or an appeal.' : state.socialSafetyReady ? 'Accept the Community Standards in Social Profile to use reading groups, friends and games.' : 'Social safety settings are loading or unavailable. Try signing in again.'}</p></section>`;
   const collections = friendshipCollections();
   const requestCount = collections.incoming.length;
   const tabs = [
@@ -18163,7 +18167,7 @@ function handleFriendAction(button) {
   if (["cancel", "decline", "remove"].includes(action)) return deleteFriendship(friendshipId, action);
 }
 
-function openSocialSafetyDialog(action, profileId, opener) {
+function openSocialSafetyDialog(action, profileId, opener, reportContext = "") {
   if (!profileId || !state.authUser || document.getElementById("socialSafetyDialog")) return;
   const userId = state.authUser.id;
   const dialog = document.createElement("dialog");
@@ -18173,10 +18177,11 @@ function openSocialSafetyDialog(action, profileId, opener) {
   const reporting = action === "report";
   const label = reporting ? "Report person or profile" : action === "block" ? "Block this person?" : "Unblock this person?";
   dialog.innerHTML = `<form><h2 id="socialSafetyTitle">${label}</h2>
-    <p>${reporting ? 'Report an offensive profile or harmful behavior. Reports are private and go to the moderation queue. You can also block this person immediately.' : action === 'block' ? 'This removes your friendship, stops requests and invitations in both directions, and ends any shared game rooms, including group rooms. They will not receive a block notification.' : 'You can find each other and send new requests again. Previous friendships and cancelled games will not be restored.'}</p>
+    <p>${reporting ? 'Report an offensive profile or harmful behavior. Reports are private and go to the moderation queue. You can also block this person immediately.' : action === 'block' ? 'This removes your friendship, stops requests and invitations in both directions, and ends any shared game rooms, including group rooms. You will no longer see one another in reading groups. If either of you hosts a group, the other person and their posts will be removed. They will not receive a block notification.' : 'You can find each other and send new requests again. Previous friendships and cancelled games will not be restored.'}</p>
     ${reporting ? `<label for="socialReportReason">Reason</label><select id="socialReportReason" required><option value="">Choose a reason</option><option value="harassment">Harassment or threats</option><option value="hate">Hate or offensive profile</option><option value="sexual">Sexual or exploitative content</option><option value="impersonation">Impersonation</option><option value="spam">Spam or scams</option><option value="other">Other safety concern</option></select><label for="socialReportDetails">Details (optional)</label><textarea id="socialReportDetails" maxlength="1000" rows="4" placeholder="Describe what happened. Do not include passwords or private account information."></textarea>` : ''}
     <p role="alert" id="socialSafetyError"></p><p>For urgent concerns, contact <a href="mailto:support@bigscreenbible.com">support@bigscreenbible.com</a>.</p>
     <div class="account-actions"><button class="ghost-btn" type="button" data-safety-cancel>Cancel</button><button class="primary-btn" type="submit">${reporting ? 'Send report' : action === 'block' ? 'Block person' : 'Unblock person'}</button></div></form>`;
+  if (reporting && reportContext) dialog.querySelector("#socialReportDetails").value = reportContext.slice(0, 800);
   document.body.append(dialog);
   let busy = false;
   dialog.querySelector("[data-safety-cancel]").onclick = () => closeSocialDialog(dialog);
@@ -18203,6 +18208,7 @@ function openSocialSafetyDialog(action, profileId, opener) {
         await loadSocialProfile();
         await loadFriendships({ render: false });
         await loadGameChallenges();
+        if (state.mode === "plans") window.BSBPlanGroups?.refresh();
       }
       closeSocialDialog(dialog);
       showToast(reporting ? "Report submitted for review" : action === "block" ? "Person blocked" : "Person unblocked");
@@ -39125,7 +39131,7 @@ async function applyStartupExperience({ updateReload = false } = {}) {
   if (state.startupApplied) return;
   state.startupApplied = true;
   const sharedRef = sharedReferenceFromUrl();
-  const requestedMode = requestedModeFromUrl();
+  const requestedMode = requestedModeFromUrl() || (globalThis.window?.BSBPlanGroups?.pending() ? "plans" : "");
   if (requestedMode === "vod") {
     state.mode = "reader";
     state.isVerseOfDayActive = false;

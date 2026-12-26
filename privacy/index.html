@@ -32,7 +32,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=20260713-refined" />
     <link rel="manifest" href="../site.webmanifest?v=20260713-refined" />
     <meta name="theme-color" content="#111d37" />
-    <script src="../assets/theme-catalog.js?v=2026.12.26.3"></script>
+    <script src="../assets/theme-catalog.js?v=2026.12.26.4"></script>
     <link rel="preload" href="../assets/fonts/cinzel-900-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,8 +43,8 @@
     <script>
       window.BigScreenBibleThemeCatalog.watchStoredTheme();
     </script>
-    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.26.3" />
-    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.26.3" />
+    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.26.4" />
+    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.26.4" />
   </head>
   <body class="about-body">
     <a class="skip-link" href="#main-content">Skip to policy</a>
@@ -128,6 +128,11 @@
           <p>If you use Friends, Big Screen Bible stores the Supabase user IDs of the requester and recipient, whether the relationship is pending or accepted, and its creation, response, and update times. Declining or cancelling a pending request, or removing an accepted friend, deletes that relationship row.</p>
           <p>Only the two participating signed-in users can read a friend-request or friendship row. Friends can see each other's social-profile identity, but friendship records do not include email addresses or private study data.</p>
 
+          <h3>Reading groups</h3>
+          <p>Read Together stores the group name, host, plan, optional start date, membership and invitation status, account IDs, posts, replies, hearts and activity times. Invitations expire after seven days. An invitation link or QR code contains a random key. Your browser may keep the key for the session so you can sign in to respond. Hosts can turn off a link at any time.</p>
+          <p>Eligible signed-in readers with an invitation can see the group details and host’s social profile. Anyone with a working link can pass it on. Members can see each other’s usernames, display names and avatars even when profile discovery is off. Members who join later can read earlier posts. Only the host sees the list of pending invitations.</p>
+          <p>Your checkmarks, journal entries and prayer status stay private. Sharing a reflection creates a separate copy of the text you review and post. The prayer field is never included. Editing or deleting a private entry leaves group posts unchanged. When reporting a post, you can edit the excerpt before sending it to moderators.</p>
+
           <h3>Live game challenges</h3>
           <p>If you challenge a friend to a game, Big Screen Bible stores the participating users' Supabase user IDs (two to ten players), the selected game mode and setup, a random seed used to give all players the same game, invitation and game status, expiration and activity times, and each player's ready state, score, progress, completion time, and applicable elapsed time.</p>
           <p>Only participating signed-in users with permitted social access can read a challenge or its player records. Supabase Realtime delivers authorized database changes to those players so invitations, ready state, scores, progress, and results can update while they play. Challenge records do not include email addresses, messages, notes, bookmarks, highlights, reading history, or reading streaks.</p>
@@ -166,6 +171,7 @@
             <li>Create and authenticate accounts, send confirmation or password-reset messages, and keep sessions signed in.</li>
             <li>Create and display an optional social identity and apply your discovery and friend-request choices.</li>
             <li>Find discoverable profiles, send and respond to friend requests, and maintain your friends list.</li>
+            <li>Manage invitations and membership in reading groups and display the reflections, replies and reactions you share.</li>
             <li>Send and respond to game challenges, start the same game for both friends, and show live progress, scores, and results.</li>
             <li>Save your preferences and restore your reading and study workspace.</li>
             <li>Sync settings, bookmarks, notes, highlights, history, streaks, reading plans, journal entries, Memorize passages and review progress across signed-in devices.</li>
@@ -203,7 +209,7 @@
 
         <section class="policy-section" id="social-safety">
           <h2>Social safety information</h2>
-          <p>We record the version and time of your acceptance of the social Community Standards. Blocking stores the two account IDs, the blocked username at the time, and the block time. Only you can read your blocked list. Blocking stops new friendships and invitations in both directions and cancels shared rooms.</p>
+          <p>We record the version and time of your acceptance of the social Community Standards. Blocking stores the two account IDs, the blocked username at the time, and the block time. Only you can read your blocked list. Blocking stops new friendships and invitations in both directions and cancels shared game rooms. In reading groups, blocked readers cannot see each other’s profiles, posts or reactions. If either reader hosts a group, the other is removed from that group.</p>
           <p>Reports store the reporter and reported account IDs, reason, optional details, a snapshot of the reported username, display name and avatar, the submission time, and review status. These records are available only to the operator and authorized moderators, not other app users. We use them to investigate abuse and enforce the Community Standards. Moderator suspension records are managed only on the server. Do not include passwords or unnecessary sensitive information in reports.</p>
           <p>Consent and safety records are retained while needed to operate the service or investigate abuse. They are removed with the associated account; blocking records are also removed when you unblock. Contact <a href="mailto:support@bigscreenbible.com">support@bigscreenbible.com</a> for safety or privacy questions.</p>
         </section>
@@ -219,6 +225,7 @@
           <h2>8. Your choices and requests</h2>
           <p>You can use the main Bible-reading features without an account. You can edit or remove individual notes, bookmarks, highlights, and history within the app, and you can clear local data through your browser or device settings. Signing out ends and removes the active account's reusable browser session but does not by itself delete local or cloud data. Forgetting a remembered account removes its saved identity, browser session, and local study snapshot from that browser.</p>
           <p>Restarting or removing a reading plan keeps your journal entries. To delete an entry, open it in Reading Plans under Journal and choose Delete entry. A removal marker without the text allows signed-in devices to sync that deletion.</p>
+          <p>To delete a group post, open its menu in Together. Authors and hosts can remove posts, including replies to them. Leaving or being removed from a group deletes your contributions and replies to your posts. A removal record prevents rejoining by link. Ending a group deletes its membership, invitations and discussions. Deleting your profile or account also ends groups you host and removes your memberships elsewhere. These actions do not erase separate safety reports or copies other people have made.</p>
           <p>You can edit your username, display name, avatar, discovery setting, and friend-request preference in the Account panel. You can turn discovery off at any time. You can delete your account and profile using Delete account in the Account panel.</p>
           <p>You can cancel a request you sent, accept or decline a request you received, and remove an accepted friendship in the Friends panel. Removing a friendship does not delete either user's profile or account.</p>
           <p>You can cancel a pending game challenge you sent, decline one you received, or end an accepted challenge for both participants. Completed challenge history is currently retained with the participating accounts and does not have an individual deletion control.</p>

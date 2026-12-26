@@ -1,6 +1,6 @@
 # Supabase setup for Big Screen Bible
 
-Use this when you are ready to turn on account sync, signed-in social profiles, friendships, and live friend game challenges.
+Use this when you are ready to turn on account sync, signed-in social profiles, friendships, reading groups and live friend game challenges.
 
 ## 1. Create or open your Supabase project
 
@@ -38,6 +38,14 @@ Game-room policies enforce that:
 - Only the host can start, at least two people must have joined, and every joined player must be ready.
 
 The schema also adds both room tables to the `supabase_realtime` publication. The app listens for authorized Postgres changes so invitations, ready state, progress, scores, and final results update without a manual refresh. Private Realtime Presence channels show which joined players are currently online in a lobby.
+
+### Reading Plans · Read Together
+
+For an existing project with social safety enabled, apply `supabase/migrations/20261226170036_reading_plan_groups.sql` and then `supabase/migrations/20261226170645_reading_plan_group_access.sql` once before serving the matching website. New projects using the full schema already include both. The authenticated `bsb_read_together` operation checks the account, social access, membership, blocks and host permissions. Keep the four group tables private. Group operations never read personal reading marks or journal entries.
+
+Open **Reading Plans → Together** to create a group and invite an existing friend or create a seven-day link. The host can revoke the link in **People**. A shared schedule sets a common reading day. A flexible group uses each reader’s next unfinished chapter. Both keep personal progress independent. When adding a catalog plan, update the database day-count constraint in a migration.
+
+Run `npm run test:reading-groups` and `npm run test:reading-groups-browser` with Playwright Chromium installed. Both use an in-memory PostgreSQL database and synthetic accounts.
 
 ### Presenter Remote
 
