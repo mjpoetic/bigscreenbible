@@ -126,11 +126,81 @@ window.BSBPresenter = (() => {
     if (active(host)) send("available", { display: host.id, name: host.name, revision: host.revision });
   }
 
+  // Start is a local gesture. Reuse the same element for later WebKit playback.
+  // The short silent WAV expires by itself and never replaces a playing chapter.
+  function primeMedia() {
+    const media = new Audio("data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==");
+    media.play().catch(() => {});
+    return media;
+  }
+
+  const speeds = [0.75, 1, 1.25, 1.5, 2];
+  function player() {
+    const panel = document.getElementById("audioBible");
+    return panel?.presenterStatus ? panel : null;
+  }
+
+  function stopAudio() {
+    if (host) player()?.dismiss();
+  }
+
+  function audioState(session) {
+    const currentPlayer = player();
+    if (currentPlayer) return currentPlayer.presenterStatus();
+    const version = state.versions[0];
+    const numbers = state.sharedPassage?.verses;
+    if (numbers?.some((n, i) => n !== numbers[0] + i)) return { status: "unavailable", error: "Choose a continuous verse range for audio." };
+    if (!audioBibleAvailable(state.isVerseOfDayActive ? undefined : state.verse, true)) {
+      return { status: "unavailable", error: "No recording for this passage." };
+    }
+    const choices = version === "BSB" ? bsbNarrators : mappedNarrators(version, state.reference, state.verse) || [];
+    const voices = choices.map(({ value, label }) => ({ value, label }));
+    const preferred = session.voices.get(version) || localStorage.getItem("bsbNarrator:" + version);
+    const voice = voices.find(item => item.value === preferred)?.value || voices[0]?.value || session.voices.get(version);
+    return { status: "idle", speed: session.speed, voices, voice };
+  }
+
+  function controlAudio(session, action, value) {
+    const info = audioState(session);
+    if (info.status === "unavailable") throw Error(info.error);
+    if (action === "speed") {
+      if (!speeds.includes(value)) throw Error("Choose an available speed.");
+      session.speed = value;
+    }
+    if (action === "voice") {
+      if (!info.voices.some(item => item.value === value)) throw Error("Choose an available narrator.");
+      session.voices.set(state.versions[0], value);
+    }
+    if (action !== "play") return player()?.presenterControl(action, value);
+    stopAudio();
+    const selection = state.sharedPassage?.verses.filter(n => n >= state.verse);
+    openAudioBible(false, {
+      media: session.media, speed: session.speed, voice: info.voice,
+      range: selection?.length ? { reference: formatReferenceLabel(state.reference, selection), presenterRange: true } : null,
+      changed() {
+        clearTimeout(session.audioUpdate);
+        session.audioUpdate = setTimeout(() => {
+          if (active(session) && !session.busy) publish(session);
+        }, 90);
+      },
+    });
+  }
+
+  // If the browser still requires permission, a tap grants it without adding
+  // controls or an error message to the audience screen.
+  document.addEventListener("click", () => {
+    if (!host || player()?.presenterStatus().status !== "error") return;
+    stopAudio();
+    host.media = primeMedia();
+    publish(host);
+  });
+
   function startHost(name, fullscreen) {
     if (!connected || !current() || state.mode !== "big") return;
     close();
     document.getElementById("audioBible")?.dismiss();
-    host = { id: id(), name, revision: 0, mask: "live", frozen: false, fullscreen };
+    host = { id: id(), name, revision: 0, mask: "live", frozen: false, fullscreen,
+      media: primeMedia(), speed: 1, voices: new Map() };
     timer = setInterval(tick, heartbeat);
     document.documentElement.dataset.presenting = "live";
     setPresentationNoButtons(true);
@@ -140,6 +210,9 @@ window.BSBPresenter = (() => {
   }
 
   function stopHost() {
+    stopAudio();
+    clearTimeout(host.audioUpdate);
+    host.media.pause();
     send("ended", { display: host.id });
     if (host.fullscreen && isFullscreenActive()) void exitFullscreen();
     host = null;
@@ -195,7 +268,10 @@ window.BSBPresenter = (() => {
     const runs = [];
     const origin = screen.getBoundingClientRect();
     const range = document.createRange();
+    const passage = screen.querySelector(".presentation-passage");
+    const shift = new DOMMatrixReadOnly(getComputedStyle(passage).transform).m41;
     for (const element of screen.querySelectorAll(".presentation-copy, .presentation-reference-label, .presentation-version-label, .presentation-part-position")) {
+      const offset = passage.contains(element) ? shift : 0;
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node; (node = walker.nextNode());) {
         const style = getComputedStyle(node.parentElement);
@@ -213,7 +289,7 @@ window.BSBPresenter = (() => {
           range.setEnd(node, end);
           const box = range.getBoundingClientRect();
           if (box.width && box.height) runs.push({
-            text: text.slice(start, end), x: box.x - origin.x, y: box.y - origin.y + box.height / 2,
+            text: text.slice(start, end), x: box.x - origin.x - offset, y: box.y - origin.y + box.height / 2,
             width: box.width, size: parseFloat(style.fontSize), color: style.color,
             family: style.fontFamily, weight: style.fontWeight,
           });
@@ -237,7 +313,7 @@ window.BSBPresenter = (() => {
       key: state.reference, verse: state.verse, frozen: session.frozen, mask: session.mask,
       back: !screen.querySelector("#presentationPrev").disabled,
       next: next && { reference: next.querySelector("strong").textContent, text: next.querySelector("p").textContent },
-      preview: measure(screen),
+      audio: audioState(session), preview: measure(screen),
     };
   }
 
@@ -286,24 +362,49 @@ window.BSBPresenter = (() => {
     return [state.reference, state.verse, state.presentationPart, state.versions[0]].join("/");
   }
 
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  async function leaveSlide(session, direction) {
+    const old = document.querySelector(".presentation.open .presentation-passage");
+    if (!old || reduced()) return;
+    const before = position();
+    const exit = old.animate([{ opacity: 1 }, { opacity: 0, transform: "translateX(" + (-direction * 16) + "vw)" }],
+      { duration: 155, easing: "ease-in", fill: "forwards" });
+    await exit.finished.catch(() => {});
+    exit.cancel();
+    if (!active(session) || before !== position()) throw Error("The display moved. Try again.");
+    presentationEnterDirection = direction;
+  }
+
   async function applyCommand(session, { action, value, request, revision }) {
     if (typeof request !== "string" || !request || request === session.busy) return;
     if (action === "end") return setPresentationNoButtons(false);
-    if (session.busy || revision !== session.revision || session.position !== position()) {
+    // Audio follow can advance between a tap and delivery. Stopping the current
+    // player should still work even when the operator saw the previous verse.
+    const stopping = ["stop", "pause"].includes(action) && player() && revision === session.revision;
+    if (session.busy || (!stopping && (revision !== session.revision || session.position !== position()))) {
       publish(session, true, request, "The display changed. Check the preview and try again.");
       return;
     }
     session.busy = request;
     let error;
     try {
-      if (action === "freeze") session.frozen = !session.frozen;
-      else if (action === "mask" && ["live", "black", "clear"].includes(value)) {
+      if (action === "freeze") {
+        session.frozen = !session.frozen;
+        if (session.frozen) player()?.presenterControl("pause");
+      } else if (action === "mask" && ["live", "black", "blur", "clear"].includes(value)) {
         session.mask = value;
         document.documentElement.dataset.presenting = value;
-      } else if (session.frozen) throw Error("Unfreeze to change the passage.");
+      } else if (action === "stop") stopAudio();
+      else if (session.frozen) throw Error("Unfreeze to change the passage.");
+      else if (["play", "pause", "resume", "speed", "voice"].includes(action)) controlAudio(session, action, value);
       else if (action === "next" || action === "previous") {
         const direction = action === "next" ? 1 : -1;
-        if (adjacentPresentationContent(direction)) moveVerse(direction);
+        if (adjacentPresentationContent(direction)) {
+          stopAudio();
+          await leaveSlide(session, direction);
+          moveVerse(direction);
+        }
       } else if (action === "larger" || action === "smaller") {
         adjustPresentationTextScale(action === "larger" ? 0.1 : -0.1);
       } else if (action === "theme" && presentationThemeCodes.includes(value)) setPresentationTheme(value);
@@ -324,6 +425,8 @@ window.BSBPresenter = (() => {
         if (!connected || before !== position()) {
           throw Error("The display moved. Try again.");
         }
+        stopAudio();
+        await leaveSlide(session, 1);
         if (!changeVersion) {
           state.reference = item.key;
           state.verse = item.verses[0];
@@ -461,7 +564,7 @@ window.BSBPresenter = (() => {
         ${display ? `
         <section class="pr-live" aria-label="Remote">
           <div class="pr-row"><b id="pr-state">Connecting</b><strong id="pr-ref" aria-live="polite"></strong><small id="pr-page"></small></div>
-          <div id="pr-preview"></div>
+          <div id="pr-preview"><div id="pr-image"></div></div>
           <div id="pr-next"></div>
           <div class="pr-nav">
             <button data-command="previous">‹ &nbsp; Previous</button>
@@ -469,8 +572,20 @@ window.BSBPresenter = (() => {
           </div>
           <div class="pr-controls">
             <button data-command="black">Blackout</button>
+            <button data-command="blur">Blur</button>
             <button data-command="clear">Clear</button>
             <button data-command="freeze">Freeze</button>
+          </div>
+          <div class="pr-audio" role="group" aria-label="Audio Bible">
+            <div class="pr-row">
+              <div><strong>Audio Bible</strong><small id="pr-audio-state" role="status"></small></div>
+              <button class="pr-main" id="pr-play" data-command="play">Play</button>
+              <button data-command="stop">Stop</button>
+            </div>
+            <div class="pr-row" id="pr-recording">
+              <select aria-label="Narrator" id="pr-voice"></select>
+              <select aria-label="Playback speed" id="pr-speed">${speeds.map(rate => `<option value="${rate}">${rate}×</option>`).join("")}</select>
+            </div>
           </div>
           <div class="pr-format">
             <label>Translation<select id="pr-version">${versions}</select></label>
@@ -516,6 +631,8 @@ window.BSBPresenter = (() => {
       save();
     };
     if (display) {
+      $("#pr-speed").onchange = e => command("speed", Number(e.target.value));
+      $("#pr-voice").onchange = e => command("voice", e.target.value);
       $("#pr-version").onchange = e => command("version", e.target.value);
       $("#pr-theme").onchange = e => command("theme", e.target.value);
       if ($("#pr-awake")) $("#pr-awake").onchange = e => {
@@ -561,11 +678,11 @@ window.BSBPresenter = (() => {
   function command(action, value) {
     if (!ready()) return;
     const c = controller, frame = c.frame;
-    if (["black", "clear"].includes(action)) {
+    if (["black", "blur", "clear"].includes(action)) {
       value = frame.mask === action ? "live" : action;
       action = "mask";
     }
-    if (frame.frozen && !["mask", "freeze", "end"].includes(action)) return message("Unfreeze to change the passage.");
+    if (frame.frozen && !["mask", "freeze", "stop", "end"].includes(action)) return message("Unfreeze to change the passage.");
     if (action === "next" && c.upNext) {
       value = c.upNext;
       action = "present";
@@ -615,27 +732,55 @@ window.BSBPresenter = (() => {
     $("#pr-link").classList.toggle("pr-connected", Boolean(display && online));
     for (const button of dialog.querySelectorAll("[data-command], [data-do=end], [data-do=present], [data-play], #pr-version, #pr-theme")) {
       const action = button.dataset.command;
-      button.disabled = !ready() || (frame.frozen && !["freeze", "black", "clear"].includes(action) && button.dataset.do !== "end")
+      button.disabled = !ready() || (frame.frozen && !["freeze", "black", "blur", "clear", "stop"].includes(action) && button.dataset.do !== "end")
         || (action === "previous" && !frame.back) || (action === "next" && !frame.next && !controller.upNext)
         || (action === "smaller" && frame.scale <= 0.6) || (action === "larger" && frame.scale >= 1.6);
     }
     if (!frame) return;
-    $("#pr-state").textContent = !online ? "Offline" : frame.mask === "black" ? "Blackout" : frame.mask === "clear" ? "Clear" : frame.frozen ? "Frozen" : "Live";
+    refreshAudio(frame);
+    $("#pr-state").textContent = !online ? "Offline" : frame.mask === "black" ? "Blackout" : frame.mask === "blur" ? "Blurred" : frame.mask === "clear" ? "Clear" : frame.frozen ? "Frozen" : "Live";
     $("#pr-ref").textContent = frame.reference + " · " + translationDisplayCode(frame.version);
     $("#pr-page").textContent = frame.page + 1 + " / " + frame.pages;
     $("#pr-size").textContent = Math.round(frame.scale * 100) + "%";
     $("#pr-version").value = frame.version;
     $("#pr-theme").value = frame.theme;
-    for (const action of ["black", "clear", "freeze"]) {
+    for (const action of ["black", "blur", "clear", "freeze"]) {
       const button = $('[data-command="' + action + '"]');
       const pressed = action === "freeze" ? frame.frozen : action === frame.mask;
       button.setAttribute("aria-pressed", pressed);
       button.textContent = pressed ? action === "freeze" ? "Unfreeze" : "Restore" :
-        { black: "Blackout", clear: "Clear", freeze: "Freeze" }[action];
+        { black: "Blackout", blur: "Blur", clear: "Clear", freeze: "Freeze" }[action];
     }
     $("#pr-next").innerHTML = controller.upNext
       ? `<strong>Next in queue</strong><p>${escaped(controller.upNext.ref)} · ${escaped(translationDisplayCode(controller.upNext.version))}</p>`
       : frame.next ? `<strong>Up next · ${escaped(frame.next.reference)}</strong><p>${escaped(frame.next.text)}</p>` : "End of passage";
+  }
+
+  function refreshAudio(frame) {
+    const info = frame.audio;
+    const panel = $(".pr-audio");
+    panel.hidden = !info;
+    $('[data-command="blur"]').hidden = !info;
+    if (!info) return;
+    const { status, voices = [] } = info;
+    const disabled = !ready() || frame.frozen || status === "unavailable" || status === "loading";
+    const play = $("#pr-play");
+    play.disabled = disabled;
+    play.dataset.command = status === "playing" ? "pause" : status === "paused" ? "resume" : "play";
+    play.textContent = { pause: "Pause", resume: "Resume", play: status === "error" ? "Retry" : "Play" }[play.dataset.command];
+    $('[data-command="stop"]').disabled = !ready() || ["idle", "unavailable"].includes(status);
+    $("#pr-audio-state").textContent = info.error || ({
+      playing: "Playing on display", paused: "Paused", loading: "Loading…", ended: "Finished", idle: "Play on display",
+    })[status];
+    const voice = $("#pr-voice");
+    const options = voices.map(v => `<option value="${escaped(v.value)}">${escaped(v.label)}</option>`).join("");
+    if (voice.innerHTML !== options) voice.innerHTML = options;
+    voice.value = info.voice || "";
+    voice.hidden = !voices.length;
+    voice.disabled = disabled || voices.length < 2;
+    $("#pr-recording").hidden = status === "unavailable";
+    $("#pr-speed").value = info.speed;
+    $("#pr-speed").disabled = disabled;
   }
 
   function validFrame(frame) {
@@ -647,16 +792,25 @@ window.BSBPresenter = (() => {
   function drawPreview(frame) {
     const { preview, mask } = frame;
     const area = $("#pr-preview");
+    const image = $("#pr-image");
+    const previous = controller.lastSlide;
+    controller.lastSlide = frame;
+    area.dataset.mask = mask;
+    image.setAttribute("aria-hidden", String(mask !== "live"));
+    const moved = previous && (frame.key !== previous.key || frame.verse !== previous.verse ||
+      frame.page !== previous.page || frame.version !== previous.version);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", `0 0 ${preview.width} ${preview.height}`);
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", mask === "live" ? preview.runs.map(run => run.text).join(" ") : mask === "black" ? "Blackout" : "Clear");
-    svg.style.backgroundColor = mask === "black" ? "black" : preview.color;
+    svg.setAttribute("aria-label", preview.runs.map(run => run.text).join(" "));
+    svg.style.backgroundColor = preview.color;
     // Only allow the gradient functions used by the built-in themes.
-    if (mask !== "black" && /^([\d.,% ()-]|radial-gradient|linear-gradient|rgba?|circle|at|deg|px)+$/.test(preview.background)) {
+    if (/^([\d.,% ()-]|radial-gradient|linear-gradient|rgba?|circle|at|deg|px)+$/.test(preview.background)) {
       svg.style.backgroundImage = preview.background;
     }
-    if (mask === "live") for (const run of preview.runs) {
+    const group = document.createElementNS(svg.namespaceURI, "g");
+    svg.append(group);
+    for (const run of preview.runs) {
       const text = document.createElementNS(svg.namespaceURI, "text");
       text.textContent = run.text;
       text.setAttribute("x", Number(run.x));
@@ -669,9 +823,16 @@ window.BSBPresenter = (() => {
       text.style.fontWeight = run.weight;
       text.style.color = run.color;
       text.style.fill = "currentColor";
-      svg.append(text);
+      group.append(text);
     }
-    area.replaceChildren(svg);
+    // Retain the layer while changing masks so a fade can be reversed mid-flight.
+    if (moved || !previous || JSON.stringify(previous.preview) !== JSON.stringify(preview)) image.replaceChildren(svg);
+    if (moved && mask === "live" && !reduced()) {
+      const back = frame.key === previous.key && (frame.verse < previous.verse ||
+        (frame.verse === previous.verse && frame.page < previous.page));
+      image.animate([{ opacity: 0, transform: "translateX(" + (back ? -16 : 16) + "%)" },
+        { opacity: 1, transform: "none" }], { duration: 320, easing: "ease-out" });
+    }
     if (!controller.searchId) $("#pr-edition").value = frame.version;
     drawQueue();
   }
@@ -844,7 +1005,7 @@ window.BSBPresenter = (() => {
   }
 
   return {
-    settingsRow, sync, forget(user) { localStorage.removeItem(storageKey(user)); },
+    settingsRow, sync, stopAudio, forget(user) { localStorage.removeItem(storageKey(user)); },
     get active() { return Boolean(host || controller); },
     get open() { return Boolean(dialog); },
     get frozen() { return Boolean(host?.frozen); },

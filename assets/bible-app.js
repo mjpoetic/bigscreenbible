@@ -6593,6 +6593,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.6": [
+      "Presenter Remote now fades to black, blurs Scripture and slides between verses. Use the Audio Bible controls on the remote to play narration on the display, change the narrator or adjust speed.",
+    ],
     "2026.12.26.5": [
       "Fixed a connection issue that kept Start presentation disabled for signed-in devices.",
     ],
@@ -20389,12 +20392,12 @@ async function syncNowAccount() {
   }
 }
 
-function audioBibleAvailable(verse) {
+function audioBibleAvailable(verse, allowSelection = false) {
   const edition = state.versions[0];
   const editions = mappedNarrators(edition, state.reference, verse);
   const supported = editions ? editions.length > 0 : versionHasAudio(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
-    && !state.sharedPassage && (!state.isVerseOfDayActive || verse == null);
+    && (allowSelection || !state.sharedPassage) && (!state.isVerseOfDayActive || verse == null);
 }
 
 // Each narrator has independent track boundaries. Never reuse another voice’s timings.
@@ -20475,10 +20478,13 @@ function audioBibleButton() {
     </button>`;
 }
 
+const bsbNarrators = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
+
 // Keep the media element outside #app so ordinary reader renders don't interrupt playback.
-function openAudioBible(startChapter = false) {
+function openAudioBible(startChapter = false, presenter = null) {
   const planChapter = window.BSBPlansView?.reading();
-  const daily = state.isVerseOfDayActive ? state.verseOfDayItem : null;
+  // A queued range uses the bounded passage clock but retains normal verse pagination.
+  const daily = presenter?.range || (state.isVerseOfDayActive ? state.verseOfDayItem : null);
   const panel = document.createElement("aside");
   panel.id = "audioBible";
   panel.setAttribute("aria-label", "Audio Bible Beta");
@@ -20547,7 +20553,12 @@ function openAudioBible(startChapter = false) {
     }
   };
   if (state.mode === "big") panel.syncPresentationPalette();
-  const mediaElement = panel.querySelector("audio");
+  const mediaElement = presenter?.media || panel.querySelector("audio");
+  const listeners = new AbortController();
+  if (presenter) {
+    panel.inert = true;
+    panel.querySelector("audio").replaceWith(mediaElement);
+  }
   const audio = window.BibleAudioSync.narrationTransport(mediaElement);
   const clock = window.BibleAudioSync.createClock(audio, advanceChapter);
   if (daily || planChapter) {
@@ -20585,10 +20596,10 @@ function openAudioBible(startChapter = false) {
   panel.addEventListener("click", event => {
     if (audio.paused && event.target.closest("[data-play], [data-mini-play], [data-retry]")) claimPlayback();
   }, true);
-  audio.addEventListener("play", claimPlayback);
+  audio.addEventListener("play", claimPlayback, { signal: listeners.signal });
   audio.addEventListener("pause", () => {
     if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);
-  });
+  }, { signal: listeners.signal });
   const background = window.bsbAmbient?.bindNarration(panel, audio, () =>
     (daily || planChapter || sleep.atBoundary) && (audio.ended || clock.currentTime >= clock.duration));
   if (daily || planChapter) {
@@ -20605,7 +20616,7 @@ function openAudioBible(startChapter = false) {
   let availableNarrators = [];
   const narrator = panel.querySelector("[data-narrator]");
   const credits = panel.querySelector("[data-audio-credit]");
-  let speed = 1;
+  let speed = presenter?.speed || 1;
   const playButton = panel.querySelector("[data-play]");
   const seek = panel.querySelector("[data-audio-seek]");
   if (daily) seek.setAttribute("aria-label", "Seek in daily passage");
@@ -20668,6 +20679,7 @@ function openAudioBible(startChapter = false) {
       pendingVerse = null;
       if (start == null) {
         audio.pause();
+        panel.presenterUnavailable?.();
         showToast("This verse is unavailable in the recording.");
         return false;
       }
@@ -20939,10 +20951,10 @@ function openAudioBible(startChapter = false) {
     return estimatedTimings().find(([n]) => n === number)?.[1];
   }
   function followPresentation(seconds) {
-    if (pendingVerse != null || playButton.disabled || !panel.isConnected) return;
+    if (pendingVerse != null || playButton.disabled || !panel.isConnected || window.BSBPresenter?.frozen) return;
     if (scrubbing && !previewOrigin) previewOrigin = { reference: state.reference, verse: state.verse, presentationPart: state.presentationPart };
     const starts = dailyTimings || chapterTimings || estimatedTimings();
-    const pages = daily ? verseOfDayPresentationPages(daily) : null;
+    const pages = daily && !daily.presenterRange ? verseOfDayPresentationPages(daily) : null;
     const target = window.BibleAudioSync.presentationPosition(starts, seconds + offset + 0.001, clock.duration, n => {
       if (pages) return pages.filter(page => page.verse === n).map(page => page.text);
       const verse = bibleData[reference].verses.find(item => item.n === n);
@@ -21035,7 +21047,11 @@ function openAudioBible(startChapter = false) {
   };
   audio.ontimeupdate = audio.onseeked = audio.ondurationchange = audio.onloadedmetadata = updateProgress;
   let reference;
+  let voices = [], voice = "", playbackError = "";
   function narratorChoices(selected, options) {
+    voices = options.map(({ value, label }) => ({ value: String(value ?? selected), label }));
+    voice = String(selected ?? voices[0]?.value ?? "");
+    presenter?.changed();
     const label = translationDisplayCode(edition);
     if (options.length === 1) {
       narrator.textContent = label + " · " + options[0].label;
@@ -21057,6 +21073,8 @@ function openAudioBible(startChapter = false) {
     background?.stop();
     panel.expand();
     status.textContent = "Can’t stream this chapter. Check your connection and retry.";
+    playbackError = status.textContent;
+    presenter?.changed();
     retry.hidden = false;
   }
   let recording, pendingResume;
@@ -21095,8 +21113,9 @@ function openAudioBible(startChapter = false) {
     clock.currentTime = Math.min(seconds, clock.duration);
     updateProgress();
   }
-  audio.addEventListener("loadedmetadata", restorePosition);
+  audio.addEventListener("loadedmetadata", restorePosition, { signal: listeners.signal });
   async function load(play = false, choice, verse = null, chapter = state.reference, resumeAt = null) {
+    playbackError = "";
     sleep.beforeLoad();
     pendingResume = resumeAt;
     dailyTimings = null;
@@ -21113,9 +21132,10 @@ function openAudioBible(startChapter = false) {
     reference = chapter;
     if (edition !== state.versions[0]) availableNarrators = [];
     edition = state.versions[0];
+    choice ??= presenter?.voice;
     try { choice ??= localStorage.getItem("bsbNarrator:" + edition); } catch { /* Default recording. */ }
     const [bsb, web] = window.bibleAudioFiles[reference];
-    const bsbOptions = [{ value: "souer", label: "Bob Souer" }, { value: "hays", label: "Barry Hays" }];
+    const bsbOptions = bsbNarrators;
     const localBSB = edition === "BSB" && choice !== "hays";
     const options = mappedNarrators(edition, reference);
     if (options && !options.length) return unavailable();
@@ -21179,6 +21199,7 @@ function openAudioBible(startChapter = false) {
           cache: "no-store", signal: request.signal,
         });
         if (response.status === 404 && internationalAudio(edition) && !request.signal.aborted) {
+          if (presenter) return unavailable();
           dismiss();
           showToast("Audio is unavailable for this chapter.");
           return;
@@ -21236,6 +21257,8 @@ function openAudioBible(startChapter = false) {
           audio.pause();
           playButton.disabled = miniPlay.disabled = true;
           status.textContent = "Choose a recording with verse timings to hear this passage.";
+          playbackError = status.textContent;
+          presenter?.changed();
           panel.expand();
           return;
         }
@@ -21261,10 +21284,12 @@ function openAudioBible(startChapter = false) {
     audio.setChapter?.(reference, edition, segment);
     audio.defaultPlaybackRate = audio.playbackRate = speed;
     const canStart = sleep.loaded();
+    presenter?.changed();
     if (shouldPlay && canStart) audio.play().catch(error => {
       if (request.signal.aborted || !audio.paused) return;
       setNarrationSession(false);
       background?.stop();
+      if (presenter) reportPlaybackError(error);
       if (error.name === "NotAllowedError") {
         status.textContent = "Press play to continue.";
         if (state.mode === "big") panel.expand();
@@ -21273,6 +21298,11 @@ function openAudioBible(startChapter = false) {
   }
   function dismiss() {
     pendingChapter?.abort();
+    listeners.abort();
+    if (presenter) {
+      audio.onplay = audio.onpause = audio.onended = audio.onerror = null;
+      audio.ontimeupdate = audio.onseeked = audio.ondurationchange = audio.onloadedmetadata = null;
+    }
     document.removeEventListener("pointerdown", outsideMenu, true);
     for (const event of wakeEvents) document.removeEventListener(event, wakePlayer, true);
     clearTimeout(dimTimer);
@@ -21411,15 +21441,53 @@ function openAudioBible(startChapter = false) {
   };
   panel.syncReader = () => {
     if (planChapter !== window.BSBPlansView?.reading()) return dismiss();
-    if (daily !== (state.isVerseOfDayActive ? state.verseOfDayItem : null)) return dismiss();
+    if (!presenter?.range && daily !== (state.isVerseOfDayActive ? state.verseOfDayItem : null)) return dismiss();
     syncPresentation();
     requestAnimationFrame(observeControls);
-    if (!["reader","parallel","big"].includes(state.mode) || !audioBibleAvailable() || window.BSBImportedReader?.isActive()) dismiss();
+    if (!["reader","parallel","big"].includes(state.mode) || !audioBibleAvailable(undefined, Boolean(presenter?.range)) || window.BSBImportedReader?.isActive()) dismiss();
     else if (edition !== state.versions[0] || (reference !== state.reference && !(state.mode === "big" && bigMode === "manual"))) {
       load(!audio.paused || playAfterLoad, undefined, state.mode === "big" ? state.verse : null);
     }
   };
+  function reportPlaybackError(error) {
+    if (!panel.isConnected) return;
+    playbackError = error.name === "NotAllowedError"
+      ? "Tap once on the display to allow audio, then press Play again."
+      : "Playback failed. Try again or choose another recording.";
+    presenter.changed();
+  }
   syncPresentation();
+  if (presenter) {
+    // Share the existing web/native player, timings and chapter lifecycle.
+    // The remote receives labels and state only, never media URLs.
+    panel.presenterUnavailable = unavailable;
+    panel.presenterStatus = () => ({
+      voices, voice, speed, error: playbackError,
+      status: playbackError ? "error" : playButton.disabled ? "loading"
+        : audio.ended ? "ended" : audio.paused ? "paused" : "playing",
+    });
+    panel.presenterControl = (action, value) => {
+      if (action === "pause") {
+        playAfterLoad = false;
+        audio.pause();
+      } else if (action === "resume") {
+        claimPlayback();
+        audio.play().catch(reportPlaybackError);
+      } else if (action === "speed") {
+        audio.defaultPlaybackRate = audio.playbackRate = speed = value;
+      } else if (action === "voice" && voices.some(option => option.value === value)) {
+        presenter.voice = value;
+        load(!audio.paused || playAfterLoad, value, state.verse);
+      }
+    };
+    for (const event of ["play", "pause", "ended", "loadedmetadata", "error"]) {
+      audio.addEventListener(event, presenter.changed, { signal: listeners.signal });
+    }
+    claimPlayback();
+    load(true, presenter.voice, state.verse);
+    setMini(true);
+    return panel;
+  }
   if (startChapter || daily) panel.startChapter();
   else load();
   if (state.mode === "big") {
@@ -44162,6 +44230,7 @@ function scrollInlineSearchHitIntoView(index, { smooth = true } = {}) {
 
 function moveVerse(direction, options = {}) {
   if (globalThis.window?.BSBPresenter?.frozen) return;
+  globalThis.window?.BSBPresenter?.stopAudio();
   if (state.mode === "big" && options.animate) {
     if (adjacentPresentationContent(direction)) commitPresentationSwipe(direction);
     return;

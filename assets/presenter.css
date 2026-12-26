@@ -2,7 +2,10 @@
 html[data-presenting] body > :not(#app),
 html[data-presenting] #app > :not(.app-shell) { visibility: hidden !important; pointer-events: none !important; }
 html[data-presenting] #app .presentation.open { cursor: none; }
-html[data-presenting="clear"] #app .presentation.open > :not(.presentation-motion) { opacity: 0 !important; }
+html[data-presenting="clear"] #app .presentation.open > :is(.presentation-text, .presentation-top) { opacity: 0 !important; }
+html[data-presenting="blur"] #app .presentation.open > :is(.presentation-text, .presentation-top) {
+  filter: blur(clamp(12px, 1.6vw, 52px));
+}
 html[data-presenting] body::after {
   opacity: 0;
   content: "";
@@ -137,6 +140,33 @@ html[data-presenting="black"] body::after { opacity: 1; }
 #presenter section > * { flex: none; }
 #presenter .pr-body .pr-live { border-right: 1px solid var(--line); touch-action: pan-y; }
 #pr-preview { flex: 1 0 160px !important; display: grid; place-items: center; border-radius: 14px; overflow: hidden; background: #111; position: relative; }
+#pr-preview::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: black;
+  opacity: 0;
+}
+#pr-preview[data-mask=black]::after { opacity: 1; }
+#pr-preview[data-mask=blur] #pr-image { filter: blur(6px); }
+#pr-preview[data-mask=clear] g { opacity: 0; }
+#pr-image { position: absolute; inset: 0; }
+#presenter .pr-audio {
+  border-block: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+}
+#presenter .pr-audio .pr-row > div { flex: 1; }
+#presenter #pr-speed { width: 94px; flex: none; margin-left: auto; }
+#presenter .pr-audio button { min-width: 68px; }
+#presenter .pr-audio small { overflow-wrap: anywhere; }
+#presenter .pr-controls button { padding-inline: 3px; }
+@media (max-width: 380px) {
+  #presenter .pr-controls { gap: 4px; }
+  #presenter .pr-controls button { font-size: 13px; }
+}
 #pr-preview svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #pr-next { background: var(--pr-surface); padding: 12px 14px; border-radius: 12px; }
 #pr-next strong { font-size: 13px; color: var(--teal); }
@@ -156,12 +186,12 @@ html[data-presenting="black"] body::after { opacity: 1; }
 #presenter nav { border: 0; border-top: 1px solid var(--line); }
 #presenter[data-view=queue] .pr-search,
 #presenter:not([data-view=queue]) .pr-queue,
-#presenter[data-view=minimal] :is(.pr-search, #pr-next, #pr-preview, .pr-format, [data-command=clear], [data-command=freeze]) { display: none; }
+#presenter[data-view=minimal] :is(.pr-search, #pr-next, #pr-preview, .pr-format, .pr-audio, [data-command=clear], [data-command=freeze]) { display: none; }
 #presenter[data-view=minimal] .pr-body { grid-template-columns: 1fr; }
 #presenter[data-view=minimal] .pr-live { margin: auto; width: min(100%, 660px); height: 100%; border: none; }
 #presenter[data-view=minimal] .pr-nav { flex: 1 0 180px; flex-direction: column-reverse; align-items: stretch; }
 #presenter[data-view=minimal] .pr-nav .pr-main { flex: 4; font-size: 34px; }
-#presenter[data-view=minimal] [data-command=black] { min-height: 58px; }
+#presenter[data-view=minimal] .pr-controls button { min-height: 58px; }
 @media (min-width: 841px) {
   #presenter .pr-body:not(:has(.pr-live)) { grid-template-columns: 1fr 1fr; }
   #presenter .pr-body:not(:has(.pr-live)) :is(.pr-search, .pr-queue) { display: flex; }
@@ -186,7 +216,13 @@ html[data-presenting="black"] body::after { opacity: 1; }
   #presenter .pr-item button { padding-inline: 5px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-presenting] body::after { transition: opacity .18s; }
+  html[data-presenting] body::after, #pr-preview::after { transition: opacity .65s ease-in-out; }
+  html[data-presenting] #app .presentation.open > :is(.presentation-text, .presentation-top),
+  #pr-image { transition: filter .55s ease-in-out, opacity .5s ease-in-out; }
+  #pr-preview g { transition: opacity .5s ease-in-out; }
+  html[data-presenting] .presentation:is(.presentation-enter-next, .presentation-enter-previous) .presentation-passage {
+    animation-duration: 320ms;
+  }
 }
 
 #presenter :is(input, select) option { background: var(--paper); color: var(--ink); }
@@ -208,6 +244,7 @@ html[data-presenting="black"] body::after { opacity: 1; }
   #presenter[data-view=remote] #pr-next { grid-column: 2; grid-row: 1 / 2; padding-block: 4px; }
   #presenter[data-view=remote] #pr-next p { display: none; }
   #presenter[data-view=remote] .pr-nav { align-items: stretch; }
+  #presenter[data-view=remote] .pr-audio { grid-column: 1 / -1; }
   #presenter[data-view=remote] .pr-format { grid-column: 1 / -1; grid-template-columns: 1fr 1fr auto; }
   #presenter[data-view=remote] .pr-format .pr-row { grid-column: auto; }
 }
