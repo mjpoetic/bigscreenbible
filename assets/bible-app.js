@@ -6592,6 +6592,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.25": [
+      "A larger, centered notice dims Scripture and controls while shared highlights, bookmarks and notes import.",
+    ],
     "2026.12.25.24": [
       "Search buttons light up in distinct colors on hover, and their labels stay readable when pressed in dark mode.",
     ],
