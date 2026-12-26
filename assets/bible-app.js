@@ -6592,6 +6592,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.25.24": [
+      "Search buttons light up in distinct colors on hover, and their labels stay readable when pressed in dark mode.",
+    ],
     "2026.12.25.23": [
       "Open the Topical Bible from the Reader sidebar or Focus tools. Reader now spotlights every verse in a topic range.",
       "Search history has a blue tint to match the other search controls.",

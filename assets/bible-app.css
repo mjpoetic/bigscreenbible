@@ -33289,8 +33289,18 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
   :is(.search-filter-chip, [data-search-tips], .search-results .search-result):active { transform: scale(.97); }
   .topic-heading button:hover { transform: translateX(2px); }
 }
+.search-filter-chip[data-search-scope-trigger] { --filter-tint: #398aff; }
+.search-filter-chip[data-expand-scripture-search] { --filter-tint: #9861ed; }
+.search-filter-chip[data-topics] { --filter-tint: #10ad79; }
+.search-filter-chip[data-strong-search-shortcut] { --filter-tint: #ef9416; }
 @media (hover: hover) {
-  :is(#presentation, #app, body) :is(.search-filter-row .search-filter-chip, [data-open-search-history], [data-search-tips], .search-tips-popup button):enabled:hover {
+  :is(#presentation, #app, body) .search-filter-row .search-filter-chip:enabled:hover {
+    background: color-mix(in srgb, var(--filter-tint, var(--teal)) 19%, var(--panel));
+    border-color: var(--filter-tint, var(--teal));
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--filter-tint, var(--teal)) 24%, transparent);
+    color: var(--ink);
+  }
+  :is(#presentation, #app, body) :is([data-open-search-history], [data-search-tips], .search-tips-popup button):enabled:hover {
     background: color-mix(in srgb, var(--teal) 16%, var(--panel));
     border-color: var(--teal);
     box-shadow: inset 0 0 0 1px var(--teal);
@@ -33309,6 +33319,11 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
 :is(#presentation, #app, body) .search-filter-chip:is(:active, [aria-expanded=true], [aria-busy=true]) {
   background: var(--teal);
   color: var(--accent-ink);
+}
+:is(#presentation, #app, body) .search-filter-row .search-filter-chip:is(:enabled:active, [aria-expanded=true], [aria-busy=true]) {
+  background: color-mix(in srgb, var(--filter-tint, var(--teal)) 30%, var(--panel));
+  border-color: var(--filter-tint, var(--teal));
+  color: var(--ink);
 }
 :is(.search-filter-chip, [data-search-tips], .topic-heading button, .search-results .search-result, .search-tips-popup button):focus-visible {
   outline: 2px solid var(--teal);
