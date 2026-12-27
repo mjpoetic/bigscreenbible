@@ -6650,6 +6650,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.8": [
+      "Left-aligned Scripture, references and Bible versions now have more room along the left edge in Big Screen mode.",
+    ],
     "2026.12.26.7": [
       "Open Presenter Remote in a new tab and move it to a second monitor, or connect from another browser signed in to the same account.",
       "Search translations by name or abbreviation, browse by language and use familiar site menus throughout the remote.",

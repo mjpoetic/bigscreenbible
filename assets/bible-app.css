@@ -25336,10 +25336,11 @@ svg {
   --presentation-safe-right: max(var(--app-safe-area-right, env(safe-area-inset-right, 0px)), var(--android-safe-right, 0px));
 }
 @media (orientation: landscape) {
+  .presentation { --presentation-landscape-inset: max(14px, var(--presentation-safe-left)); }
   .presentation .presentation-top,
   .presentation .presentation-bottom,
   .presentation .presentation-text {
-    padding-left: max(14px, var(--presentation-safe-left));
+    padding-left: var(--presentation-landscape-inset);
     padding-right: max(14px, var(--presentation-safe-right));
   }
 }
@@ -29569,7 +29570,22 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 @media (prefers-reduced-motion: reduce) { .bible-return-hint.is-leaving { transition: none; transform: none; } }
 
 /* Optional Big Screen layouts; absent preferences retain the original layout. */
+/* The visible book starts 9px inside the 50px brand image. */
+#app .presentation[data-text-alignment="left"] {
+  --presentation-left-inset: max(47px, var(--presentation-stage-pad-x), calc(var(--presentation-safe-left) + 27px));
+}
+@media (max-width: 840px) and (orientation: portrait) {
+  #app .presentation[data-text-alignment="left"] {
+    --presentation-left-inset: max(24px, var(--presentation-safe-left));
+  }
+}
+@media (orientation: landscape) {
+  #app .presentation[data-text-alignment="left"] {
+    --presentation-left-inset: calc(var(--presentation-landscape-inset) + 9px);
+  }
+}
 #app .presentation[data-text-alignment="left"] .presentation-text {
+  padding-left: var(--presentation-left-inset);
   text-align: left;
 }
 #app .presentation[data-text-alignment="left"] .presentation-passage {
@@ -29782,7 +29798,7 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
   justify-content: flex-start;
 }
 #app .presentation[data-text-alignment="left"] .presentation-top {
-  padding-left: max(var(--presentation-stage-pad-x), var(--presentation-safe-left));
+  padding-left: var(--presentation-left-inset);
 }
 #app .presentation[data-text-alignment="left"] .presentation-top > .presentation-ref {
   grid-column: 1 / -1;
