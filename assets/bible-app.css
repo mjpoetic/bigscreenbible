@@ -24964,7 +24964,7 @@ svg {
     grid-template-columns: minmax(0, 1fr);
     gap: 3px;
     width: min(280px, calc(100vw - 90px));
-    max-height: min(360px, calc(100dvh - 160px));
+    max-height: calc(100dvh - 160px - var(--app-safe-area-top, env(safe-area-inset-top, 0px)) - var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
     overflow: auto;
     margin: 0;
     padding: 6px;
@@ -24975,6 +24975,8 @@ svg {
   }
 
   .app-shell .topbar .portrait-navigation.open .mode-tabs { display: grid; }
+  /* Labels are visible here. Hidden tooltips otherwise extend the scroll area. */
+  .app-shell .topbar .portrait-navigation .mode-tabs button[data-tooltip]::after { display: none; }
   .app-shell .topbar .portrait-navigation .mode-tabs button {
     display: flex;
     justify-content: flex-start;
@@ -25051,7 +25053,7 @@ svg {
   .app-shell .topbar .portrait-navigation .mode-tabs {
     left: auto;
     right: 0;
-    max-height: min(360px, calc(100dvh - 90px));
+    max-height: calc(100dvh - 90px - var(--app-safe-area-top, env(safe-area-inset-top, 0px)) - var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   }
 }
 @media (max-width: 840px) and (orientation: landscape) {

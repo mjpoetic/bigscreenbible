@@ -104,6 +104,7 @@
   function wallActive() { return tab === "wall"; }
 
   function showWall(entry) {
+    if (state.mode !== "plans" || !wallActive()) playModeTransitionSound("prayer-wall");
     reset();
     // Keep only the route back to a reading. Never cache private writing here.
     if (entry) {

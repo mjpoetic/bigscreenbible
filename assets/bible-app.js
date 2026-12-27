@@ -2987,6 +2987,8 @@ function modeTransitionSoundDuration(mode) {
     big: 0.28,
     trivia: 0.18,
     memorize: 0.27,
+    plans: 0.23,
+    "prayer-wall": 0.3,
   }[mode] || 0.2;
 }
 
@@ -3064,7 +3066,23 @@ function playReadyModeTransitionSound(context, mode) {
   if (!state.modeTransitionSounds || state.modeTransitionVolume <= 0 || !context || context.state !== "running") return;
   const now = context.currentTime + 0.006;
   const duration = modeTransitionSoundDuration(mode);
-  if (mode === "reader" || mode === "plans") {
+  if (mode === "plans" || mode === "prayer-wall") {
+    const wall = mode === "prayer-wall";
+    const volume = modeTransitionVolumeScalar(state.modeTransitionVolume);
+    if (!wall) playModePaperSweep(context, now, 0.15, 0.014);
+    playModeTone(context, {
+      startAt: now + (wall ? 0 : 0.06),
+      duration: wall ? duration : duration - 0.06,
+      startFrequency: wall ? 392 : 659.25,
+      peakGain: 0.014, volume, type: "sine",
+    });
+    if (wall) playModeTone(context, {
+      startAt: now + 0.065, duration: duration - 0.065,
+      startFrequency: 587.33, peakGain: 0.009, volume, type: "sine",
+    });
+    return;
+  }
+  if (mode === "reader") {
     playModePaperSweep(context, now, duration, 0.016);
     return;
   }
@@ -6696,6 +6714,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.3": [
+      "The main menu now fits more options on phones and desktops. Reading Plans and Prayer Wall have distinct cues when mode transition sounds are enabled.",
+    ],
     "2026.12.27.2": [
       "Open Prayer Wall from the main menu to find My Prayers, My Groups and Community. Community requests are anonymous by default. Review a separate copy before sharing a private prayer.",
       "Write reflections and prayers on lined paper. Choose a handwriting style, highlight a thought or make a list. Sticky notes use your handwriting choice too.",
@@ -32341,8 +32362,12 @@ function bindEvents() {
       closePortraitNavigation(true);
       if (button.dataset.mode === "prayer-wall") return window.BSBPlansView.showWall();
       if (button.dataset.mode === "plans") {
+        const fromWall = window.BSBPlansView.wallActive();
         window.BSBPlansView.reset();
-        if (state.mode === "plans") return render();
+        if (state.mode === "plans") {
+          if (fromWall) playModeTransitionSound("plans");
+          return render();
+        }
       }
       switchMode(button.dataset.mode, { audible: true });
     });

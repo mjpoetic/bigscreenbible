@@ -26,7 +26,7 @@ vm.runInContext(`
   globalThis.durationFor = modeTransitionSoundDuration;
 `, durationContext);
 
-for (const mode of ["reader", "parallel", "big", "trivia", "memorize"]) {
+for (const mode of ["reader", "parallel", "big", "trivia", "memorize", "plans", "prayer-wall"]) {
   const duration = durationContext.durationFor(mode);
   assert.ok(duration > 0 && duration <= 0.3, `${mode} cue must stay at or below 300 ms`);
 }
@@ -133,4 +133,18 @@ cueContext.state.modeTransitionSounds = true;
 cueContext.state.modeTransitionVolume = 0;
 cueContext.playReadyModeTransitionSound({ state: "running", currentTime: 1 }, "memorize");
 assert.equal(cues.length, 0, "Muted transition sounds stay silent");
+for (const [mode, frequencies] of [["plans", [659.25]], ["prayer-wall", [392, 587.33]]]) {
+  const audio = { state: "running", currentTime: 1 };
+  cueContext.state.modeTransitionVolume = 0;
+  cueContext.playReadyModeTransitionSound(audio, mode);
+  cueContext.state.modeTransitionVolume = 50;
+  cueContext.state.modeTransitionSounds = false;
+  cueContext.playReadyModeTransitionSound(audio, mode);
+  assert.equal(cues.length, 0);
+  cueContext.state.modeTransitionSounds = true;
+  cueContext.playReadyModeTransitionSound(audio, mode);
+  assert.deepEqual(cues.map(cue => cue.startFrequency), frequencies);
+  assert.ok(cues.every(cue => cue.volume === 10));
+  cues.length = 0;
+}
 console.log("Mode transition sound tests passed");
