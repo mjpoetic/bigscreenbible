@@ -2231,8 +2231,8 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   parallelVersionDragCleanup?.();
   if (!preserveAutoScroll) pauseReaderAutoScroll({ updateControl: false });
   closeSearchScopeMenu();
-  // The audio player lives outside the reader and survives verse changes.
-  if (!activeSettingsChoiceMenu?.trigger.closest("#audioBible")) closeSettingsChoiceMenu();
+  // These panels live outside the reader and survive verse changes.
+  if (!activeSettingsChoiceMenu?.trigger.closest("#audioBible, #presenter")) closeSettingsChoiceMenu();
   if (!noteSearchAvailable() && normalizedSearchSource(state.searchSource) === "notes") {
     state.searchSource = "scripture";
     resetSearchForSource("scripture");
@@ -4900,18 +4900,25 @@ function positionSettingsChoiceMenu(trigger, menu, wide = false, keepPlacement =
   const width = Math.min(preferredWidth, maxRight - minLeft);
   menu.style.width = `${width}px`;
   menu.style.maxHeight = `${Math.max(0, maxBottom - minTop)}px`;
+  const left = Math.min(Math.max(minLeft, bounds.left), maxRight - width);
+  menu.style.left = `${left - originX + (dialog?.scrollLeft || 0)}px`;
   const measuredHeight = menu.getBoundingClientRect().height;
+  // The keyboard can cover the remote's trigger. Keep search and results
+  // together inside the remaining visual viewport even in landscape.
+  if (menu.classList.contains("searchable-versions") && trigger.closest("#presenter")
+    && (bounds.bottom > maxBottom || bounds.top < minTop || Math.max(maxBottom - bounds.bottom, bounds.top - minTop) < 240)) {
+    menu.style.top = `${minTop - originY + (dialog?.scrollTop || 0)}px`;
+    return;
+  }
   const spaceBelow = maxBottom - bounds.bottom - 8;
   const spaceAbove = bounds.top - minTop - 8;
   const openAbove = keepPlacement ? menu.classList.contains("opens-above")
     : spaceBelow < Math.min(measuredHeight, 180) && spaceAbove > spaceBelow;
   const availableHeight = Math.max(dialog ? 0 : 120, openAbove ? spaceAbove : spaceBelow);
   menu.style.maxHeight = `${availableHeight}px`;
-  const left = Math.min(Math.max(minLeft, bounds.left), maxRight - width);
   const top = openAbove
     ? Math.max(minTop, bounds.top - Math.min(measuredHeight, availableHeight) - 8)
     : Math.min(maxBottom, bounds.bottom + 8);
-  menu.style.left = `${left - originX + (dialog?.scrollLeft || 0)}px`;
   menu.style.top = `${top - originY + (dialog?.scrollTop || 0)}px`;
   menu.classList.toggle("opens-above", openAbove);
 }
@@ -4982,7 +4989,56 @@ function groupBibleVersionOptions(list, buttons) {
   return { groups, codes };
 }
 
-function bindBibleVersionSearch(menu) {
+// Present the languages inside the same picker so touch devices never
+// switch from the remote to a system menu.
+function bindInlineLanguageFilter(menu, globe, language, input, list, recent, empty) {
+  globe.type = "button";
+  globe.setAttribute("aria-label", language.getAttribute("aria-label"));
+  globe.setAttribute("aria-expanded", "false");
+  const languages = document.createElement("div");
+  languages.className = "bible-version-results";
+  languages.hidden = true;
+  menu.append(languages);
+
+  const toggle = open => {
+    languages.hidden = !open;
+    list.hidden = open;
+    globe.setAttribute("aria-expanded", String(open));
+    if (open) {
+      recent.hidden = empty.hidden = true;
+      languages.querySelector(".active").focus();
+    } else {
+      language.dispatchEvent(new Event("change"));
+      if (document.activeElement !== input) globe.focus({ preventScroll: true });
+    }
+  };
+  for (const option of language.options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "settings-choice-option";
+    button.textContent = option.text;
+    button.classList.toggle("active", option.selected);
+    button.addEventListener("click", () => {
+      languages.querySelector(".active").classList.remove("active");
+      button.classList.add("active");
+      language.value = option.value;
+      globe.setAttribute("aria-label", language.getAttribute("aria-label") + ", " + option.text);
+      toggle(false);
+    });
+    languages.append(button);
+  }
+  globe.addEventListener("click", () => toggle(languages.hidden));
+  input.addEventListener("focus", () => { if (!languages.hidden) toggle(false); });
+  languages.addEventListener("keydown", event => {
+    if (!["Escape", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") toggle(false);
+    else (event.key === "ArrowUp" ? event.target.previousElementSibling : event.target.nextElementSibling)?.focus();
+  });
+}
+
+function bindBibleVersionSearch(menu, { inlineLanguage = false } = {}) {
   if (menu.querySelector(".bible-version-search")) return;
   const buttons = new Map();
   for (const button of menu.querySelectorAll('[role="option"]')) {
@@ -5021,11 +5077,12 @@ function bindBibleVersionSearch(menu) {
   for (const [key, label] of Object.entries(bibleLanguages)) language.add(new Option(label, key));
   const filters = document.createElement("div");
   filters.className = "bible-version-filters";
-  const globe = document.createElement("span");
+  const globe = document.createElement(inlineLanguage ? "button" : "span");
   globe.className = "bible-language-picker";
   globe.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>';
   language.title = "Filter by language";
-  globe.append(language);
+  if (inlineLanguage) bindInlineLanguageFilter(menu, globe, language, input, list, recent, empty);
+  else globe.append(language);
   filters.append(input, globe);
   menu.append(filters, recent, list, empty);
   primePassageScrollAudio();
@@ -5146,7 +5203,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
   if (trigger.closest(".trivia-reader.is-setup") && trigger.matches(".trivia-setup-controls .settings-choice-toggle, .games-drawer-scroll > .game-option-field .settings-choice-toggle")) {
     menu.classList.add("games-setup-choice-menu");
   }
-  if (trigger.closest(".focus-mini-verse-picker") || /version/i.test(select.id)) {
+  if (trigger.closest(".focus-mini-verse-picker") || /version/i.test(select.id) || select.id === "pr-edition") {
     menu.classList.add("bible-picker-choice-menu");
   }
   menu.id = `${select.id}Menu`;
@@ -5190,7 +5247,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
       group.append(child);
     }
   }
-  if (choices.some(option => option.dataset.choiceCode)) bindBibleVersionSearch(menu);
+  if (choices.some(option => option.dataset.choiceCode)) bindBibleVersionSearch(menu, { inlineLanguage: dialog?.id === "presenter" });
   (dialog || document.body).appendChild(menu);
   if (dialog) {
     // Escape the dialog's glass filter and overflow while keeping the list in its focus scope.
@@ -5208,7 +5265,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
     ? bindPassageScrollFeedback(menu) : null;
   if (resetScrollFeedback) primePassageScrollAudio();
 
-  const optionButtons = Array.from(menu.querySelectorAll(".settings-choice-option:not(:disabled)"));
+  const optionButtons = Array.from(menu.querySelectorAll(".settings-choice-option[role=option]:not(:disabled)"));
   const selectedButton = menu.querySelector(".settings-choice-option.active:not(:disabled)") || optionButtons[0];
   optionButtons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -6593,6 +6650,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.26.7": [
+      "Open Presenter Remote in a new tab and move it to a second monitor, or connect from another browser signed in to the same account.",
+      "Search translations by name or abbreviation, browse by language and use familiar site menus throughout the remote.",
+    ],
     "2026.12.26.6": [
       "Presenter Remote now fades to black, blurs Scripture and slides between verses. Use the Audio Bible controls on the remote to play narration on the display, change the narrator or adjust speed.",
     ],

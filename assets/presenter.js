@@ -6,6 +6,8 @@ window.BSBPresenter = (() => {
   const fresh = time => Date.now() - time < heartbeat * 3;
   const displays = new Map();
   const id = () => crypto.randomUUID();
+  // The fragment identifies a display, never an account or a credential.
+  let launchDisplay = /^#presenter-remote=([a-f0-9-]{36})$/i.exec(location.hash)?.[1];
   const storageKey = owner => "lw_presentation_queues:" + owner;
   let owner, channel, connected = false, retry, timer, host, dialog, controller;
   let wake, requesting = false;
@@ -83,6 +85,12 @@ window.BSBPresenter = (() => {
       // Let the auth callback finish before the socket requests its token.
       if (owner) queueMicrotask(connect);
     }
+    if (launchDisplay && owner && !dialog && !host) {
+      const target = launchDisplay;
+      launchDisplay = null;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      queueMicrotask(() => { if (current() && owner === user) open(target); });
+    }
     if (host) scheduleFrame();
   }
 
@@ -90,6 +98,7 @@ window.BSBPresenter = (() => {
     if (host) announce();
     if (controller?.display && !fresh(controller.seen)) requestFrame();
     for (const [key, item] of displays) if (!fresh(item.seen)) displays.delete(key);
+    if (dialog && !controller && (!displays.size || dialog.dataset.target)) send("discover");
     refresh();
   }
 
@@ -195,11 +204,11 @@ window.BSBPresenter = (() => {
     publish(host);
   });
 
-  function startHost(name, fullscreen) {
+  function startHost(name, fullscreen, display) {
     if (!connected || !current() || state.mode !== "big") return;
     close();
     document.getElementById("audioBible")?.dismiss();
-    host = { id: id(), name, revision: 0, mask: "live", frozen: false, fullscreen,
+    host = { id: display, name, revision: 0, mask: "live", frozen: false, fullscreen,
       media: primeMedia(), speed: 1, voices: new Map() };
     timer = setInterval(tick, heartbeat);
     document.documentElement.dataset.presenting = "live";
@@ -237,6 +246,7 @@ window.BSBPresenter = (() => {
     } else if (kind === "available" && typeof name === "string") {
       const notify = !displays.has(display) && !dialog && ["reader", "parallel"].includes(state.mode);
       displays.set(display, { name: name.slice(0, 48), seen: Date.now() });
+      if (dialog?.dataset.target === display && !controller) return desk(display);
       if (notify && !document.querySelector("#toast.show") && !state.tutorialActive) {
         showToast(name.slice(0, 48) + " is presenting.", {
           dismissible: true, actionLabel: "Open remote", action: () => open(display),
@@ -364,16 +374,32 @@ window.BSBPresenter = (() => {
 
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Background tabs can suspend both Web Animations and animation frames.
+  // Never make a command acknowledgement depend on the display being painted.
+  function waitForDisplay(paint) {
+    if (document.hidden) return Promise.resolve();
+    return new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timeout);
+        document.removeEventListener("visibilitychange", finish);
+        resolve();
+      };
+      const timeout = setTimeout(finish, 350);
+      document.addEventListener("visibilitychange", finish);
+      paint(finish);
+    });
+  }
+
   async function leaveSlide(session, direction) {
     const old = document.querySelector(".presentation.open .presentation-passage");
-    if (!old || reduced()) return;
+    if (!old || document.hidden || reduced()) return;
     const before = position();
     const exit = old.animate([{ opacity: 1 }, { opacity: 0, transform: "translateX(" + (-direction * 16) + "vw)" }],
       { duration: 155, easing: "ease-in", fill: "forwards" });
-    await exit.finished.catch(() => {});
+    await waitForDisplay(done => exit.finished.then(done, done));
     exit.cancel();
     if (!active(session) || before !== position()) throw Error("The display moved. Try again.");
-    presentationEnterDirection = direction;
+    if (!document.hidden) presentationEnterDirection = direction;
   }
 
   async function applyCommand(session, { action, value, request, revision }) {
@@ -447,7 +473,8 @@ window.BSBPresenter = (() => {
         render();
       } else throw Error("Unknown display action.");
       // The normal presentation render measures the verse on the next frame.
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await waitForDisplay(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      if (active(session) && document.hidden) fitPresentationText();
     } catch (reason) {
       error = reason.message;
     } finally {
@@ -480,22 +507,27 @@ window.BSBPresenter = (() => {
     dialog.id = "presenter";
     dialog.setAttribute("aria-label", "Presenter Remote");
     document.body.append(dialog);
-    dialog.addEventListener("cancel", e => { e.preventDefault(); close(); });
+    dialog.addEventListener("cancel", e => {
+      e.preventDefault();
+      if ($(".settings-choice-menu")) closeSettingsChoiceMenu({ restoreFocus: true });
+      else close();
+    });
     dialog.addEventListener("click", handleClick);
     dialog.addEventListener("keydown", e => {
-      if (!["remote", "minimal"].includes(dialog.dataset.view) || !controller?.display || e.target.matches("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!["remote", "minimal"].includes(dialog.dataset.view) || !controller?.display || e.target.closest("input,select,textarea,.settings-choice-menu") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         command(e.key === "ArrowRight" ? "next" : "previous");
       }
     });
     timer = setInterval(tick, heartbeat);
-    lobby();
+    lobby("", display);
     if (displays.has(display)) desk(display);
     dialog.showModal();
   }
 
   function close() {
+    closeSettingsChoiceMenu();
     clearInterval(timer);
     clearTimeout(controller?.timeout);
     controller = null;
@@ -505,13 +537,16 @@ window.BSBPresenter = (() => {
     void keepAwake();
   }
 
-  function lobby(notice = "") {
+  function lobby(notice = "", target = "") {
+    closeSettingsChoiceMenu();
+    dialog.dataset.target = target;
+    dialog.dataset.session = id();
     clearTimeout(controller?.timeout);
     controller = null;
     void keepAwake();
     dialog.className = "pr-lobby";
     const offline = window.bsbOffline?.active;
-    const big = state.mode === "big";
+    const big = state.mode === "big" && !target;
     const device = /iPhone|iPad|Android|Windows|Macintosh/.exec(navigator.userAgent)?.[0] || "Browser";
     dialog.innerHTML = `
       <header><h2>Presenter Remote</h2><button data-do="close" aria-label="Close">${icons.clear}</button></header>
@@ -525,32 +560,53 @@ window.BSBPresenter = (() => {
           <p>Controls will disappear. Double-tap or double-click Scripture, or press Escape, to end the session.</p>
           ${document.getElementById("audioBible") ? "<p>Starting will close Audio Bible.</p>" : ""}
           ${showsBrowserFullscreenControls() && !isFullscreenActive() ? '<label><input type="checkbox" id="pr-fullscreen" checked> Enter fullscreen</label>' : ""}
+          ${window.Capacitor?.isNativePlatform?.() ? "" : `<div class="pr-tabs">
+            <a href="./#presenter-remote=${dialog.dataset.session}" target="_blank" rel="noopener">Open remote in new tab ↗</a>
+            <p>Move the tab to your other monitor, then start the presentation here.</p>
+          </div>`}
           <button class="pr-main" data-do="start" disabled>Start presentation</button>` : ""}
         <h3>Control another screen</h3>
         <p id="pr-connection" role="status"></p>
         <div id="pr-displays"></div>
-        <p>On the display, go to Big Screen → Settings → Presenter Remote. Sign in with the same account on both devices.</p>
+        <p>${target ? "Start the presentation in the original tab to connect automatically." : "Open Presenter Remote in another tab, browser or device signed in to the same account. Start the presentation from Big Screen → Settings → Presenter Remote."}</p>
         <button data-do="prepare">Prepare a queue</button>`}
     `;
     if (owner) {
       connect();
-      send("discover");
       tick();
     }
   }
 
-  function versionOptions() {
-    return bibleVersionSettingsChoices().map(v => `<option value="${escaped(v.value)}">${escaped(v.nativeLabel)}</option>`).join("");
+  // The remote stays mounted while the display sends new frames. Update the
+  // site's choice buttons in place so a live update doesn't discard a search.
+  function syncChoice(select) {
+    const trigger = $("#" + select.id + "Toggle");
+    const option = select.selectedOptions[0];
+    trigger.disabled = select.disabled;
+    if (trigger.disabled && trigger.getAttribute("aria-expanded") === "true") closeSettingsChoiceMenu();
+    if (!option || trigger.dataset.selection === option.textContent) return;
+    trigger.dataset.selection = option.textContent;
+    trigger.setAttribute("aria-label", select.getAttribute("aria-label") + ", " + option.textContent);
+    trigger.querySelector(".settings-choice-selected").innerHTML =
+      settingsChoiceOptionContent(settingsChoiceFromOption(option), { compact: true });
+  }
+
+  function setEdition(version) {
+    const edition = $("#pr-edition");
+    edition.value = version;
+    syncChoice(edition);
   }
 
   function desk(display = "") {
     const name = displays.get(display)?.name;
     if (display && !name) return;
+    delete dialog.dataset.target;
     let lists;
     try { lists = JSON.parse(localStorage.getItem(storageKey(owner))); } catch { /* storage unavailable */ }
     if (!Array.isArray(lists) || !lists.length) lists = [{ name: "My queue", items: [] }];
     controller = { display, lists, seen: 0, awake: false, searchId: 0, shown: new Set() };
-    const versions = versionOptions();
+    const versionPicker = (key, ariaLabel) => settingsChoiceMarkup(key, state.versions[0],
+      bibleVersionSettingsChoices(), { ariaLabel, wide: true });
     dialog.className = "pr-desk";
     dialog.innerHTML = `
       <header>
@@ -583,13 +639,13 @@ window.BSBPresenter = (() => {
               <button data-command="stop">Stop</button>
             </div>
             <div class="pr-row" id="pr-recording">
-              <select aria-label="Narrator" id="pr-voice"></select>
-              <select aria-label="Playback speed" id="pr-speed">${speeds.map(rate => `<option value="${rate}">${rate}×</option>`).join("")}</select>
+              ${settingsChoiceMarkup("pr-voice", "", [], { ariaLabel: "Narrator" })}
+              ${settingsChoiceMarkup("pr-speed", 1, speeds.map(rate => ({ value: String(rate), label: rate + "×" })), { ariaLabel: "Playback speed" })}
             </div>
           </div>
           <div class="pr-format">
-            <label>Translation<select id="pr-version">${versions}</select></label>
-            <label>Theme<select id="pr-theme">${presentationThemes.map(v => `<option value="${escaped(v.code)}">${escaped(v.name)}</option>`).join("")}</select></label>
+            <div><small>Translation</small>${versionPicker("pr-version", "Translation")}</div>
+            <div><small>Theme</small>${settingsChoiceMarkup("pr-theme", state.presentationTheme, presentationThemeSettingsChoices(), { ariaLabel: "Theme", wide: true })}</div>
             <div class="pr-row"><button data-command="smaller" aria-label="Smaller text">A−</button><small id="pr-size"></small><button data-command="larger" aria-label="Larger text">A+</button></div>
           </div>
           ${navigator.wakeLock ? '<label><input type="checkbox" id="pr-awake"> Keep screen awake</label>' : ""}
@@ -597,15 +653,17 @@ window.BSBPresenter = (() => {
         <section class="pr-search" aria-label="Private Scripture search">
           <h3>Private preview</h3>
           <form>
-            <select aria-label="Preview translation" id="pr-edition">${versions}</select>
+            ${versionPicker("pr-edition", "Preview translation")}
             <div class="pr-row"><input type="search" placeholder="John 3:16–18 or love" required maxlength="160" aria-label="Search Scripture" autocomplete="off"><button type="submit">Search</button></div>
           </form>
-          ${state.bookmarks.length ? `<select aria-label="Preview bookmark" id="pr-bookmark"><option value="">Bookmarks</option>${state.bookmarks.map(ref => `<option>${escaped(ref)}</option>`).join("")}</select>` : ""}
+          ${state.bookmarks.length ? settingsChoiceMarkup("pr-bookmark", "", [
+            { value: "", label: "Bookmarks" }, ...state.bookmarks.map(ref => ({ value: ref, label: ref })),
+          ], { ariaLabel: "Preview bookmark" }) : ""}
           <div id="pr-results" aria-live="polite">Only you can see this preview.</div>
         </section>
         <section class="pr-queue" aria-label="Presentation queue">
           <div class="pr-row"><h3>Queue</h3><button data-do="new">＋ New</button></div>
-          <div class="pr-row"><select id="pr-list" aria-label="Saved queues"></select><button data-do="delete" aria-label="Delete queue">${icons.trash || "Delete"}</button></div>
+          <div class="pr-row">${settingsChoiceMarkup("pr-list", "", [], { ariaLabel: "Saved queues" })}<button data-do="delete" aria-label="Delete queue">${icons.trash || "Delete"}</button></div>
           <small>Saved on this device · Tap a reference to preview</small>
           <div id="pr-items"></div>
           <button data-do="search">＋ Add Scripture</button>
@@ -617,10 +675,15 @@ window.BSBPresenter = (() => {
         <button data-do="queue">Queue</button>
         ${display ? '<button data-do="minimal">Minimal</button>' : ""}
       </nav>`;
-    $("#pr-edition").value = state.versions[0];
+    dialog.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
     $("form").onsubmit = e => { e.preventDefault(); void search(); };
     $("input[type=search]").oninput = invalidateSearch;
-    $("#pr-edition").onchange = () => { invalidateSearch(); if ($("input[type=search]").value) void search(); };
+    $("#pr-edition").onchange = e => {
+      syncChoice(e.target);
+      rememberBibleVersion(e.target.value);
+      invalidateSearch();
+      if ($("input[type=search]").value) void search();
+    };
     if ($("#pr-bookmark")) $("#pr-bookmark").onchange = e => {
       if (e.target.value) preview(e.target.value, $("#pr-edition").value);
       e.target.value = "";
@@ -633,7 +696,10 @@ window.BSBPresenter = (() => {
     if (display) {
       $("#pr-speed").onchange = e => command("speed", Number(e.target.value));
       $("#pr-voice").onchange = e => command("voice", e.target.value);
-      $("#pr-version").onchange = e => command("version", e.target.value);
+      $("#pr-version").onchange = e => {
+        rememberBibleVersion(e.target.value);
+        command("version", e.target.value);
+      };
       $("#pr-theme").onchange = e => command("theme", e.target.value);
       if ($("#pr-awake")) $("#pr-awake").onchange = e => {
         controller.awake = e.target.checked;
@@ -736,7 +802,14 @@ window.BSBPresenter = (() => {
         || (action === "previous" && !frame.back) || (action === "next" && !frame.next && !controller.upNext)
         || (action === "smaller" && frame.scale <= 0.6) || (action === "larger" && frame.scale >= 1.6);
     }
-    if (!frame) return;
+    if (!frame) {
+      if (display) {
+        $(".pr-audio").hidden = true;
+        syncChoice($("#pr-version"));
+        syncChoice($("#pr-theme"));
+      }
+      return;
+    }
     refreshAudio(frame);
     $("#pr-state").textContent = !online ? "Offline" : frame.mask === "black" ? "Blackout" : frame.mask === "blur" ? "Blurred" : frame.mask === "clear" ? "Clear" : frame.frozen ? "Frozen" : "Live";
     $("#pr-ref").textContent = frame.reference + " · " + translationDisplayCode(frame.version);
@@ -744,6 +817,8 @@ window.BSBPresenter = (() => {
     $("#pr-size").textContent = Math.round(frame.scale * 100) + "%";
     $("#pr-version").value = frame.version;
     $("#pr-theme").value = frame.theme;
+    syncChoice($("#pr-version"));
+    syncChoice($("#pr-theme"));
     for (const action of ["black", "blur", "clear", "freeze"]) {
       const button = $('[data-command="' + action + '"]');
       const pressed = action === "freeze" ? frame.frozen : action === frame.mask;
@@ -776,11 +851,13 @@ window.BSBPresenter = (() => {
     const options = voices.map(v => `<option value="${escaped(v.value)}">${escaped(v.label)}</option>`).join("");
     if (voice.innerHTML !== options) voice.innerHTML = options;
     voice.value = info.voice || "";
-    voice.hidden = !voices.length;
+    voice.parentElement.hidden = !voices.length;
     voice.disabled = disabled || voices.length < 2;
     $("#pr-recording").hidden = status === "unavailable";
     $("#pr-speed").value = info.speed;
     $("#pr-speed").disabled = disabled;
+    syncChoice(voice);
+    syncChoice($("#pr-speed"));
   }
 
   function validFrame(frame) {
@@ -833,7 +910,7 @@ window.BSBPresenter = (() => {
       image.animate([{ opacity: 0, transform: "translateX(" + (back ? -16 : 16) + "%)" },
         { opacity: 1, transform: "none" }], { duration: 320, easing: "ease-out" });
     }
-    if (!controller.searchId) $("#pr-edition").value = frame.version;
+    if (!controller.searchId) setEdition(frame.version);
     drawQueue();
   }
 
@@ -846,7 +923,7 @@ window.BSBPresenter = (() => {
   function preview(ref, version) {
     view("search");
     $("input[type=search]").value = ref;
-    $("#pr-edition").value = version;
+    setEdition(version);
     void search();
   }
 
@@ -859,7 +936,7 @@ window.BSBPresenter = (() => {
     try {
       const input = passageSearchInput($("input[type=search]").value);
       const version = input.version || $("#pr-edition").value;
-      $("#pr-edition").value = version;
+      setEdition(version);
       $("input[type=search]").value = input.reference;
       if (!parsePassageReference(input.reference, true)) {
         const matches = await searchScriptureTranslation(version, {
@@ -902,6 +979,7 @@ window.BSBPresenter = (() => {
     const options = lists.map((list, i) => `<option value="${i}">${escaped(list.name)}</option>`).join("");
     if ($("#pr-list").innerHTML !== options) $("#pr-list").innerHTML = options;
     $("#pr-list").selectedIndex = 0;
+    syncChoice($("#pr-list"));
     const { items } = lists[0];
     const live = frame ? items.findIndex(item => {
       const parsed = parsePassageReference(item.ref);
@@ -967,7 +1045,7 @@ window.BSBPresenter = (() => {
     if (action === "start") {
       const name = $("#pr-name").value.trim();
       if (!name) return $("#pr-name").focus();
-      return startHost(name, Boolean($("#pr-fullscreen")?.checked));
+      return startHost(name, Boolean($("#pr-fullscreen")?.checked), dialog.dataset.session);
     }
     if (action === "lobby") return lobby();
     if (display || action === "prepare") return desk(display);

@@ -4,13 +4,18 @@ A clean Bible web app that focuses on displaying Scripture for screens big and s
 
 ## Presenter Remote
 
-Sign in to the same account on two online devices. On the display choose **Big Screen → Settings → Presenter Remote → Start presentation**. Open **Settings → Presenter Remote** on the other device and choose the display. Closing the remote leaves Scripture on screen. **End session**, Escape or a double-tap on the display restores local controls.
+On the display, sign in and open **Big Screen → Settings → Presenter Remote**. Keep both screens online.
+
+- **Two monitors on one computer** — Choose **Open remote in new tab**, drag the new tab to the other monitor, then choose **Start presentation** in the original tab. The remote connects automatically.
+- **Another browser, tab or device** — Choose **Start presentation** on the display. Sign in to the same account in the other browser, tab or device, open **Settings → Presenter Remote** and choose the display.
+
+Closing the remote leaves Scripture on screen. **End session**, Escape or a double-tap on the display restores local controls. The live and private translation menus support search by name or abbreviation, recent versions and filtering by language.
 
 Search privately or preview a bookmark, then choose **Present now** or add it to a queue. Named queues store references and translations on the controller for that account. Start an item with **Present** and **Next** will step through its pages and verses before advancing to the next item. Choose **Minimal** for large controls. **Blur** softens Scripture, **Clear** leaves just the background, and **Blackout** fades the screen to black. Tap **Restore** to reveal Scripture again.
 
 Use **Audio Bible** on the remote to play narration on the display. Choose a narrator when available and adjust speed, pause, resume or stop. The display follows verses and pages. **Freeze** pauses playback and locks navigation until you unfreeze. Moving to another passage manually or ending the session stops narration. If the browser blocks playback, tap the display once and press Play on the remote again.
 
-See [Supabase setup](SUPABASE_SETUP.md#presenter-remote) for channel policies. Run `npm run test:presentation` for display and authorization tests. For the two-tab test, install Chromium once with `npx playwright-core install chromium --only-shell` and run `npm run test:presenter-browser`. The browser test simulates the authenticated channel locally.
+See [Supabase setup](SUPABASE_SETUP.md#presenter-remote) for channel policies. Run `npm run test:presentation` for display and authorization tests. For tab and browser tests, install Chromium once with `npx playwright-core install chromium --only-shell` and run `npm run test:presenter-browser`. The browser test simulates the authenticated channel locally.
 
 ## GitHub Pages
 
