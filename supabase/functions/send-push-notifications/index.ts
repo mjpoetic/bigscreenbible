@@ -4,6 +4,7 @@ import { sendAPNSNotification, normalizeNativeSubscription, apnsConfiguration } 
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.110.1";
 import { dueNotifications, type PushSchedule } from "./schedule.ts";
+import { isPlanAlert, planPayload, type PlanAlert } from "../_shared/plan-alerts.ts";
 
 const subscriptionTable = "bsb_push_subscriptions";
 const eventTable = "bsb_push_events";
@@ -24,6 +25,7 @@ type SubscriptionRow = PushSchedule & {
   friend_request_notifications: boolean;
   game_challenge_notifications: boolean;
   challenge_accepted_notifications: boolean;
+  plan_alerts: PlanAlert[];
 };
 
 type VerseRow = {
@@ -35,7 +37,8 @@ type PushEventRow = {
   id: string;
   recipient_id: string;
   actor_id: string;
-  kind: "friend_request" | "game_challenge" | "challenge_accepted";
+  kind: "friend_request" | "game_challenge" | "challenge_accepted" | PlanAlert;
+  plan_group_id: string | null;
   friendship_id: string | null;
   challenge_id: string | null;
   status: "pending" | "processing";
@@ -134,6 +137,16 @@ function eveningPayload() {
   };
 }
 
+function planReminderPayload() {
+  return {
+    title: "Your reading plan",
+    body: "Take a moment to read, reflect and pray.",
+    url: `${siteUrl}/?mode=plans`,
+    tag: "bsb-plan-reminder",
+    kind: "plan",
+  };
+}
+
 function pushStatusCode(error: unknown) {
   if (!error || typeof error !== "object") return 0;
   const value = (error as { statusCode?: unknown }).statusCode;
@@ -174,6 +187,7 @@ function socialPayload(
   profile: ProfileRow | undefined,
   challenge: ChallengeRow | undefined,
 ) {
+  if (isPlanAlert(event.kind)) return planPayload(event.kind, event.plan_group_id!);
   const name = actorName(profile);
   if (event.kind === "friend_request") {
     return {
@@ -205,6 +219,7 @@ function socialPayload(
 }
 
 function subscriptionAllowsEvent(subscription: SubscriptionRow, event: PushEventRow) {
+  if (isPlanAlert(event.kind)) return subscription.plan_alerts.includes(event.kind);
   if (event.kind === "friend_request") return subscription.friend_request_notifications;
   if (event.kind === "game_challenge") return subscription.game_challenge_notifications;
   return subscription.challenge_accepted_notifications;
@@ -277,7 +292,7 @@ async function loadMorningVerse(supabase: DatabaseClient, now: Date) {
 
 async function sendDailyNotifications(supabase: DatabaseClient, now: Date) {
   const { data: rows, error: rowsError } = await supabase.from(subscriptionTable)
-    .select("id, user_id, endpoint, p256dh, auth, transport, apns_token, apns_environment, fcm_token, timezone, morning_time, evening_enabled, evening_time, last_opened_at, last_morning_sent_on, last_evening_sent_on, friend_request_notifications, game_challenge_notifications, challenge_accepted_notifications")
+    .select("id, user_id, endpoint, p256dh, auth, transport, apns_token, apns_environment, fcm_token, timezone, morning_time, evening_enabled, evening_time, last_opened_at, last_morning_sent_on, last_evening_sent_on, friend_request_notifications, game_challenge_notifications, challenge_accepted_notifications, plan_alerts, plan_time, last_plan_sent_on")
     .eq("enabled", true)
     .order("updated_at", { ascending: true })
     .limit(2000);
@@ -295,12 +310,13 @@ async function sendDailyNotifications(supabase: DatabaseClient, now: Date) {
   let failed = 0;
 
   for (const { row, notification } of due) {
-    const sentColumn = notification.kind === "morning" ? "last_morning_sent_on" : "last_evening_sent_on";
-    const currentValue = notification.kind === "morning" ? row.last_morning_sent_on : row.last_evening_sent_on;
+    const sentColumn = `last_${notification.kind}_sent_on` as const;
+    const currentValue = row[sentColumn] ?? null;
     let claimQuery = supabase.from(subscriptionTable)
       .update({ [sentColumn]: notification.localDate })
       .eq("id", row.id)
       .eq("enabled", true);
+    if (notification.kind === "plan") claimQuery = claimQuery.eq("plan_time", row.plan_time);
     claimQuery = currentValue === null ? claimQuery.is(sentColumn, null) : claimQuery.eq(sentColumn, currentValue);
     const { data: claimed, error: claimError } = await claimQuery.select("id").maybeSingle();
     if (claimError) throw claimError;
@@ -310,7 +326,8 @@ async function sendDailyNotifications(supabase: DatabaseClient, now: Date) {
     }
 
     try {
-      await sendToSubscription(row, notification.kind === "morning" ? morningPayload(verse) : eveningPayload());
+      await sendToSubscription(row, notification.kind === "plan" ? planReminderPayload()
+        : notification.kind === "morning" ? morningPayload(verse) : eveningPayload());
       sent += 1;
     } catch (error) {
       const statusCode = pushStatusCode(error);
@@ -332,7 +349,7 @@ async function sendDailyNotifications(supabase: DatabaseClient, now: Date) {
 }
 
 async function loadSocialEvents(supabase: DatabaseClient, actorId: string | null, now: Date) {
-  const columns = "id, recipient_id, actor_id, kind, friendship_id, challenge_id, status, attempts, claimed_at, created_at";
+  const columns = "id, recipient_id, actor_id, kind, friendship_id, challenge_id, plan_group_id, status, attempts, claimed_at, created_at";
   let pendingQuery = supabase.from(eventTable)
     .select(columns)
     .eq("status", "pending")
@@ -391,7 +408,7 @@ async function sendSocialNotifications(supabase: DatabaseClient, actorId: string
   ] = await Promise.all([
     supabase.from("bsb_profiles").select("user_id, username, display_name").in("user_id", actorIds),
     supabase.from(subscriptionTable)
-      .select("id, user_id, endpoint, p256dh, auth, transport, apns_token, apns_environment, fcm_token, timezone, morning_time, evening_enabled, evening_time, last_opened_at, last_morning_sent_on, last_evening_sent_on, friend_request_notifications, game_challenge_notifications, challenge_accepted_notifications")
+      .select("id, user_id, endpoint, p256dh, auth, transport, apns_token, apns_environment, fcm_token, timezone, morning_time, evening_enabled, evening_time, last_opened_at, last_morning_sent_on, last_evening_sent_on, friend_request_notifications, game_challenge_notifications, challenge_accepted_notifications, plan_alerts, plan_time, last_plan_sent_on")
       .eq("enabled", true)
       .in("user_id", recipientIds),
     friendshipIds.length
@@ -448,9 +465,12 @@ async function sendSocialNotifications(supabase: DatabaseClient, actorId: string
     }
     claimed += 1;
     // Recheck after claiming: the batch may have been loaded before a block or suspension.
-    const { data: socialAllowed, error: safetyError } = await supabase.rpc("bsb_social_push_allowed", { actor_id: event.actor_id, recipient_id: event.recipient_id });
+    const planEvent = isPlanAlert(event.kind);
+    const { data: socialAllowed, error: safetyError } = planEvent
+      ? await supabase.rpc("bsb_plan_push_allowed", { event_id: event.id })
+      : await supabase.rpc("bsb_social_push_allowed", { actor_id: event.actor_id, recipient_id: event.recipient_id });
     if (safetyError) throw safetyError; // Fail closed when safety state is unavailable.
-    if (!socialAllowed || !eventIsStillActionable(event, friendshipsById, challengesById, challengePlayersByRoomAndUser)) {
+    if (!socialAllowed || (!planEvent && !eventIsStillActionable(event, friendshipsById, challengesById, challengePlayersByRoomAndUser))) {
       const { error } = await supabase.from(eventTable)
         .update({ status: "sent", sent_at: new Date().toISOString(), claimed_at: null, last_error: null })
         .eq("id", event.id)

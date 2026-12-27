@@ -534,7 +534,7 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
   font-size: var(--interface-text-13);
   min-height: 38px;
 }
-.rp-paper textarea, .rp-filters label, .rp-filters select, .rp-paper select {
+.rp-filters label {
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   border: 1px solid var(--glass-edge, var(--line));
   border-radius: 15px;
@@ -543,17 +543,7 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
   max-width: 100%;
   font-size: max(16px, var(--interface-text-15));
 }
-.rp-paper textarea {
-  flex: 1 0 auto;
-  width: 100%;
-  resize: vertical;
-  min-height: 9em;
-  margin-top: 4px;
-  line-height: 1.6;
-  color: var(--ink);
-  box-shadow: inset 0 2px 6px #00191508;
-}
-.rp-paper textarea:focus, .rp-filters label:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.rp-filters label:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
 .rp-writing-status { margin-top: 6px; min-height: 30px; gap: 6px; }
 .rp-writing-status select { border-radius: 12px; padding: 6px; font-size: var(--interface-text-14); min-height: 38px; }
 [data-save-status] { margin-inline-start: auto; }
@@ -642,7 +632,6 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
   .rp-writing-header { margin-bottom: 8px; }
   .rp-paper { padding: 14px 18px 18px; }
   .rp-steps { margin-bottom: 14px; }
-  .rp-paper textarea { height: 9em; }
   .rp-paper .rp-prompt { margin-bottom: 6px; }
 }
 @media (max-width: 600px) {
@@ -663,6 +652,78 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
   .rp-writing-grid { gap: 10px; }
   .rp-scripture-panel, .rp-paper { padding: 16px; }
   .rp-writing-header { margin-bottom: 6px; }
-  .rp-paper textarea { height: 7em; min-height: 7em; }
   .rp-steps { margin-bottom: 12px; }
+}
+
+/* Shared navigation, site pickers and cover lighting. */
+.mode-tabs [data-mode="prayer-wall"], .current-mode-icon[data-mode-icon="prayer-wall"] { --mode-icon-color: light-dark(#814795, #e2a8ff); }
+.rp-art.rp-journey { background: center/cover url("./journey.svg"); }
+.rp-brand { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.rp-wrap .rp-wall-shortcut { color:var(--teal); font-size:var(--interface-text-13); padding:8px 13px; }
+.rp-heading .rp-tabs { flex-wrap:nowrap; border-radius:26px; }
+.rp-heading .rp-tabs button { display:flex; align-items:center; justify-content:center; gap:6px; padding-inline:clamp(10px,1.05vw,17px); position:relative; }
+.rp-heading .rp-tabs button svg { width:1.2em; height:1.2em; }
+.rp-wrap button.settings-choice-toggle, .social-safety-dialog button.settings-choice-toggle {
+  border-radius:14px; border:1px solid var(--line); background:var(--paper); padding:7px 12px; color:var(--ink);
+  min-height:44px; text-align:start; font:600 var(--interface-text-14)/1.3 var(--ui-font,system-ui);
+}
+.rp-wrap button.settings-choice-toggle:is(:hover,:focus-visible,[aria-expanded=true]) { border-color:var(--teal); background:color-mix(in srgb, var(--teal) 8%,var(--paper)); }
+.rp-filters .settings-choice { flex:1 1 170px; }
+.rp-writing-status .settings-choice { width:max-content; max-width:100%; }
+.rp-pager .settings-choice { width:fit-content; max-width: min(230px,calc(100vw - 160px)); }
+.rp-pager .settings-choice-toggle { border-radius:22px; }
+.rp-wrap .rp-pager .settings-choice-toggle { width:auto; max-width:100%; min-width:132px; }
+.rp-wrap .rp-pager .settings-choice-toggle .settings-choice-selected { white-space:nowrap; }
+.rp-wrap .rp-pager { max-width:100%; }
+.rp-silence > div:not(.settings-choice-menu) { width:min(100%,740px); }
+.rp-silence > .settings-choice-menu { text-align:left; margin:0; }
+.rp-wrap button:is(.rp-tile,.rp-feature)::after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-1; opacity:0; border-radius:inherit;
+  background:radial-gradient(circle 190px at var(--light-x,50%) var(--light-y,12%),#fff9d637,transparent);
+  box-shadow:inset 0 0 0 2px #fff4d5ab, inset 0 0 18px #ffe5be5e;
+}
+.rp-wrap button:is(.rp-tile,.rp-feature):is(:focus-visible,:active)::after { opacity:1; }
+.rp-wrap button.rp-feature:is(:focus-visible,:active) .rp-feature-link { background:#fff4d4; color:#092f33; }
+@media (hover:hover) {
+  .rp-wrap button:is(.rp-tile,.rp-feature):hover::after { opacity:1; }
+  .rp-wrap button:is(.rp-tile,.rp-feature):hover {
+    box-shadow:0 0 0 2px #fff2c6ad,0 0 12px color-mix(in srgb,var(--teal) 32%,transparent),0 7px 14px #06152f36;
+  }
+  .rp-wrap button.rp-feature:hover .rp-feature-link {
+    background:#fff4d4; color:#092f33; box-shadow:0 0 0 2px #fff7, 0 0 21px #fff2ae8c;
+  }
+  .rp-wrap :is(.rt-welcome, .rp-scripture-panel) button.rp-button:enabled:hover,
+  .rp-wrap .pw-celebration .rp-controls .rp-button:enabled:hover {
+    color:#10343d; background:#fff7df; border-color:#fff; text-shadow:none;
+    box-shadow:0 0 16px #fff6be66;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rp-wrap button:is(.rp-tile,.rp-feature), .rp-feature-link, .rp-feature-link svg,
+  .rp-wrap button:is(.rp-tile,.rp-feature)::after { transition:translate .2s,box-shadow .22s,opacity .22s,background-color .2s; }
+  @media (hover:hover) {
+    .rp-wrap button:is(.rp-tile,.rp-feature):hover { translate:0 -2px; }
+    .rp-wrap button.rp-feature:hover .rp-feature-link svg { translate:3px 0; }
+  }
+  .rp-wrap button:is(.rp-tile,.rp-feature):active { translate:0 1px; }
+}
+@media (max-width:1199px) {
+  .rp-heading .rp-tabs, .rp-brand { width:100%; }
+  .rp-brand { justify-content:space-between; }
+  .rp-heading .rp-tabs button { padding-inline:5px; }
+}
+@media (max-width:699px) {
+  .rp-heading.rp-row { gap:13px; }
+  .rp-brand { gap:4px; }
+  .rp-brand h1 { font-size:clamp(21px,5.7vw,29px); }
+  .rp-brand .rp-wall-shortcut { font-size:var(--interface-text-12); padding:7px 10px; gap:4px; min-height:39px; }
+  .rp-heading .rp-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border-radius:21px; gap:1px; }
+  .rp-heading .rp-tabs button { flex-direction:column; font-size:clamp(10px,2.82vw,13px); gap:5px; padding:7px 0; min-width:0; min-height:53px; border-radius:17px; line-height:1.1; }
+  .rp-heading .rp-tabs button svg { width:20px; height:20px; }
+  .rp-heading .rp-tabs .rt-badge { position:absolute; top:3px; right:2px; font-size:10px; }
+  .rp-filters .settings-choice { flex-basis:44%; }
+}
+@media (max-width:379px) {
+  .rp-brand .rp-beta { display:none; }
+  .rp-wrap .rp-pager .settings-choice-toggle { min-width:106px; font-size:var(--interface-text-12); padding:5px 7px; }
 }

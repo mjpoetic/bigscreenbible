@@ -1,5 +1,13 @@
 # Bundled fonts
 
+The journal and prayer walls offer [Kalam](https://github.com/google/fonts/tree/main/ofl/kalam)
+by Indian Type Foundry and [Caveat](https://github.com/google/fonts/tree/main/ofl/caveat)
+by the Caveat Project Authors. See Kalam-OFL.txt and Caveat-OFL.txt.
+
+Patrick Hand Regular by Patrick Wagesreiter is the default handwriting.
+The unmodified [font and SIL Open Font License](https://github.com/google/fonts/tree/main/ofl/patrickhand)
+are bundled for online and offline reading.
+
 Cinzel Black (900), Latin WOFF2, is used for branding throughout the website
 and native offline reader. It is declared in `assets/bible-app.css` and preloaded
 by the main, About, Privacy, and Terms pages. Downloaded unmodified from the

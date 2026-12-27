@@ -41,11 +41,21 @@ The schema also adds both room tables to the `supabase_realtime` publication. Th
 
 ### Reading Plans · Read Together
 
-For an existing project with social safety enabled, apply `supabase/migrations/20261226170036_reading_plan_groups.sql` and then `supabase/migrations/20261226170645_reading_plan_group_access.sql` once before serving the matching website. New projects using the full schema already include both. The authenticated `bsb_read_together` operation checks the account, social access, membership, blocks and host permissions. Keep the four group tables private. Group operations never read personal reading marks or journal entries.
+For an existing project with social safety enabled, apply `supabase/migrations/20261226170036_reading_plan_groups.sql` and then `supabase/migrations/20261226170645_reading_plan_group_access.sql` once. The authenticated `bsb_read_together` operation checks the account, social access, membership, blocks and host permissions. Keep all group tables private. Group operations never read personal reading marks or journal entries.
+
+For prayer walls and reading plan alerts, apply `supabase/migrations/20261227115532_plan_prayer_walls.sql` after the group migrations and before deploying `push-subscriptions` and `send-push-notifications` or serving the matching site. A push to main that changes Edge Functions triggers the deployment workflow. New projects using the full schema already include these migrations.
+
+Apply `supabase/migrations/20261227115546_community_prayer_wall.sql` next on PostgreSQL 17 or newer, before deploying `moderation` or publishing the community wall. It adds the chronological schedule to the generated day count. It also adds `bsb_community_wall` and connects the existing verified moderator workflow to reported requests and replies. The cumulative schema includes both migrations. Keep the private schema out of exposed API schemas.
 
 Open **Reading Plans → Together** to create a group and invite an existing friend or create a seven-day link. The host can revoke the link in **People**. A shared schedule sets a common reading day. A flexible group uses each reader’s next unfinished chapter. Both keep personal progress independent. When adding a catalog plan, update the database day-count constraint in a migration.
 
-Run `npm run test:reading-groups` and `npm run test:reading-groups-browser` with Playwright Chromium installed. Both use an in-memory PostgreSQL database and synthetic accounts.
+**Journal → My Prayer Wall** uses the owner's private journal, including offline notes. **Together → Prayer** stores separate requests, updates, encouragement and prayer acknowledgments. Posting a copy requires review. Removing a group member deletes their shared contributions. A host can celebrate the end of a plan without retrieving anyone's personal progress.
+
+Open **Prayer Wall** below Reading Plans in the site menu for My Prayers, My Groups and Community. Community posts are separate copies. Readers need a social profile and active Community Standards consent. Anonymous bylines omit author identifiers from reader responses. Verified moderators can review reported authors, view original posts while available, and audit removals. Hiding a reader affects only the community wall. No community posts trigger push alerts.
+
+Run `npm run build:journal` after changing the pinned editor dependencies. Commit the generated editor and its license file with those changes. Handwriting preferences are local. The synced document uses plain text with optional numeric emphasis and paragraph settings. Only inline emphasis is included with a reviewed sticky note.
+
+Run `npm run test:reading-groups` and `npm run test:reading-groups-browser` with Playwright Chromium installed. Both use an in-memory PostgreSQL database and synthetic accounts. Run `npm run test:reading-plans` for journal sync and `npm run test:plan-alerts` for notification schedules and payloads.
 
 ### Presenter Remote
 
@@ -334,6 +344,8 @@ The importer uploads at most eight chunks per request, records a deterministic c
 Notifications use the browser Push API, the root `push-sw.js` service worker, two Supabase Edge Functions, and the private `public.bsb_push_subscriptions` and `public.bsb_push_events` tables created by `supabase/schema.sql`.
 
 Each subscribed browser can choose its own morning time and optional evening time. The browser sends its IANA timezone, so reminders follow local time and daylight-saving changes. The sender suppresses the evening notification when that subscription has recorded an app open during the same local day. The defaults are 7:00 a.m. and 6:00 p.m.
+
+The optional daily reading plan reminder uses the device’s local time and works independently of account status and reading progress. It is off by default. Signed-in readers can opt in to six group alerts per account on each device. These cover invitations, reflections, replies, prayer requests, answered prayers and encouragement. The sender checks `bsb_plan_push_allowed` with service role access after claiming an event. Messages omit names and group content. Opening an alert checks membership again before showing the group. The existing cron job handles the new schedules and retries.
 
 When a subscribed person is signed in, the device subscription is linked to that Supabase user ID. The person can independently turn off notifications for friend requests, incoming game-room invitations, and joined-room replies. Database triggers create one private delivery event per invitee and one reply event per person who joins. The initiating signed-in browser asks the sender to deliver immediately, while the existing cron invocation retries pending events if that request is interrupted. Social notification links open the relevant Friend Requests or Game Challenges area after authentication and data loading.
 

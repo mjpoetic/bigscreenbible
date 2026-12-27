@@ -958,6 +958,8 @@ const state = {
   pushMorningTime: localStorage.getItem("lw_push_morning_time") || "07:00",
   pushEveningEnabled: localStorage.getItem("lw_push_evening_enabled") !== "false",
   pushEveningTime: localStorage.getItem("lw_push_evening_time") || "18:00",
+  pushPlanEnabled: localStorage.getItem("lw_push_plan_enabled") === "true",
+  pushPlanTime: localStorage.getItem("lw_push_plan_time") || "08:00",
   pushFriendRequestNotifications: localStorage.getItem("lw_push_friend_requests") !== "false",
   pushGameChallengeNotifications: localStorage.getItem("lw_push_game_challenges") !== "false",
   pushChallengeAcceptedNotifications: localStorage.getItem("lw_push_challenge_accepted") !== "false",
@@ -2790,6 +2792,13 @@ function deferViewportRefreshForActiveInput() {
     return true;
   }
   if (scriptureSearchOwnsViewport()) return true;
+  // Dismissing the keyboard after writing can resize the screen again while
+  // the reader is choosing a font or prayer status. Keep that list attached.
+  if (state.mode === "plans" && activeSettingsChoiceMenu?.trigger.closest(".rp-wrap")) {
+    inputViewportRefreshPending = true;
+    clearTimeout(presentationResizeTimer);
+    return true;
+  }
   // Crossword already fits its existing grid to viewport changes. Rebuilding
   // it on Android IME inset events detaches the input and closes the keyboard.
   if (["crosswordNativeInput", "hiddenWordNativeInput"].includes(document.activeElement?.id)) {
@@ -4353,6 +4362,21 @@ function positionFocusWorkspacePanel() {
   if (versePicker) refreshFocusPickerBookLabel(panel);
 }
 
+const planAlertLabels = {
+  plan_invite: "Reading group invitations",
+  plan_reflection: "New reflections",
+  plan_reply: "Replies to my reflections",
+  plan_prayer: "New prayer requests",
+  plan_answer: "Answered prayers",
+  plan_encouragement: "Encouragement on my requests",
+};
+
+function planAlertSelection() {
+  if (!state.authUser?.id) return [];
+  const saved = (localStorage.getItem("lw_plan_alerts:" + state.authUser.id) || "").split(",");
+  return Object.keys(planAlertLabels).filter(key => saved.includes(key));
+}
+
 function pushReminderSettings(prefix = "") {
   const idPrefix = prefix ? `${prefix}` : "";
   const enabledId = `${idPrefix}PushNotificationsToggle`;
@@ -4362,6 +4386,7 @@ function pushReminderSettings(prefix = "") {
   const friendRequestId = `${idPrefix}PushFriendRequestToggle`;
   const gameChallengeId = `${idPrefix}PushGameChallengeToggle`;
   const challengeAcceptedId = `${idPrefix}PushChallengeAcceptedToggle`;
+  const selectedAlerts = planAlertSelection();
   const controlsDisabled = !state.pushSupported || state.pushPermissionDenied || !state.pushEnabled || state.pushBusy;
   const timezone = escapeHtml(Intl.DateTimeFormat().resolvedOptions().timeZone || "local time");
   const status = state.pushEnabled && state.pushSupported && !state.pushBusy && !nativePushPlugin()
@@ -4386,6 +4411,21 @@ function pushReminderSettings(prefix = "") {
         </label>
         <input type="time" id="${eveningId}" value="${state.pushEveningTime}" ${controlsDisabled || !state.pushEveningEnabled ? "disabled" : ""} aria-label="Evening reminder time" />
       </div>
+      <span class="setting-label push-setting-subhead">Reading Plans</span>
+      <div class="push-reminder-row push-evening-row">
+        <label class="setting-checkbox">
+          <input type="checkbox" data-plan-reminder ${state.pushPlanEnabled ? "checked" : ""} ${controlsDisabled ? "disabled" : ""} />
+          <span>Daily plan reminder</span>
+        </label>
+        <input type="time" data-plan-time aria-label="Reading plan reminder time" value="${escapeHtml(state.pushPlanTime)}"
+          ${controlsDisabled || !state.pushPlanEnabled ? "disabled" : ""} />
+      </div>
+      ${state.authUser ? `<div class="push-social-options">
+        ${Object.entries(planAlertLabels).map(([key, label]) => `<label class="setting-checkbox">
+          <input type="checkbox" data-plan-alert="${key}" ${selectedAlerts.includes(key) ? "checked" : ""} ${controlsDisabled ? "disabled" : ""} />
+          <span>${label}</span></label>`).join("")}
+        <p class="setting-help">Group alerts on this device hide names and message text.</p>
+      </div>` : '<p class="setting-help">Sign in to choose reading group alerts.</p>'}
       <span class="setting-label push-setting-subhead">Friend activity</span>
       ${state.authUser ? `
         <div class="push-social-options">
@@ -4859,6 +4899,7 @@ function closeSettingsChoiceMenu(options = {}) {
   window.removeEventListener("resize", closeSettingsChoiceMenu);
   window.removeEventListener("scroll", closeSettingsChoiceMenuOnScroll, true);
   activeSettingsChoiceMenu = null;
+  if (inputViewportRefreshPending && trigger?.closest(".rp-wrap")) setTimeout(resumeViewportRefreshAfterInput, 450);
   if (trigger?.closest(".focus-reading-controls")) revealMobileSettingsButton();
   if (options.restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
 }
@@ -5315,10 +5356,15 @@ function openSettingsChoiceMenu(trigger, optionContent) {
   activeSettingsChoiceMenu = { menu, trigger, select };
   if (trigger.closest(".focus-reading-controls")) revealMobileSettingsButton();
   document.addEventListener("pointerdown", closeSettingsChoiceMenuOnOutsidePointerDown, true);
-  if (menu.classList.contains("searchable-versions") || trigger.closest("#audioBible")) {
-    // Keep the search field attached while Settings settles or the keyboard opens.
+  const planChoice = trigger.closest(".rp-wrap");
+  if (menu.classList.contains("searchable-versions") || trigger.closest("#audioBible") || planChoice) {
+    // Keep the menu attached while the layout settles or the keyboard opens.
     const reposition = event => {
       if (event.target === menu || (event.target instanceof Node && menu.contains(event.target))) return;
+      if (planChoice) {
+        const rect = trigger.getBoundingClientRect();
+        if (!trigger.isConnected || rect.bottom < 0 || rect.top > window.innerHeight) return closeSettingsChoiceMenu();
+      }
       if (trigger.closest("#audioBible") && event.type === "scroll" && !trigger.closest("#audioBible").contains(event.target)) return;
       positionSettingsChoiceMenu(trigger, menu, select.dataset.choiceMenuWide === "true");
     };
@@ -6650,6 +6696,16 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.2": [
+      "Open Prayer Wall from the main menu to find My Prayers, My Groups and Community. Community requests are anonymous by default. Review a separate copy before sharing a private prayer.",
+      "Write reflections and prayers on lined paper. Choose a handwriting style, highlight a thought or make a list. Sticky notes use your handwriting choice too.",
+      "Choose background sounds during Quiet Time, or follow the Bible’s story in a new 365-day chronological plan.",
+    ],
+    "2026.12.27.1": [
+      "Open Journal → My Prayer Wall in Reading Plans to write a sticky note or revisit a prayer request. Choose a color and mark a prayer answered when you’re ready.",
+      "In Together, open your group’s Prayer tab to post a request, pray for someone or leave encouragement. You can review and edit a copy of a private request before sharing.",
+      "Celebrate finishing a plan on your own or with your group. Turn on optional daily plan reminders and group alerts in Settings.",
+    ],
     "2026.12.26.8": [
       "Left-aligned Scripture, references and Bible versions now have more room along the left edge in Big Screen mode.",
     ],
@@ -9757,10 +9813,12 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
     ["parallel", "Parallel Study", icons.parallel],
     ["big", "Big Screen", icons.screen],
     ["plans", "Reading Plans", icons.plans],
+    ["prayer-wall", "Prayer Wall", icons.dove],
     ["memorize", "Memorize", icons.memorize],
     ["trivia", "Games", icons.games],
   ];
-  const currentModeOption = modeOptions.find(([mode]) => mode === state.mode) || modeOptions[0];
+  const activeMode = state.mode === "plans" && window.BSBPlansView?.wallActive() ? "prayer-wall" : state.mode;
+  const currentModeOption = modeOptions.find(([mode]) => mode === activeMode) || modeOptions[0];
   const focusLabel = state.focusMode ? "Show panels" : "Focus reading";
   const strongSearchSource = normalizedSearchSource(state.searchSource) === "strongs";
   const notesSearchSource = normalizedSearchSource(state.searchSource) === "notes";
@@ -9799,7 +9857,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
       <div class="portrait-navigation ${state.portraitNavigationOpen ? "open" : ""}">
         <button class="primary-version-toggle portrait-navigation-toggle" id="portraitNavigationToggle" type="button" aria-expanded="${state.portraitNavigationOpen ? "true" : "false"}" aria-controls="headerModeNavigation" aria-label="${currentModeOption[1]}. Choose view mode"><span class="current-mode-icon" data-mode-icon="${currentModeOption[0]}" aria-hidden="true">${currentModeOption[2]}</span><span class="current-mode-label">${currentModeOption[1]}</span><span aria-hidden="true">⌄</span></button>
       <nav class="mode-tabs" id="headerModeNavigation" aria-label="View mode">
-        ${modeOptions.map(([mode, label, icon]) => `<button class="${state.mode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span>${mode === "plans" ? '<span class="rp-beta">Beta</span>' : ""}</button>`).join("")}
+        ${modeOptions.map(([mode, label, icon]) => `<button class="${activeMode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span>${["plans","prayer-wall"].includes(mode) ? '<span class="rp-beta">Beta</span>' : ""}</button>`).join("")}
         <button class="mobile-mode-focus ${state.focusMode ? "active" : ""}" id="mobileFocusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}<span class="mode-label">${focusLabel}</span></button>
         ${["memorize", "trivia", "plans"].includes(state.mode) ? `<button class="mode-workspace-settings" type="button" data-workspace-settings>${icons.settings}<span class="mode-label">Settings</span></button>` : ""}
       </nav>
@@ -16069,6 +16127,8 @@ function pushPreferences() {
     morningTime: state.pushMorningTime,
     eveningEnabled: state.pushEveningEnabled,
     eveningTime: state.pushEveningTime,
+    planTime: state.pushPlanEnabled && validPushTime(state.pushPlanTime) ? state.pushPlanTime : null,
+    planAlerts: planAlertSelection(),
     friendRequestNotifications: state.pushFriendRequestNotifications,
     gameChallengeNotifications: state.pushGameChallengeNotifications,
     challengeAcceptedNotifications: state.pushChallengeAcceptedNotifications,
@@ -16318,6 +16378,8 @@ async function disablePushNotifications() {
 }
 
 async function savePushPreferences() {
+  localStorage.setItem("lw_push_plan_enabled", String(state.pushPlanEnabled));
+  localStorage.setItem("lw_push_plan_time", state.pushPlanTime);
   localStorage.setItem("lw_push_morning_time", state.pushMorningTime);
   localStorage.setItem("lw_push_evening_enabled", String(state.pushEveningEnabled));
   localStorage.setItem("lw_push_evening_time", state.pushEveningTime);
@@ -16368,6 +16430,7 @@ async function notePushVisit(force = false) {
       action: "opened",
       deviceToken,
       timezone: pushPreferences().timezone,
+      planAlerts: planAlertSelection(),
     });
   } catch (error) {
     console.warn("Push visit update failed", error);
@@ -18289,6 +18352,7 @@ function openSocialSafetyDialog(action, profileId, opener, reportContext = "") {
       dialog.querySelectorAll("button").forEach(button => button.disabled = false);
     }
   };
+  if (state.mode === "plans") window.BSBPlansView?.enhanceChoices(dialog);
   showSocialDialog(dialog);
   dialog.querySelector("[data-safety-cancel]").focus();
 }
@@ -29867,7 +29931,7 @@ function compactFooterReference(label) {
 
 function bottombar(deferHiddenPanels = false) {
   if (["memorize", "plans"].includes(state.mode)) return `
-    <div class="footer-region"><footer class="bottombar memory-footer" id="footerBar"><span class="memory-footer-label">${icons[state.mode]}<span>${state.mode === "plans" ? "Reading Plans" : "Memorize"}</span></span>
+    <div class="footer-region"><footer class="bottombar memory-footer" id="footerBar"><span class="memory-footer-label">${state.mode === "plans" && window.BSBPlansView.wallActive() ? icons.dove : icons[state.mode]}<span>${state.mode === "plans" ? (window.BSBPlansView.wallActive() ? "Prayer Wall" : "Reading Plans") : "Memorize"}</span></span>
           <div class="bottom-actions" role="group" aria-label="Help and information">
             <button class="ghost-btn bottom-action bottom-help-link" id="footerHelpButton" type="button" aria-label="Help &amp; Tour" aria-haspopup="dialog" aria-expanded="${state.shortcutsOpen ? "true" : "false"}" data-tooltip="Help &amp; Tour">
               <span class="bottom-action-icon" aria-hidden="true">${icons.help}</span>
@@ -32275,6 +32339,7 @@ function bindEvents() {
   document.querySelectorAll("[data-mode]").forEach((button) => {
     button.addEventListener("click", () => {
       closePortraitNavigation(true);
+      if (button.dataset.mode === "prayer-wall") return window.BSBPlansView.showWall();
       if (button.dataset.mode === "plans") {
         window.BSBPlansView.reset();
         if (state.mode === "plans") return render();
@@ -33171,6 +33236,30 @@ function bindEvents() {
       state.pushEveningEnabled = event.target.checked;
       savePushPreferences();
       renderPreservingReaderScroll();
+    });
+  });
+  document.querySelectorAll("[data-plan-reminder]").forEach(input => {
+    input.addEventListener("change", () => {
+      state.pushPlanEnabled = input.checked;
+      savePushPreferences();
+      renderPreservingReaderScroll();
+    });
+  });
+  document.querySelectorAll("[data-plan-time]").forEach(input => {
+    input.addEventListener("change", () => {
+      if (!validPushTime(input.value)) return;
+      state.pushPlanTime = input.value;
+      savePushPreferences();
+    });
+  });
+  document.querySelectorAll("[data-plan-alert]").forEach(input => {
+    input.addEventListener("change", () => {
+      if (!state.authUser) return;
+      const alerts = new Set(planAlertSelection());
+      if (input.checked) alerts.add(input.dataset.planAlert);
+      else alerts.delete(input.dataset.planAlert);
+      localStorage.setItem("lw_plan_alerts:" + state.authUser.id, [...alerts].join(","));
+      savePushPreferences();
     });
   });
   ["PushEveningTime", "mobilePushEveningTime", "presentationPushEveningTime"].forEach((id) => {

@@ -16,6 +16,123 @@
       }));
     }
 
+    // An original whole-chapter reading order. Wisdom books and undated psalms
+    // are companions to a period, not claims about their dates of composition.
+    function chronological() {
+      const order = [];
+      const lengths = new Map(bookDefinitions);
+      function add(book, first = 1, last = lengths.get(book)) {
+        for (let n = first; n <= last; n++) order.push(book + " " + n);
+      }
+      function books(...names) { names.forEach(name => add(name)); }
+      function psalms(...numbers) { numbers.forEach(n => add("Psalm", n, n)); }
+      add("Genesis", 1, 11);
+      add("Job");
+      add("Genesis", 12);
+      books("Exodus", "Leviticus", "Numbers", "Deuteronomy");
+      psalms(90);
+      books("Joshua", "Judges", "Ruth");
+      add("1 Chronicles", 1, 9);
+      add("1 Samuel", 1, 20);
+      psalms(11, 59);
+      add("1 Samuel", 21, 22);
+      psalms(34, 52, 56, 142);
+      add("1 Samuel", 23, 26);
+      psalms(54, 57);
+      add("1 Samuel", 27);
+      add("1 Chronicles", 10, 10);
+      add("2 Samuel", 1, 5);
+      add("1 Chronicles", 11, 14);
+      add("2 Samuel", 6, 7);
+      add("1 Chronicles", 15, 17);
+      psalms(15, 24, 96, 105, 106);
+      add("2 Samuel", 8, 10);
+      add("1 Chronicles", 18, 20);
+      psalms(60);
+      add("2 Samuel", 11, 12);
+      psalms(51, 32);
+      add("2 Samuel", 13, 18);
+      psalms(3, 63);
+      add("2 Samuel", 19);
+      psalms(18);
+      add("1 Chronicles", 21);
+      add("1 Kings", 1, 2);
+      function songs(first, last) {
+        for (let i = first; i <= last; i++) if (!order.includes("Psalm " + i)) psalms(i);
+      }
+      songs(1, 72);
+      add("1 Kings", 3, 4);
+      add("2 Chronicles", 1, 1);
+      books("Proverbs", "Song of Songs");
+      add("1 Kings", 5, 11);
+      add("2 Chronicles", 2, 9);
+      add("Ecclesiastes");
+      add("1 Kings", 12, 16);
+      add("2 Chronicles", 10, 16);
+      add("1 Kings", 17);
+      add("2 Chronicles", 17, 20);
+      add("2 Kings", 1, 9);
+      add("2 Chronicles", 21, 22);
+      add("2 Kings", 10, 14);
+      add("2 Chronicles", 23, 25);
+      books("Jonah", "Amos", "Hosea");
+      add("2 Kings", 15, 17);
+      add("2 Chronicles", 26, 28);
+      add("Isaiah", 1, 35);
+      add("Micah");
+      add("2 Kings", 18, 20);
+      add("2 Chronicles", 29, 32);
+      add("Isaiah", 36, 39);
+      songs(73, 89);
+      add("2 Kings", 21, 23);
+      add("2 Chronicles", 33, 35);
+      books("Nahum", "Zephaniah", "Habakkuk");
+      add("Jeremiah", 1, 35);
+      add("2 Kings", 24, 24);
+      add("Daniel", 1, 4);
+      add("Ezekiel", 1, 24);
+      add("Jeremiah", 36, 39);
+      add("2 Kings", 25);
+      add("2 Chronicles", 36);
+      books("Lamentations", "Obadiah");
+      psalms(137);
+      add("Jeremiah", 40);
+      add("Ezekiel", 25);
+      add("Daniel", 5);
+      add("Isaiah", 40);
+      songs(90, 119);
+      add("Ezra", 1, 6);
+      books("Haggai", "Zechariah", "Esther");
+      add("Ezra", 7);
+      add("Nehemiah");
+      songs(120, 150);
+      books("Joel", "Malachi");
+
+      // Parallel Gospel accounts grouped by episode, then the church in Acts.
+      add("John", 1, 1); add("Luke", 1, 2); add("Matthew", 1, 2);
+      add("Matthew", 3, 4); add("Luke", 3, 4); add("Mark", 1, 1);
+      add("John", 2, 5); add("Luke", 5, 6); add("Mark", 2, 3);
+      add("Matthew", 5, 10); add("Luke", 7, 8); add("Matthew", 11, 13);
+      add("Mark", 4, 6); add("Matthew", 14, 15); add("John", 6, 6);
+      add("Mark", 7, 9); add("Matthew", 16, 18); add("Luke", 9, 10);
+      add("John", 7, 10); add("Luke", 11, 17); add("John", 11, 11);
+      add("Matthew", 19, 20); add("Mark", 10, 10); add("Luke", 18, 19);
+      add("John", 12, 12); add("Matthew", 21, 25); add("Mark", 11, 13);
+      add("Luke", 20, 22); add("Matthew", 26, 26); add("Mark", 14, 14);
+      add("John", 13, 17); add("Matthew", 27, 27); add("Mark", 15, 15);
+      add("Luke", 23, 23); add("John", 18, 19);
+      add("Matthew", 28); add("Mark", 16); add("Luke", 24); add("John", 20);
+      add("Acts", 1, 12); add("James");
+      add("Acts", 13, 15); add("Galatians");
+      add("Acts", 16, 18); books("1 Thessalonians", "2 Thessalonians");
+      add("Acts", 19, 19); add("1 Corinthians");
+      add("Acts", 20, 20); books("2 Corinthians", "Romans");
+      add("Acts", 21);
+      books("Ephesians", "Philippians", "Colossians", "Philemon", "1 Timothy",
+        "Titus", "1 Peter", "2 Timothy", "Hebrews", "2 Peter", "Jude", "1 John", "2 John", "3 John", "Revelation");
+      return consecutive(order, 365);
+    }
+
     function readings(...entries) {
       return entries.map(([title, ...chapters]) => ({ title, chapters }));
     }
@@ -195,6 +312,11 @@
         id: "whole-bible", title: "The Bible in a Year", art: 11,
         description: "Read all 66 books in order, from Genesis to Revelation. Three or four chapters a day take you through the Bible in 365 days.",
         days: consecutive(chapters, 365),
+      },
+      {
+        id: "chronological", title: "The Bible in Chronological Order", art: "journey",
+        description: "Follow the story of Scripture in a year. Read psalms alongside David’s life and letters alongside Acts. Each chapter appears once. Some dates are uncertain, so related writings are grouped by theme and period.",
+        days: chronological(),
       },
     ];
   }

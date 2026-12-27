@@ -4,9 +4,12 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { groupFixture, readers } from "./reading-group-fixture.mjs";
+import { exercisePrayerWall } from "./prayer-wall-browser.mjs";
+
+import { exerciseCommunity, exerciseJournal, checkContrast, choose } from "./reading-plans-experience-browser.mjs";
 
 const browser = await chromium.launch();
-const { db, rpc } = await groupFixture();
+const { db, rpc, community } = await groupFixture();
 const errors = [], requests = [];
 const capture = async (page, name) => {
   const path = process.env.BSB_GROUP_CAPTURE;
@@ -36,23 +39,24 @@ async function device(reader, width, hash = "") {
     localStorage.setItem("lw_reading_streak", JSON.stringify({ current: 1, best: 1, totalDays: 1,
       lastVisit: new Date().toLocaleDateString("sv-SE"), days: [new Date().toLocaleDateString("sv-SE")] }));
   });
-  await page.exposeFunction("localGroupRpc", async request => {
+  await page.exposeFunction("localGroupRpc", async (request,wall) => {
     requests.push(request);
     try {
-      return { data: await rpc(reader.userId, request.op, request) };
+      return { data: await (wall ? community : rpc)(reader.userId, request.op, request) };
     } catch (e) {
       return { error: { message: e.message, code: e.code } };
     }
   });
   await page.goto("http://localhost/?mode=plans" + hash);
   await page.waitForSelector(".rp-reader");
-  if (hash) {
+  if (hash.startsWith("#join=")) {
     await page.locator("[data-together=account]").waitFor();
     assert.equal(new URL(page.url()).hash, "");
     assert.equal(requests.filter(r => r.actor === reader.userId).length, 0);
   }
   await page.evaluate(({ reader, friend }) => {
     scheduleCloudSync = () => {};
+    queueSocialPushDelivery = () => {};
     window.BSBReadingPlans.refresh = async () => {};
     state.authUser = { id: reader.userId, email: "local@example.invalid" };
     setAccountDataOwner(reader.userId);
@@ -62,8 +66,8 @@ async function device(reader, width, hash = "") {
     state.friendships = friend ? [{ requesterId: reader.userId, addresseeId: friend.userId, status: "accepted" }] : [];
     state.friendshipProfiles = friend ? { [friend.userId]: friend } : {};
     state.authClient = { rpc: (name, { request }) => {
-      if (name !== "bsb_read_together") throw Error("Unexpected RPC " + name);
-      return window.localGroupRpc(request);
+      if (name !== "bsb_read_together" && name !== "bsb_community_wall") throw Error("Unexpected RPC " + name);
+      return window.localGroupRpc(request,name === "bsb_community_wall");
     } };
     render();
   }, { reader, friend: reader === readers[0] ? readers[1] : null });
@@ -86,6 +90,7 @@ try {
   host = await device(readers[0], 1280);
   await together(host);
   await visible(host, ".rt-welcome");
+  await checkContrast(host,".rt-welcome .rp-button");
   await capture(host, "empty");
   await click(host, "browse");
   await host.click(".rp-feature");
@@ -123,11 +128,25 @@ try {
   await visitor.setViewportSize({ width: 844, height: 390 });
   await capture(visitor, "landscape");
   await visitor.setViewportSize({ width: 360, height: 800 });
+  await exercisePrayerWall({host,friend,visitor,readers,rpc,requests,click,capture,submit,visible,refresh,go,journal,together});
+  await exerciseCommunity({device,readers,community,capture,submit});
+  const groupId = (await rpc(readers[0].userId, "list")).groups[0].id;
+  const notification = await device(readers[2], 390, "&section=prayer&group=" + groupId);
+  await visible(notification, ".pw-sticky");
+  assert.equal(new URL(notification.url()).searchParams.has("group"), false);
+  await notification.close();
   await click(friend, "read");
   await go(friend, "reflect");
+  await exerciseJournal({page:friend,capture,journal});
   await friend.fill("#rpWriting", "private draft");
   await journal(friend, "prayer");
   await friend.fill("#rpWriting", "private prayer");
+  await choose(friend, ".rp-writing-status .settings-choice-toggle","open");
+  await journal(friend,"open-wall");
+  await visible(friend,".pw-sticky");
+  assert.match(await friend.innerText(".pw-ink"),/private prayer/);
+  await go(friend,"resume-entry");
+  assert.equal(await friend.innerText("#rpWriting"),"private prayer");
   assert.equal(await friend.locator("[data-journal=share]").count(), 0);
   await journal(friend, "reflection");
   await journal(friend, "share");
@@ -136,7 +155,7 @@ try {
   await friend.fill("[name=message]", reflection);
   await capture(friend, "review");
   await submit(friend);
-  assert.equal(await friend.inputValue("#rpWriting"), "private draft");
+  assert.equal(await friend.innerText("#rpWriting"), "private draft");
   await friend.fill("#rpWriting", "revised draft");
   await journal(friend, "mark");
   await visible(friend, ".rt-thread");
@@ -220,6 +239,15 @@ try {
   await click(friend, "home");
   await visible(friend, ".rt-card");
   await friend.click('[data-id="journal"]');
+  await journal(friend, "wall");
+  assert.match(await friend.innerText(".pw-sticky"), /private prayer/);
+  await friend.click('.pw-sticky [data-wall="open"]');
+  await friend.click('.pw-dialog [data-wall="remove"]');
+  await submit(friend);
+  await visible(friend, ".pw-blank");
+  const entries = await friend.evaluate(() => window.BSBPlanJournal.capture());
+  assert.match(JSON.stringify(entries), /private prayer/);
+  await friend.click('[data-plan=tab][data-id=journal]');
   await journal(friend, "edit");
   await journal(friend, "reflection");
   await journal(friend, "share");

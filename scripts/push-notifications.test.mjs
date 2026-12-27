@@ -80,6 +80,25 @@ assert.match(app, /Waiting room opened from your notification/);
 assert.match(app, /not available for this account\. Try switching accounts/);
 assert.match(styles, /\.push-social-options/);
 
+const preferencesState = { pushEnabled: true, pushSupported: true, pushPlanEnabled: false, pushPlanTime: "08:00" };
+const planOptions = vm.runInNewContext(
+  app.slice(app.indexOf("const planAlertLabels ="), app.indexOf("function rememberDisclosureState("))
+  + namedFunctionSource(app, "validPushTime") + namedFunctionSource(app, "pushPreferences")
+  + ";({pushPreferences,pushReminderSettings})", {
+    state: preferencesState, nativePushPlugin: () => null, escapeHtml: String,
+    localStorage: { getItem: key => key === "lw_plan_alerts:a" ? "plan_prayer,unknown,plan_answer" : null },
+  });
+assert.equal(planOptions.pushPreferences().planTime, null);
+assert.doesNotMatch(planOptions.pushReminderSettings(), /data-plan-alert=/);
+preferencesState.authUser = { id: "a" };
+preferencesState.pushPlanEnabled = true;
+assert.equal(planOptions.pushPreferences().planTime, "08:00");
+assert.deepEqual([...planOptions.pushPreferences().planAlerts], ["plan_prayer", "plan_answer"]);
+assert.match(planOptions.pushReminderSettings("mobile"), /data-plan-alert="plan_prayer" checked/);
+preferencesState.authUser = { id: "b" };
+assert.deepEqual([...planOptions.pushPreferences().planAlerts], []);
+assert.doesNotMatch(planOptions.pushReminderSettings(), /data-plan-alert="[^"]+" checked/);
+
 const notificationDestination = vm.runInNewContext(
   `(${namedFunctionSource(app, "gameChallengeNotificationDestination")})`,
   { gameChallengeIsExpired: (challenge) => Boolean(challenge.expired) },

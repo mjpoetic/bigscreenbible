@@ -1,4 +1,5 @@
 import { fcmConfiguration, normalizeFCMToken } from "../_shared/fcm.ts";
+import { planAlerts, type PlanAlert } from "../_shared/plan-alerts.ts";
 import { apnsConfiguration, normalizeNativeSubscription } from "../_shared/apns.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.110.1";
 
@@ -12,6 +13,8 @@ type PushPreferences = {
   friendRequestNotifications: boolean;
   gameChallengeNotifications: boolean;
   challengeAcceptedNotifications: boolean;
+  planAlerts: PlanAlert[];
+  planTime: string | null;
 };
 
 type PushSubscriptionInput = {
@@ -79,7 +82,7 @@ function normalizePreferences(value: unknown): PushPreferences | null {
   const input = value as Record<string, unknown>;
   if (
     !validTimezone(input.timezone) || !validTime(input.morningTime) || !validTime(input.eveningTime) ||
-    typeof input.eveningEnabled !== "boolean"
+    typeof input.eveningEnabled !== "boolean" || (input.planTime != null && !validTime(input.planTime))
   ) return null;
   return {
     timezone: input.timezone as string,
@@ -89,6 +92,8 @@ function normalizePreferences(value: unknown): PushPreferences | null {
     friendRequestNotifications: input.friendRequestNotifications !== false,
     gameChallengeNotifications: input.gameChallengeNotifications !== false,
     challengeAcceptedNotifications: input.challengeAcceptedNotifications !== false,
+    planAlerts: planAlerts(input.planAlerts),
+    planTime: typeof input.planTime === "string" ? input.planTime : null,
   };
 }
 
@@ -192,6 +197,8 @@ Deno.serve(async (request) => {
         friend_request_notifications: preferences.friendRequestNotifications,
         game_challenge_notifications: preferences.gameChallengeNotifications,
         challenge_accepted_notifications: preferences.challengeAcceptedNotifications,
+        plan_alerts: userId ? preferences.planAlerts : [],
+        plan_time: preferences.planTime,
         user_id: userId, enabled: true, last_opened_at: new Date().toISOString(),
       }, { onConflict: "endpoint" });
       if (error) throw error;
@@ -226,6 +233,8 @@ Deno.serve(async (request) => {
         friend_request_notifications: preferences.friendRequestNotifications,
         game_challenge_notifications: preferences.gameChallengeNotifications,
         challenge_accepted_notifications: preferences.challengeAcceptedNotifications,
+        plan_alerts: userId ? preferences.planAlerts : [],
+        plan_time: preferences.planTime,
         user_id: userId,
         enabled: true,
         last_opened_at: new Date().toISOString(),
@@ -243,7 +252,10 @@ Deno.serve(async (request) => {
         last_opened_at: new Date().toISOString(),
         timezone: body.timezone,
       };
-      if (userId) openedUpdate.user_id = userId;
+      if (userId) {
+        openedUpdate.user_id = userId;
+        openedUpdate.plan_alerts = planAlerts(body.planAlerts);
+      }
       const { error } = await supabase.from(tableName)
         .update(openedUpdate)
         .eq("device_token_hash", deviceTokenHash)
@@ -263,6 +275,8 @@ Deno.serve(async (request) => {
         friend_request_notifications: preferences.friendRequestNotifications,
         game_challenge_notifications: preferences.gameChallengeNotifications,
         challenge_accepted_notifications: preferences.challengeAcceptedNotifications,
+        plan_alerts: userId ? preferences.planAlerts : [],
+        plan_time: preferences.planTime,
       };
       if (userId) preferenceUpdate.user_id = userId;
       const { data, error } = await supabase.from(tableName)
@@ -285,7 +299,7 @@ Deno.serve(async (request) => {
     if (action === "unlink-user") {
       if (!userId) return jsonResponse(request, { error: "Authentication required" }, 401);
       const { error } = await supabase.from(tableName)
-        .update({ user_id: null })
+        .update({ user_id: null, plan_alerts: [] })
         .eq("device_token_hash", deviceTokenHash)
         .eq("user_id", userId);
       if (error) throw error;

@@ -28,7 +28,7 @@ const available = new Set(chapters);
 const guides = new Map();
 const journal = ctx.window.BSBPlanJournal;
 const home = view.view();
-assert.equal(catalog.length, 14);
+assert.equal(catalog.length, 15);
 assert.equal(new Set(catalog.map(plan => plan.art)).size, catalog.length);
 assert.equal(new Set(catalog.map(plan => plan.id)).size, catalog.length);
 for (const plan of catalog) {
@@ -44,7 +44,7 @@ for (const plan of catalog) {
     assert.match(guide.question, /\?/);
     assert.ok(guide.prayer.length > 15);
     assert.ok(Number.isInteger(guide.from) && guide.from > 0 && (guide.to ?? guide.from) >= guide.from);
-    if (plan.id !== "whole-bible") assert.equal(guide.chapter, ref);
+    if (!["whole-bible","chronological"].includes(plan.id)) assert.equal(guide.chapter, ref);
     guides.set(guide.chapter + ":" + guide.from + "-" + (guide.to ?? guide.from), guide);
   }
   for (const [index, day] of plan.days.entries()) {
@@ -58,14 +58,20 @@ assert.match(home, /data-id="journal"/);
 assert.notEqual(ctx.window.BSBPlanGuide("life", "John 4").question, ctx.window.BSBPlanGuide("meet-jesus", "John 4").question);
 assert.equal(chapters.length, 1189);
 assert.deepEqual(refs("whole-bible"), chapters);
+const timeline = refs("chronological");
+assert.deepEqual([...timeline].sort(), [...chapters].sort());
+for (const [before, companion, after] of [["Genesis 11","Job 1","Genesis 12"],["2 Samuel 12","Psalm 51","2 Samuel 13"],
+  ["2 Kings 17","Isaiah 1","2 Kings 18"],["Mark 15","Luke 23","Matthew 28"],["Acts 18","1 Thessalonians 1","Acts 19"]]) {
+  assert.ok(timeline.indexOf(before) < timeline.indexOf(companion) && timeline.indexOf(companion) < timeline.indexOf(after));
+}
 assert.deepEqual(refs("new-testament"), chapters.slice(chapters.indexOf("Matthew 1")));
 assert.deepEqual(refs("gospels"), chapters.slice(chapters.indexOf("Matthew 1"), chapters.indexOf("Acts 1")));
-for (const [id, length, min, max] of [["whole-bible", 365, 3, 4], ["new-testament", 90, 2, 3],
+for (const [id, length, min, max] of [["chronological", 365, 3, 4], ["whole-bible", 365, 3, 4], ["new-testament", 90, 2, 3],
   ["gospels", 60, 1, 2], ["psalms", 150, 1, 1], ["wisdom", 31, 1, 1]]) {
   assert.equal(find(id).days.length, length);
   assert.ok(find(id).days.every(day => day.chapters.length >= min && day.chapters.length <= max));
 }
-console.log("All 14 plans are discoverable. Chapter keys, narration catalog and complete book sequences verified.");
+console.log("All 15 plans are discoverable. Chapter keys, narration catalog and complete book sequences verified.");
 
 // Run the actual loader so the BBE's plural psalm keys use the Reader's normalization.
 ctx.isRemoteTranslation = () => false;

@@ -9,7 +9,7 @@ try {
  create table auth.users(id uuid primary key,email text,created_at timestamptz default now(),last_sign_in_at timestamptz,email_confirmed_at timestamptz);create table auth.identities(user_id uuid,provider text);create table auth.sessions(id uuid primary key,user_id uuid references auth.users,aal text,factor_id uuid,not_after timestamptz);create table auth.mfa_factors(id uuid primary key,user_id uuid,status text,factor_type text);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;
- create table realtime.messages(extension text,private boolean);alter table realtime.messages enable row level security;
+ create table realtime.messages(topic text, extension text,private boolean);alter table realtime.messages enable row level security;
  create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;`);
  let schema=read('supabase/schema.sql');
  schema=schema.replace(/do \$\$[\s\S]*?\$\$;/g,b=>(b.includes('pg_publication_tables') || b.includes('Protected scheduler configuration missing'))?'':b);

@@ -8,7 +8,16 @@
   const date = at => new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   let current, search, kind, planFilter, count, focus, libraryOwner;
 
+  let paper;
+  function stopQuiet() {
+    if (current?.startedAudio && window.bsbAmbient?.active()) window.bsbAmbient.pause("Quiet time ended", .9);
+    if (current) current.startedAudio = current.quiet = false;
+  }
+
   function reset() {
+    stopQuiet();
+    paper?.destroy();
+    paper = null;
     current = focus = libraryOwner = null;
     search = planFilter = "";
     kind = "all";
@@ -32,8 +41,20 @@
   }
 
   function rememberFocus() {
+    if (paper) {
+      const {view} = paper;
+      const sheet = view.dom.closest(".rp-paper");
+      if (current && sheet?.dataset.key === current.key) {
+        const field = sheet.dataset.field;
+        current.editors ??= {};
+        current.editors[field] = {state:view.state,open:sheet.querySelector(".paper-tools").open};
+        current.restore = field === current.field && view.hasFocus() ? view.dom.scrollTop : null;
+      }
+      paper.destroy();
+      paper = null;
+    }
     const el = document.activeElement;
-    focus = el?.matches("[data-writing], [data-journal-search]")
+    focus = el?.matches("[data-journal-search]")
       ? { id: el.id, start: el.selectionStart, end: el.selectionEnd, top: el.scrollTop } : null;
   }
 
@@ -43,15 +64,16 @@
     libraryOwner = store.owner();
     const data = entries();
     if (!data) return '<p role="alert">Your journal couldn’t be opened. Check your account and device storage.</p>';
-    const plans = new Set(Object.keys(data).filter(key => store.hasText(data[key])).map(key => store.context(key).plan));
+    const wallButton = `<button type="button" class="rp-button pw-open" data-journal="wall">${icons.dove} My Prayer Wall</button>`;
+    const plans = new Set(Object.keys(data).filter(key => !store.standalone(key) && store.hasText(data[key])).map(key => store.context(key).plan));
     const active = Object.values(window.BSBReadingPlans.capture()).some(record => !record.removed);
     if (!plans.size) return `<section class="rp-glass rp-empty rp-journal-empty">${icons.book}
       <h2>Your journal</h2><p>Choose <strong>Reflect &amp; pray</strong> at the end of a plan reading to save your first entry.</p>
       <button type="button" class="rp-button rp-primary" data-plan="tab" data-id="${active ? "mine" : "discover"}">${active ? "My Plans" : "Discover plans"} ${icons.chevron}</button>
-      ${privacy()}</section>`;
+      ${wallButton}${privacy()}</section>`;
     if (![...plans].some(plan => plan.id === planFilter)) planFilter = "";
     return `<section class="rp-library" aria-label="Your journal">
-      <div class="rp-row"><h2>Your journal</h2>${privacy()}</div>
+      <div class="rp-row"><h2>Your journal</h2>${wallButton}</div>${privacy()}
       <div class="rp-filters">
         <label>${icons.search}<input type="search" id="rpJournalSearch" data-journal-search autocomplete="off"
           placeholder="Search your journal" aria-label="Search your journal"></label>
@@ -68,7 +90,7 @@
     const query = search.trim().toLocaleLowerCase();
     const matches = [];
     for (const [key, entry] of Object.entries(data)) {
-      if (!store.hasText(entry)) continue;
+      if (store.standalone(key) || !store.hasText(entry)) continue;
       const { plan, ref, index } = store.context(key);
       if (planFilter && plan.id !== planFilter) continue;
       const prayer = entry.prayer?.value.trim() || "";
@@ -94,7 +116,7 @@
         `<button type="button" data-journal="edit" data-entry="${key}" data-field="${pray ? "prayer" : "reflection"}" class="rp-entry rp-glass">
           <span class="rp-cover">${art(plan)}</span>
           <span><small>${meta}</small><strong>${ref}</strong>
-          <span class="rp-excerpt" dir="auto">${escapeHtml(excerpt.slice(0, 200))}</span>
+          <span class="rp-excerpt paper-excerpt" dir="auto">${escapeHtml(excerpt.slice(0, 200))}</span>
           <small>${date(at)}${label ? ` · <b>${label}</b>` : ""}</small></span>${icons.chevron}
         </button>`).join("")}</div>
       ${matches.length > count ? '<button type="button" class="rp-button rp-more" data-journal="more">More entries</button>' : ""}`;
@@ -151,7 +173,7 @@
     const p = progress.status(plan, progress.capture()[plan.id]);
     const mark = origin === "reader" && p?.record.run === run && !p.future && !p.record.paused && !(p.record.marks[ref] > 0);
     const more = mark && chapters.some(ch => ref !== ch && !(p.record.marks[ch] > 0));
-    const backLabel = { reader: "Back to reading", schedule: "Back to plan", journal: "Journal", group: "Back to group" }[origin];
+    const backLabel = { reader: "Back to reading", schedule: "Back to plan", journal: window.BSBPlansView.wallActive() ? "Prayer Wall" : "Journal", group: "Back to group" }[origin];
     const buttons = (origin === "schedule" || origin === "group") && chapters.length > 1
       ? `<nav class="rp-slots" aria-label="Reading for this entry">${chapters.map((ch, i) =>
         `<button type="button" data-journal="chapter" data-slot="${i}" aria-pressed="${slot === i}">
@@ -166,24 +188,25 @@
           <div class="rp-passage">${guide.chapter === ref ? "" : '<span class="rp-eyebrow">A companion passage</span>'}${verse}</div>
           <button type="button" class="rp-button rp-quiet" data-journal="quiet">${icons.leaf} Quiet time</button>
         </section>
-        <section class="rp-glass rp-paper" aria-label="Reflect and pray" data-key="${key}">
+        <section class="rp-glass rp-paper" aria-label="Reflect and pray" data-key="${key}" data-field="${field}">
           ${buttons}
           <div class="rp-steps">
             <button type="button" data-journal="reflection" aria-pressed="${!pray}">${icons.note} Reflect</button>
             <button type="button" data-journal="prayer" aria-pressed="${pray}">${icons.dove} Pray</button>
           </div>
           ${guided ? `<p class="rp-prompt">${escapeHtml(pray ? guide.prayer : guide.question)}</p>` : ""}
-          <div class="rp-row rp-field"><label for="rpWriting">${pray ? "My prayer" : "My reflection"}</label>
+          <div class="rp-row rp-field"><span>${pray ? "My prayer" : "My reflection"} · ${date(entry?.[field]?.at || Date.now())}</span>
             <button type="button" data-journal="guide">${guided ? "Write freely" : "Show guide"}</button></div>
           ${owner === "guest" ? privacy(true) : ""}
-          <textarea id="rpWriting" data-writing dir="auto" autocomplete="off" maxlength="${store.limit}" rows="6"
-            placeholder="${pray ? "Talk to God in your own words…" : "Write what’s on your mind…"}"></textarea>
+          ${window.BSBPaper.markup(pray ? "My prayer" : "My reflection",pray ? "Talk to God in your own words…" : "Write what’s on your mind…")}
           <div class="rp-row rp-writing-status">
             ${pray ? `<select data-request aria-label="Prayer status">${[["", "Prayer"], ["open", "Prayer request"], ["answered", "Answered prayer"]]
               .map(([value, label]) => `<option value="${value}" ${entry?.request?.value === value ? "selected" : ""}>${label}</option>`).join("")}</select>` : ""}
             <span role="status" data-save-status></span>
           </div>
           <div data-save-error role="alert"></div>
+          ${pray ? `<p class="pw-privacy">Choose Prayer request or Answered prayer to add a private note. Nothing is shared automatically.</p>
+            <button type="button" class="rp-back" data-journal="open-wall">${icons.dove} My Prayer Wall ${icons.chevron}</button>` : ""}
           <div class="rp-controls">
             ${!pray ? `<button type="button" data-journal="prayer" class="rp-button rp-primary">Continue to prayer ${icons.chevron}</button>` : ""}
             <button type="button" data-journal="${mark ? "mark" : "done"}" class="rp-button ${pray ? "rp-primary" : ""}">
@@ -193,7 +216,7 @@
           ${!pray && owner !== "guest" && window.BSBPlanGroups?.canShare(plan.id, current.groupId)
             ? `<button type="button" class="rp-back" data-journal="share" disabled>${icons.people} Share reflection…</button>` : ""}
           ${owner === "guest" ? "" : privacy()}
-          ${origin === "journal" ? (confirming ? `<div class="rp-controls rp-delete"><p>Delete this reflection and prayer for ${ref}? Copies posted to groups will stay.</p>
+          ${origin === "journal" ? (confirming ? `<div class="rp-controls rp-delete"><p>Delete this reflection and prayer for ${ref}? Copies posted to groups or the community will stay.</p>
             <button type="button" class="rp-button" data-journal="cancel">Cancel</button>
             <button type="button" class="rp-button" data-journal="delete">Delete entry</button></div>`
             : '<button type="button" class="rp-remove" data-journal="confirm">Delete entry</button>') : ""}
@@ -202,6 +225,9 @@
       <dialog class="rp-silence" aria-label="Quiet time">
         <div>${icons.leaf}${verse}
           ${pray && guided ? `<p class="rp-quiet-prayer">${escapeHtml(guide.prayer)}</p>` : ""}
+          ${window.bsbAmbient ? `<details class="rp-sounds" ${current.sounds ? "open" : ""}>
+            <summary>${icons.music} Background sounds ${icons.chevron}</summary>
+            ${ambientSoundsMarkup("rpQuiet")}</details>` : ""}
           <button type="button" class="rp-button" data-journal="exit">Return ${icons.returnBack}</button>
         </div>
       </dialog>`;
@@ -218,17 +244,18 @@
     if (request) {
       request.disabled = !(draft ?? entry?.prayer?.value)?.trim();
       if (request.disabled) request.value = "";
+      request.syncChoice?.();
     }
     root.querySelector("[data-save-error]").innerHTML = failure
       ? `${escapeHtml(failure.error)} <button type="button" data-journal="reload">Discard edit</button>
           <button type="button" data-journal="retry">${failure.conflict ? "Keep my edit" : "Retry"}</button>` : "";
   }
 
-  function save(field, value) {
+  function save(field, value, format) {
     const { key, owner, entry } = current;
-    const result = store.save(owner, key, field, value, entry);
+    const result = store.save(owner, key, field, value, entry, format);
     if (result.error) {
-      current.failure = { ...result, field, value };
+      current.failure = { ...result, field, value, format };
       if (field === current.field) current.draft = value;
     } else {
       current.entry = result.entry;
@@ -246,20 +273,22 @@
       if (current.failure || JSON.stringify(next) === JSON.stringify(current.entry)) return;
       const input = document.querySelector("[data-writing]");
       // A concurrent edit must not replace a focused draft underneath the cursor.
-      if (input && current.entry?.[current.field]?.value !== next?.[current.field]?.value && document.activeElement === input) {
-        current.draft = input.value;
-        current.failure = { field: current.field, value: input.value, conflict: true,
+      if (input && !store.equalField(current.entry?.[current.field],next?.[current.field]) && document.activeElement === input) {
+        current.draft = current.entry?.[current.field]?.value || "";
+        current.failure = { field: current.field, value: current.draft, format:current.entry?.[current.field]?.format, conflict: true,
           error: "This entry changed elsewhere. Choose which edit to keep." };
         updateStatus(document.querySelector(".rp-writing"));
         return;
       }
       current.entry = next;
       render();
-    } else if (document.querySelector(".rp-library, .rp-journal-empty, .rp-schedule")) render();
+    } else if (document.querySelector(".rp-library, .rp-journal-empty, .rp-schedule, .pw-personal")) render();
   }
 
   function finish(mark = false) {
     const context = current;
+    paper?.destroy();
+    paper = null;
     current = null;
     window.BSBPlansView.returnFromJournal(context, mark);
   }
@@ -277,6 +306,7 @@
     const button = event.target.closest("[data-journal]");
     if (!button) return;
     const { journal, entry, field, slot } = button.dataset;
+    if (journal === "wall") return window.BSBPlansView.showWall();
     if (journal === "clear") { reset(); render(); return; }
     if (journal === "more") {
       count += 24;
@@ -295,7 +325,7 @@
       if (!data) return;
       current.entry = data[current.key];
       current.failure = current.draft = null;
-      if (journal === "retry" && save(failure.field, failure.value) && failure.field === "delete") return finish();
+      if (journal === "retry" && save(failure.field, failure.value, failure.format) && failure.field === "delete") return finish();
       return render();
     }
     if (current.failure) return document.querySelector("[data-save-error] button")?.focus();
@@ -308,6 +338,10 @@
     if (journal === "chapter") {
       const { plan, run, index, origin } = current;
       return open(plan, run, index, plan.days[index].chapters[+slot], origin, 0, "reflection", current.groupId);
+    }
+    if (journal === "open-wall") {
+      if (window.BSBPlansView.wallActive()) return finish();
+      return window.BSBPlansView.showWall(current);
     }
     if (journal === "quiet") {
       current.quiet = true;
@@ -330,13 +364,19 @@
 
   function bind(root) {
     root.addEventListener("click", action);
-    const input = root.querySelector("[data-writing]");
-    if (current && input) {
+    window.BSBPaper.applyFont();
+    if (current && root.querySelector("[data-paper-mount]")) {
       const session = current;
-      input.value = current.draft ?? current.entry?.[current.field]?.value ?? "";
-      input.addEventListener("input", () => {
-        if (current === session) save(session.field, input.value);
-      });
+      const prev = current.editors?.[current.field];
+      const record = current.draft != null ? {value:current.draft, format:current.failure.format} : current.entry?.[current.field];
+      paper = window.BSBPaper.mount(root, record, ({value,format}) => {
+        if (current === session) save(session.field, value, format);
+      },prev?.state);
+      root.querySelector(".paper-tools").open = !!prev?.open;
+      if (session.restore != null && !session.quiet) {
+        paper.view.focus();
+        paper.view.dom.scrollTop = session.restore;
+      }
       root.querySelector("[data-request]")?.addEventListener("change", e => {
         if (current === session) save("request", e.target.value);
       });
@@ -344,7 +384,11 @@
       const quiet = root.querySelector(".rp-silence");
       quiet.addEventListener("keydown", e => e.stopPropagation());
       quiet.addEventListener("close", () => {
-        if (session === current && quiet.isConnected) current.quiet = false;
+        if (session === current && quiet.isConnected) stopQuiet();
+      });
+      quiet.querySelector(".rp-sounds")?.addEventListener("toggle", e => session.sounds = e.target.open);
+      quiet.querySelector("[data-ambient-play]")?.addEventListener("click", () => {
+        session.startedAudio = !window.bsbAmbient.active();
       });
       if (current.quiet) quiet.showModal();
       const version = state.versions[0];
@@ -383,5 +427,5 @@
       if (state.mode === "plans") render();
     } else if (event.key.startsWith("lw_plan_journal:")) refresh();
   });
-  window.BSBJournalView = { reset, entries, library, editor, open, back, bind, refresh };
+  window.BSBJournalView = { reset, entries, privacy, library, editor, open, back, bind, refresh };
 })();

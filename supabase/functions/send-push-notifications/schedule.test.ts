@@ -52,3 +52,10 @@ Deno.test("late-night schedules survive a cron tick after midnight", () => {
   );
   assertEquals(due, [{ kind: "morning", localDate: "2026-07-14" }]);
 });
+
+Deno.test("optional plan reminder uses local time, once per day even across midnight", () => {
+  const now = new Date("2026-07-15T04:02:00Z");
+  assertEquals(dueNotifications(schedule({ plan_time: null }), now), []);
+  assertEquals(dueNotifications(schedule({ plan_time: "23:58:00" }), now), [{ kind: "plan", localDate: "2026-07-14" }]);
+  assertEquals(dueNotifications(schedule({ plan_time: "23:58:00", last_plan_sent_on: "2026-07-14" }), now), []);
+});

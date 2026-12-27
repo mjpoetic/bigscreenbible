@@ -21,12 +21,25 @@
   const tiny = "rt-text";
   const inviteURL = token => "https://bigscreenbible.com/?mode=plans#join=" + token;
 
-  let invitation, owner, list, room, selected, index, people, filterDay, page, search;
+  let invitation, owner, list, room, selected, index, section, filterDay, page, search;
+  let wallFilter, wallPage;
   let error, loading, timer, dialog, busy, revision = 0;
-  const pending = () => !!invitation;
+  let notification = takeNotification();
+  const pending = () => !!(invitation || notification);
   const joined = plan => (list?.groups || []).filter(g => g.status === "joined" && g.plan === plan);
   const canShare = (plan, id) => allowed() && (id || (owner === user() && joined(plan).length));
-  const location = () => selected ? `together-${selected}-${people ? "people" : "reading"}` : "together";
+  const location = () => selected ? `together-${selected}-${section}` : "together";
+
+  function takeNotification() {
+    const url = new URL(window.location.href);
+    const section = url.searchParams.get("section");
+    if (url.searchParams.get("mode") !== "plans" || !["prayer", "together"].includes(section)) return;
+    const group = url.searchParams.get("group");
+    url.searchParams.delete("section");
+    url.searchParams.delete("group");
+    history.replaceState(history.state, "", url);
+    return { section, group };
+  }
 
   function rememberInvite(token) {
     invitation = token;
@@ -56,7 +69,10 @@
     clearTimeout(timer);
     if (reload) list = null;
     selected = room = index = error = null;
-    people = filterDay = loading = false;
+    section = "reading";
+    wallFilter = "all";
+    wallPage = 0;
+    filterDay = loading = false;
     page = 0;
     search = "";
   }
@@ -69,19 +85,19 @@
   }
   reset();
 
-  function enter(id, dayIndex = null, manage = false) {
+  function enter(id, dayIndex = null, manage = false, prayer = false) {
     home();
     if (uuid.test(id)) {
       selected = id;
       index = dayIndex;
-      people = manage;
+      section = manage ? "people" : prayer ? "prayer" : "reading";
     }
     view().showTogether();
   }
 
   function back() {
     if (!selected) return false;
-    if (people) people = false;
+    if (section !== "reading") section = "reading";
     else home(true);
     view().showTogether();
     return true;
@@ -98,13 +114,15 @@
     const actor = user();
     const client = createSupabaseClient();
     if (!client) throw new Error("Reconnect to use Read Together.");
-    const result = await client.rpc("bsb_read_together", { request: { actor, op, ...params } });
+    const community = params.id === "community";
+    const result = await client.rpc(community ? "bsb_community_wall" : "bsb_read_together", { request: { actor, op, ...params } });
     if (actor !== user() || !allowed()) throw new Error("Account or network changed. Please try again.");
     if (result.error) {
       const { code, message } = result.error;
-      throw Object.assign(new Error(["42501", "P0001"].includes(code) ? message :
-        "Couldn’t reach your reading group. Check your connection and try again."), { code });
+      throw Object.assign(new Error(["42501", "P0001", "23514"].includes(code) ? message :
+        community ? "Couldn’t open the community wall. Please try again." : "Couldn’t reach your reading group. Check your connection and try again."), { code });
     }
+    if (!community && ["invite", "publish", "post_prayer", "answer_prayer", "prayer_note"].includes(op)) queueSocialPushDelivery();
     return result.data;
   }
 
@@ -143,14 +161,33 @@
     const previous = selected ? room : list;
     let changed = !!error;
     try {
-      const data = selected
-        ? await request("room", { id: selected, day: filterDay ? index + 1 : null, page })
-        : await request("list", { token: invitation || null });
+      const data = !selected ? await request("list", { token: invitation || null })
+        : section === "prayer" ? await request("wall", { id: selected, filter: wallFilter, wallPage })
+        : await request("room", { id: selected, day: filterDay ? index + 1 : null, page });
       if (ticket !== revision) return;
+      if (data.wall && wallPage && !data.wall.items.length) {
+        wallPage = 0;
+        return refresh();
+      }
       changed ||= JSON.stringify(previous) !== JSON.stringify(data);
       error = null;
       if (selected) room = data;
-      else list = data;
+      else {
+        list = data;
+        // A notification is a destination, never a membership credential.
+        if (notification && onScreen()) {
+          const target = notification;
+          notification = null;
+          if (target.group && data.groups.some(g => g.id === target.group && g.status === "joined")) {
+            home();
+            selected = target.group;
+            section = target.section === "prayer" ? "prayer" : "reading";
+            return view().showTogether();
+          }
+          if (target.group) showToast("Group unavailable. Check which account is signed in.");
+          return view().showTogether();
+        }
+      }
     } catch (e) {
       if (ticket !== revision) return;
       if (e.code === "42501") room = list = null;
@@ -164,7 +201,10 @@
           else {
             // Keep an active Discover carousel or plan form undisturbed.
             const tab = document.querySelector('[data-plan="tab"][data-id="together"]');
-            if (tab) tab.innerHTML = "Together" + badge();
+            if (tab) {
+              tab.querySelector(".rt-badge")?.remove();
+              tab.insertAdjacentHTML("beforeend", badge());
+            }
           }
         }
         poll();
@@ -237,7 +277,7 @@
         <p>Choose a plan for friends or family. Follow one schedule or read at your own pace. Share a reflection whenever you’d like.</p>
         ${button("browse", "Explore the plans " + icons.chevron, "", "rp-button")}
       </section>`}
-      <p class="rp-hint">Only your profile and what you choose to post are visible to the group. Your progress, private journal and prayers stay yours.</p>`;
+      <p class="rp-hint">Members can see your profile and what you choose to post. Your progress, journal and personal prayer wall stay private.</p>`;
   }
 
 
@@ -256,14 +296,33 @@
     return `<header class="rt-head rp-row">
       <div><span class="rp-eyebrow">${plan.title}</span><h2 tabindex="-1">${esc(room.name)}</h2>
         <span class="rt-pace">${pace(room)}</span></div>
-      <div class="rt-switch">
-        ${button("reading", icons.book + " Reading", "", "", `aria-pressed="${!people}"`)}
-        ${button("people", icons.people + " People · " + members.length, "", "", `aria-pressed="${people}"`)}
+      <div class="rt-switch rt-sections">
+        ${button("reading", icons.book + " Reading", "", "", `aria-pressed="${section === "reading"}"`)}
+        ${button("prayer", icons.dove + " Prayer", "", "", `aria-pressed="${section === "prayer"}"`)}
+        ${button("people", icons.people + " People · " + members.length, "", "", `aria-pressed="${section === "people"}"`)}
       </div></header>
-      <div class="rt-grid">
-        ${people ? roster(members) + (host() ? invitations() : groupInfo()) :
-          reading(plan, p, current, today, members) + discussion()}
-      </div>`;
+      ${section === "prayer" ? window.BSBPrayerWall.group(room, wallFilter, wallPage, index) :
+        `${section === "reading" ? milestone(plan, p) : ""}<div class="rt-grid">
+          ${section === "people" ? roster(members) + (host() ? invitations() : groupInfo()) :
+            reading(plan, p, current, today, members) + discussion()}
+        </div>`}`;
+  }
+
+  function milestone(plan, p) {
+    if (room.celebrated) return window.BSBPlansView.completion(plan, room, host());
+    if (!host() || (!p?.complete && index !== plan.days.length - 1)) return "";
+    return `<div class="rt-panel rp-glass rp-row pw-finish"><div><strong>Ready to celebrate together?</strong>
+      <p class="rt-meta">Mark the end of your group’s reading. Everyone can keep reading at their own pace.</p></div>
+      ${button("celebrate", icons.star + " Celebrate together")}</div>`;
+  }
+
+  function loadWall(filter = "all", number = 0) {
+    if (section !== "prayer" || !selected) return;
+    wallFilter = filter;
+    wallPage = number;
+    if (room) delete room.wall;
+    refresh();
+    redraw();
   }
 
   function reading(plan, p, current, today, members) {
@@ -449,6 +508,7 @@
       }
     };
     document.body.append(el);
+    view().enhanceChoices(form);
     el.showModal();
     return form;
   }
@@ -460,10 +520,11 @@
     enter(group.id, null, manage);
   }
 
-  function create(id) {
+  function create(id, next = false) {
     if (!allowed()) return enter(null);
     const starts = document.querySelector("[data-plan-start] input")?.value;
-    const form = modal("Start a reading group", `
+    const form = modal(next ? "Choose your next plan" : "Start a reading group", `
+      ${next ? "<p>Your current group will stay open. Invite people to the next plan once you create its group.</p>" : ""}
       <label>Plan<select name="plan">${catalog().map(plan =>
         `<option value="${plan.id}" ${plan.id === id ? "selected" : ""}>${plan.title} · ${plan.days.length} days</option>`).join("")}</select></label>
       <label>Group name<input name="group" required maxlength="48" placeholder="Sunday friends" autocomplete="off" autofocus></label>
@@ -479,6 +540,7 @@
       return () => startGroup({ id, plan, starts }, true);
     });
     if (!form) return;
+    if (next) form.elements.group.value = room.name;
     form.elements.pace.onchange = () => {
       form.querySelector("[data-rt-start]").hidden = form.elements.pace.value === "flexible";
       form.elements.starts.disabled = form.elements.pace.value === "flexible";
@@ -500,7 +562,7 @@
       </select></label>
       <label>${reply ? "Your reply" : draft ? "Edit the copy to share" : "Your reflection"}
         <textarea name="message" dir="auto" autocomplete="off" rows="6" required maxlength="${reply ? 1000 : 6000}" autofocus></textarea></label>
-      <p class="rt-meta">Current and future members can read this post. ${draft ? "Changes here won’t edit your journal. Editing or deleting your journal won’t change this post. " : ""}Your prayers stay private.</p>`,
+      <p class="rt-meta">Current and future members can read this post. ${draft ? "This copy is separate from your journal. It doesn’t include your prayer." : "Leave out private details about others."}</p>`,
     reply ? "Post reply" : "Post to group", async fields => {
       const id = fields.get("recipient");
       await request("publish", { id, day, text: fields.get("message"), post: reply?.id });
@@ -534,9 +596,9 @@
     const reply = action === "delete" && room.posts.find(p => p.id === id)?.parent;
     const [title, warning] = {
       remove: invited ? ["Cancel invitation", "This friend will need a new direct invitation to join."] :
-        ["Remove reader", "This removes their posts and replies to those posts. They will need a new direct invitation to rejoin."],
-      leave: ["Leave group", "Your posts, reactions and replies to your posts will be deleted."],
-      end: ["End group", "All members, invitations and shared discussions will be permanently removed."],
+        ["Remove reader", "This removes their posts, shared prayer requests and replies to them. They will need a new direct invitation to rejoin."],
+      leave: ["Leave group", "Your posts, shared prayer requests, reactions and replies to your posts will be deleted."],
+      end: ["End group", "All members, invitations, shared prayer requests and discussions will be permanently removed."],
       delete: reply ? ["Delete reply", "This removes the reply for everyone."] :
         ["Delete reflection", "This removes the shared post and all replies for everyone."],
       revoke: ["Turn off link", "The current link and QR code will stop working. Existing members will stay."],
@@ -643,10 +705,23 @@
     if (["accept", "join", "decline", "invite", "link", "heart", "unheart"].includes(action)) return mutate(action, id);
     if (!room) return;
     const plan = find(room.plan);
-    if (action === "people" || action === "reading") {
-      people = action === "people";
+    if (["people", "reading", "prayer"].includes(action)) {
+      section = action;
+      if (section === "prayer") {
+        filterDay = false;
+        page = 0;
+        return loadWall();
+      }
+      if (loading) refresh();
       return redraw();
     }
+    if (action === "celebrate") {
+      const id = selected;
+      return modal("Celebrate together?", `<p>Show a completion card to everyone in ${esc(room.name)}. This won’t mark anyone’s chapters read or reveal private progress. The card will stay in this group.</p>`,
+        "Celebrate", async () => { await request("celebrate", { id }); return refresh; });
+    }
+    if (action === "next-plan") return create(catalog().find(item => item.id !== plan.id).id, true);
+    if (action === "final-reflection") return compose([room], plan.days.length);
     if (action === "read") return view().openReading(plan, index, id, selected);
     if (action === "schedule") return view().showDetails(plan, index);
     if (action === "reflect") {
@@ -730,5 +805,6 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && onScreen() && !dialog && !busy) refresh();
   });
-  window.BSBPlanGroups = { library, bind, home, reset, back, enter, pending, location, badge, canShare, share, refresh };
+  window.BSBPlanGroups = { library, bind, home, reset, back, enter, pending, location, badge, canShare, share, refresh,
+    request, allowed, loadWall };
 })();

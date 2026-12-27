@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#485878"/><stop offset=".43" stop-color="#ed926c"/><stop offset=".65" stop-color="#ffdd91"/></linearGradient>
+    <linearGradient id="sand" x2=".3" y2=".9"><stop stop-color="#ee9e59"/><stop offset="1" stop-color="#9e4833"/></linearGradient>
+    <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="4" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+    <path id="tree" d="M0 0l-3-42-9-18 10 12q-9-69 3-100 21 84 4 104l9-12-11 22L5 0Z" fill="#283b41"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v640H0z"/>
+  <circle cx="399" cy="260" r="80" fill="#ffedb5"/>
+  <g fill="#fff1c1" opacity=".45"><path d="M640 140Q552 138 514 170L275 194 640 176ZM0 223Q56 182 156 222L320 243 0 235Z"/></g>
+  <path fill="#b16a5d" d="M0 300L92 225 170 264 224 236 260 263 330 285 381 320 515 302 640 211V640H0Z"/>
+  <path fill="#845059" d="M0 291L128 281 227 322 348 365 510 274 590 236 640 256V640H0Z"/>
+  <path fill="#d37d51" d="M0 308Q180 307 355 371L640 288V640H0Z"/>
+  <path fill="#734756" d="M0 331Q142 307 351 404L640 346V640H0Z"/>
+  <path d="M0 410Q210 335 376 391Q550 359 640 374V640H0Z" fill="url(#sand)"/>
+  <path d="M384 372Q514 389 352 410C70 439 637 423 426 501Q182 570 321 640H113Q24 546 370 481C560 436 48 448 337 407Q495 388 384 372" fill="#ffd389"/>
+  <path d="M0 357Q156 366 240 436L0 511ZM640 365Q550 383 460 428L640 490Z" fill="#3a4950"/>
+  <use href="#tree" transform="translate(124 413)"/><use href="#tree" transform="translate(146 410) scale(.62)"/><use href="#tree" transform="translate(556 416) scale(.79)"/>
+  <path d="M0 448Q106 437 235 511L0 640ZM640 423Q561 410 356 551L640 640Z" fill="#243a42"/>
+  <path fill="#112531" d="M0 493Q106 497 155 550L402 614 640 481V640H0Z"/>
+  <g fill="none" stroke="#482e32" stroke-width="3"><path d="M238 153q11-3 18 6 4-11 14-14M203 181q9-2 14 4 2-8 10-9M302 127q6-3 11 3 4-7 10-8"/></g>
+  <path filter="url(#paper)" opacity=".25" d="M0 0h640v640H0z"/>
+</svg>

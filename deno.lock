@@ -687,7 +687,14 @@
         "npm:@capacitor/push-notifications@^8.1.2",
         "npm:@capacitor/status-bar@^8.0.3",
         "npm:@electric-sql/pglite@~0.5.8",
-        "npm:playwright-core@1.66.1"
+        "npm:esbuild@0.28.2",
+        "npm:playwright-core@1.66.1",
+        "npm:prosemirror-commands@1.7.3",
+        "npm:prosemirror-history@1.5.3",
+        "npm:prosemirror-keymap@1.2.3",
+        "npm:prosemirror-model@1.26.0",
+        "npm:prosemirror-state@1.4.4",
+        "npm:prosemirror-view@1.45.0"
       ]
     }
   }

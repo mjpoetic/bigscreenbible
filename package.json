@@ -9,8 +9,10 @@
     "audio:game-music": "node scripts/generate-game-music-auditions.mjs --production",
     "audio:ambient": "node scripts/generate-ambient-audio.mjs",
     "test:memorization": "node scripts/memorization.test.mjs",
+    "build:journal": "node scripts/build-journal-editor.mjs",
     "test:reading-plans": "node scripts/reading-plans.test.mjs && node scripts/game-record-sync.test.mjs",
-    "test:reading-groups": "node scripts/reading-groups.test.mjs",
+    "test:reading-groups": "node scripts/reading-groups.test.mjs && node scripts/prayer-walls.test.mjs && node scripts/community-wall.test.mjs",
+    "test:plan-alerts": "deno test supabase/functions/send-push-notifications/schedule.test.ts supabase/functions/_shared/plan-alerts.test.ts",
     "test:reading-groups-browser": "node scripts/reading-groups-browser.test.mjs",
     "test:ambient": "node scripts/ambient-audio.test.mjs",
     "build": "node scripts/build-mobile.mjs",
@@ -108,6 +110,13 @@
   "devDependencies": {
     "@capacitor/cli": "^8.4.1",
     "@electric-sql/pglite": "^0.5.8",
-    "playwright-core": "1.66.1"
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "prosemirror-commands": "1.7.3",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.45.0"
   }
 }

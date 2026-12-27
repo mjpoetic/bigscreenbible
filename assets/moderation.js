@@ -11,7 +11,7 @@
   let page=0,total=0,selected=null,busy=false,authorized=false,generation=0,lastOpen=null,currentUser=null,mfaFactor=null;
   let accountPage=0,accountHasNext=false,activeTab='reports',accountsLoaded=false;
   const drafts=new Map();
-  const titles={review:'Start review',resolve:'Resolve report',dismiss:'Dismiss report',note:'Save note',suspend:'Suspend social access',restore_access:'Restore social access',remove_profile:'Remove profile'};
+  const titles={review:'Start review',resolve:'Resolve report',dismiss:'Dismiss report',note:'Save note',suspend:'Suspend social access',restore_access:'Restore social access',remove_profile:'Remove profile',remove_prayer:'Remove community post'};
   function node(tag,text,className) { const n=document.createElement(tag); if(text!==undefined) n.textContent=String(text); if(className) n.className=className; return n; }
   function date(value) { return value ? new Date(value).toLocaleString() : '—'; }
   function notice(text) { $('notice').textContent=text; }
@@ -56,13 +56,18 @@
     for(const [label,value] of [['Reason',r.reason],['Status',r.status],['Submitted',date(r.created_at)],['Reporter',data.reporter?.display_name || data.reporter?.username || 'Removed profile'],['Social access',data.suspension ? 'Suspended':'Available subject to consent'],['Reviewed',date(r.reviewed_at)]]) info.append(node('dt',label),node('dd',value));
     d.append(info,node('h3','Report details'),node('p',r.details || 'No written details were supplied.','report-details'));
     const snap=node('div',undefined,'snapshot'); snap.append(node('h3','Profile when reported'),node('p',`Username: ${r.profile_snapshot?.username || '—'}`),node('p',`Display name: ${r.profile_snapshot?.display_name || '—'}`)); d.append(snap);
+    if(data.community_post) {
+      d.append(node('h3',data.community_post.is_reply ? 'Reported community message' : 'Reported community prayer'),
+        node('p',data.community_post.body,'report-details'));
+      if(data.community_post.anonymous) d.append(node('p','The author appears anonymously on the community wall.'));
+    }
     if(data.suspension) d.append(node('p',`Suspension reason: ${data.suspension.reason}`));
     if(data.target_is_moderator) d.append(node('p','This is a moderator account. Account restrictions require review in the Supabase administrator dashboard.'));
     d.append(node('h3','Review action'),node('p','Investigate before restricting an account. Closing a report does not automatically suspend or remove its profile.'));
     const label=node('label','Moderator note (required)'); const note=node('textarea'); note.id='moderator-note'; note.maxLength=2000; note.value=drafts.get(id) || ''; note.addEventListener('input',()=>drafts.set(id,note.value)); label.append(note); d.append(label);
     const actions=node('div',undefined,'actions');
-    for(const action of ['review','resolve','dismiss','note',data.suspension ? 'restore_access':'suspend','remove_profile']) {
-      const button=node('button',titles[action],['suspend','remove_profile'].includes(action) ? 'danger':''); button.type='button';
+    for(const action of ['review','resolve','dismiss','note',data.suspension ? 'restore_access':'suspend','remove_profile',...(data.community_post ? ['remove_prayer']:[])]) {
+      const button=node('button',titles[action],['suspend','remove_profile','remove_prayer'].includes(action) ? 'danger':''); button.type='button';
       if(data.target_is_moderator && ['suspend','restore_access','remove_profile'].includes(action)) { button.disabled=true; button.dataset.protected='true'; }
       button.addEventListener('click',()=>run(async()=>{
         if(!note.value.trim()) { notice('Add a moderator note before taking action.'); note.focus(); return; }
@@ -70,6 +75,7 @@
           const explanation=action==='suspend' ? 'This ends active shared games and disables social interactions. Private reading remains available.' : action==='restore_access' ? 'Cancelled games and removed friendships are not restored.' : 'This removes the public profile. It does not delete the app account. The previous profile is retained in the private action history while the report exists.';
           if(!window.confirm(`${titles[action]}? ${explanation}`)) return;
         }
+        if(action==='remove_prayer' && !window.confirm('Permanently remove this community post and any replies? The report will remain for review.')) return;
         await api({action,report_id:id,note:note.value,expected_updated_at:r.updated_at});
         drafts.delete(id); await detail(id); await queue(); notice(`${titles[action]} completed and recorded.`);
       })); actions.append(button);

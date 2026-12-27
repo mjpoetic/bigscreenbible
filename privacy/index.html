@@ -32,7 +32,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=20260713-refined" />
     <link rel="manifest" href="../site.webmanifest?v=20260713-refined" />
     <meta name="theme-color" content="#111d37" />
-    <script src="../assets/theme-catalog.js?v=2026.12.26.8"></script>
+    <script src="../assets/theme-catalog.js?v=2026.12.27.2"></script>
     <link rel="preload" href="../assets/fonts/cinzel-900-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,8 +43,8 @@
     <script>
       window.BigScreenBibleThemeCatalog.watchStoredTheme();
     </script>
-    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.26.8" />
-    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.26.8" />
+    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.27.2" />
+    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.27.2" />
   </head>
   <body class="about-body">
     <a class="skip-link" href="#main-content">Skip to policy</a>
@@ -67,7 +67,7 @@
         <header class="policy-header">
           <p class="about-eyebrow">Big Screen Bible</p>
           <h1>Privacy Policy</h1>
-          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: December 26, 2026</span></p>
+          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: December 27, 2026</span></p>
           <div class="policy-summary">
             <p class="about-lead">Big Screen Bible is a Bible reader, study workspace, Scripture display tool, and Bible games experience. You can use its main reading features without creating an account.</p>
             <p>This policy explains what information the application handles, why it is used, and the choices available to you.</p>
@@ -104,7 +104,7 @@
           <ul>
             <li>Selected Bible translations, theme, font, text size, layout, display, startup, toolbar, and accessibility-related preferences.</li>
             <li>Bookmarks, notes, highlights, recently opened Scripture references, saved Memorize passages and review progress, and reading-streak dates and totals.</li>
-            <li>Reading plan schedules, progress and journal entries, including reflections, prayers and prayer status. Entries save as you type. Anyone using the same browser or app as a guest can see the guest journal. Guest entries stay on the device when you sign in.</li>
+            <li>Reading plan schedules, progress and journal entries, including reflections, prayers, personal prayer wall notes, note colors, text formatting and prayer status. Journal entries save as you type. Separate sticky notes save when you add or edit them. Anyone using the same browser or app as a guest can see the guest journal and prayer wall. Guest entries stay on the device when you sign in.</li>
             <li>Game type, category, difficulty, round-length, sound, and timed-mode preferences, plus Book Sprint best times.</li>
             <li>Interface state, such as whether a panel, tutorial, or navigation bar has been opened or collapsed.</li>
             <li>Previously used account identifiers and separate Supabase authentication sessions when you choose to keep multiple accounts ready for switching.</li>
@@ -131,7 +131,13 @@
           <h3>Reading groups</h3>
           <p>Read Together stores the group name, host, plan, optional start date, membership and invitation status, account IDs, posts, replies, hearts and activity times. Invitations expire after seven days. An invitation link or QR code contains a random key. Your browser may keep the key for the session so you can sign in to respond. Hosts can turn off a link at any time.</p>
           <p>Eligible signed-in readers with an invitation can see the group details and host’s social profile. Anyone with a working link can pass it on. Members can see each other’s usernames, display names and avatars even when profile discovery is off. Members who join later can read earlier posts. Only the host sees the list of pending invitations.</p>
-          <p>Your checkmarks, journal entries and prayer status stay private. Sharing a reflection creates a separate copy of the text you review and post. The prayer field is never included. Editing or deleting a private entry leaves group posts unchanged. When reporting a post, you can edit the excerpt before sending it to moderators.</p>
+          <p>Group members cannot see your checkmarks, journal or personal prayer wall. Nothing from them is posted automatically. Sharing a reflection leaves out its prayer field. You can separately review, edit and post a copy of a prayer request. Editing, marking answered or deleting a private note leaves shared copies unchanged.</p>
+          <p>Current and future members can see the requests you post to the group prayer wall, your profile, the note color, any linked reading day, updates, encouragement and answered status. We record which accounts select “I prayed for you” to count each reader once. The wall displays the count and your own selection. Hosts can remove posts and mark a group milestone without seeing individual progress. When reporting a post, you can edit the excerpt before sending it to moderators.</p>
+
+          <h3>Community prayer wall</h3>
+          <p>Community requests and replies are separate from your journal and reading groups. Signed-in readers with an active social profile who have accepted the Community Standards can read them. The wall shows the text, emphasis, note color, date, updates, answered status and prayer count. We store the author and prayer acknowledgments by account. Your journal and private prayer wall stay private when you post a copy.</p>
+          <p>Anonymous posting hides your name from other readers by default. If you turn it off, your profile name and username are shared with the post, even if profile discovery is off. Updates use the original byline. Please avoid details that could identify you or others. Authorized moderators can see the author of a reported post and review the original while it is available, even if the reporter changed the excerpt.</p>
+          <p>Hide reader stores the two accounts and time so each reader’s community posts are hidden from the other. You can undo this in Hidden readers. Hiding is separate from blocking a profile across social features.</p>
 
           <h3>Live game challenges</h3>
           <p>If you challenge a friend to a game, Big Screen Bible stores the participating users' Supabase user IDs (two to ten players), the selected game mode and setup, a random seed used to give all players the same game, invitation and game status, expiration and activity times, and each player's ready state, score, progress, completion time, and applicable elapsed time.</p>
@@ -139,7 +145,7 @@
 
           <h3>Optional push-notification information</h3>
           <p>If you enable notifications, Big Screen Bible stores a browser push-subscription endpoint and its browser-generated encryption keys, or a native device token issued by Apple Push Notification service (APNs) on iOS or Firebase Cloud Messaging (FCM) on Android, a one-way hash of the device-management token, your device-reported timezone, your chosen reminder times, whether the evening reminder and each type of social notification are enabled, the last time that device opened Big Screen Bible, and the local dates on which reminders were sent. A Big Screen Bible account is not required for daily reminders.</p>
-          <p>While you are signed in, the subscription is associated with your Supabase user ID so it can receive optional friend-request and game-challenge notifications. Private delivery events temporarily store the recipient and initiating user IDs, event type, related friendship or challenge ID, delivery status, retry count, and delivery timestamps. The app unlinks the device from the outgoing account when switching accounts or signing out. Successfully processed delivery events are removed after 30 days.</p>
+          <p>While you are signed in, the subscription is associated with your Supabase user ID so it can receive optional friend, game and reading group notifications. Reading group alerts are off by default. They describe the activity without including names, group titles, prayer text or reflections. A link can include the group ID. Private delivery events temporarily store the recipient and initiating user IDs, event type, related friendship, challenge, group or post IDs, delivery status, retry count and delivery timestamps. The app unlinks the device from the outgoing account when switching accounts or signing out. Successfully processed delivery events are removed after 30 days.</p>
           <p>The last-opened time is used only to suppress the optional evening reminder when that device has already opened Big Screen Bible during its local day. Push endpoints and delivery events are treated as sensitive and are not exposed through the public database API.</p>
 
           <h3>Account-synced study data</h3>
@@ -148,7 +154,7 @@
             <li>App settings, including selected translations, appearance, reading, display, startup, and game preferences.</li>
             <li>Bookmarks, notes, highlights, reading history, and reading-streak information.</li>
             <li>Saved Memorize passages, their translations, and review progress. A removal marker lets the app sync deletions across devices.</li>
-            <li>Reading plans and progress, plus reflections, prayers and prayer status saved under that account. Journal entries are separate from your social profile. Journal searches run on your device.</li>
+            <li>Reading plans and progress, plus reflections, prayers, personal prayer wall notes and prayer status saved under that account. Journal entries are separate from your social profile. Journal searches run on your device.</li>
             <li>The date and time when the sync record was last updated.</li>
           </ul>
           <p>Book Sprint best times and certain interface-only state are currently kept on the device and are not included in the cloud-sync record.</p>
@@ -171,12 +177,12 @@
             <li>Create and authenticate accounts, send confirmation or password-reset messages, and keep sessions signed in.</li>
             <li>Create and display an optional social identity and apply your discovery and friend-request choices.</li>
             <li>Find discoverable profiles, send and respond to friend requests, and maintain your friends list.</li>
-            <li>Manage invitations and membership in reading groups and display the reflections, replies and reactions you share.</li>
+            <li>Manage reading groups and display the reflections, requests, updates, encouragement and reactions you share.</li>
             <li>Send and respond to game challenges, start the same game for both friends, and show live progress, scores, and results.</li>
             <li>Save your preferences and restore your reading and study workspace.</li>
             <li>Sync settings, bookmarks, notes, highlights, history, streaks, reading plans, journal entries, Memorize passages and review progress across signed-in devices.</li>
             <li>Load requested Scripture text, search results, Verse of the Day content, fonts, Strong's dictionaries, and optional game celebration code.</li>
-            <li>Schedule and deliver optional Verse of the Day reminders and suppress the evening reminder after the subscribed device has opened the app that day.</li>
+            <li>Deliver optional reading plan reminders, group alerts and Verse of the Day reminders. Skip the evening reminder if the subscribed device opened the app that day.</li>
             <li>Meet Bible-provider licensing, attribution, and usage-reporting requirements.</li>
             <li>Protect, maintain, troubleshoot, and improve the service.</li>
             <li>Respond to support, privacy, and account requests.</li>
@@ -190,7 +196,7 @@
             <li><strong>Supabase:</strong> authentication, account sessions, the user-sync database, and server-side Edge Functions.</li>
             <li><strong>Native app push services:</strong> Apple APNs on iOS and Google Firebase Cloud Messaging on Android receive the device token and notification content needed to deliver enabled notifications.</li>
             <li><strong>Browser and operating-system push services:</strong> delivery of notifications through the push service selected by your browser or device, which may be operated by Apple, Google, Mozilla, Microsoft, or another browser provider.</li>
-            <li><strong>Google:</strong> optional Google Sign-In and Google Fonts. Google Sign-In is only used if you choose it.</li>
+            <li><strong>Google:</strong> optional Google Sign-In and Google Fonts. Google Sign-In is only used if you choose it. Journal handwriting and size choices are saved locally. The included handwriting fonts are bundled. Applying a custom family name while online requests that family from Google Fonts. Journal text is not sent with the request.</li>
             <li><strong>GitHub Pages:</strong> static website hosting for bigscreenbible.com.</li>
             <li><strong>Bible content providers:</strong> Crossway's ESV API, API.Bible for supported licensed translations, and YouVersion Platform for supported YouVersion content.</li>
             <li><strong>API.Bible FUMS:</strong> provider-required Scripture usage reporting for API.Bible translations.</li>
@@ -218,18 +224,20 @@
           <h2>7. Data retention</h2>
           <p>Data in local storage remains on your device until you clear the site's or app's stored data, remove or replace the saved item, or your browser or operating system clears it.</p>
           <p>Account information, social-profile information, friendship information, game-challenge information, and synchronized study data are retained until you remove the item where the app provides that control, request deletion, the account is deleted, or retention is otherwise needed for legitimate legal, security, or operational reasons. Big Screen Bible does not use a fixed retention schedule for this data.</p>
-          <p>An optional push subscription is deleted when you turn notifications off and the unsubscribe request reaches the service. Invalid or expired push subscriptions are also removed when the push service reports that they can no longer receive notifications. Successfully processed social-notification delivery events are removed after 30 days, and events tied to a deleted request, challenge, or account are removed with that source record.</p>
+          <p>Leaving a reading group or being removed deletes your posts, prayer requests, messages and reactions in that group, including replies to your posts. Ending a group deletes the shared wall and discussions. Personal journal entries and personal prayer wall notes remain separate.</p>
+          <p>An optional push subscription is deleted when you turn notifications off and the unsubscribe request reaches the service. Invalid or expired push subscriptions are also removed when the push service reports that they can no longer receive notifications. Successfully processed social-notification delivery events are removed after 30 days, and events tied to a deleted friend request, challenge, group or account are removed with that source record.</p>
         </section>
 
         <section class="policy-section" id="choices">
           <h2>8. Your choices and requests</h2>
           <p>You can use the main Bible-reading features without an account. You can edit or remove individual notes, bookmarks, highlights, and history within the app, and you can clear local data through your browser or device settings. Signing out ends and removes the active account's reusable browser session but does not by itself delete local or cloud data. Forgetting a remembered account removes its saved identity, browser session, and local study snapshot from that browser.</p>
+          <p>Remove a community request to delete it, its replies and prayer acknowledgments from the wall. You can also remove your own replies. Deleting your social profile removes your community posts, acknowledgments and hidden-reader settings. Separate reports and moderation records may remain.</p>
           <p>Restarting or removing a reading plan keeps your journal entries. To delete an entry, open it in Reading Plans under Journal and choose Delete entry. A removal marker without the text allows signed-in devices to sync that deletion.</p>
           <p>To delete a group post, open its menu in Together. Authors and hosts can remove posts, including replies to them. Leaving or being removed from a group deletes your contributions and replies to your posts. A removal record prevents rejoining by link. Ending a group deletes its membership, invitations and discussions. Deleting your profile or account also ends groups you host and removes your memberships elsewhere. These actions do not erase separate safety reports or copies other people have made.</p>
           <p>You can edit your username, display name, avatar, discovery setting, and friend-request preference in the Account panel. You can turn discovery off at any time. You can delete your account and profile using Delete account in the Account panel.</p>
           <p>You can cancel a request you sent, accept or decline a request you received, and remove an accepted friendship in the Friends panel. Removing a friendship does not delete either user's profile or account.</p>
           <p>You can cancel a pending game challenge you sent, decline one you received, or end an accepted challenge for both participants. Completed challenge history is currently retained with the participating accounts and does not have an individual deletion control.</p>
-          <p>You can turn all notifications off in Big Screen Bible Settings, independently turn off friend-request or game-challenge notifications, or revoke notification permission in your browser or operating-system settings. Reminder times, social-notification choices, and subscriptions are device-specific.</p>
+          <p>You can turn all notifications off in Big Screen Bible Settings, choose individual reading plan, group, friend and game alerts, or revoke notification permission in your browser or operating-system settings. Reminder times, social-notification choices and subscriptions are device-specific.</p>
           <p>You may email <a href="mailto:support@bigscreenbible.com">support@bigscreenbible.com</a> to request access to, correction of, or export of your information. You may also request deletion of your account and its associated synchronized study data.</p>
           <p>You can initiate permanent account deletion in the Account panel on the website or in the app. After confirmation, the account and its synchronized study data, profile, friendships, game records, and challenges involving the account are deleted. Apple-linked accounts require Apple confirmation so we can revoke their Apple authorization. The saved session and account snapshot on the device used for deletion are removed. Guest data and other saved accounts on that device remain separate. Local copies on other devices are not remotely erased; clear those copies through the browser or device settings.</p>
           <p>Requests are handled subject to applicable law and technical or provider limitations.</p>

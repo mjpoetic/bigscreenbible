@@ -38,6 +38,8 @@
         files.add("./assets/bibles/" + code + ".js");
       }
       files.add("./assets/bibles/credits.html");
+      for (const file of ["PatrickHand-Regular.ttf","Kalam-Regular.ttf","Caveat.ttf"]) files.add("./assets/fonts/" + file);
+      for (const file of ["covers.webp","galilee.webp","wisdom.webp","journey.svg"]) files.add("./assets/reading-plans/" + file);
       const cache = await caches.open(key);
       // Publish the shell only after all public assets have arrived.
       const pending = [...files];

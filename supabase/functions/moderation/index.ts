@@ -36,7 +36,7 @@ export async function handleModeration(request: Request, supplied?: ReturnType<t
     let input;
     try { input=JSON.parse(raw); } catch { return reply(request,400,{error:'Invalid request.'}); }
     if (!input || typeof input!=='object' || Array.isArray(input)) return reply(request,400,{error:'Invalid request.'});
-    const actions=['access','queue','detail','review','resolve','dismiss','note','suspend','restore_access','remove_profile','accounts','reset_password','delete_user'];
+    const actions=['access','queue','detail','review','resolve','dismiss','note','suspend','restore_access','remove_profile','remove_prayer','accounts','reset_password','delete_user'];
     if (!actions.includes(input.action)) return reply(request,400,{error:'Invalid action.'});
     const verifiedAt=Math.max(0,...(Array.isArray(claims.amr) ? claims.amr : []).filter((entry: {method?:string;timestamp?:number})=>entry.method==='totp' && Number.isFinite(entry.timestamp)).map((entry: {timestamp:number})=>entry.timestamp));
     const payload: Record<string,unknown>={action:input.action,session_id:claims.session_id,assurance:claims.aal || 'aal1',mfa_verified_at:verifiedAt};

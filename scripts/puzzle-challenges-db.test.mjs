@@ -18,7 +18,7 @@ try {
  create table auth.users(id uuid primary key);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;
- create table realtime.messages(extension text, private boolean); alter table realtime.messages enable row level security;
+ create table realtime.messages(topic text, extension text, private boolean); alter table realtime.messages enable row level security;
  create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;`);
  let schema=read('supabase/schema.sql');
  const safety=read('supabase/migrations/20261011024750_social_safety.sql');

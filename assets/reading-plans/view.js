@@ -7,23 +7,25 @@
   const collections = [
     ["Start with a week", ["peace", "parables", "storms", "prayer", "gratitude"]],
     ["Growing in faith", ["fruit", "rooted", "life", "wisdom"]],
-    ["Journey through Scripture", ["gospels", "new-testament", "psalms", "whole-bible"]],
+    ["Journey through Scripture", ["gospels", "new-testament", "psalms", "whole-bible", "chronological"]],
   ];
   const tabs = { discover: "Discover", mine: "My Plans", together: "Together", completed: "Completed", journal: "Journal" };
+  const glyphs = { discover: "compass", mine: "book", together: "people", completed: "done", journal: "noteAdd" };
   const catalog = window.BSBPlanCatalog;
   const find = id => catalog().find(plan => plan.id === id);
   const status = plan => progress.status(plan, progress.capture()[plan.id]);
   const dateLabel = (key, year = false) => dateFromKey(key).toLocaleDateString(undefined,
     { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 
-  let tab, detail, session, confirmAction, startDate, page;
+  let tab, detail, session, confirmAction, startDate, page, wallReturn;
   const positions = new Map();
   let displayedDate;
 
   function reset() {
-    tab = detail = session = confirmAction = startDate = page = null;
+    tab = detail = session = confirmAction = startDate = page = wallReturn = null;
     positions.clear();
     journal?.reset();
+    window.BSBPrayerWall?.reset();
     groups?.reset();
   }
 
@@ -99,7 +101,32 @@
     </section>`;
   }
 
+  function wallActive() { return tab === "wall"; }
+
+  function showWall(entry) {
+    reset();
+    // Keep only the route back to a reading. Never cache private writing here.
+    if (entry) {
+      const {key, origin, scroll, groupId, owner} = entry;
+      wallReturn = {key, origin, scroll, groupId, owner};
+    }
+    tab = "wall";
+    if (state.mode === "plans") render();
+    else switchMode("plans", { immediate: true });
+  }
+
+  function resumeEntry() {
+    const target = wallReturn;
+    wallReturn = null;
+    const reading = target && window.BSBPlanJournal.context(target.key);
+    if (!reading || target.owner !== window.BSBPlanJournal.owner()) return showWall();
+    const {plan, run, index, ref} = reading;
+    tab = target.origin === "journal" ? "journal" : "mine";
+    journal.open(plan, run, index, ref, target.origin, target.scroll, "prayer", target.groupId);
+  }
+
   function landing() {
+    if (wallActive()) return window.BSBPrayerWall.hub(journal.entries(), journal.privacy(), wallReturn && window.BSBPlanJournal.context(wallReturn.key)?.ref);
     const records = progress.capture();
     const statuses = Object.fromEntries(catalog().map(plan => [plan.id, progress.status(plan, records[plan.id])]));
     const latest = (a, b) => statuses[b.id].latest - statuses[a.id].latest;
@@ -129,9 +156,10 @@
         <button type="button" class="rp-button rp-primary" data-plan="tab" data-id="discover">Discover plans</button>
       </section>`;
     }
-    return `<div class="rp-heading rp-row"><h1 tabindex="-1">Reading Plans <span class="rp-beta">Beta</span></h1>
+    return `<div class="rp-heading rp-row"><div class="rp-brand"><h1 tabindex="-1">Reading Plans <span class="rp-beta">Beta</span></h1>
+        <button type="button" class="rp-button rp-wall-shortcut" data-plan="wall">${icons.dove} Prayer Wall</button></div>
       <nav class="rp-tabs rp-glass" aria-label="Reading plans">
-        ${Object.entries(tabs).map(([id, label]) => `<button type="button" data-plan="tab" data-id="${id}" aria-pressed="${selected === id}">${label}${id === "together" ? groups?.badge() || "" : ""}</button>`).join("")}
+        ${Object.entries(tabs).map(([id, label]) => `<button type="button" data-plan="tab" data-id="${id}" aria-pressed="${selected === id}">${icons[glyphs[id]]}<span>${label}</span>${id === "together" ? groups?.badge() || "" : ""}</button>`).join("")}
       </nav></div>${body}`;
   }
 
@@ -205,11 +233,31 @@
       <div class="rp-row"><h2 tabindex="-1">Daily readings</h2>
       ${pages > 1 ? `<div class="rp-pager">
         <button type="button" data-plan="page" data-step="-1" aria-label="Previous days" ${!page ? "disabled" : ""}>${icons.chevronLeft}</button>
-        <select aria-label="Choose days" data-plan-page>${Array.from({ length: pages }, (_, i) =>
-          `<option value="${i}" ${i === page ? "selected" : ""}>Days ${i * pageSize + 1}–${Math.min(plan.days.length, (i + 1) * pageSize)}</option>`).join("")}</select>
+        <select aria-label="Choose days" data-plan-page>${Array.from({ length: pages }, (_, i) => {
+          const from = i * pageSize + 1, to = Math.min(plan.days.length, (i + 1) * pageSize);
+          const label = from === to ? `Day ${from}` : `Days ${from}–${to}`;
+          return `<option value="${i}" ${i === page ? "selected" : ""}>${label}</option>`;
+        }).join("")}</select>
         <button type="button" data-plan="page" data-step="1" aria-label="Next days" ${page === pages - 1 ? "disabled" : ""}>${icons.chevron}</button>
       </div>` : ""}</div>
       <ol class="rp-glass" start="${start + 1}">${rows}</ol>
+    </section>`;
+  }
+
+  function completion(plan, group, hosting) {
+    const days = plan.days.length;
+    const chapters = plan.days.reduce((total, day) => total + day.chapters.length, 0);
+    return `<section class="pw-celebration" aria-label="Plan completed">
+      ${art(plan)}<span class="rp-eyebrow">${icons.star} ${group ? "Completed together" : "Plan complete"}</span>
+      <h2>${plan.title}</h2>
+      <p>${days} days · ${chapters} chapters${group ? " · " + dateLabel(localDateKey(new Date(group.celebrated)), true) : ""}</p>
+      <p>Which passage will you carry with you?</p>
+      <div class="rp-controls">
+        ${group ? `<button type="button" class="rp-button" data-together="final-reflection">Share a reflection</button>
+          ${hosting ? '<button type="button" class="rp-button" data-together="next-plan">Choose the next plan</button>' : ""}` :
+          `<button type="button" class="rp-button" data-plan="reflect" data-index="${days - 1}">Reflect &amp; pray</button>
+          <button type="button" class="rp-button" data-plan="discover-more">Choose another plan</button>`}
+      </div>
     </section>`;
   }
 
@@ -217,6 +265,7 @@
     const p = status(plan);
     page ??= Math.floor((p?.next?.index || 0) / pageSize);
     return `<button type="button" class="rp-back" data-plan="back">${icons.arrowLeft} Reading Plans</button>
+      ${p?.complete ? `<div data-run="${p.record.run}">${completion(plan)}</div>` : ""}
       <div class="rp-detail rp-glass" data-run="${p?.record.run || ""}">
         <span class="rp-cover">${art(plan)}</span>
         <div class="rp-info">
@@ -238,8 +287,9 @@
     });
     const editor = journal?.editor();
     const content = editor || (detail ? details(detail) : landing());
-    const location = editor ? "entry" : detail?.id || (tab === "together" || (!tab && groups?.pending()) ? groups.location() : tab || "home");
-    return `<section class="rp-reader" aria-label="Reading Plans" data-location="${location}">
+    const location = editor ? "entry" : detail?.id || (tab === "together" || (!tab && groups?.pending()) ? groups.location()
+      : tab || "home");
+    return `<section class="rp-reader" aria-label="${wallActive() && !editor ? "Prayer Wall" : "Reading Plans"}" data-location="${location}">
       <div class="rp-wrap ${editor ? "rp-writing" : detail ? "rp-inside" : ""}">${content}</div></section>`;
   }
 
@@ -261,6 +311,8 @@
 
   function back() {
     if (journal?.back()) return;
+    if (wallActive() && wallReturn) return resumeEntry();
+    if (wallActive()) { reset(); render(); return; }
     if (!detail && tab === "together" && groups.back()) return;
     if (confirmAction) {
       confirmAction = startDate = null;
@@ -437,7 +489,10 @@
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
     }
+    if (action === "wall") return showWall();
+    if (action === "resume-entry") return resumeEntry();
     if (action === "tab") {
+      wallReturn = null;
       groups?.home(id === "together");
       if (id === "journal") journal.reset();
       tab = id;
@@ -446,6 +501,12 @@
       return;
     }
     if (action === "details") return showDetails(find(id));
+    if (action === "discover-more") {
+      detail = null;
+      tab = "discover";
+      groups?.home();
+      return render();
+    }
     if (action === "back" || action === "cancel") return back();
     if (action === "page") return setPage(page + Number(step));
     if (action === "open") return openReading(detail, Number(index), ref);
@@ -504,8 +565,19 @@
     root.querySelector("[data-plan-page]")?.addEventListener("change", e => setPage(Number(e.target.value)));
     const saved = positions.get(root.dataset.location);
     root.scrollTop = saved?.top || 0;
+    enhanceChoices(root);
+    if (matchMedia("(hover:hover) and (prefers-reduced-motion:no-preference)").matches) {
+      root.addEventListener("pointermove", e => {
+        const tile = e.target.closest("button.rp-tile, button.rp-feature");
+        if (!tile) return;
+        const box = tile.getBoundingClientRect();
+        tile.style.setProperty("--light-x", (e.clientX - box.left) + "px");
+        tile.style.setProperty("--light-y", (e.clientY - box.top) + "px");
+      });
+    }
     journal?.bind(root);
     groups?.bind(root);
+    window.BSBPrayerWall?.bind(root);
     observer = new ResizeObserver(entries => entries.forEach(({ target }) => syncShelf(target)));
     root.querySelectorAll(".rp-shelf").forEach((shelf, i) => {
       shelf.scrollLeft = saved?.left?.[i] || 0;
@@ -523,6 +595,46 @@
     controls.lastElementChild.disabled = shelf.scrollLeft >= max - 1;
   }
 
-  window.BSBPlansView = { view, bind, reset, back, reading, restore, readerBars, refreshDate, art, returnFromJournal,
-    showTogether, openReading, showDetails };
+  // Use the site's listbox and positioner. Keep the form control so validation,
+  // native FormData, and existing change handlers all see the same selection.
+  function enhanceChoices(root) {
+    root.querySelectorAll("select:not([data-settings-choice-select])").forEach((select, i) => {
+      const id = select.id || "rpChoice" + (root.closest("dialog") ? "Dialog" : "Page") + i;
+      const label = select.getAttribute("aria-label") || select.labels?.[0]?.firstChild?.textContent.trim() || "Choose";
+      const choices = Array.from(select.options, option => ({
+        label: option.textContent.trim(), value: option.value, disabled: option.disabled
+      }));
+      const holder = document.createElement("template");
+      holder.innerHTML = settingsChoiceMarkup(id, select.value, choices, {label, disabled: select.disabled});
+      const wrap = holder.content.firstElementChild;
+      const toggle = wrap.querySelector("button");
+      select.replaceWith(wrap);
+      wrap.querySelector("select").replaceWith(select);
+      select.id = id;
+      select.classList.add("settings-native-choice");
+      select.setAttribute("data-settings-choice-select", "");
+      select.setAttribute("aria-label",label);
+      select.setAttribute("aria-hidden","true");
+      select.tabIndex = -1;
+      const sync = () => {
+        const text = select.selectedOptions[0]?.textContent.trim() || label;
+        toggle.querySelector(".settings-choice-selected").textContent = text;
+        toggle.setAttribute("aria-label", label + ", " + text);
+        toggle.disabled = select.disabled;
+        toggle.setAttribute("aria-disabled",String(select.disabled));
+      };
+      select.addEventListener("change",sync);
+      select.addEventListener("invalid",event => {
+        event.preventDefault();
+        toggle.focus();
+        if (!toggle.disabled) openSettingsChoiceMenu(toggle);
+      });
+      select.syncChoice = sync;
+      bindSettingsChoiceTrigger(toggle);
+    });
+    root.querySelectorAll("[data-settings-choice-toggle]").forEach(bindSettingsChoiceTrigger);
+  }
+
+  window.BSBPlansView = { view, showWall, wallActive, enhanceChoices, bind, reset, back, reading, restore, readerBars, refreshDate, art, returnFromJournal,
+    showTogether, openReading, showDetails, completion };
 })();

@@ -6,10 +6,12 @@ export type PushSchedule = {
   last_opened_at: string;
   last_morning_sent_on: string | null;
   last_evening_sent_on: string | null;
+  plan_time?: string | null;
+  last_plan_sent_on?: string | null;
 };
 
 export type DueNotification = {
-  kind: "morning" | "evening";
+  kind: "morning" | "evening" | "plan";
   localDate: string;
 };
 
@@ -68,6 +70,10 @@ export function dueNotifications(schedule: PushSchedule, now = new Date(), windo
     !openedOnDate(schedule.last_opened_at, schedule.timezone, evening.localDate)
   ) {
     due.push({ kind: "evening", localDate: evening.localDate });
+  }
+  const plan = schedule.plan_time && scheduleOccurrence(now, schedule.timezone, schedule.plan_time, windowMinutes);
+  if (plan && schedule.last_plan_sent_on !== plan.localDate) {
+    due.push({ kind: "plan", localDate: plan.localDate });
   }
   return due;
 }
