@@ -1641,7 +1641,7 @@ const icons = {
   cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M6.5 8.5h11"/></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.9a5.1 5.1 0 0 0-7.2 0L12 7.5l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2L12 22l8.8-8.9a5.1 5.1 0 0 0 0-7.2z"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>',
-  dove: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5.5c-4.4.3-7.4 2.1-8.9 5.3C9.8 8.7 7.1 7.4 3.5 7.3c1.1 3.6 3.4 6 7 7.1-.5 2.2-2 4.1-4.2 5.3 5.3.2 9.2-2.1 10.9-6.6 2.4-1.4 3.5-4 3.3-7.6z"/><path d="m17.4 8.3 2.7 1"/></svg>',
+  dove: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13C5 11 2.5 7 2 2.5c5 3.8 9.3 2.6 12 8l1-1.7a3.3 3.3 0 0 1 6 .6l2 1.3-2.8.9C18.6 16.5 15 19 9.8 18L4 21.5l.5-3.5L1 16z"/><path d="M9.5 6.2 14 2l-.7 7"/><circle cx="18.2" cy="9.6" r=".85" fill="currentColor" stroke="none"/></svg>',
   fish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c3.2-4 6.8-6 10.8-6 1.9 0 3.7.5 5.2 1.5L22 5v14l-3-2.5a9.5 9.5 0 0 1-5.2 1.5C9.8 18 6.2 16 3 12z"/><circle cx="13.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>',
   mountain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 20 7.2-12 3 5 2.1-3L21 20z"/><path d="m8.4 11 1.8 1.7 1.2-1.3"/></svg>',
   leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5C12 3.7 5.5 6.8 4.2 12.2c-1.1 4.6 2.6 7.9 6.8 6.4 5.2-1.8 8-7.4 9.5-15.1z"/><path d="M4 21c2.4-5.1 6.1-8.6 11.2-10.8"/></svg>',
@@ -6714,6 +6714,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.4": [
+      "A clearer dove icon with raised wings marks My Prayers and the Prayer Wall.",
+    ],
     "2026.12.27.3": [
       "The main menu now fits more options on phones and desktops. Reading Plans and Prayer Wall have distinct cues when mode transition sounds are enabled.",
     ],
