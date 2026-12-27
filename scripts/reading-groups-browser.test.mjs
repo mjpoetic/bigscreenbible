@@ -95,7 +95,7 @@ try {
   await click(host, "browse");
   await host.click(".rp-feature");
   await click(host, "new");
-  await host.fill("[name=group]", "Sunday mornings");
+  await host.fill("[name=group]", "Weekly Bible study");
   await capture(host, "create");
   await submit(host);
   await visible(host, ".rt-friends");

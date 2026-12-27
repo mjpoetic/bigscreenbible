@@ -11,7 +11,7 @@ try {
   }
   await denied(asUser(a,"select public.bsb_plan_push_allowed(null)"));
   await denied(asUser(a,"select private.bsb_prayer_page(null,$1,'all',0,null)",[a]));
-  const {id} = await rpc(a,"create",{plan:"peace",text:"Sunday group"});
+  const {id} = await rpc(a,"create",{plan:"peace",text:"Study group"});
   const group = (actor,op,params) => rpc(actor,op,{ id, ...params });
   const events = async () => (await db.query("select * from public.bsb_push_events where plan_group_id=$1 order by created_at", [id])).rows;
   const actionable = async event => {

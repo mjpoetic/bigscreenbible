@@ -50,7 +50,7 @@ export async function exercisePrayerWall({host,friend,visitor,readers,rpc,reques
     [b,"lilac","I’m meeting my new students tomorrow. Please pray I learn all their names!"],
     [c,"peach","Pray for my brother on his first day back at work."],
     [a,"sage","Help me make time for people who need a friend."],
-    [b,"lemon","We’re grateful for a place to meet on Sundays. Pray that our doors stay open to everyone."],
+    [b,"lemon","We’re grateful for a place to meet each week. Pray that our doors stay open to everyone."],
     [c,"sky","I start college this fall. Please pray I find good friends."],
     [a,"lemon","Please pray for the families we’ll visit this weekend."],
   ];

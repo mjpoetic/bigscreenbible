@@ -527,7 +527,7 @@
       ${next ? "<p>Your current group will stay open. Invite people to the next plan once you create its group.</p>" : ""}
       <label>Plan<select name="plan">${catalog().map(plan =>
         `<option value="${plan.id}" ${plan.id === id ? "selected" : ""}>${plan.title} · ${plan.days.length} days</option>`).join("")}</select></label>
-      <label>Group name<input name="group" required maxlength="48" placeholder="Sunday friends" autocomplete="off" autofocus></label>
+      <label>Group name<input name="group" required maxlength="48" placeholder="Bible study friends" autocomplete="off" autofocus></label>
       <label>Reading pace<select name="pace"><option value="shared">Follow the same schedule</option>
         <option value="flexible">Everyone reads at their own pace</option></select></label>
       <label data-rt-start>Start date<input type="date" name="starts" required min="1000-01-01" max="9998-12-31"

@@ -6714,6 +6714,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.5": [
+      "Reading Plans now suggests a group name that works for any meeting day.",
+    ],
     "2026.12.27.4": [
       "A clearer dove icon with raised wings marks My Prayers and the Prayer Wall.",
     ],
