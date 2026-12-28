@@ -29462,6 +29462,11 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
   border-color: color-mix(in srgb, var(--teal) 50%, var(--panel));
   pointer-events: auto;
 }
+#app .presentation .search-return-action {
+  color: inherit;
+  background: var(--presentation-button-bg);
+  border-color: var(--presentation-button-border);
+}
 #app .app-shell :is(.search-return-action, .game-return-button):is(.focus-control-faded, .focus-control-hidden),
 #app .presentation:not(.controls-visible):not(:focus-within) :is(.search-return-action, .game-return-button):where(:not(:hover, :active)) {
   opacity: clamp(0.72, calc(var(--reading-faded-opacity, 0.18) + 0.15), 1);
