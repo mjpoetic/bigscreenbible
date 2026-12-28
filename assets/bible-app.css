@@ -32236,7 +32236,14 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 }
 .section-title .bv-open svg { width: 21px; height: 21px; }
 .section-title :is(.audio-bible-open, .bv-open) svg { margin-bottom: 4px; }
-:is(.audio-bible-open, .bv-open):is(:hover, :focus-visible) {
+.section-title :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible) svg {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 55%, transparent))
+          drop-shadow(0 0 6px color-mix(in srgb, currentColor 45%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-title :is(.audio-bible-open, .bv-open) svg { transition: filter var(--motion-fast) ease; }
+}
+.presentation-reference-controls .audio-bible-open:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--gold) 14%, transparent);
 }
 #audioBible {
