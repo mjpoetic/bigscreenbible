@@ -4798,7 +4798,9 @@ html[data-presentation-mode="big"] :is(
   .topic-dialog,
   .search-history-dialog,
   .search-tips-popup,
-  .search-scope-popover
+  .search-scope-popover,
+  .bv-dialog.bv-big,
+  #bvCategoryMenu
 ) {
   color-scheme: dark;
   --paper: #070d16;
@@ -4824,7 +4826,9 @@ html[data-presentation-mode="big"]:is(
   .topic-dialog,
   .search-history-dialog,
   .search-tips-popup,
-  .search-scope-popover
+  .search-scope-popover,
+  .bv-dialog.bv-big,
+  #bvCategoryMenu
 ) {
   color-scheme: light;
   --paper: #fbfdff;

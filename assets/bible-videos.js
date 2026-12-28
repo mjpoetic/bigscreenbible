@@ -9,6 +9,8 @@ window.BSBVideos = (() => {
   const storageKey = (owner = accountDataOwner() || guestDataOwner) => "lw_bible_videos:" + owner;
   const forget = owner => localStorage.removeItem(storageKey(owner));
   const close = () => document.querySelector(".bv-dialog")?.close();
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const youtubeOrigin = "https://www.youtube-nocookie.com";
 
   function preferences() {
     try {
@@ -38,6 +40,11 @@ window.BSBVideos = (() => {
     if (!video) return "";
     const label = "Watch the BibleProject overview of " + escapeHtml(video.title);
     return `<button type="button" class="bv-open" data-videos="${escapeHtml(ref)}" aria-label="${label}" title="${label}" aria-haspopup="dialog">${icon}</button>`;
+  }
+
+  function bigScreenButton(ref = state.reference) {
+    if (!suggestions() || navigator.onLine === false) return "";
+    return chapterButton(ref);
   }
 
   function tool(className = "", index = null) {
@@ -111,12 +118,33 @@ window.BSBVideos = (() => {
     const list = plan ? forDay(plan, Number(videoDay)) : forChapter(ref);
     const context = plan ? "Day " + (Number(videoDay) + 1) : ref;
     const owner = storageKey();
+    const big = state.mode === "big";
     let tab = target === "library" || !list.length ? "Library" : "Suggested";
     if (trigger.closest("#headerModeNavigation")) closePortraitNavigation(true);
     if (state.autoScrollActive) pauseReaderAutoScroll();
     const dialog = document.createElement("dialog");
-    dialog.className = "bv-dialog";
+    dialog.className = big ? "bv-dialog bv-big bv-controls-visible" : "bv-dialog";
     dialog.setAttribute("aria-labelledby", "bv-title");
+    if (big) {
+      dialog.dataset.presentationTheme = state.presentationTheme;
+      const pres = document.getElementById("presentation");
+      if (pres) {
+        const ps = getComputedStyle(pres);
+        const bgImage = ps.backgroundImage;
+        const bgColor = ps.backgroundColor;
+        dialog.style.setProperty("--bv-stage-bg-color", bgColor);
+        dialog.style.setProperty("--bv-stage-bg-image", bgImage && bgImage !== "none" ? bgImage : "none");
+        dialog.style.setProperty("--bv-stage-ink", ps.color);
+        const accent = ps.getPropertyValue("--presentation-accent").trim();
+        const btnBg = ps.getPropertyValue("--presentation-button-bg").trim();
+        const btnBorder = ps.getPropertyValue("--presentation-button-border").trim();
+        const muted = ps.getPropertyValue("--presentation-muted").trim();
+        if (accent) dialog.style.setProperty("--bv-stage-accent", accent);
+        if (btnBg) dialog.style.setProperty("--bv-stage-btn-bg", btnBg);
+        if (btnBorder) dialog.style.setProperty("--bv-stage-btn-border", btnBorder);
+        if (muted) dialog.style.setProperty("--bv-stage-muted", muted);
+      }
+    }
     dialog.innerHTML = `<header><h2 id="bv-title">${icon} Videos</h2>
       ${tab === "Suggested" ? `<button type="button" data-video-return title="Return to ${escapeHtml(list[0].title)}">${icons.arrowLeft} Back to player</button>` : ""}
       <button type="button" class="glass-close-control" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
@@ -140,25 +168,103 @@ window.BSBVideos = (() => {
     const player = dialog.querySelector(".bv-player");
     const heading = dialog.querySelector("h2");
     let returnTo;
+    let controlsTimer = 0;
+    let closeTimer = 0;
+    let closing = false;
+    let isPlaying = false;
+    let activeFrame = null;
+    function revealControls(delay = 3200) {
+      if (!big) return;
+      clearTimeout(controlsTimer);
+      dialog.classList.add("bv-controls-visible");
+      if (!dialog.classList.contains("bv-playing") || !isPlaying) return;
+      controlsTimer = setTimeout(() => {
+        if (!dialog.open || !dialog.classList.contains("bv-playing") || !isPlaying) return;
+        if (dialog.matches(":has(header :focus-visible, .bv-info :focus-visible)")) return;
+        dialog.classList.remove("bv-controls-visible");
+      }, delay);
+    }
+    function onYouTubeMessage(event) {
+      if (!activeFrame || event.source !== activeFrame.contentWindow || event.origin !== youtubeOrigin) return;
+      let payload = event.data;
+      if (typeof payload === "string") {
+        try { payload = JSON.parse(payload); } catch { return; }
+      }
+      if (!payload || typeof payload !== "object") return;
+      const stateCode = payload.event === "onStateChange" ? payload.data
+        : payload.event === "infoDelivery" ? payload.info?.playerState ?? payload.data?.playerState
+        : undefined;
+      if (stateCode === 0 && big) {
+        isPlaying = false;
+        dismiss();
+      } else if (stateCode === 1) {
+        isPlaying = true;
+        revealControls();
+      } else if (stateCode === 2) {
+        isPlaying = false;
+        clearTimeout(controlsTimer);
+        dialog.classList.add("bv-controls-visible");
+      }
+    }
+    function stopPlayback() {
+      window.removeEventListener("message", onYouTubeMessage);
+      activeFrame = null;
+      isPlaying = false;
+      clearTimeout(controlsTimer);
+      dialog.classList.add("bv-controls-visible");
+      player.replaceChildren();
+      player.hidden = true;
+    }
+    function dismiss() {
+      if (closing || !dialog.open) return;
+      clearTimeout(controlsTimer);
+      if (!big || !dialog.classList.contains("bv-playing") || reducedMotion()) {
+        dialog.close();
+        return;
+      }
+      closing = true;
+      dialog.classList.add("bv-leaving");
+      closeTimer = setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 160);
+    }
     function watch(video, button) {
       if (!video) return;
       document.getElementById("audioBible")?.pauseForVideo?.();
+      window.removeEventListener("message", onYouTubeMessage);
+      activeFrame = null;
+      isPlaying = false;
       returnTo = { button, listTop: results.scrollTop, dialogTop: dialog.scrollTop };
-      dialog.classList.add("bv-playing");
+      dialog.classList.add("bv-playing", "bv-controls-visible");
       dialog.setAttribute("aria-labelledby", "bv-video-title");
       heading.innerHTML = button
         ? `<button type="button" data-video-back>${icons.arrowLeft} Back to videos</button>`
         : `<button type="button" data-video-library>${icon} Video library</button>
            ${list.length > 1 ? `<button type="button" data-video-back>Related (${list.length - 1})</button>` : ""}`;
+      player.hidden = false;
+      if (big && navigator.onLine === false) {
+        player.innerHTML = `<div class="bv-offline">
+            <h3 id="bv-video-title">${escapeHtml(video.title)}</h3>
+            <p>Connect to the internet to play BibleProject videos on the big screen.</p>
+            <button type="button" data-video-close>Back to passage</button>
+          </div>`;
+        dialog.scrollTop = 0;
+        player.querySelector("button")?.focus({ preventScroll: true });
+        return;
+      }
       // A file URL cannot supply YouTube's required HTTP referrer. Let our
       // HTTPS page embed this catalog entry without sending the local path.
-      const src = /^https?:$/.test(location.protocol) ? embedUrl(video)
+      const online = /^https?:$/.test(location.protocol);
+      let src = online ? embedUrl(video)
         : `https://bigscreenbible.com/assets/video-player.html?v=${encodeURIComponent(appVersion)}#${video.id}`;
-      player.hidden = false;
+      if (big && online) {
+        src += `&autoplay=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+      }
       player.innerHTML = `<div class="bv-screen">
           <iframe title="${escapeHtml(video.title)} by BibleProject on YouTube"
-            referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
             src="${escapeHtml(src)}"></iframe>
+          ${big ? `<a class="bv-big-credit" href="https://bibleproject.com/" target="_blank" rel="noopener noreferrer">Video by BibleProject ↗</a>` : ""}
         </div>
         <div class="bv-info">
           <h3 id="bv-video-title">${escapeHtml(video.title)}</h3>
@@ -169,13 +275,21 @@ window.BSBVideos = (() => {
             <a href="https://bibleproject.com/videos/${video.id}/" target="_blank" rel="noopener noreferrer">${video.episode ? "Original study" : "BibleProject page"} ↗</a>
           </div>
         </div>`;
+      if (big) {
+        activeFrame = player.querySelector("iframe");
+        window.addEventListener("message", onYouTubeMessage);
+        activeFrame.addEventListener("load", () => {
+          try {
+            activeFrame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "bsb-video", channel: "widget" }), youtubeOrigin);
+          } catch {}
+        }, { once: true });
+      }
       dialog.scrollTop = 0;
       heading.querySelector("button").focus({ preventScroll: true });
     }
     function back(collection) {
       // Removing the iframe stops playback even if the browser kept it buffered.
-      player.replaceChildren();
-      player.hidden = true;
+      stopPlayback();
       dialog.classList.remove("bv-playing");
       dialog.setAttribute("aria-labelledby", "bv-title");
       heading.innerHTML = icon + " Videos";
@@ -232,13 +346,52 @@ window.BSBVideos = (() => {
     }
     input.oninput = filter;
     category.onchange = filter;
+    if (big) {
+      for (const type of ["pointermove", "pointerdown", "focusin"]) {
+        dialog.addEventListener(type, () => revealControls(), { passive: true });
+      }
+    }
     dialog.addEventListener("keydown", event => {
       event.stopPropagation();
+      if (big) revealControls();
       if (event.key === "Escape") {
         event.preventDefault();
         if (activeSettingsChoiceMenu?.trigger === categoryToggle) closeSettingsChoiceMenu({ restoreFocus: true });
         else if (returnTo?.button) back();
-        else dialog.close();
+        else dismiss();
+        return;
+      }
+      if (!big || dialog.classList.contains("bv-playing") || activeSettingsChoiceMenu?.trigger === categoryToggle) return;
+      const targetEl = event.target;
+      if (targetEl.matches("[data-collection]") && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        const tabs = [...dialog.querySelectorAll("[data-collection]")];
+        const idx = tabs.indexOf(targetEl);
+        const nextIdx = (idx + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+        event.preventDefault();
+        tabs[nextIdx].focus({ preventScroll: true });
+        tabs[nextIdx].click();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "PageDown" || event.key === "PageUp") {
+        const rows = [...results.querySelectorAll(".bv-row .bv-watch")];
+        if (!rows.length) return;
+        const down = event.key === "ArrowDown" || event.key === "PageDown";
+        const currentRow = targetEl.closest?.(".bv-row")?.querySelector(".bv-watch");
+        if (targetEl === input && down) {
+          event.preventDefault();
+          rows[0].focus({ preventScroll: false });
+          return;
+        }
+        if (currentRow) {
+          event.preventDefault();
+          const idx = rows.indexOf(currentRow);
+          if (!down && idx === 0) {
+            input.focus({ preventScroll: true });
+          } else {
+            const nextIdx = Math.max(0, Math.min(rows.length - 1, idx + (down ? 1 : -1)));
+            rows[nextIdx].focus({ preventScroll: false });
+          }
+        }
       }
     });
     dialog.addEventListener("click", event => {
@@ -271,11 +424,19 @@ window.BSBVideos = (() => {
         renderList();
         const next = buttons();
         (next[Math.min(index, next.length - 1)] || dialog.querySelector("nav [aria-pressed=true]")).focus({ preventScroll: true });
-      } else if (button.matches("[data-video-close]")) dialog.close();
+      } else if (button.matches("[data-video-close]")) dismiss();
     });
     dialog.addEventListener("close", () => {
+      clearTimeout(controlsTimer);
+      clearTimeout(closeTimer);
+      window.removeEventListener("message", onYouTubeMessage);
+      activeFrame = null;
       if (activeSettingsChoiceMenu?.trigger === categoryToggle) closeSettingsChoiceMenu();
       dialog.remove();
+      if (big) {
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+        else document.getElementById("presentation")?.focus({ preventScroll: true });
+      }
     }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
@@ -293,5 +454,5 @@ window.BSBVideos = (() => {
       document.querySelector(".bv-open")?.focus({ preventScroll: true });
     }
   });
-  return { icon, chapterButton, tool, suggestions, suggestion, dayButton, picker, close, forget };
+  return { icon, chapterButton, bigScreenButton, tool, suggestions, suggestion, dayButton, picker, close, forget };
 })();

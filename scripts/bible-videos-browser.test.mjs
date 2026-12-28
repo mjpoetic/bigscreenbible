@@ -301,6 +301,144 @@ try {
   await local.goto("https://bigscreenbible.com/assets/video-player.html#unknown");
   assert.equal(await local.locator("iframe").count(), 0);
   await local.close();
+
+  // Phases 1 & 2: Big Screen full-screen player, themed library, dropdown, clicker keys, auto-fade, end return, offline.
+  for (const theme of ["warm", "paper"]) {
+    const big = await device(1280, 720, theme === "paper" ? "light" : "dark");
+    await big.evaluate(t => {
+      switchMode("big", { immediate: true });
+      setPresentationTheme(t);
+      revealPresentationControls();
+    }, theme);
+    await big.waitForSelector(".presentation.open.controls-visible .presentation-reference-controls .bv-open");
+    await capture(big, "big-ref-" + theme);
+
+    // Remember exact Big Screen passage & verse.
+    const beforeBig = await big.evaluate(() => ({
+      ref: state.reference, verse: state.verse, part: state.presentationPart,
+    }));
+
+    // Launch full-screen player from the reference play button.
+    await big.click(".presentation-reference-controls .bv-open");
+    await big.waitForSelector(".bv-dialog.bv-big.bv-playing iframe");
+    await big.locator(".bv-dialog.bv-big.bv-playing").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await capture(big, "big-player-" + theme);
+    const bigDialog = big.locator(".bv-dialog.bv-big.bv-playing");
+    assert.equal(await bigDialog.getAttribute("data-presentation-theme"), theme);
+    assert.equal(await big.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
+    const [stageBg, presBg] = await big.evaluate(() => [
+      getComputedStyle(document.querySelector(".bv-dialog.bv-big.bv-playing")).backgroundColor,
+      getComputedStyle(document.getElementById("presentation")).backgroundColor,
+    ]);
+    assert.equal(stageBg, presBg, "Big Screen video background must match presentation theme");
+    const bigRect = await bigDialog.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { w: r.width, h: r.height };
+    });
+    assert.ok(bigRect.w >= 1279 && bigRect.h >= 719, "Big Screen player must fill viewport");
+    const bigSrc = await big.locator(".bv-dialog iframe").getAttribute("src");
+    assert.equal(bigSrc, "https://www.youtube-nocookie.com/embed/GQI72THyO5I?playsinline=1&rel=0&autoplay=1&enablejsapi=1&origin=http%3A%2F%2Flocalhost");
+    assert.ok(await big.locator(".bv-big-credit").isVisible());
+
+    // Open the themed Big Screen library & verify Liquid Glass + site dropdown.
+    await big.click("[data-video-library]");
+    await big.waitForSelector(".bv-dialog.bv-big:not(.bv-playing) .bv-row");
+    assert.match(await big.locator(".bv-dialog.bv-big").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
+    await capture(big, "big-library-" + theme);
+
+    // Keyboard / clicker navigation must work inside library without advancing Scripture.
+    await big.locator(".bv-filter input").focus();
+    await big.keyboard.press("ArrowDown");
+    assert.ok(await big.evaluate(() => document.activeElement?.classList.contains("bv-watch")));
+    const firstTitle = await big.evaluate(() => document.activeElement.querySelector("strong").textContent);
+    await big.keyboard.press("PageDown");
+    const secondTitle = await big.evaluate(() => document.activeElement.querySelector("strong").textContent);
+    assert.notEqual(secondTitle, firstTitle);
+    await big.keyboard.press("PageUp");
+    assert.equal(await big.evaluate(() => document.activeElement.querySelector("strong").textContent), firstTitle);
+    assert.deepEqual(await big.evaluate(() => ({
+      ref: state.reference, verse: state.verse, part: state.presentationPart,
+    })), beforeBig);
+
+    // ArrowLeft/ArrowRight switches collection tabs.
+    await big.locator("[data-collection=Library]").focus();
+    await big.keyboard.press("ArrowRight");
+    assert.equal(await big.getAttribute("[data-collection=Saved]", "aria-pressed"), "true");
+    await big.keyboard.press("ArrowLeft");
+    assert.equal(await big.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
+
+    // Site dropdown menu matches Big Screen theme with Liquid Glass.
+    await big.click("#bvCategoryToggle");
+    await checkMenu(big, "big-types-" + theme);
+    assert.ok(await big.locator("#bvCategoryMenu").evaluate(el => el.classList.contains("presentation-settings-choice-menu")));
+    assert.match(await big.locator("#bvCategoryMenu").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
+    const expectedScheme = theme === "paper" ? "light" : "dark";
+    assert.equal(await big.locator("#bvCategoryMenu").evaluate(el => getComputedStyle(el).colorScheme), expectedScheme);
+    await big.keyboard.press("Escape");
+
+    // Return to player and test YouTube ended message closes player to exact verse/page.
+    await big.click("[data-video-return]");
+    await big.waitForSelector(".bv-dialog.bv-big.bv-playing iframe");
+    if (theme === "warm") {
+      // Simulate YouTube postMessage from the embedded iframe.
+      await big.evaluate(() => {
+        const frame = document.querySelector(".bv-dialog iframe");
+        const fakeEvent = new MessageEvent("message", {
+          data: JSON.stringify({ event: "onStateChange", data: 0 }),
+          origin: "https://www.youtube-nocookie.com",
+          source: frame.contentWindow,
+        });
+        window.dispatchEvent(fakeEvent);
+      });
+      await big.waitForSelector(".bv-dialog", { state: "detached" });
+      assert.deepEqual(await big.evaluate(() => ({
+        ref: state.reference, verse: state.verse, part: state.presentationPart,
+      })), beforeBig);
+    } else {
+      await big.click("[data-video-close]");
+      await big.waitForSelector(".bv-dialog", { state: "detached" });
+    }
+
+    // No-buttons mode hides the reference play button.
+    await big.evaluate(() => setPresentationNoButtons(true));
+    assert.equal(await big.locator(".presentation-reference-controls .bv-open").count(), 0);
+    await big.evaluate(() => setPresentationNoButtons(false));
+    await big.close();
+  }
+
+  // Big Screen mobile viewport check.
+  const bigPhone = await device(390, 844, "dark");
+  await bigPhone.evaluate(() => {
+    switchMode("big", { immediate: true });
+    setPresentationTheme("nocturne");
+    revealPresentationControls();
+  });
+  await bigPhone.waitForSelector(".presentation-reference-controls .bv-open");
+  await bigPhone.click(".presentation-reference-controls .bv-open");
+  await bigPhone.waitForSelector(".bv-dialog.bv-big.bv-playing iframe");
+  await bigPhone.locator(".bv-dialog.bv-big.bv-playing").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  await capture(bigPhone, "big-player-mobile");
+  assert.ok(await bigPhone.evaluate(() => {
+    const info = document.querySelector(".bv-info h3").getBoundingClientRect();
+    const credit = document.querySelector(".bv-big-credit").getBoundingClientRect();
+    return info.bottom <= credit.top + 1;
+  }), "Mobile title and corner credit must not overlap");
+  await bigPhone.click("[data-video-close]");
+  await bigPhone.waitForSelector(".bv-dialog", { state: "detached" });
+  // Offline hides the reference button and shows .bv-offline if opened from Settings.
+  await bigPhone.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    render();
+  });
+  assert.equal(await bigPhone.locator(".presentation-reference-controls .bv-open").count(), 0);
+  await bigPhone.click("#presentationSettingsToggle");
+  await bigPhone.click("#presentationSettingsPopover [data-videos]");
+  await bigPhone.waitForSelector(".bv-offline");
+  assert.equal(await bigPhone.locator(".bv-dialog iframe").count(), 0);
+  await bigPhone.click(".bv-offline button");
+  await bigPhone.waitForSelector(".bv-dialog", { state: "detached" });
+  await bigPhone.close();
+
   assert.deepEqual(errors, []);
   console.log("Video entry points, glass and classic finishes, category menu, preferences, plan progress, audio pause and reader position passed.");
 } finally {

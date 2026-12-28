@@ -21,7 +21,8 @@ html[data-control-material="glass"][data-theme="dark"] {
    when the Reader's light/dark setting differs from the presentation theme. */
 html[data-control-material="glass"] .presentation,
 html[data-control-material="glass"][data-presentation-mode="big"] :is(
-  .search-history-dialog, .search-tips-popup, .search-scope-popover
+  .search-history-dialog, .search-tips-popup, .search-scope-popover,
+  .bv-dialog.bv-big, #bvCategoryMenu
 ) {
   --glass-solid: #18222d;
   --glass-fill: var(--glass-solid);
@@ -41,7 +42,8 @@ html[data-control-material="glass"][data-presentation-mode="big"]:is(
   [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
   [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
 ) :is(
-  .search-history-dialog, .search-tips-popup, .search-scope-popover
+  .search-history-dialog, .search-tips-popup, .search-scope-popover,
+  .bv-dialog.bv-big, #bvCategoryMenu
 ) {
   --glass-solid: #fff;
   --glass-ink: #201a16;
@@ -54,7 +56,8 @@ html[data-control-material="glass"][data-presentation-mode="big"]:is(
   html[data-control-material="glass"] { --glass-fill: color-mix(in srgb, var(--glass-solid) 78%, transparent); }
   html[data-control-material="glass"] .presentation,
   html[data-control-material="glass"][data-presentation-mode="big"] :is(
-    .search-history-dialog, .search-tips-popup, .search-scope-popover
+    .search-history-dialog, .search-tips-popup, .search-scope-popover,
+    .bv-dialog.bv-big, #bvCategoryMenu
   ) { --glass-fill: color-mix(in srgb, var(--glass-solid) 64%, transparent); }
 }
 /* Floating surfaces and exposed utility controls. Do not use a global button

@@ -256,3 +256,306 @@ html[data-control-material="glass"] .bv-row :is(.bv-play, [data-video-flag][aria
     backdrop-filter: none;
   }
 }
+
+/* Big Screen entry point next to the passage reference and inside Settings. */
+.presentation-reference-controls .bv-open {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 -6px 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--presentation-accent, var(--gold));
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 420ms ease, background var(--motion-fast) ease, color var(--motion-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.presentation-reference-controls .bv-open svg {
+  width: 21px;
+  height: 21px;
+  transition: scale var(--motion-fast) ease, filter var(--motion-fast) ease;
+}
+.presentation.controls-visible .presentation-reference-controls .bv-open,
+.presentation-reference-controls:focus-within .bv-open,
+.presentation-reference-controls:hover .bv-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.presentation-reference-controls .bv-open:is(:hover, :focus-visible, :active, .media-touch) {
+  background: color-mix(in srgb, var(--presentation-accent, var(--gold)) 14%, transparent);
+}
+.presentation-reference-controls .bv-open:is(:hover, :focus-visible, :active, .media-touch) svg {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--presentation-accent, var(--gold)) 70%, transparent));
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .presentation-reference-controls .bv-open:hover svg { scale: 1.1; }
+}
+.presentation-reference-controls .audio-bible-open:has(+ .bv-open) {
+  margin-right: 0;
+}
+.presentation .presentation-settings-popover .bv-picker {
+  color: var(--presentation-accent, var(--teal));
+  background: var(--presentation-button-bg, color-mix(in srgb, var(--teal) 10%, transparent));
+  border: 1px solid var(--presentation-button-border, transparent);
+}
+.presentation .presentation-settings-popover .bv-picker:is(:hover, :focus-visible) {
+  border-color: var(--presentation-accent, var(--teal));
+  text-decoration: none;
+}
+
+/* Big Screen themed library (Phase 2). */
+.bv-dialog.bv-big {
+  --bv-accent: var(--bv-stage-accent, var(--teal));
+  --bv-accent-ink: #0f1419;
+  --bv-tint: color-mix(in srgb, var(--bv-accent) 14%, transparent);
+  --bv-note: var(--bv-stage-muted, color-mix(in srgb, var(--muted) 78%, var(--ink)));
+  color: var(--bv-stage-ink, var(--ink));
+}
+.bv-dialog.bv-big:is(
+  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
+) {
+  --bv-accent-ink: #ffffff;
+}
+.bv-dialog.bv-big:not(.bv-playing) {
+  width: min(760px, var(--overlay-width));
+  height: min(820px, var(--overlay-height));
+  font-size: clamp(14px, 1.12vw, 17px);
+}
+.bv-dialog.bv-big nav [aria-pressed=true] {
+  background: var(--bv-accent);
+  color: var(--bv-accent-ink);
+}
+.bv-dialog.bv-big .bv-row .bv-watch:hover .bv-play {
+  background: var(--bv-accent);
+  color: var(--bv-accent-ink);
+}
+.bv-dialog.bv-big :is(button, a, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--bv-accent);
+  outline-offset: -2px;
+}
+.bv-dialog.bv-big .bv-row:has(.bv-watch:focus-visible) {
+  border-color: var(--bv-accent);
+  background: color-mix(in srgb, var(--bv-accent) 12%, var(--paper));
+}
+html[data-control-material="glass"] .bv-dialog.bv-big:not(.bv-playing) {
+  --bv-surface: color-mix(in srgb, var(--glass-solid) 68%, transparent);
+}
+html[data-control-material="glass"] .bv-dialog.bv-big nav [aria-pressed=true] {
+  background: linear-gradient(145deg, var(--glass-reflection), transparent 62%), var(--bv-accent);
+  color: var(--bv-accent-ink);
+}
+html[data-control-material="glass"][data-presentation-mode="big"] #bvCategoryMenu {
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(145deg, var(--glass-reflection), transparent 62%),
+    color-mix(in srgb, var(--glass-solid) 94%, transparent);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-ink);
+  --settings-choice-menu-accent: var(--bv-stage-accent, var(--teal));
+}
+html[data-presentation-mode="big"] #bvCategoryMenu {
+  color: var(--ink);
+  background-color: var(--panel);
+  border-color: var(--line);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html[data-control-material] .bv-dialog.bv-big,
+  html[data-control-material][data-presentation-mode="big"] #bvCategoryMenu {
+    background-image: none;
+    background-color: var(--paper);
+  }
+}
+
+/* Big Screen full-screen player (Phase 1). */
+html body > .bv-dialog.bv-big.bv-playing {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: var(--bv-stage-bg-color, var(--paper));
+  background-image: var(--bv-stage-bg-image, none);
+  color: var(--bv-stage-ink, var(--ink));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+html[data-control-material="glass"] body:has(> .bv-dialog.bv-big.bv-playing[open]) > #app {
+  filter: none;
+}
+.bv-dialog.bv-big.bv-playing::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.bv-dialog.bv-big.bv-playing .bv-player {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.bv-dialog.bv-big.bv-playing header {
+  margin: 0 0 8px;
+  min-height: 48px;
+  z-index: 2;
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+.bv-dialog.bv-big.bv-playing .bv-screen {
+  position: relative;
+  width: min(100%, calc((100dvh - 156px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
+  border-radius: clamp(10px, 1.4vw, 20px);
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .42), 0 0 0 1px color-mix(in srgb, var(--bv-accent) 22%, rgba(255, 255, 255, .14));
+}
+.bv-dialog.bv-big.bv-playing .bv-screen iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.bv-big-credit {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  text-decoration: none;
+  color: var(--bv-stage-muted, var(--bv-note));
+  background: color-mix(in srgb, var(--bv-stage-btn-bg, rgba(0, 0, 0, .35)) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bv-stage-btn-border, rgba(255, 255, 255, .2)) 65%, transparent);
+  opacity: .78;
+  transition: opacity 250ms ease, border-color 250ms ease;
+}
+.bv-big-credit:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--bv-stage-ink, var(--ink));
+  border-color: var(--bv-accent);
+  text-decoration: underline;
+}
+.bv-dialog.bv-big.bv-playing .bv-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
+  width: 100%;
+  max-width: 1280px;
+  padding: 6px 176px 4px;
+  text-align: center;
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+.bv-dialog.bv-big.bv-playing .bv-info h3 {
+  font-size: clamp(1rem, 1.4vw, 1.35rem);
+  margin: 0;
+}
+.bv-dialog.bv-big.bv-playing .bv-info p {
+  margin: 0;
+  font-size: .92em;
+}
+.bv-dialog.bv-big.bv-playing .bv-links {
+  margin: 0;
+}
+.bv-dialog.bv-big.bv-playing .bv-links a {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: .9em;
+}
+.bv-dialog.bv-big.bv-playing:not(.bv-controls-visible):not(:has(header :focus-visible, .bv-info :focus-visible)) :is(header, .bv-info) {
+  opacity: 0;
+  pointer-events: none;
+}
+.bv-dialog.bv-big.bv-playing:not(.bv-controls-visible):not(:has(header :focus-visible, .bv-info :focus-visible)) header {
+  transform: translateY(-6px);
+}
+.bv-dialog.bv-big.bv-playing:not(.bv-controls-visible):not(:has(header :focus-visible, .bv-info :focus-visible)) .bv-info {
+  transform: translateY(6px);
+}
+.bv-offline {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 460px;
+  padding: 32px;
+  text-align: center;
+  border-radius: 24px;
+  border: 1px solid var(--bv-stage-btn-border, var(--line));
+  background: var(--bv-stage-btn-bg, var(--panel));
+}
+.bv-offline h3 { margin: 0; font-size: 1.4em; }
+.bv-offline p { margin: 0; color: var(--bv-note); }
+.bv-offline button {
+  padding: 0 20px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 700;
+  background: var(--bv-accent);
+  color: var(--bv-accent-ink);
+}
+@media (max-width: 680px), (max-height: 520px) {
+  .bv-dialog.bv-big.bv-playing {
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  .bv-dialog.bv-big.bv-playing .bv-screen {
+    width: min(100%, calc((100dvh - 108px) * 16 / 9));
+    border-radius: 10px;
+  }
+  .bv-dialog.bv-big.bv-playing .bv-info {
+    padding: 4px 12px 30px;
+  }
+  .bv-dialog.bv-big.bv-playing .bv-info > p,
+  .bv-dialog.bv-big.bv-playing .bv-links { display: none; }
+  .bv-big-credit {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+}
+@keyframes bvBigIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes bvBigOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bv-dialog.bv-big.bv-playing[open] { animation: bvBigIn 220ms ease both; }
+  .bv-dialog.bv-big.bv-playing.bv-leaving { animation: bvBigOut 160ms ease both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .presentation-reference-controls .bv-open,
+  .bv-dialog.bv-big.bv-playing header,
+  .bv-dialog.bv-big.bv-playing .bv-info { transition: none; }
+}
+@media print {
+  .presentation-reference-controls .bv-open, .bv-big-credit { display: none; }
+}

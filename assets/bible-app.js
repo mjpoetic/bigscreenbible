@@ -335,7 +335,7 @@ function focusScriptureSearchWithoutPageScroll(event) {
 // without intercepting scrolling or the subsequent click.
 document.addEventListener("pointerdown", event => {
   if (event.pointerType !== "touch" || !event.isPrimary) return;
-  const button = event.target.closest(".section-title :is(.audio-bible-open, .bv-open)");
+  const button = event.target.closest(":is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open)");
   if (!button) return;
   button.classList.add("media-touch");
   function clear(ending) {
@@ -5293,7 +5293,7 @@ function openSettingsChoiceMenu(trigger, optionContent) {
   menu.id = `${select.id}Menu`;
   menu.setAttribute("role", "listbox");
   menu.setAttribute("aria-label", select.getAttribute("aria-label") || "Choose an option");
-  const presentationPanel = trigger.closest(".presentation-settings-popover, #audioBible.big-audio");
+  const presentationPanel = trigger.closest(".presentation-settings-popover, #audioBible.big-audio, .bv-dialog.bv-big");
   if (presentationPanel) {
     menu.classList.add("presentation-settings-choice-menu");
     const popupStyle = getComputedStyle(presentationPanel);
@@ -6746,6 +6746,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.16": [
+      "Videos in Big Screen Mode now play full-screen on your active presentation theme, with auto-hiding controls, a minimal corner credit, and automatic return to your passage when a video finishes.",
+      "Big Screen Mode now shows a play button beside the passage reference when a video is available (respecting your video suggestions setting and hiding offline or in No buttons mode).",
+      "The Video library and its type dropdown now match Big Screen themes with Liquid Glass styling and arrow-key/clicker navigation.",
+    ],
     "2026.12.28.15": [
       "Search history and search popups in Big Screen now match the light or dark theme selected in Big Screen.",
       "Big Screen search uses the same red Clear and green Done buttons as Reader, and links and results no longer show a square glow on hover.",
@@ -31826,6 +31831,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
             ${second && !sharedReference ? primaryPicker : ""}
             ${presentationProgress}
             ${state.mode === "big" ? audioBibleButton() : ""}
+            ${state.mode === "big" ? window.BSBVideos?.bigScreenButton() || "" : ""}
             <button class="ghost-btn presentation-reference-share presentation-reference-share-inline" id="presentationShare" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
           </div>
           ${second ? "" : primaryPicker}
