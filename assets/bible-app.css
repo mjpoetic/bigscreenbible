@@ -33542,3 +33542,21 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
 #app .app-shell[data-view="big"] > :is(.topbar, .main-grid, .footer-region) * {
   visibility: hidden !important;
 }
+
+/* Keep the tool colors independent of the glass button surface. */
+:is(.desktop-focus-tool-option, .mobile-focus-tool-option) {
+  &[data-focus-reading-toggle] { --tool-light: #6840bc; --tool-dark: #c5a6ff; }
+  &[data-focus-workspace="Verse"] { --tool-light: #1257b5; --tool-dark: #84bdff; }
+  &[data-topics] { --tool-light: #006f66; --tool-dark: #59e1cd; }
+  &[data-videos] { --tool-light: #a34a00; --tool-dark: #ffb45c; }
+  &[data-focus-workspace="History"] { --tool-light: #006785; --tool-dark: #65dfff; }
+  &[data-focus-workspace="Bookmarks"] { --tool-light: #b41e48; --tool-dark: #ff8daa; }
+  &[data-focus-workspace="Annotations"] { --tool-light: #347521; --tool-dark: #a2e881; }
+}
+#app :is(.desktop-focus-tool-option, .mobile-focus-tool-option) svg { color: var(--tool-light); }
+[data-theme="dark"] #app :is(.desktop-focus-tool-option, .mobile-focus-tool-option) svg { color: var(--tool-dark); }
+
+@media (max-width: 699px) {
+  .presentation-bottom.has-compact-continue .presentation-brand-copy { display: none; }
+  .presentation-bottom.has-compact-continue .presentation-controls { gap: clamp(2px, 100vw - 318px, 8px); }
+}

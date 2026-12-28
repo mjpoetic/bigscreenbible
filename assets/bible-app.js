@@ -6746,6 +6746,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.11": [
+      "Focus tools have distinct colors. In Big Screen, tap the open book between the arrows to continue the chapter when returning to results is also available.",
+    ],
     "2026.12.28.10": [
       "Press chapter audio and video icons for a glow and gentle zoom. Choose Back to player in Videos to return to the overview you opened.",
     ],
@@ -31845,6 +31848,8 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
       verseOfDayItem ? parts.filter(page => page.verse === part.verse) : parts,
       verseOfDayItem ? part.versePartIndex : partIndex, labels);
   }
+  const resultsButton = searchReturnAction();
+  const compactContinue = state.sharedPassage && resultsButton;
   const settingsMenu = `
     <div class="presentation-settings-menu presentation-bottom-settings-menu">
       ${scriptureReaderQuickButton("ghost-btn")}
@@ -31889,7 +31894,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
         </div>
       </div>
       ${presentationSearchResults()}
-      ${searchReturnAction()}
+      ${resultsButton}
       <div class="presentation-text">
         ${previousPreview ? `<div class="presentation-swipe-preview presentation-swipe-preview-previous" aria-hidden="true"><span>Previous</span><strong>${escapeHtml(previousPreview.reference)}</strong><p>${escapeHtml(previousPreview.text)}</p></div>` : ""}
         <div class="presentation-passage">
@@ -31903,7 +31908,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
         ${bibleVersionLoadingIndicator(versionLoadingState)}
       </div>
       <div class="presentation-scale-feedback" id="presentationScaleFeedback" role="status" aria-live="polite"><span class="presentation-scale-feedback-mark" aria-hidden="true">Aa</span><span class="presentation-scale-feedback-label">${Math.round(state.presentationTextScale * 100)}%</span></div>
-      <div class="presentation-bottom${state.sharedPassage ? " has-continue-chapter" : ""}">
+      <div class="presentation-bottom${state.sharedPassage ? compactContinue ? " has-compact-continue" : " has-continue-chapter" : ""}">
         ${state.presentationSettingsOpen ? settingsSpotlightMarkup("presentation") : ""}
         <a class="presentation-brand" id="presentationBrandVerseOfDay" href="#verse-of-the-day" aria-label="Open verse of the day">
           <img class="presentation-brand-mark" src="./assets/brand-mark.png?v=20260713-polished" alt="" />
@@ -31911,8 +31916,11 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
         </a>
         <div class="presentation-controls">
           ${presentationReturnButton()}
-          ${state.sharedPassage ? `<button class="ghost-btn presentation-continue-chapter" id="presentationContinueChapter" type="button">Continue chapter</button>` : ""}
+          ${state.sharedPassage && !compactContinue ? `<button class="ghost-btn presentation-continue-chapter" id="presentationContinueChapter" type="button">Continue chapter</button>` : ""}
           <button class="ghost-btn presentation-nav-button presentation-nav-button-prev" id="presentationPrev" aria-label="${previousLabel}" data-tooltip="${previousLabel}" ${canGoBack ? "" : "disabled"}>${icons.chevron}</button>
+          ${compactContinue ? `<button class="ghost-btn presentation-nav-button" id="presentationContinueChapter" type="button" aria-label="Continue chapter" data-tooltip="Continue chapter">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+          </button>` : ""}
           <button class="ghost-btn presentation-nav-button" id="presentationNext" aria-label="${nextLabel}" data-tooltip="${nextLabel}" ${canGoForward ? "" : "disabled"}>${icons.chevron}</button>
         </div>
         ${settingsMenu}
