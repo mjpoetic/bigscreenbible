@@ -4792,7 +4792,7 @@ dialog.game-challenge-confirm {
   max-height: min(62dvh, 560px);
 }
 
-/* Search dialogs and popovers mount on body, outside the presentation section. */
+/* Search and video dialogs can mount on body, outside the presentation section. */
 html[data-presentation-mode="big"] :is(
   .presentation-search-results,
   .topic-dialog,
@@ -4817,11 +4817,7 @@ html[data-presentation-mode="big"] :is(
   --red-letter: #ff858b;
 }
 
-html[data-presentation-mode="big"]:is(
-  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
-  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
-  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
-) :is(
+html[data-presentation-mode="big"][data-presentation-scheme="light"] :is(
   .presentation-search-results,
   .topic-dialog,
   .search-history-dialog,
@@ -13271,6 +13267,10 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   overscroll-behavior: none;
 }
 
+/* Keep native controls and light-dark() colors aligned with the stage. */
+[data-presentation-scheme="dark"] .presentation { color-scheme: dark; }
+[data-presentation-scheme="light"] .presentation { color-scheme: light; }
+
 .presentation.open {
   display: grid;
   grid-template-rows:
@@ -13831,12 +13831,7 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   background: var(--soft);
 }
 
-.presentation[data-presentation-theme="paper"] .presentation-account-popover,
-.presentation[data-presentation-theme="dawn"] .presentation-account-popover,
-.presentation[data-presentation-theme="meadow"] .presentation-account-popover,
-.presentation[data-presentation-theme="blush"] .presentation-account-popover,
-.presentation[data-presentation-theme="lavender"] .presentation-account-popover,
-.presentation[data-presentation-theme="sapphire"] .presentation-account-popover {
+[data-presentation-scheme="light"] .presentation .presentation-account-popover {
   --paper: #fff;
   --panel: rgba(255, 255, 255, 0.97);
   --ink: #201a16;
@@ -17058,14 +17053,7 @@ kbd {
   background: rgba(249, 242, 228, 0.94);
 }
 
-.presentation:is(
-  [data-presentation-theme="paper"],
-  [data-presentation-theme="dawn"],
-  [data-presentation-theme="meadow"],
-  [data-presentation-theme="blush"],
-  [data-presentation-theme="lavender"],
-  [data-presentation-theme="sapphire"]
-) :is(.presentation-version-menu, .presentation-reference-menu) {
+[data-presentation-scheme="light"] .presentation :is(.presentation-version-menu, .presentation-reference-menu) {
   --ink: #201a16;
   --muted: rgba(32, 26, 22, 0.68);
   --soft: rgba(32, 26, 22, 0.08);
@@ -17073,26 +17061,14 @@ kbd {
   --panel: rgba(255, 255, 255, 0.98);
 }
 
-.presentation:is(
-  [data-presentation-theme="paper"],
-  [data-presentation-theme="dawn"],
-  [data-presentation-theme="meadow"],
-  [data-presentation-theme="blush"],
-  [data-presentation-theme="lavender"],
-  [data-presentation-theme="sapphire"]
-) :is(
+[data-presentation-scheme="light"] .presentation :is(
   .presentation-settings-disclosure > summary,
   .presentation-settings-disclosure .app-update-version
 ) {
   color: var(--presentation-muted);
 }
 
-.presentation[data-presentation-theme="paper"] .presentation-brand-copy,
-.presentation[data-presentation-theme="dawn"] .presentation-brand-copy,
-.presentation[data-presentation-theme="meadow"] .presentation-brand-copy,
-.presentation[data-presentation-theme="blush"] .presentation-brand-copy,
-.presentation[data-presentation-theme="lavender"] .presentation-brand-copy,
-.presentation[data-presentation-theme="sapphire"] .presentation-brand-copy {
+[data-presentation-scheme="light"] .presentation .presentation-brand-copy {
   color: inherit;
 }
 
@@ -25734,7 +25710,7 @@ html[data-theme="dark"] .app-shell {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(0,0,0,.48) 0%, rgba(0,0,0,.32) 55%, rgba(0,0,0,.12) 100%);
 }
-.presentation:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"], [data-presentation-theme="meadow"], [data-presentation-theme="blush"], [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) .presentation-motion-shade {
+[data-presentation-scheme="light"] .presentation .presentation-motion-shade {
   background: radial-gradient(ellipse at center, rgba(255,255,255,.48) 0%, rgba(255,255,255,.32) 55%, rgba(255,255,255,.12) 100%);
 }
 .presentation-star-settings { display: grid; gap: 10px; min-width: 0; }
@@ -32725,9 +32701,7 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
     background: radial-gradient(ellipse closest-side, var(--audio-light, rgb(255 226 166 / 15%)), transparent);
     opacity: 0;
   }
-  .presentation.open:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
-    [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
-    [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) {
+  [data-presentation-scheme="light"] .presentation.open {
     --audio-vignette: .56;
     --audio-light: rgb(255 251 235 / 46%);
   }
@@ -33016,9 +32990,7 @@ body:has(.presentation.open :is([role="dialog"]:not([aria-hidden="true"]), [aria
   backdrop-filter: var(--audio-blur);
   color-scheme: dark;
 }
-html:is([data-presentation-theme="paper"], [data-presentation-theme="dawn"],
-  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
-  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]) #audioBible.big-audio {
+html[data-presentation-scheme="light"] #audioBible.big-audio {
   color-scheme: light;
 }
 

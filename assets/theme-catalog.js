@@ -35,25 +35,31 @@
   const appearanceStorageKey = "lw_appearance_v2";
 
   const presentationThemes = Object.freeze([
-    { code: "sunset", name: "Sunset" },
-    { code: "sunrise", name: "Sunrise" },
-    { code: "deep", name: "Deep" },
-    { code: "warm", name: "Warm" },
-    { code: "ember", name: "Ember" },
-    { code: "paper", name: "Paper" },
-    { code: "dawn", name: "Dawn" },
-    { code: "aurora", name: "Aurora" },
-    { code: "meadow", name: "Meadow" },
-    { code: "blush", name: "Blush" },
-    { code: "lavender", name: "Lavender" },
-    { code: "sapphire", name: "Sapphire" },
-    { code: "rose-night", name: "Rose Night" },
-    { code: "violet-night", name: "Violet Night" },
-    { code: "nocturne", name: "Nocturne" },
-    { code: "midnight", name: "Midnight" },
-    { code: "contrast", name: "Contrast" },
+    { code: "sunset", name: "Sunset", mode: "dark", chromeColor: "#241326" },
+    { code: "sunrise", name: "Sunrise", mode: "dark", chromeColor: "#14283b" },
+    { code: "deep", name: "Deep", mode: "dark", chromeColor: "#004f54" },
+    { code: "warm", name: "Warm", mode: "dark", chromeColor: "#4b3021" },
+    { code: "ember", name: "Ember", mode: "dark", chromeColor: "#5a210f" },
+    { code: "paper", name: "Paper", mode: "light", chromeColor: "#f9f2e4" },
+    { code: "dawn", name: "Dawn", mode: "light", chromeColor: "#f7c986" },
+    { code: "aurora", name: "Aurora", mode: "dark", chromeColor: "#102433" },
+    { code: "meadow", name: "Meadow", mode: "light", chromeColor: "#b8d99e" },
+    { code: "blush", name: "Blush", mode: "light", chromeColor: "#f5d7e6" },
+    { code: "lavender", name: "Lavender", mode: "light", chromeColor: "#e7ddfb" },
+    { code: "sapphire", name: "Sapphire", mode: "light", chromeColor: "#dbeafe" },
+    { code: "rose-night", name: "Rose Night", mode: "dark", chromeColor: "#281121" },
+    { code: "violet-night", name: "Violet Night", mode: "dark", chromeColor: "#1b1534" },
+    { code: "nocturne", name: "Nocturne", mode: "dark", chromeColor: "#07111f" },
+    { code: "midnight", name: "Midnight", mode: "dark", chromeColor: "#111827" },
+    { code: "contrast", name: "Contrast", mode: "dark", chromeColor: "#000000" },
   ].map(Object.freeze));
   const presentationThemeCodes = Object.freeze(presentationThemes.map((theme) => theme.code));
+  const presentationThemeLookup = Object.freeze(Object.fromEntries(
+    presentationThemes.map((theme) => [theme.code, theme]),
+  ));
+  const presentationThemeColors = Object.freeze(Object.fromEntries(
+    presentationThemes.map(({ code, chromeColor }) => [code, chromeColor]),
+  ));
   const defaultPresentationTheme = "aurora";
 
   const themeFamilies = Object.freeze([
@@ -77,26 +83,6 @@
     themeFamilies.map((family) => [family.code, family]),
   ));
   const defaultThemeFamily = "sapphire";
-
-  const presentationThemeColors = Object.freeze({
-    sunset: "#241326",
-    sunrise: "#14283b",
-    deep: "#004f54",
-    warm: "#4b3021",
-    ember: "#5a210f",
-    paper: "#f9f2e4",
-    dawn: "#f7c986",
-    aurora: "#102433",
-    meadow: "#b8d99e",
-    blush: "#f5d7e6",
-    lavender: "#e7ddfb",
-    sapphire: "#dbeafe",
-    "rose-night": "#281121",
-    "violet-night": "#1b1534",
-    nocturne: "#07111f",
-    midnight: "#111827",
-    contrast: "#000000",
-  });
 
   const themeChromeColors = Object.freeze({
     paper: "#f8f7f3",
@@ -292,6 +278,10 @@
     return themeChromeColors[resolvedPreset] || themeChromeColors[defaultThemePresets[theme === "dark" ? "dark" : "light"]];
   }
 
+  function presentationThemeScheme(theme) {
+    return presentationThemeLookup[resolvePresentationTheme(theme)].mode;
+  }
+
   function presentationThemeColor(theme) {
     return presentationThemeColors[resolvePresentationTheme(theme)] || presentationThemeColors[defaultPresentationTheme];
   }
@@ -384,6 +374,7 @@
     migrateStoredAppearance,
     themeChromeColor,
     presentationThemeColor,
+    presentationThemeScheme,
     storedThemeAppearance,
     applyStoredTheme,
     watchStoredTheme,

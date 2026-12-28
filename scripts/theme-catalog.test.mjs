@@ -52,6 +52,11 @@ assert.deepEqual(presentationCodes, [
 assert.equal(lightCodes.length, 12);
 assert.equal(darkCodes.length, 11);
 assert.equal(presentationCodes.length, 17);
+const lightPresentationCodes = ["paper", "dawn", "meadow", "blush", "lavender", "sapphire"];
+for (const code of presentationCodes) {
+  assert.equal(catalog.presentationThemeScheme(code), lightPresentationCodes.includes(code) ? "light" : "dark", code);
+}
+assert.equal(catalog.presentationThemeScheme("unknown"), catalog.presentationThemeScheme(catalog.defaultPresentationTheme));
 assert.equal(catalog.defaultThemePresets.light, "sapphire");
 assert.equal(catalog.defaultThemePresets.dark, "aurora");
 assert.equal(catalog.defaultPresentationTheme, "aurora");

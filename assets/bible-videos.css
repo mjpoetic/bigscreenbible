@@ -527,11 +527,7 @@ html[data-control-material="glass"] :is(.bv-row, .bv-card-actions) :is(.bv-play,
   --bv-note: var(--bv-stage-muted, color-mix(in srgb, var(--muted) 78%, var(--ink)));
   color: var(--bv-stage-ink, var(--ink));
 }
-.bv-dialog.bv-big:is(
-  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
-  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
-  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
-) {
+[data-presentation-scheme="light"] .bv-dialog.bv-big {
   --bv-accent-ink: #ffffff;
 }
 .bv-dialog.bv-big:not(.bv-playing) {

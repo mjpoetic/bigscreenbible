@@ -227,6 +227,7 @@ const {
   migrateStoredAppearance,
   themeChromeColor,
   presentationThemeColor,
+  presentationThemeScheme,
 } = themeCatalog;
 const initialAppearance = migrateStoredAppearance().appearance;
 const initialResolvedAppearance = resolveAppearance(
@@ -2705,6 +2706,8 @@ function syncPresentationShell() {
   document.body.dataset.presentationMode = isPresentationMode ? "big" : "";
   document.documentElement.dataset.presentationTheme = state.presentationTheme;
   document.body.dataset.presentationTheme = state.presentationTheme;
+  // Body-mounted dialogs and the presentation share a scheme independent of Reader.
+  document.documentElement.dataset.presentationScheme = presentationThemeScheme(state.presentationTheme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
   syncAndroidChrome(isPresentationMode, themeColor);
 
@@ -6746,6 +6749,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.21": [
+      "Big Screen controls and popups follow the selected presentation theme even when Reader uses the opposite light or dark setting.",
+    ],
     "2026.12.28.20": [
       "Left-aligned Big Screen Mode scripture now uses an equal buffer on the right side to match the left edge.",
       "The Big Screen Videos window and dropdown now match the search results shading in both dark and light presentation themes.",
