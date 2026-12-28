@@ -9,30 +9,46 @@ vm.runInContext(app.slice(app.indexOf("const bookDefinitions"), app.indexOf("con
 vm.runInContext(read("reading-plans/catalog.js"), ctx);
 vm.runInContext(read("video-catalog.js"), ctx);
 
-const { videos, isOverview, forChapter, forDay } = ctx.window.BSBVideoCatalog;
+const { videos, providerFor, thumbnailUrl, isOverview, forChapter, forDay } = ctx.window.BSBVideoCatalog;
 const slugs = new Set();
 const used = new Set();
 for (const video of videos) {
   assert.match(video.id, /^[a-z0-9-]+$/);
   assert.match(video.youtube, /^[A-Za-z0-9_-]{11}$/);
   assert.match(video.duration, /^\d+:[0-5]\d$/);
-  assert.ok(video.title && video.category);
+  assert.ok(video.title && video.category && video.provider);
+  const provider = providerFor(video);
+  assert.equal(provider.id, video.provider);
+  const pageUrl = provider.pageUrl(video);
+  assert.match(pageUrl, /^https:\/\//, video.id);
+  assert.ok(!pageUrl.includes("undefined"), pageUrl);
+  assert.equal(thumbnailUrl(video), `https://i.ytimg.com/vi/${video.youtube}/mqdefault.jpg`);
   assert.ok(!slugs.has(video.id), video.id);
   slugs.add(video.id);
 }
-assert.equal(new Set(videos.map(item => item.youtube)).size, 145);
+assert.equal(videos.length, 207);
+assert.equal(new Set(videos.map(item => item.youtube)).size, 203);
 for (const video of videos) {
   const matches = videos.filter(item => item.youtube === video.youtube);
   if (matches.length > 1) assert.ok(video.episode && matches.every(item => item.episode === video.episode));
 }
 assert.equal(forChapter("Genesis 1")[0].youtube, "GQI72THyO5I");
+assert.ok(forChapter("Genesis 1").some(item => item.id === "sg-genesis" && item.youtube === "zIJBhEAIzj4"));
+const revSg = forChapter("Revelation 1").find(item => item.id === "sg-revelation");
+assert.ok(revSg);
+assert.equal(revSg.youtube, "yb8IBvdFC2Y");
+assert.equal(providerFor(revSg).pageUrl(revSg), "https://www.spokengospel.com/books/revelation");
+const cor1Sg = forChapter("1 Corinthians 1").find(item => item.id === "sg-1-corinthians");
+assert.equal(providerFor(cor1Sg).pageUrl(cor1Sg), "https://www.spokengospel.com/books/1corinthians");
 const definitions = vm.runInContext("bookDefinitions", ctx);
 let count = 0;
 for (const [book, length] of definitions) {
   for (let n = 1; n <= length; n++) {
     const ref = book + " " + n;
     const matches = forChapter(ref);
-    assert.equal(matches.filter(isOverview).length, 1, ref);
+    const overviews = matches.filter(isOverview);
+    assert.equal(overviews.length, 2, ref);
+    assert.deepEqual(new Set(overviews.map(item => item.provider)), new Set(["bibleproject", "spokengospel"]), ref);
     assert.ok(isOverview(matches[0]), ref);
     assert.equal(matches.length, new Set(matches).size, ref);
     for (const video of matches) used.add(video.id);

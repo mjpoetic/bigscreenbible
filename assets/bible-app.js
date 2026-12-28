@@ -6746,6 +6746,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.17": [
+      "Added Spoken Gospel book introductions for all 66 books of the Bible alongside BibleProject videos.",
+      "Videos now open to a horizontal carousel of YouTube-thumbnail cards with creator attribution links next to each video, plus a More for this book strip beneath the player.",
+      "The Video library now includes creator filter chips and provider-agnostic attribution wording built to grow with future video resources.",
+    ],
     "2026.12.28.16": [
       "Videos in Big Screen Mode now play full-screen on your active presentation theme, with auto-hiding controls, a minimal corner credit, and automatic return to your passage when a video finishes.",
       "Big Screen Mode now shows a play button beside the passage reference when a video is available (respecting your video suggestions setting and hiding offline or in No buttons mode).",
@@ -31439,7 +31444,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
         ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
-        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Videos BibleProject overview" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Videos</button>` : ""}
+        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Videos BibleProject Spoken Gospel overview introduction" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Videos</button>` : ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {

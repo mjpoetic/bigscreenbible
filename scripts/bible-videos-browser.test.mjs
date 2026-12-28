@@ -18,7 +18,13 @@ async function device(width, height, colorScheme = "light", localFile = false) {
       return route.fulfill({ path });
     }
     if (url.hostname === "www.youtube-nocookie.com") return route.fulfill({ body: "Player", contentType: "text/html" });
-    if (url.hostname === "www.youtube.com" || url.hostname === "bibleproject.com") return route.fulfill({ body: "External link test", contentType: "text/plain" });
+    if (url.hostname === "i.ytimg.com") {
+      return route.fulfill({
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1d3557"/><text x="160" y="96" text-anchor="middle" fill="#fff" font-family="system-ui" font-size="18">Thumbnail</text></svg>',
+        contentType: "image/svg+xml",
+      });
+    }
+    if (url.hostname === "www.youtube.com" || url.hostname === "bibleproject.com" || url.hostname === "www.spokengospel.com") return route.fulfill({ body: "External link test", contentType: "text/plain" });
     return url.host === "localhost" && existsSync(path) ? route.fulfill({ path }) : route.abort();
   });
   await page.addInitScript(() => {
@@ -66,26 +72,42 @@ try {
     assert.ok(await page.locator("#accountQuickButton").evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     assert.ok(await page.locator(".section-title [data-audio-bible] + .bv-open").isVisible());
     await page.click(".bv-open");
-    await capture(page, "player-" + width);
+    await capture(page, "carousel-" + width);
     assert.match(await page.locator("#app").evaluate(el => getComputedStyle(el).filter), /blur/);
     assert.match(await page.locator(".bv-dialog").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
     assert.equal(await page.locator("[data-video-close]").evaluate(el => getComputedStyle(el).borderRadius), "50%");
     const frame = page.locator(".bv-dialog iframe");
+    // Carousel-first: no iframe until the user explicitly chooses a video.
+    assert.equal(await frame.count(), 0);
+    assert.ok(await page.locator('.bv-card[data-video-id="genesis-1-11"]').isVisible());
+    assert.ok(await page.locator('.bv-card[data-video-id="sg-genesis"]').isVisible());
+    const creditText = await page.innerText(".bv-credit");
+    assert.ok(!/AI helped/i.test(creditText), "Header credit must not advertise AI matching");
+    assert.ok(!/BibleProject|Spoken Gospel/.test(creditText), "Header credit must be provider-agnostic");
+    assert.equal(await page.locator('.bv-card[data-video-id="genesis-1-11"] .bv-creator-link').getAttribute("href"), "https://bibleproject.com/");
+    assert.equal(await page.locator('.bv-card[data-video-id="sg-genesis"] .bv-creator-link').getAttribute("href"), "https://www.spokengospel.com/");
+    await page.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
+    await capture(page, "player-" + width);
     assert.equal(await frame.getAttribute("src"), "https://www.youtube-nocookie.com/embed/GQI72THyO5I?playsinline=1&rel=0");
     assert.equal(await frame.getAttribute("referrerpolicy"), "strict-origin-when-cross-origin");
     assert.ok(await frame.evaluate(el => el.clientHeight >= 200 && el.clientWidth >= 200));
     assert.equal(await page.locator(".bv-links a").last().getAttribute("href"), "https://bibleproject.com/videos/genesis-1-11/");
+    // Up Next carousel lets viewers jump straight to Spoken Gospel.
+    await page.click('.bv-upnext .bv-card[data-video-id="sg-genesis"] .bv-watch');
+    assert.equal(await frame.getAttribute("src"), "https://www.youtube-nocookie.com/embed/zIJBhEAIzj4?playsinline=1&rel=0");
+    assert.equal(await page.locator(".bv-links a").last().getAttribute("href"), "https://www.spokengospel.com/books/genesis");
     await page.click("[data-video-back]");
     await capture(page, "video-" + width);
     assert.equal(await frame.count(), 0);
     assert.ok(await page.locator('[data-video-id="genesis-1"]').isVisible());
-    const first = page.locator(".bv-row").first();
+    const first = page.locator(".bv-card").first();
     await first.locator("[data-video-flag=saved]").click();
     await page.click("[data-collection=Saved]");
     assert.equal(await page.locator(".bv-row").count(), 1);
     await page.click("[data-video-flag=watched]");
     await page.fill(".bv-filter input", "John 3:16");
     assert.ok(await page.locator('[data-video-id="john-1-12"]').isVisible());
+    assert.ok(await page.locator('[data-video-id="sg-john"]').isVisible());
     await page.locator(".bv-watch").last().scrollIntoViewIfNeeded();
     const originalTop = await page.locator(".bv-results").evaluate(el => el.scrollTop);
     await page.locator(".bv-watch").last().click();
@@ -101,11 +123,16 @@ try {
     assert.equal(await menu.innerText(), "Videos");
     assert.equal(await menu.getAttribute("aria-label"), "Videos");
     await menu.click();
-    assert.equal(await page.locator("[data-video-return]").count(), 0);
+    assert.equal(await page.locator("[data-video-return]").isVisible(), false);
     assert.equal((await page.innerText("#bv-title")).trim(), "Videos");
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
-    assert.equal(await page.locator(".bv-row").count(), 149);
+    assert.equal(await page.locator(".bv-row").count(), 207);
+    await page.click('[data-source="spokengospel"]');
+    assert.equal(await page.locator(".bv-row").count(), 58);
+    assert.equal(await page.locator(".bv-row .bv-creator-link").first().getAttribute("href"), "https://www.spokengospel.com/");
+    await page.click('[data-source=""]');
+    assert.equal(await page.locator(".bv-row").count(), 207);
     const category = page.locator("#bvCategoryToggle");
     await category.press("ArrowDown");
     await checkMenu(page, "types-" + width);
@@ -134,6 +161,8 @@ try {
     await page.locator(".bv-day").first().scrollIntoViewIfNeeded();
     await capture(page, "plan-" + width);
     await page.locator(".bv-day").first().click();
+    assert.equal(await frame.count(), 0);
+    await page.locator('.bv-card[data-video-id="genesis-1-11"] .bv-watch').click();
     await frame.waitFor();
     assert.equal(await page.innerText(".bv-info h3"), "Genesis 1–11");
     await page.click("[data-video-back]");
@@ -147,12 +176,13 @@ try {
     await page.close();
   }
   const page = await device(1440, 900);
-  await page.click("[data-dismiss-video]");
+  await page.click("[data-dismiss-videos]");
   await page.evaluate(() => render());
   assert.equal(await page.locator(".bv-intro").count(), 0);
   await page.click(".passage-picker-trigger");
   await page.selectOption("#focusMiniChapterSelect", {value:"12"});
   await page.click("#bvPicker button");
+  await page.click('.bv-card[data-video-id="genesis-12-50"] .bv-watch');
   assert.equal(await page.innerText(".bv-info h3"), "Genesis 12–50");
   assert.equal(await page.evaluate(() => state.reference), "Genesis 1");
   await page.click("[data-video-close]");
@@ -167,6 +197,7 @@ try {
   await page.click("#focusToggle");
   await page.click("#desktopFocusToolsToggle");
   await page.click(".desktop-focus-tool-option[data-videos]");
+  await page.click('.bv-card[data-video-id="matthew-1-13"] .bv-watch');
   assert.equal(await page.innerText(".bv-info h3"), "Matthew 1–13");
   await page.click("[data-video-close]");
   await page.evaluate(() => switchMode("parallel", {immediate:true}));
@@ -175,6 +206,7 @@ try {
   await page.evaluate(() => switchMode("big", {immediate:true}));
   await page.click("#presentationSettingsToggle");
   await page.click("#presentationSettingsPopover [data-videos]");
+  await page.click('.bv-card[data-video-id="matthew-1-13"] .bv-watch');
   assert.equal(await page.innerText(".bv-info h3"), "Matthew 1–13");
   await page.click("[data-video-close]");
   await page.close();
@@ -191,6 +223,7 @@ try {
   await reader.click(".rail [data-videos]");
   const position = await reader.evaluate(() => captureReaderScroll().scriptureTop);
   assert.ok(position > 0);
+  await reader.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
   await reader.waitForSelector(".bv-screen iframe");
   assert.equal(reader.context().pages().length, 1);
   const outbound = reader.context().waitForEvent("page");
@@ -216,8 +249,8 @@ try {
   await phone.goto("http://localhost/?mode=reader&ref=Genesis%201");
   await phone.click(".shared-passage-reader .bv-open");
   await capture(phone, "small-direct");
-  await phone.click("[data-video-library]");
-  assert.equal(await phone.locator(".bv-row").count(), 149);
+  await phone.click("[data-collection=Library]");
+  assert.equal(await phone.locator(".bv-row").count(), 207);
   assert.equal(await phone.locator(".bv-dialog iframe").count(), 0);
   await capture(phone, "small-video");
   await phone.tap("#bvCategoryToggle");
@@ -233,7 +266,7 @@ try {
   assert.equal((await phone.innerText("#bvCategoryToggle")).trim(), "Themes");
   assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
   await phone.tap("[data-video-return]");
-  assert.equal(await phone.innerText("#bv-video-title"), "Genesis 1–11");
+  assert.equal(await phone.innerText("#bv-video-title"), "Image of God");
   await phone.tap("[data-video-back]");
   assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
   await phone.click("[data-video-close]");
@@ -243,9 +276,11 @@ try {
   await phone.click(".rail [data-videos]");
   await phone.click("[data-video-close]");
   await phone.click(".bv-open");
+  await phone.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
   await capture(phone, "landscape-player");
   assert.ok(await phone.locator(".bv-screen iframe").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
-  await phone.click("[data-video-library]");
+  await phone.click("[data-video-back]");
+  await phone.click("[data-collection=Library]");
   await phone.tap("#bvCategoryToggle");
   await checkMenu(phone, "landscape-types");
   await phone.tap('[data-settings-choice-value="New Testament"]');
@@ -262,7 +297,7 @@ try {
   const sheet = classic.locator(".bv-dialog");
   assert.equal(await sheet.evaluate(el => getComputedStyle(el).backdropFilter), "none");
   assert.equal(await classic.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
-  await classic.click("[data-video-library]");
+  await classic.click("[data-collection=Library]");
   await classic.click("#bvCategoryToggle");
   await checkMenu(classic, "classic-types");
   assert.ok(await classic.isVisible(".settings-choice-menu-contained"));
@@ -274,7 +309,7 @@ try {
   const reduced = await device(390, 844);
   await reduced.emulateMedia({ contrast: "more" });
   await reduced.click(".bv-open");
-  await reduced.click("[data-video-library]");
+  await reduced.click("[data-collection=Library]");
   await reduced.click("#bvCategoryToggle");
   assert.equal(await reduced.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
   for (const selector of [".bv-dialog", "#bvCategoryMenu"]) {
@@ -292,10 +327,13 @@ try {
   await local.evaluate(() => gotoReference("2 Thessalonians 1"));
   const embed = local.waitForRequest("https://www.youtube-nocookie.com/embed/**");
   await local.click(".bv-open");
+  await local.click('.bv-card[data-video-id="2-thessalonians"] .bv-watch');
   const request = await embed;
   assert.equal(request.headers().referer, "https://bigscreenbible.com/");
   assert.equal(new URL(request.url()).pathname, "/embed/kbPBDKOn1cc");
   assert.equal(await local.innerText(".bv-info h3"), "2 Thessalonians");
+  await local.keyboard.press("Escape");
+  assert.equal(await local.locator(".bv-dialog iframe").count(), 0);
   await local.keyboard.press("Escape");
   await local.waitForSelector(".bv-dialog", { state: "detached" });
   await local.goto("https://bigscreenbible.com/assets/video-player.html#unknown");
@@ -318,8 +356,17 @@ try {
       ref: state.reference, verse: state.verse, part: state.presentationPart,
     }));
 
-    // Launch full-screen player from the reference play button.
+    // Open the themed Big Screen carousel first, then launch the full-screen player.
     await big.click(".presentation-reference-controls .bv-open");
+    await big.waitForSelector(".bv-dialog.bv-big:not(.bv-playing) .bv-carousel .bv-card");
+    assert.equal(await big.locator(".bv-dialog iframe").count(), 0);
+    await capture(big, "big-carousel-" + theme);
+    await big.locator('.bv-card[data-video-id="genesis-1-11"] .bv-watch').focus();
+    await big.keyboard.press("ArrowRight");
+    assert.ok(await big.evaluate(() => document.activeElement?.closest(".bv-card")?.dataset.videoId === "sg-genesis"));
+    await big.keyboard.press("ArrowLeft");
+    assert.ok(await big.evaluate(() => document.activeElement?.closest(".bv-card")?.dataset.videoId === "genesis-1-11"));
+    await big.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
     await big.waitForSelector(".bv-dialog.bv-big.bv-playing iframe");
     await big.locator(".bv-dialog.bv-big.bv-playing").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     await capture(big, "big-player-" + theme);
@@ -341,7 +388,8 @@ try {
     assert.ok(await big.locator(".bv-big-credit").isVisible());
 
     // Open the themed Big Screen library & verify Liquid Glass + site dropdown.
-    await big.click("[data-video-library]");
+    await big.click("[data-video-back]");
+    await big.click("[data-collection=Library]");
     await big.waitForSelector(".bv-dialog.bv-big:not(.bv-playing) .bv-row");
     assert.match(await big.locator(".bv-dialog.bv-big").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
     await capture(big, "big-library-" + theme);
@@ -415,6 +463,7 @@ try {
   });
   await bigPhone.waitForSelector(".presentation-reference-controls .bv-open");
   await bigPhone.click(".presentation-reference-controls .bv-open");
+  await bigPhone.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
   await bigPhone.waitForSelector(".bv-dialog.bv-big.bv-playing iframe");
   await bigPhone.locator(".bv-dialog.bv-big.bv-playing").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
   await capture(bigPhone, "big-player-mobile");
@@ -433,6 +482,7 @@ try {
   assert.equal(await bigPhone.locator(".presentation-reference-controls .bv-open").count(), 0);
   await bigPhone.click("#presentationSettingsToggle");
   await bigPhone.click("#presentationSettingsPopover [data-videos]");
+  await bigPhone.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
   await bigPhone.waitForSelector(".bv-offline");
   assert.equal(await bigPhone.locator(".bv-dialog iframe").count(), 0);
   await bigPhone.click(".bv-offline button");

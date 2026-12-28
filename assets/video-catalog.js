@@ -1,10 +1,34 @@
-// Official @bibleproject YouTube IDs verified with YouTube oEmbed. Stable slugs also identify saved and watched videos.
+// Official @bibleproject and @SpokenGospel YouTube IDs verified with YouTube oEmbed.
+// Stable slugs also identify saved and watched videos.
 // References use the app's English chapter keys, independent of the translation.
 // A bare book covers every chapter. Semicolons separate passages.
 window.BSBVideoCatalog = (() => {
   const videos = [];
   const chapters = new Map();
   const days = new WeakMap();
+
+  const providers = {
+    bibleproject: {
+      id: "bibleproject",
+      name: "BibleProject",
+      url: "https://bibleproject.com/",
+      channelUrl: "https://www.youtube.com/@bibleproject",
+      channelLabel: "BibleProject’s YouTube channel",
+      pageLabel: video => (video.episode ? "Original study" : "BibleProject page"),
+      pageUrl: video => `https://bibleproject.com/videos/${video.id}/`,
+      overviewLabel: "Book overview",
+    },
+    spokengospel: {
+      id: "spokengospel",
+      name: "Spoken Gospel",
+      url: "https://www.spokengospel.com/",
+      channelUrl: "https://www.youtube.com/@SpokenGospel",
+      channelLabel: "Spoken Gospel’s YouTube channel",
+      pageLabel: () => "Spoken Gospel page",
+      pageUrl: video => `https://www.spokengospel.com/books/${video.pageSlug}`,
+      overviewLabel: "Book introduction",
+    },
+  };
 
   // BibleProject publishes some shorter Matthew studies together on YouTube.
   const episodes = {
@@ -16,10 +40,19 @@ window.BSBVideoCatalog = (() => {
     "0iJ1-_nH47c": "Jesus Explains What the Path to True Life is Like",
   };
 
-  function add(category, rows) {
-    for (const [id, youtube, duration, passages, title] of rows) {
-      const video = { id, youtube, duration, category, passages, episode: episodes[youtube],
-        title: title || passages.replaceAll(";", " & ").replaceAll("-", "–") };
+  function add(category, rows, provider = "bibleproject") {
+    for (const [id, youtube, duration, passages, title, pageSlug] of rows) {
+      const video = {
+        id,
+        youtube,
+        duration,
+        category,
+        passages,
+        provider,
+        episode: provider === "bibleproject" ? episodes[youtube] : undefined,
+        pageSlug,
+        title: title || passages.replaceAll(";", " & ").replaceAll("-", "–"),
+      };
       videos.push(video);
     }
   }
@@ -185,6 +218,68 @@ window.BSBVideoCatalog = (() => {
     ["new-testament-letters-literary-context", "ZPZ2uABVMKA", "5:19", "Ephesians 1;Philippians 1;James 1", "New Testament Letters: Literary Context"],
     ["apocalyptic-literature", "UNDX4tUdj1Y", "6:47", "Daniel 7;Zechariah 1;Revelation 1", "Apocalyptic Literature"],
   ]);
+  add("Old Testament", [
+    ["sg-genesis", "zIJBhEAIzj4", "11:11", "Genesis", undefined, "genesis"],
+    ["sg-exodus", "TSNrwr6UFmo", "15:18", "Exodus", undefined, "exodus"],
+    ["sg-leviticus", "9UKwweQFOec", "9:25", "Leviticus", undefined, "leviticus"],
+    ["sg-numbers", "3PfJ14JcLwE", "9:01", "Numbers", undefined, "numbers"],
+    ["sg-deuteronomy", "DfHlvrAKMoU", "7:31", "Deuteronomy", undefined, "deuteronomy"],
+    ["sg-joshua", "TtgQDsPO2G4", "8:14", "Joshua", undefined, "joshua"],
+    ["sg-judges", "IRvDm7PJsAc", "7:23", "Judges", undefined, "judges"],
+    ["sg-ruth", "x-JKBeTpO6I", "9:14", "Ruth", undefined, "ruth"],
+    ["sg-samuel", "I97PwEJ5Ok0", "11:49", "1 Samuel;2 Samuel", "1 & 2 Samuel", "samuel"],
+    ["sg-kings", "kqRrBbYTfaE", "11:37", "1 Kings;2 Kings", "1 & 2 Kings", "kings"],
+    ["sg-chronicles", "DsJ1TKOr5wA", "10:29", "1 Chronicles;2 Chronicles", "1 & 2 Chronicles", "1-2-chronicles"],
+    ["sg-ezra-nehemiah", "bszz_ReGfXQ", "10:51", "Ezra;Nehemiah", "Ezra & Nehemiah", "ezra-nehemiah"],
+    ["sg-esther", "JTEIBAC6DU4", "9:26", "Esther", undefined, "esther"],
+    ["sg-job", "9Od6ABpCJrA", "10:44", "Job", undefined, "job"],
+    ["sg-psalms", "L6NSw20AkJQ", "11:23", "Psalm", "Psalms", "psalms"],
+    ["sg-proverbs", "JpEMDQsTy6k", "9:32", "Proverbs", undefined, "proverbs"],
+    ["sg-ecclesiastes", "mCrtxkeQE_8", "9:06", "Ecclesiastes", undefined, "ecclesiastes"],
+    ["sg-song-songs", "FH4kaV5D5dM", "9:14", "Song of Songs", undefined, "song-of-songs"],
+    ["sg-isaiah", "4jfKdCEGwF0", "11:04", "Isaiah", undefined, "isaiah"],
+    ["sg-jeremiah", "TVdLahnSY3o", "11:42", "Jeremiah", undefined, "jeremiah"],
+    ["sg-lamentations", "ZjG3ys9DLcI", "8:08", "Lamentations", undefined, "lamentations"],
+    ["sg-ezekiel", "EfIJsnuzHCk", "10:01", "Ezekiel", undefined, "ezekiel"],
+    ["sg-daniel", "xtrK2GnZyVg", "8:56", "Daniel", undefined, "daniel"],
+    ["sg-hosea", "rcgm96YYflk", "10:27", "Hosea", undefined, "hosea"],
+    ["sg-joel", "Hag-esKhP_U", "11:04", "Joel", undefined, "joel"],
+    ["sg-amos", "73ubNEt_DB0", "11:40", "Amos", undefined, "amos"],
+    ["sg-obadiah", "9gR7F6L56C0", "9:27", "Obadiah", undefined, "obadiah"],
+    ["sg-jonah", "GO3VbTkBHBQ", "12:31", "Jonah", undefined, "jonah"],
+    ["sg-micah", "ok2VvP34Lw4", "9:45", "Micah", undefined, "micah"],
+    ["sg-nahum", "8Udp9PWAYpQ", "7:20", "Nahum", undefined, "nahum"],
+    ["sg-habakkuk", "zXasC09Gi34", "7:51", "Habakkuk", undefined, "habakkuk"],
+    ["sg-zephaniah", "eENvjSouW9Y", "8:29", "Zephaniah", undefined, "zephaniah"],
+    ["sg-haggai", "m4qH5zSqgpc", "8:23", "Haggai", undefined, "haggai"],
+    ["sg-zechariah", "RCZCbeHdzTQ", "9:55", "Zechariah", undefined, "zechariah"],
+    ["sg-malachi", "cglQ0KKr1Bw", "9:18", "Malachi", undefined, "malachi"],
+  ], "spokengospel");
+  add("New Testament", [
+    ["sg-matthew", "F8QsCLwSMVM", "7:51", "Matthew", undefined, "matthew"],
+    ["sg-mark", "ZBLKrNVffgo", "7:58", "Mark", undefined, "mark"],
+    ["sg-luke", "4kMbN9bwgM8", "8:17", "Luke", undefined, "luke"],
+    ["sg-john", "Vi2bfQlGY4w", "6:44", "John", undefined, "john"],
+    ["sg-acts", "lnCAkeBido0", "8:50", "Acts", undefined, "acts"],
+    ["sg-romans", "kPsSW4Q3o9o", "10:35", "Romans", undefined, "romans"],
+    ["sg-1-corinthians", "0_LhiD-XNr0", "11:12", "1 Corinthians", undefined, "1corinthians"],
+    ["sg-2-corinthians", "nmdsoTt_gv0", "8:41", "2 Corinthians", undefined, "2corinthians"],
+    ["sg-galatians", "SnBQG07x0ow", "8:20", "Galatians", undefined, "galatians"],
+    ["sg-ephesians", "oJUVc_fpA14", "7:02", "Ephesians", undefined, "ephesians"],
+    ["sg-philippians", "mbtdp1LdeAQ", "8:08", "Philippians", undefined, "philippians"],
+    ["sg-colossians", "EvR4tIZAw7Y", "7:44", "Colossians", undefined, "colossians"],
+    ["sg-thessalonians", "Wb6Hhzl8Gyk", "8:02", "1 Thessalonians;2 Thessalonians", "1 & 2 Thessalonians", "thessalonians"],
+    ["sg-timothy", "kr1YfYbSg94", "9:33", "1 Timothy;2 Timothy", "1 & 2 Timothy", "1-2-timothy"],
+    ["sg-titus", "AmNUgBbmeKE", "9:32", "Titus", undefined, "titus"],
+    ["sg-philemon", "uXdzpJqgRwk", "10:28", "Philemon", undefined, "philemon"],
+    ["sg-hebrews", "Jssm1ZUDTW0", "9:10", "Hebrews", undefined, "hebrews"],
+    ["sg-james", "ai7kRHaXjtI", "8:11", "James", undefined, "james"],
+    ["sg-1-peter", "763lN1683rI", "8:06", "1 Peter", undefined, "1-peter"],
+    ["sg-2-peter", "6aS82DAJcX0", "9:19", "2 Peter", undefined, "2-peter"],
+    ["sg-letters-of-john", "V2qam7JV2as", "10:14", "1 John;2 John;3 John", "1, 2 & 3 John", "1-2-3-john"],
+    ["sg-jude", "aU2OacXzgjk", "7:54", "Jude", undefined, "jude"],
+    ["sg-revelation", "yb8IBvdFC2Y", "23:15", "Revelation", undefined, "revelation"],
+  ], "spokengospel");
 
   // bookDefinitions is initialized by bible-app.js after this script loads.
   function forChapter(ref) {
@@ -228,6 +323,8 @@ window.BSBVideoCatalog = (() => {
   }
 
   const isOverview = video => video.category.endsWith("Testament");
+  const providerFor = video => providers[video?.provider] || providers.bibleproject;
   const embedUrl = video => `https://www.youtube-nocookie.com/embed/${video.youtube}?playsinline=1&rel=0`;
-  return { videos, forChapter, forDay, isOverview, embedUrl };
+  const thumbnailUrl = video => `https://i.ytimg.com/vi/${video.youtube}/mqdefault.jpg`;
+  return { videos, providers, providerFor, forChapter, forDay, isOverview, embedUrl, thumbnailUrl };
 })();
