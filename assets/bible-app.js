@@ -6746,6 +6746,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.12": [
+      "The gold Back to player button makes it easier to return to your video.",
+    ],
     "2026.12.28.11": [
       "Focus tools have distinct colors. In Big Screen, tap the open book between the arrows to continue the chapter when returning to results is also available.",
     ],
