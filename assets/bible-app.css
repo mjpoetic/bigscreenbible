@@ -4792,8 +4792,39 @@ dialog.game-challenge-confirm {
   max-height: min(62dvh, 560px);
 }
 
-/* Search panels use the interface palette, independently of the projection
-   theme's blanket button color. Keep text paired with its panel background. */
+/* Topical Bible mounts on body, outside the presentation section. */
+html[data-presentation-mode="big"] :is(.presentation-search-results, .topic-dialog) {
+  color-scheme: dark;
+  --panel: #08101c;
+  --ink: #f5f9ff;
+  --muted: #bacbe0;
+  --soft: #14243a;
+  --line: #354b67;
+  --teal: #80baff;
+  --teal-dark: #a2ceff;
+  --accent-ink: #071a33;
+  --gold: #d59a52;
+  --gold-soft: #352518;
+}
+
+html[data-presentation-mode="big"]:is(
+  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
+) :is(.presentation-search-results, .topic-dialog) {
+  color-scheme: light;
+  --panel: #fbfdff;
+  --ink: #07111f;
+  --muted: #495c73;
+  --soft: #dbe7f6;
+  --line: #bdcce0;
+  --teal: #1f5f9c;
+  --teal-dark: #174677;
+  --accent-ink: #fff;
+  --gold: #a96d24;
+  --gold-soft: #f0dcc2;
+}
+
 #presentation .presentation-search-results,
 #presentation .presentation-search-results summary {
   color: var(--ink);
