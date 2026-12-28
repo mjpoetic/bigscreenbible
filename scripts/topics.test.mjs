@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
+let launchTopics;
 const context = vm.createContext({
   window: {},
-  document: { addEventListener() {} },
+  document: { addEventListener(type, handler) { if (type === "click") launchTopics = handler; } },
   escapeHtml: value => value,
   localizedReference: ref => ref,
   referenceMatchesSearchScope: (ref, scope, chapter) => scope === "all" || ref.startsWith(chapter + ":"),
@@ -60,6 +61,13 @@ const click = dataset => {
   dialog.onclick({ target: { closest: () => ({ dataset }) }, stopPropagation() { stopped = true; } });
   return stopped;
 };
+for (const [topicQuery, label] of [["afraid", "Being afraid"], ["verses about anxiety", "Anxiety"]]) {
+  launchTopics({ target: { closest: () => ({ dataset: { topics: "", topicQuery } }) } });
+  assert.equal(input.value, topicQuery);
+  assert.ok(list.innerHTML.includes(`data-label="${label}"`));
+  assert.doesNotMatch(list.innerHTML, /data-label="Hope"/);
+  dialog.close();
+}
 for (const mode of ["reader", "big"]) {
   context.window.topicBrowser.open();
   if (mode === "reader") {

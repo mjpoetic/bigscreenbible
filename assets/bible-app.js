@@ -6714,6 +6714,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.6": [
+      "Choose Topics in search results to explore your search term in Topical Bible. New colors distinguish suggested topics, matching topics, and passage buttons.",
+    ],
     "2026.12.27.5": [
       "Reading Plans now suggests a group name that works for any meeting day.",
     ],
@@ -12721,7 +12724,7 @@ function searchScopeControls({ showResults = true, showClear = false } = {}) {
     ${expand ? `<button class="search-filter-chip" type="button" data-expand-scripture-search
       title="Search across all Bible translations" aria-label="All Versions — search across all Bible translations" aria-busy="${Boolean(search.expanding)}" ${search.expanding ? "disabled" : ""}>
       ${search.expanding ? '<span class="search-translations-spinner" aria-hidden="true"></span>' : icons.layers}All Versions</button>` : ""}
-    <button type="button" class="search-filter-chip" data-topics title="Topical Bible">${icons.compass}Topics</button>
+    <button type="button" class="search-filter-chip" data-topics data-topic-query="${escapeHtml(query || "")}" title="Topical Bible">${icons.compass}Topics</button>
     ${strong}
     ${showClear ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>' : ""}
   </div>`;

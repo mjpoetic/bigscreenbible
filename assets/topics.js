@@ -24,7 +24,7 @@ window.topicBrowser = (() => {
       <small>Adapted from ${credit}</small></section>`;
   }
 
-  function open(initial = "", saved = null) {
+  function open(initial = "", saved = null, searchQuery = "") {
     if (document.querySelector(".topic-dialog")) return;
     const dialog = document.createElement("dialog");
     dialog.className = "topic-dialog";
@@ -43,12 +43,13 @@ window.topicBrowser = (() => {
     let letter = saved?.letter || "";
     let scroll = saved?.browseScroll || 0;
     let currentLabel = "";
-    input.value = saved?.query || "";
+    input.value = saved?.query ?? searchQuery;
     const chip = name => `<button class="search-filter-chip" data-label="${escapeHtml(name)}">${escapeHtml(name)}</button>`;
     function browse() {
       controls.hidden = false;
       const query = normalize(input.value);
-      const matches = labels.filter(name => name.startsWith(letter) && normalize(name).includes(query));
+      const exact = match(input.value);
+      const matches = labels.filter(name => name.startsWith(letter) && (name === exact || normalize(name).includes(query)));
       nav.innerHTML = ["", ...new Set(labels.map(name => name[0]))].map(c =>
         `<button aria-pressed="${c === letter}" data-letter="${c}">${c || "All"}</button>`).join("");
       list.innerHTML = (!letter && !query ? `<h3>Start here</h3><div class="topic-links">${["Anxiety","Faith","Feeling alone","Forgiveness","Hope","Love"].map(chip).join("")}</div>` : "")
@@ -119,7 +120,7 @@ window.topicBrowser = (() => {
   }
   document.addEventListener("click", event => {
     const trigger = event.target.closest("[data-topics]");
-    if (trigger) open(trigger.dataset.topics);
+    if (trigger) open(trigger.dataset.topics, null, trigger.dataset.topicQuery);
   });
   return {open, results, match};
 })();

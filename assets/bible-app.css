@@ -33162,6 +33162,17 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   box-shadow: inset 0 1px 1px #ffffff52, 0 2px 4px #001c3010;
 }
 .topic-controls input { background: color-mix(in srgb, var(--panel) 78%, transparent); }
+.topic-dialog .topic-links { --topic-color: #e99516; }
+.topic-dialog .topic-grid { --topic-color: #0ca899; }
+.topic-dialog [data-mode-target="reader"] { --topic-color: #3289f5; }
+.topic-dialog [data-mode-target="big"] { --topic-color: #a16afa; }
+.topic-dialog :is([data-label], [data-ref]):where(:not(:hover)) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--topic-color) 16%, var(--panel));
+  border-color: color-mix(in srgb, var(--topic-color) 46%, var(--line));
+}
+.topic-grid button[data-label] { border-inline-start: 4px solid var(--topic-color); }
+.topic-dialog h3[role="status"] { color: color-mix(in srgb, var(--teal) 65%, var(--ink)); }
 .topic-dialog :is(button, input):focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .topic-controls nav button[aria-pressed=true], .topic-dialog button:hover {
   background: linear-gradient(165deg, #ffffff14, transparent 70%), var(--teal);
