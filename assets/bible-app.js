@@ -4054,23 +4054,28 @@ function focusWorkspaceToolButtons(buttonClass) {
   const tools = [
     ["Verse", "Verse picker", icons.book],
     ["Topics"],
+    ["Videos"],
     ["History", "Reading History", icons.history],
     ["Bookmarks", "Bookmarks", icons.bookmark],
     ["Annotations", "Annotations", icons.note],
   ];
-  return `<button class="${buttonClass}" type="button" data-focus-reading-toggle style="--focus-tool-index: 0" aria-label="Focus Reading" aria-keyshortcuts="Shift+R" aria-pressed="${state.focusReading}" data-tooltip="Focus Reading · Shift+R">${icons.focus}</button>` + tools.map(([label, tooltip, icon], index) => label === "Topics" ? topicalBibleButton(buttonClass, index + 1) : `
-    <button
-      class="${buttonClass} ${state.focusWorkspacePanel === label ? "active" : ""}"
-      type="button"
-      data-focus-workspace="${label}"
-      aria-label="Open ${tooltip}"
-      aria-pressed="${state.focusWorkspacePanel === label ? "true" : "false"}"
-      data-tooltip="${tooltip}"
-      style="--focus-tool-index: ${index + 1}"
-    >
-      ${icon}
-    </button>
-  `).join("");
+  return `<button class="${buttonClass}" type="button" data-focus-reading-toggle style="--focus-tool-index: 0" aria-label="Focus Reading" aria-keyshortcuts="Shift+R" aria-pressed="${state.focusReading}" data-tooltip="Focus Reading · Shift+R">${icons.focus}</button>` + tools.map(([label, tooltip, icon], index) => {
+    if (label === "Videos") return window.BSBVideos?.tool(buttonClass, index + 1) || "";
+    if (label === "Topics") return topicalBibleButton(buttonClass, index + 1);
+    return `
+      <button
+        class="${buttonClass} ${state.focusWorkspacePanel === label ? "active" : ""}"
+        type="button"
+        data-focus-workspace="${label}"
+        aria-label="Open ${tooltip}"
+        aria-pressed="${state.focusWorkspacePanel === label ? "true" : "false"}"
+        data-tooltip="${tooltip}"
+        style="--focus-tool-index: ${index + 1}"
+      >
+        ${icon}
+      </button>
+    `;
+  }).join("");
 }
 
 function mobileFocusWorkspacePanel() {
@@ -4219,6 +4224,7 @@ function focusVersePickerPanel() {
           </div>
         ` : ""}
       </div>
+      <div id="bvPicker">${window.BSBVideos?.picker(picker.chapterKey) || ""}</div>
       <button id="focusMiniPickerGo" type="submit">Go to ${escapeHtml(`${picker.chapterKey}:${picker.verse}`)}</button>
     </form>
   `;
@@ -4238,6 +4244,8 @@ function updateFocusVersePickerChoices() {
     select.value = String(value);
     document.getElementById(`${select.id}Input`).value = select.value;
   }
+  const preview = document.getElementById("bvPicker");
+  if (preview) preview.innerHTML = window.BSBVideos?.picker(picker.chapterKey) || "";
   document.getElementById("focusMiniPickerGo").textContent = `Go to ${picker.chapterKey}:${picker.verse}`;
 }
 
@@ -6082,6 +6090,13 @@ function readingSettings(prefix = "", options = {}) {
   return settingsDisclosure("reading", "Reading & navigation", `
     <div class="setting-group">
       <label class="setting-checkbox">
+        <input type="checkbox" id="${controlId("VideoSuggestionsToggle")}" data-video-suggestions ${globalThis.window?.BSBVideos?.suggestions() ? "checked" : ""} />
+        <span>Suggest Bible videos in Reader and Reading Plans</span>
+      </label>
+      <p class="setting-help">Show optional videos at the start of books and on relevant plan days. The chapter play icon stays available.</p>
+    </div>
+    <div class="setting-group">
+      <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("SearchHistoryConfirmToggle")}" data-search-history-confirm ${confirmSearchDeletion() ? "checked" : ""} />
         <span>Ask before deleting a search history item</span>
       </label>
@@ -6714,6 +6729,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.3": [
+      "Tap the play icon beside a chapter title to watch a BibleProject overview inside Big Screen Bible. Choose Related to explore more videos for that passage.",
+      "Open Bible Videos in the main menu to search the library, save videos or mark them watched on this device.",
+      "Reading Plans now suggest optional videos. Turn suggestions off in Scripture & Reading without affecting your progress.",
+    ],
     "2026.12.27.7": [
       "Reading groups now support up to 100 people. Hosts can set the group size, and readers can search the People list by name or username.",
       "Busy groups send fewer repeat alerts for new reflections and prayer requests.",
@@ -9572,6 +9592,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "ShowMarkingsToggle", "Show highlights and ink markings", "Scripture & Reading", "hide underline circle annotations")}
       ${result("reading", "RedLettersToggle", "Words of Jesus in red", "Scripture & Reading", "red letters")}
       ${result("reading", "StrongNumbersToggle", "Strong's number lookups", "Scripture & Reading", "Strong numbers")}
+      ${result("reading", "VideoSuggestionsToggle", "Suggest Bible videos in Reader and Reading Plans", "Reading & navigation", "video BibleProject overview")}
       ${result("reading", "SearchHistoryConfirmToggle", "Ask before deleting a search history item", "Reading & navigation", "confirm confirmation delete remove don’t ask again")}
       ${result("reading", "FocusPanelSwipeToggle", "Swipe for Focus Mode", "Reading & navigation", "gesture sidebar footer hide restore panel handle")}
       ${result("reading", "FooterChapterArrowsToggle", "Show chapter arrows in footer", "Scripture & Reading", "footer arrows previous next hide remove navigation")}
@@ -9892,6 +9913,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
         <button class="primary-version-toggle portrait-navigation-toggle" id="portraitNavigationToggle" type="button" aria-expanded="${state.portraitNavigationOpen ? "true" : "false"}" aria-controls="headerModeNavigation" aria-label="${currentModeOption[1]}. Choose view mode"><span class="current-mode-icon" data-mode-icon="${currentModeOption[0]}" aria-hidden="true">${currentModeOption[2]}</span><span class="current-mode-label">${currentModeOption[1]}</span><span aria-hidden="true">⌄</span></button>
       <nav class="mode-tabs" id="headerModeNavigation" aria-label="View mode">
         ${modeOptions.map(([mode, label, icon]) => `<button class="${activeMode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span>${["plans","prayer-wall"].includes(mode) ? '<span class="rp-beta">Beta</span>' : ""}</button>`).join("")}
+        ${window.BSBVideos ? `<button type="button" data-videos="library" aria-label="Bible Videos" aria-haspopup="dialog" data-tooltip="Bible Videos">${window.BSBVideos.icon}<span class="mode-label">Bible Videos</span></button>` : ""}
         <button class="mobile-mode-focus ${state.focusMode ? "active" : ""}" id="mobileFocusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}<span class="mode-label">${focusLabel}</span></button>
         ${["memorize", "trivia", "plans"].includes(state.mode) ? `<button class="mode-workspace-settings" type="button" data-workspace-settings>${icons.settings}<span class="mode-label">Settings</span></button>` : ""}
       </nav>
@@ -10085,6 +10107,7 @@ function accountDataOwner() {
 function setAccountDataOwner(owner = guestDataOwner) {
   const normalizedOwner = String(owner || guestDataOwner).trim() || guestDataOwner;
   if (accountDataOwner() !== normalizedOwner) {
+    globalThis.window?.BSBVideos?.close();
     globalThis.window?.BSBPlansView?.reset();
     document.getElementById("readingResumeDialog")?.close("account-change");
     state.cloudReadingPosition = null;
@@ -10312,6 +10335,7 @@ function forgetRememberedAccount(userId) {
   localStorage.setItem(rememberedAccountsStorageKey, JSON.stringify(nextAccounts));
   localStorage.removeItem(accountSnapshotStorageKey(normalizedUserId));
   globalThis.window?.BSBPlanJournal?.forget(normalizedUserId);
+  globalThis.window?.BSBVideos?.forget(normalizedUserId);
   removeRememberedAccountSession(normalizedUserId);
   showToast("Account forgotten on this browser");
   renderPreservingReaderScroll();
@@ -12610,6 +12634,7 @@ function rail() {
     ["Cross-Refs", icons.layers],
     ["History", icons.history],
     ["Topics"],
+    ["Videos"],
     ["Search", icons.search],
   ];
   const currentSide = effectiveSideToolbarPosition();
@@ -12621,6 +12646,7 @@ function rail() {
   const sideToggleDisabledAttrs = sideToggleEnabled ? "" : ' disabled aria-disabled="true"';
   return `<aside class="rail"><div class="rail-tools" role="group" aria-label="Study tools">${items.map(([label, icon]) => {
     if (label === "Topics") return topicalBibleButton();
+    if (label === "Videos") return window.BSBVideos?.tool() || "";
     const active = state.activeRail === label || (label === "Annotations" && state.activeRail === "Notes");
     const title = label === "History" ? "Reading History" : label;
     return `<button class="${active ? "active" : ""}" data-rail="${label}" aria-label="${title}" aria-pressed="${active ? "true" : "false"}" data-tooltip="${title}">${icon}</button>`;
@@ -12678,6 +12704,7 @@ function versePickerPanel() {
       ${settingsChoiceMarkup("chapterSelect", state.reference, chapterKeys.map((key) => ({ value: key, label: key })), { ariaLabel: "Chapter" })}
       ${settingsChoiceMarkup("verseSelect", state.verse, currentChapter().verses.map((verse) => ({ value: String(verse.n), label: String(verse.n) })), { ariaLabel: "Verse" })}
     </div>
+    ${window.BSBVideos?.picker(state.reference) || ""}
     <div class="testament-groups">
       ${testamentGroups.map(([label, group]) => `
         <details class="testament-group" ${group.some((book) => state.reference.startsWith(book)) ? "open" : ""}>
@@ -19507,6 +19534,7 @@ function openDeleteAccountDialog(appleProof = null) {
       localStorage.setItem(rememberedAccountsStorageKey, JSON.stringify(rememberedAccounts().filter(item => item.userId !== userId)));
       localStorage.removeItem(accountSnapshotStorageKey(userId));
       globalThis.window?.BSBPlanJournal?.forget(userId);
+      globalThis.window?.BSBVideos?.forget(userId);
       globalThis.window?.BSBPresenter?.forget(userId);
       localStorage.removeItem(`lw_synced_reading_position:${userId}`);
       localStorage.removeItem(`lw_reading_resume_seen:${userId}`);
@@ -20992,6 +21020,11 @@ function openAudioBible(startChapter = false, presenter = null) {
   for (const event of ["pointerdown", "pointermove", "pointerup", "keydown", "focusin", "input", "click", "scroll"]) {
     panel.addEventListener(event, scheduleMinimize, true);
   }
+  panel.pauseForVideo = () => {
+    playAfterLoad = resumeAfterSeek = false;
+    audio.pause();
+    background?.stop();
+  };
   panel.startChapter = () => {
     if (panel.classList.contains("mini")) panel.expand();
     claimPlayback();
@@ -21683,7 +21716,8 @@ function readerView() {
   const chapter = currentChapter();
   const useParagraphs = shouldUseParagraphLayout(version, chapter);
   return `
-    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}</h1>
+    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}${window.BSBVideos?.chapterButton() || ""}</h1>
+    ${window.BSBVideos?.suggestion() || ""}
     ${selectionBar()}
       ${useParagraphs ? paragraphReaderView(chapter.verses, version, bookmarkStarts) : uniqueVersionVerses(chapter.verses, version).map((verse) => `
       ${sectionHeadingsMarkup(verse, version)}
@@ -21739,7 +21773,7 @@ function verseOfDayReaderView(interactive = false) {
   return `
     ${interactive ? selectionBar() : ""}
     <section class="verse-of-day-reader" aria-labelledby="verseOfDayReference">
-      <h1 class="section-title" id="verseOfDayReference"><button class="verse-of-day-reference-picker" type="button" data-passage-picker aria-label="Choose passage, currently ${escapeHtml(verseOfDayReferenceLabel(item))}" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${escapeHtml(verseOfDayReferenceLabel(item))}</button>${audioBibleButton()}</h1>
+      <h1 class="section-title" id="verseOfDayReference"><button class="verse-of-day-reference-picker" type="button" data-passage-picker aria-label="Choose passage, currently ${escapeHtml(verseOfDayReferenceLabel(item))}" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${escapeHtml(verseOfDayReferenceLabel(item))}</button>${audioBibleButton()}${window.BSBVideos?.chapterButton() || ""}</h1>
       ${interactive ? entries.map((entry) => focusedReaderVerse(entry.verse, escapeHtml(entry.text), "", "", expandedVersionVerseNumbers(state.reference, [entry.verse], state.versions[0]))).join("") : `<p class="verse-of-day-copy">${entries.map((entry) => escapeHtml(entry.text)).join(" ")}</p>`}
       <div class="verse-of-day-actions">
         <button class="ghost-btn verse-of-day-read-button" id="verseOfDayReadInBible" type="button">
@@ -28180,7 +28214,7 @@ function parallelView() {
   const versions = activeVersions();
   const chapter = currentChapter();
   return `
-    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}</h1>
+    <h1 class="section-title">${escapeHtml(localizedReference(chapter.title))}${audioBibleButton()}${window.BSBVideos?.chapterButton() || ""}</h1>
     ${selectionBar()}
     <div class="parallel-mobile-versions" style="--version-count: ${versions.length}" aria-label="Parallel Bible versions">
       ${versions.map((version, index) => parallelVersionSelectorMarkup(version, index, { mobile: true })).join("")}
@@ -31346,6 +31380,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
         ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
+        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Bible Videos BibleProject overview" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Bible Videos</button>` : ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {
@@ -32979,6 +33014,13 @@ function bindEvents() {
   });
   document.querySelectorAll("[data-search-history-confirm]").forEach((input) => {
     input.addEventListener("change", () => setSearchDeletionConfirmation(input.checked));
+  });
+  document.querySelectorAll("[data-video-suggestions]").forEach((input) => {
+    input.addEventListener("change", () => {
+      localStorage.setItem("lw_video_suggestions", input.checked ? "on" : "off");
+      renderPreservingReaderScroll();
+      document.getElementById(input.id)?.focus({ preventScroll: true });
+    });
   });
   document.querySelectorAll("[data-focus-panel-swipe]").forEach((input) => {
     input.addEventListener("change", () => {
@@ -39529,7 +39571,7 @@ function sharedPassageSection({ key, verses, version = null }, index) {
   const lines = uniqueVersionVerses(bibleData[key].verses.filter((verse) => selected.has(verse.n)), version);
   return `
     <section class="verse-of-day-reader shared-passage-reader" data-passage-index="${index}" aria-labelledby="sharedPassageReference${suffix}">
-      <h1 class="section-title" id="sharedPassageReference${suffix}">${escapeHtml(formatReferenceLabel(key, expandedVersionVerseNumbers(key, verses, version)))} <span>(${escapeHtml(translationDisplayCode(version))})</span></h1>
+      <h1 class="section-title" id="sharedPassageReference${suffix}">${escapeHtml(formatReferenceLabel(key, expandedVersionVerseNumbers(key, verses, version)))} <span>(${escapeHtml(translationDisplayCode(version))})</span>${globalThis.window?.BSBVideos?.chapterButton(key) || ""}</h1>
       ${waiting ? (loadingVersions.has(version) ? "Loading…" : "Translation unavailable") : lines.map((verse) => focusedReaderVerse(verse.n, renderStrongText(verse, version, key),
         `<button class="focused-verse-number" type="button" data-cross-ref-verse="${verse.n}" data-verse-version="${version}" aria-label="Cross references for ${escapeHtml(key)}:${verse.n}" data-tooltip="Cross references">${versionVerseLabel(verse, version)}</button> `,
         publisherFootnoteButtonMarkup(verse, version, key), expandedVersionVerseNumbers(key, [verse.n], version), key)).join("")}
@@ -41254,7 +41296,7 @@ function closeAccountPopoverOnOutsidePointerDown(event) {
 function closePresentationSearchOnOutsideClick(event) {
   if (
     (!state.presentationSearchOpen && !state.presentationSearchResultsOpen)
-    || event.target.closest?.(".presentation-search-slot, .presentation-search-results, .search-scope-popover, .topic-dialog")
+    || event.target.closest?.(".presentation-search-slot, .presentation-search-results, .search-scope-popover, .topic-dialog, .bv-dialog")
   ) return;
   state.presentationSearchOpen = false;
   state.presentationSearchResultsOpen = false;
@@ -41292,6 +41334,7 @@ function bindPortraitNavigation() {
 }
 
 function closeOpenPopoversOnOutsidePointerDown(event) {
+  if (event.target.closest?.(".bv-dialog")) return;
   if (!event.target.closest?.(".portrait-navigation")) closePortraitNavigation();
   closeSettingsPopoverOnOutsidePointerDown(event);
   closePresentationSettingsOnOutsidePointerDown(event);
@@ -44969,7 +45012,7 @@ function dismissSelectionBarOnOutsideClick(event) {
   if (!(target instanceof Element)) return;
   // Navigation may have just selected a range and queued its arrival scroll.
   // Let that click finish without rerendering and restoring the old position.
-  if (target.closest("[data-goto]")) return;
+  if (target.closest("[data-goto], [data-videos], [data-dismiss-video]")) return;
   if (target.closest(".reader-header-toggle, .selection-bar, .reader-selection-tools-button, [data-selection-action], .study-popup, .scripture-word-handle, .cross-ref-popup, .strong-popup, .note-composer, .portrait-navigation, .mobile-focus-workspace, .settings-choice-menu, .toolbar-customizer, [data-passage-picker]")) return;
   state.selectedVerses = [];
   renderPreservingReaderScroll();
@@ -46398,7 +46441,7 @@ document.addEventListener("click", (event) => {
 });
 function closeFocusSearchOnOutsideClick(event) {
   if (!state.focusReferenceOpen && !state.focusSearchResultsOpen) return;
-  if (event.target.closest?.(".mobile-focus-passage-control, .focus-portrait-search, .search-scope-popover, .topic-dialog")) return;
+  if (event.target.closest?.(".mobile-focus-passage-control, .focus-portrait-search, .search-scope-popover, .topic-dialog, .bv-dialog")) return;
   if (state.focusSearchResultsOpen && event.target.closest?.(".mobile-focus-search-results, .topbar .search")) return;
   state.focusReferenceOpen = false;
   state.focusSearchResultsOpen = false;

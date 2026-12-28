@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>BibleProject videos · Big Screen Bible</title>
+  <style>
+    html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: 0; }
+    body { background: #000; color: white; font: 1rem system-ui, sans-serif; }
+    p { margin: 0; padding: 1em; }
+  </style>
+</head>
+<body>
+  <p>Video unavailable. Try the YouTube or BibleProject link below the player.</p>
+  <script src="../assets/video-catalog.js?v=2026.12.28.3"></script>
+  <script>
+    // Local previews pass only a catalog slug. Never accept arbitrary embed URLs.
+    const catalog = window.BSBVideoCatalog;
+    const video = catalog?.videos.find(item => item.id === location.hash.slice(1));
+    if (video) {
+      const frame = document.createElement("iframe");
+      frame.title = video.title + " by BibleProject on YouTube";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.allow = "encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      frame.src = catalog.embedUrl(video);
+      document.body.replaceChildren(frame);
+    }
+  </script>
+</body>
+</html>

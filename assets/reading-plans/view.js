@@ -227,7 +227,7 @@
           </button>` : "";
       return `<li ${today ? 'aria-current="date"' : ""}>
         <span class="rp-day">Day ${index + 1}${date ? `<small>${today ? "Today" : dateLabel(date)}</small>` : ""}</span>
-        <div>${title ? `<strong>${title}</strong>` : ""}<div class="rp-links">${links}</div></div>${reflect}
+        <div>${title ? `<strong>${title}</strong>` : ""}${window.BSBVideos?.dayButton(plan, index) || ""}<div class="rp-links">${links}</div></div>${reflect}
       </li>`;
     }).join("");
     return `<section class="rp-schedule" data-run="${p?.record.run || ""}" aria-label="Reading schedule">

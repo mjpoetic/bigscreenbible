@@ -31,7 +31,7 @@ const button = source.slice(source.indexOf("function audioBibleAvailable("), sou
 context.state = { reference: "John 3", focusMode: true, versions: ["BSB"] };
 vm.runInNewContext(button, context);
 assert.match(context.audioBibleButton(), /aria-label="Audio Bible \(Beta\)"/);
-assert.equal((source.match(/\$\{audioBibleButton\(\)\}<\/h1>/g) || []).length, 3);
+assert.equal((source.match(/\$\{audioBibleButton\(\)\}\$\{window\.BSBVideos\?\.chapterButton\(\) \|\| ""\}<\/h1>/g) || []).length, 3);
 context.state.versions = ["NKJV", "WEB"];
 assert.equal(context.audioBibleButton(), "");
 for (const version of ["ASV", "BBE", "KJV", "WEB", "ESV", "NIV", "NASB1995", "NASB2020"]) {

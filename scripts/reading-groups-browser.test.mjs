@@ -29,10 +29,12 @@ async function device(reader, width, hash = "") {
   page.on("pageerror", error => { errors.push(error.message); console.error(error.message.slice(0,160)); });
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
+    if (url.hostname === "www.youtube-nocookie.com") return route.fulfill({ body: "Player", contentType: "text/html" });
     const path = url.pathname === "/" ? "index.html" : "." + url.pathname;
     return url.host === "localhost" && existsSync(path) ? route.fulfill({ path }) : route.abort();
   });
   await page.addInitScript(() => {
+    if (window !== window.top) return;
     localStorage.setItem("lw_tutorial_seen", "true");
     localStorage.setItem("lw_start_verse_of_day", "false");
     localStorage.setItem("lw_start_big_screen", "false");
@@ -127,6 +129,9 @@ try {
   await click(friend, "join");
   await visible(friend, ".rt-blank");
   await capture(friend, "reading");
+  await friend.click(".rt-reading .bv-day");
+  await friend.waitForSelector(".bv-screen iframe");
+  await friend.click("[data-video-close]");
   visitor = await device(readers[2], 360, link.hash);
   await click(visitor, "accept");
   await visible(visitor, ".rt-blank");

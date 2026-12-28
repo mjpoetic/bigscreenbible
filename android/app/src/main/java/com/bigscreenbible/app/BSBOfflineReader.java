@@ -120,6 +120,18 @@ final class BSBOfflineReader {
         WebViewAssetLoader loader = new WebViewAssetLoader.Builder().setDomain("localhost")
             .addPathHandler("/", path -> assets.handle("public/" + path)).build();
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            // Capacitor normally forwards off-site frame loads to an external app.
+            // Keep only the embedded video player inside the current document.
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (!request.isForMainFrame() && "https".equals(url.getScheme())
+                        && "www.youtube-nocookie.com".equals(url.getHost())
+                        && url.getPath() != null && url.getPath().matches("/embed/[A-Za-z0-9_-]{11}")) {
+                    return false;
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (localOrigin(url)) return loader.shouldInterceptRequest(url);

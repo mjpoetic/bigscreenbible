@@ -347,6 +347,7 @@
             </div>
             ${index !== today ? button("day", room.starts ? "Schedule" : "My day", today, tiny) : ""}
           </div>
+          ${window.BSBVideos?.dayButton(plan, index) || ""}
           <div class="rt-chapters">${day.chapters.map(ref =>
             button("read", `<span class="rp-check ${p?.record.marks[ref] > 0 ? "is-read" : ""}">${p?.record.marks[ref] > 0 ? icons.done : ""}</span>${ref} ${icons.chevron}`, ref, "rt-chapter")
           ).join("")}</div>

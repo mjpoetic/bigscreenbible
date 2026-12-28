@@ -25,7 +25,7 @@ writeFileSync(ambientPath, ambient.replace(/const hashes = \{[^}]*\};/, `const h
 const versionPath = path.join(rootDir, "app-version.json");
 writeFileSync(versionPath, `${JSON.stringify({ version }, null, 2)}\n`);
 
-const htmlFiles = ["404.html", "index.html", "about.html", "privacy/index.html", "terms/index.html", "moderation/index.html", "prototypes/game-music/index.html", "scripts/coloring-browser-tests.html"];
+const htmlFiles = ["404.html", "index.html", "about.html", "assets/video-player.html", "privacy/index.html", "terms/index.html", "moderation/index.html", "prototypes/game-music/index.html", "scripts/coloring-browser-tests.html"];
 const firstPartyAssetPattern = /((?:\.\.\/|\.\/|\/)assets\/[^"'?]+\.(?:css|js))\?v=[^"']+/gi;
 
 for (const htmlFile of htmlFiles) {
