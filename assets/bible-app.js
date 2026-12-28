@@ -6729,6 +6729,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.6": [
+      "Chapter audio and video icons now sit closer together and line up with the chapter title.",
+    ],
     "2026.12.28.5": [
       "The video player and library now follow your Liquid Glass or Classic setting. Use the same dropdown as Reading Plans to filter videos by type.",
     ],

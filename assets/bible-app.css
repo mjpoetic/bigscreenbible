@@ -32225,6 +32225,17 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   color: var(--gold);
   background: transparent;
 }
+/* Bring paired glyphs together without shrinking or overlapping their 44px targets. */
+.section-title .audio-bible-open:has(+ .bv-open) {
+  margin-left: 0;
+  padding-left: 10px;
+}
+.section-title .audio-bible-open + .bv-open {
+  margin-left: 0;
+  padding-right: 10px;
+}
+.section-title .bv-open svg { width: 21px; height: 21px; }
+.section-title :is(.audio-bible-open, .bv-open) svg { margin-bottom: 4px; }
 :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--gold) 14%, transparent);
 }
