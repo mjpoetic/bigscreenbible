@@ -109,6 +109,14 @@ try {
     const event=(await events()).find(e=>e.kind===kind);
     assert.equal(await actionable(event),true);
   }
+  await group(b,"publish",{day:1,text:"Another reflection."});
+  await group(b,"post_prayer",{text:"Another request."});
+  for (const kind of ["plan_reflection","plan_prayer"]) {
+    assert.equal((await events()).filter(e=>e.kind===kind && e.recipient_id===a).length,1);
+  }
+  await db.query("update public.bsb_push_events set created_at=now()-interval '16 minutes' where plan_group_id=$1",[id]);
+  await group(b,"publish",{day:1,text:"After the quiet interval."});
+  assert.equal((await events()).filter(e=>e.kind==="plan_reflection").length,2);
   await group(a,"delete",{post});
   assert.equal(await actionable((await events()).find(e=>e.kind==="plan_reply")),false);
   await asUser(c,"insert into public.bsb_user_blocks(blocker_id,blocked_id) values($1,$2)",[c,b]);

@@ -22,6 +22,8 @@
   const inviteURL = token => "https://bigscreenbible.com/?mode=plans#join=" + token;
 
   let invitation, owner, list, room, selected, index, section, filterDay, page, search;
+  const rosterPageSize = 10;
+  let memberSearch, memberLimit;
   let wallFilter, wallPage;
   let error, loading, timer, dialog, busy, revision = 0;
   let notification = takeNotification();
@@ -74,7 +76,8 @@
     wallPage = 0;
     filterDay = loading = false;
     page = 0;
-    search = "";
+    search = memberSearch = "";
+    memberLimit = rosterPageSize;
   }
 
   function reset() {
@@ -129,14 +132,15 @@
   function redraw() {
     if (state.mode !== "plans") return;
     const active = document.activeElement;
-    const typing = active?.matches("[data-rt-search]");
+    const typing = active?.matches("[data-rt-search], [data-rt-members]");
+    const selector = active?.hasAttribute("data-rt-members") ? "[data-rt-members]" : "[data-rt-search]";
     const cursor = typing && [active.selectionStart, active.selectionEnd];
     const scroll = document.querySelector(".rt-friends")?.scrollTop;
     render();
     const friends = document.querySelector(".rt-friends");
     if (friends && scroll) friends.scrollTop = scroll;
     if (typing) {
-      const input = document.querySelector("[data-rt-search]");
+      const input = document.querySelector(selector);
       input?.focus({ preventScroll: true });
       input?.setSelectionRange(...cursor);
     }
@@ -162,8 +166,8 @@
     let changed = !!error;
     try {
       const data = !selected ? await request("list", { token: invitation || null })
-        : section === "prayer" ? await request("wall", { id: selected, filter: wallFilter, wallPage })
-        : await request("room", { id: selected, day: filterDay ? index + 1 : null, page });
+        : section === "prayer" ? await request("wall", { id: selected, filter: wallFilter, wallPage, rosterOnly: true })
+        : await request("room", { id: selected, rosterOnly: section === "people", day: filterDay ? index + 1 : null, page });
       if (ticket !== revision) return;
       if (data.wall && wallPage && !data.wall.items.length) {
         wallPage = 0;
@@ -368,8 +372,8 @@
       <div class="rp-glass">${actions}</div></details>` : "";
   }
 
-  function message(post) {
-    const author = participant(post.author);
+  function message(post, authors) {
+    const author = authors.get(post.author);
     if (!author) return "";
     const mine = author.userId === user();
     const timestamp = new Date(post.created).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -386,11 +390,20 @@
   }
 
   function discussion() {
-    const roots = room.posts.filter(post => !post.parent);
+    const authors = new Map(room.people.map(person => [person.userId, person]));
+    const roots = [];
+    const replies = new Map();
+    for (const post of room.posts) {
+      if (!post.parent) roots.push(post);
+      else {
+        if (!replies.has(post.parent)) replies.set(post.parent, []);
+        replies.get(post.parent).push(post);
+      }
+    }
     const threads = roots.map(post => `<div class="rp-glass rt-panel rt-thread">
       ${button("passage", "Day " + post.day + " · " + find(room.plan).days[post.day - 1].chapters.join(", "), post.day - 1, "rt-ref")}
-      ${message(post)}
-      ${room.posts.filter(reply => reply.parent === post.id).reverse().map(message).join("")}
+      ${message(post, authors)}
+      ${(replies.get(post.id) || []).reverse().map(reply => message(reply, authors)).join("")}
     </div>`).join("");
     return `<section class="rt-column" aria-label="Shared reflections">
       <div class="rp-row"><h2>Reflections</h2>
@@ -408,10 +421,17 @@
     </section>`;
   }
 
-  function roster(members) {
-    return `<section class="rp-glass rt-panel">
-      <h2>People</h2>
-      ${room.people.map(person => {
+  const normalize = value => (value || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+  const matchesName = (person, query) => normalize(person.displayName).includes(query)
+    || normalize("@" + person.username).includes(query);
+
+  function memberRows() {
+    const query = normalize(memberSearch);
+    const matches = room.people.filter(person => matchesName(person, query));
+    if (!matches.length) return '<p class="rt-meta" role="status">No people match your search.</p>';
+    const count = Math.min(matches.length, memberLimit);
+    return `${query || count < matches.length ? `<span class="rt-meta" role="status">Showing ${count} of ${matches.length}</span>` : ""}
+      ${matches.slice(0, memberLimit).map(person => {
         const id = person.userId;
         const pending = person.status === "invited";
         const subtitle = id === room.host ? "Host" : pending ? "Invited" : "";
@@ -420,7 +440,16 @@
           button("report-person", "Report", id) + button("block", "Block", id);
         return `<div class="rp-row rt-person">${identity(person, subtitle)}${options(actions, person.displayName || person.username)}</div>`;
       }).join("")}
-      <p class="rt-meta">${members.length} of 20 readers · Hosted by @${esc(room.username)}</p>
+      ${matches.length > memberLimit ? button("more-people", "Show more people", "", tiny) : ""}`;
+  }
+
+  function roster(members) {
+    const reserved = room.people.length - members.length;
+    return `<section class="rp-glass rt-panel">
+      <div class="rp-row"><h2>People</h2>${host() ? button("resize", "Edit group size", "", tiny) : ""}</div>
+      <p class="rt-meta">${members.length} of ${room.capacity} readers${reserved ? " · " + reserved + " reserved" : ""} · Hosted by @${esc(room.username)}</p>
+      <input type="search" data-rt-members autocomplete="off" aria-label="Search group members" placeholder="Name or @username" value="${esc(memberSearch)}">
+      <div class="rt-members">${memberRows()}</div>
       ${host() ? button("end", "End group", "", "rt-danger") : button("leave", "Leave group", "", "rt-danger")}
     </section>`;
   }
@@ -435,11 +464,11 @@
   }
 
   function friendRows() {
-    const normalize = value => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+    if (room.people.length >= room.capacity) return '<p class="rt-meta">All places are taken or reserved.</p>';
     const query = normalize(search);
-    const friends = gameChallengeFriends().filter(f => f.profile.username && !participant(f.userId));
-    const matches = friends.filter(({ profile }) =>
-      normalize(profile.displayName).includes(query) || normalize("@" + profile.username).includes(query));
+    const existing = new Set(room.people.map(person => person.userId));
+    const friends = gameChallengeFriends().filter(f => f.profile.username && !existing.has(f.userId));
+    const matches = friends.filter(({ profile }) => matchesName(profile, query));
     return matches.map(({ userId, profile }) => `<div class="rt-person rp-row">${identity(profile)}
       ${button("invite", "Invite", userId)}</div>`).join("") ||
       `<p class="rt-meta">${friends.length ? "No friends match your search." : "No more friends to invite. You can share a link instead."}</p>`;
@@ -449,8 +478,8 @@
     const active = room.token && Date.parse(room.expires) > Date.now();
     return `<div class="rt-column">
       <section class="rt-panel rp-glass"><h2>Invite friends</h2>
-        <p class="rt-meta">Friends can accept in Reading Plans → Together for seven days.</p>
-        <input type="search" data-rt-search autocomplete="off" aria-label="Search friends" placeholder="Search by name or @username" value="${esc(search)}">
+        <p class="rt-meta">Each invitation reserves a place for seven days. Friends can accept in Reading Plans → Together.</p>
+        <input type="search" data-rt-search autocomplete="off" aria-label="Search friends" placeholder="Name or @username" value="${esc(search)}">
         <div class="rt-friends">${friendRows()}</div>
       </section>
       <section class="rt-panel rp-glass"><h2>Invite by link</h2>
@@ -520,6 +549,22 @@
     enter(group.id, null, manage);
   }
 
+  function capacityField(value) {
+    return `<label>Group size, including you<input name="capacity" type="number" inputmode="numeric"
+      required min="2" max="100" value="${value}" aria-describedby="rtCapacityHint"></label>
+      <p class="rt-meta" id="rtCapacityHint">Choose 2–100 readers. You can change this later.</p>`;
+  }
+
+  function resizeGroup() {
+    const id = room.id;
+    modal("Edit group size", `${capacityField(room.capacity)}
+      <p class="rt-meta">Allow a place for each reader and pending invitation. Anyone with an active link can join if you open more places.</p>`,
+    "Save size", async fields => {
+      await request("resize", { id, capacity: Number(fields.get("capacity")) });
+      return refresh;
+    });
+  }
+
   function create(id, next = false) {
     if (!allowed()) return enter(null);
     const starts = document.querySelector("[data-plan-start] input")?.value;
@@ -528,15 +573,16 @@
       <label>Plan<select name="plan">${catalog().map(plan =>
         `<option value="${plan.id}" ${plan.id === id ? "selected" : ""}>${plan.title} · ${plan.days.length} days</option>`).join("")}</select></label>
       <label>Group name<input name="group" required maxlength="48" placeholder="Bible study friends" autocomplete="off" autofocus></label>
+      ${capacityField(next ? room.capacity : 100)}
       <label>Reading pace<select name="pace"><option value="shared">Follow the same schedule</option>
         <option value="flexible">Everyone reads at their own pace</option></select></label>
       <label data-rt-start>Start date<input type="date" name="starts" required min="1000-01-01" max="9998-12-31"
         value="${starts || localDateKey()}"></label>
-      <p class="rt-meta">Invite up to 19 others after creating the group. This adds the plan to My Plans or keeps your existing schedule. Your progress and journal stay private.</p>`,
+      <p class="rt-meta">Invite others after creating the group. This adds the plan to My Plans or keeps your existing schedule. Your progress and journal stay private.</p>`,
     "Create group", async fields => {
       const plan = fields.get("plan");
       const starts = fields.get("pace") === "shared" ? fields.get("starts") : null;
-      const { id } = await request("create", { plan, starts, text: fields.get("group") });
+      const { id } = await request("create", { plan, starts, text: fields.get("group"), capacity: Number(fields.get("capacity")) });
       return () => startGroup({ id, plan, starts }, true);
     });
     if (!form) return;
@@ -712,8 +758,17 @@
         page = 0;
         return loadWall();
       }
+      if (section === "reading" && room.pending) return changePage(page, filterDay);
       if (loading) refresh();
       return redraw();
+    }
+    if (action === "resize" && host()) return resizeGroup();
+    if (action === "more-people") {
+      memberLimit += rosterPageSize;
+      const rows = el.closest(".rt-members");
+      rows.innerHTML = memberRows();
+      rows.querySelectorAll(".rt-person")[memberLimit - rosterPageSize]?.querySelector("summary")?.focus();
+      return;
     }
     if (action === "celebrate") {
       const id = selected;
@@ -767,6 +822,12 @@
           menu.open = false;
           menu.querySelector("summary").focus();
         }
+      });
+      const members = root.querySelector("[data-rt-members]");
+      members?.addEventListener("input", () => {
+        memberSearch = members.value;
+        memberLimit = rosterPageSize;
+        root.querySelector(".rt-members").innerHTML = memberRows();
       });
       const input = root.querySelector("[data-rt-search]");
       input?.addEventListener("input", () => {

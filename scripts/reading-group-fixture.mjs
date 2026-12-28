@@ -12,9 +12,9 @@ export const readers = ["Maya", "José", "Grace", "Ben"].map((displayName, i) =>
 
 export async function groupFixture() {
   const db = new PGlite();
-  const migrations = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter(name => /_(reading_plan_groups|reading_plan_group_access|plan_prayer_walls|community_prayer_wall)\.sql$/.test(name));
+  const migrations = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter(name => /_(reading_plan_groups|reading_plan_group_access|plan_prayer_walls|community_prayer_wall|reading_group_capacity)\.sql$/.test(name));
   let schema = read("supabase/schema.sql");
-  assert.equal(migrations.length, 4);
+  assert.equal(migrations.length, 5);
   for (const migration of migrations) assert.ok(schema.includes(read("supabase/migrations/" + migration)));
   // Exclude unrelated vector search and Cloud-only scheduler & publication setup.
   schema = schema.replace(/do \$\$[\s\S]*?\$\$;/g, block =>

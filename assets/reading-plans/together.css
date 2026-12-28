@@ -157,6 +157,9 @@
 .rt-person { padding-block: 12px; border-bottom: 1px solid var(--line); }
 .rt-person, .rt-post > .rp-row { flex-wrap: nowrap; }
 .rt-person > button { flex: none; }
+.rt-members { margin: 12px 0; }
+.rt-members > .rt-meta { font-size: var(--interface-text-13); }
+.rt-members > .rt-text { margin-top: 8px; }
 .rt-friends { max-height: 290px; overflow-y: auto; overscroll-behavior: contain; padding-right: 5px; }
 .rt-link { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0 4px; align-items: center; }
 .rt-link img { margin-inline: auto; border-radius: 14px; }

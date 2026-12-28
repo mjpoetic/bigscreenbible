@@ -41,6 +41,12 @@ try {
   const call = (actor,op,extra) => rpc(actor, op, {id,...extra});
   const room = actor => call(actor, "room");
   assert.equal((await room(a)).starts, "2026-12-26");
+  assert.equal((await room(a)).capacity,100);
+  for (const capacity of [null, 0, 1, 2.5, 101, "10e1"]) {
+    await assert.rejects(rpc(a,"create",{plan:"peace",text:"Friends",capacity}),/group size/);
+    await assert.rejects(call(a,"resize",{capacity}),/group size/);
+  }
+  await denied(call(b,"resize",{capacity:10}));
   await denied(room(b));
   await denied(call(b,"join"));
   await denied(call(a,"invite",{target:c}));
@@ -130,15 +136,42 @@ try {
   await call(a,"invite",{target:b});
   await call(a,"link");
   const freshToken = (await room(a)).token;
-  const seats = (await db.query("insert into auth.users(id) select gen_random_uuid() from generate_series(1,18) returning id")).rows;
+  await call(a,"resize",{capacity:2});
+  await assert.rejects(call(d,"join",{token:freshToken}), /2 places/);
+  await call(a,"resize",{capacity:100});
+  const seats = (await db.query("insert into auth.users(id) select gen_random_uuid() from generate_series(1,98) returning id")).rows;
   for (const [i, seat] of seats.entries()) {
     await db.query("insert into public.bsb_social_consents(user_id,terms_version) values($1,'2026-10-10')",[seat.id]);
     await db.query("insert into public.bsb_profiles(user_id,username) values($1,$2)",[seat.id,"reader_" + i]);
     await call(seat.id,"join",{token:freshToken});
   }
-  await assert.rejects(call(d,"join",{token:freshToken}), /20 places/);
+  await assert.rejects(call(a,"resize",{capacity:99}), /reserved invitations/);
+  await assert.rejects(call(d,"join",{token:freshToken}), /100 places/);
   await call(b,"join");
-  assert.equal((await room(a)).people.length,20);
+  assert.equal((await room(a)).people.length,100);
+  await denied(call(b,"resize",{capacity:100}));
+  await assert.rejects(call(a,"resize",{capacity:99}), /reserved invitations/);
+  // One busy group can reach all 99 other readers, once per category.
+  await db.query(`insert into public.bsb_push_subscriptions(user_id,endpoint,p256dh,auth,device_token_hash,plan_alerts)
+    select user_id,'https://local.invalid/'||user_id,repeat('a',22),repeat('b',20),
+      repeat(md5(user_id::text),2),array['plan_reflection','plan_prayer']
+    from private.bsb_plan_members where group_id=$1`, [id]);
+  await call(b,"publish",{day:1,text:"Test large group"});
+  await call(b,"post_prayer",{text:"Remember our group"});
+  await call(b,"post_prayer",{text:"Another request"});
+  const queued = await db.query(`select kind,count(*)::int as total,count(distinct recipient_id)::int as readers
+    from public.bsb_push_events where plan_group_id=$1 group by kind order by kind`,[id]);
+  assert.deepEqual(queued.rows, [
+    {kind:"plan_prayer",total:99,readers:99},
+    {kind:"plan_reflection",total:99,readers:99}
+  ]);
+  assert.equal((await call(a,"room",{rosterOnly:true})).posts.length,0);
+  const wall = await call(a,"wall",{rosterOnly:true});
+  assert.equal(wall.people.length,100);
+  assert.equal(wall.wall.items.length,2);
+  assert.equal(wall.posts.length,0);
+  assert.equal((await room(a)).posts.length,1);
+  console.log("100 seats, reserved invitations, host limits and lightweight group views passed.");
   for (const seat of seats) await call(seat.id,"leave");
   await asUser(b,"insert into public.bsb_user_blocks(blocker_id,blocked_id) values($1,$2)",[b,a]);
   assert.equal((await room(a)).people.length,1);

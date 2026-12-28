@@ -4442,7 +4442,7 @@ function pushReminderSettings(prefix = "") {
         ${Object.entries(planAlertLabels).map(([key, label]) => `<label class="setting-checkbox">
           <input type="checkbox" data-plan-alert="${key}" ${selectedAlerts.includes(key) ? "checked" : ""} ${controlsDisabled ? "disabled" : ""} />
           <span>${label}</span></label>`).join("")}
-        <p class="setting-help">Group alerts on this device hide names and message text.</p>
+        <p class="setting-help">Group alerts on this device hide names and message text. Each group sends at most one new reflection alert and one new prayer request alert every 15 minutes.</p>
       </div>` : '<p class="setting-help">Sign in to choose reading group alerts.</p>'}
       <span class="setting-label push-setting-subhead">Friend activity</span>
       ${state.authUser ? `
@@ -6714,6 +6714,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.27.7": [
+      "Reading groups now support up to 100 people. Hosts can set the group size, and readers can search the People list by name or username.",
+      "Busy groups send fewer repeat alerts for new reflections and prayer requests.",
+    ],
     "2026.12.27.6": [
       "Choose Topics in search results to explore your search term in Topical Bible. New colors distinguish suggested topics, matching topics, and passage buttons.",
     ],
