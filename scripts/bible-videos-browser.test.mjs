@@ -44,6 +44,21 @@ async function capture(page, name) {
   }
 }
 
+async function checkMenu(page, name) {
+  const menu = page.locator("#bvCategoryMenu");
+  await menu.locator('[aria-selected=true]').waitFor();
+  await menu.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+  assert.equal(await page.getAttribute("#bvCategoryToggle", "aria-expanded"), "true");
+  assert.equal(await menu.getAttribute("role"), "listbox");
+  assert.equal(await menu.getByRole("option").count(), 7);
+  assert.ok(await menu.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+      && el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el.querySelector("button")).display === "grid";
+  }), name);
+  await capture(page, name);
+}
+
 try {
   for (const width of [390, 1280, 1760, 1920]) {
     const page = await device(width, width === 390 ? 844 : 900, width === 390 ? "dark" : "light");
@@ -52,6 +67,9 @@ try {
     assert.ok(await page.locator(".section-title [data-audio-bible] + .bv-open").isVisible());
     await page.click(".bv-open");
     await capture(page, "player-" + width);
+    assert.match(await page.locator("#app").evaluate(el => getComputedStyle(el).filter), /blur/);
+    assert.match(await page.locator(".bv-dialog").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
+    assert.equal(await page.locator("[data-video-close]").evaluate(el => getComputedStyle(el).borderRadius), "50%");
     const frame = page.locator(".bv-dialog iframe");
     assert.equal(await frame.getAttribute("src"), "https://www.youtube-nocookie.com/embed/GQI72THyO5I?playsinline=1&rel=0");
     assert.equal(await frame.getAttribute("referrerpolicy"), "strict-origin-when-cross-origin");
@@ -77,6 +95,7 @@ try {
     assert.equal(await frame.count(), 0);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".bv-dialog", {state: "detached"});
+    assert.equal(await page.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
     if (await page.isVisible("#portraitNavigationToggle")) await page.click("#portraitNavigationToggle");
     const menu = page.locator('[data-videos="library"]');
     assert.equal(await menu.innerText(), "Videos");
@@ -86,7 +105,22 @@ try {
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
     assert.equal(await page.locator(".bv-row").count(), 149);
+    const category = page.locator("#bvCategoryToggle");
+    await category.press("ArrowDown");
+    await checkMenu(page, "types-" + width);
+    assert.match(await page.locator("#bvCategoryMenu").evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
+    await page.waitForSelector("#bvCategoryMenu [aria-selected=true]:focus");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    assert.equal(await category.getAttribute("aria-label"), "Filter by video category, How to Read the Bible");
+    assert.equal(await page.textContent(".bv-results h3"), "How to Read the Bible");
+    await category.click();
+    await page.waitForSelector("#bvCategoryMenu [aria-selected=true]:focus");
+    await page.keyboard.press("Escape");
+    assert.ok(await category.evaluate(el => document.activeElement === el));
+    assert.equal(await category.getAttribute("aria-expanded"), "false");
     await page.click("[data-collection=Watched]");
+    assert.equal(await category.getAttribute("aria-label"), "Filter by video category, All types");
     assert.equal(await page.locator(".bv-row").count(), 1);
     await page.click("[data-video-close]");
     if (await page.isVisible("#portraitNavigationToggle")) await page.click("#portraitNavigationToggle");
@@ -175,7 +209,9 @@ try {
   assert.equal(await phone.locator(".bv-row").count(), 149);
   assert.equal(await phone.locator(".bv-dialog iframe").count(), 0);
   await capture(phone, "small-video");
-  await phone.selectOption(".bv-filter select", "Themes");
+  await phone.tap("#bvCategoryToggle");
+  await checkMenu(phone, "small-types");
+  await phone.tap('[data-settings-choice-value="Themes"]');
   assert.equal(await phone.locator(".bv-row").count(), 31);
   await phone.fill(".bv-filter input", "image of god");
   assert.equal(await phone.locator(".bv-row").count(), 1);
@@ -183,6 +219,7 @@ try {
   await capture(phone, "player-small");
   await phone.click("[data-video-back]");
   assert.equal(await phone.inputValue(".bv-filter select"), "Themes");
+  assert.equal((await phone.innerText("#bvCategoryToggle")).trim(), "Themes");
   assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
   await phone.click("[data-video-close]");
   await phone.click(".verse-of-day-read-button");
@@ -193,8 +230,48 @@ try {
   await phone.click(".bv-open");
   await capture(phone, "landscape-player");
   assert.ok(await phone.locator(".bv-screen iframe").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+  await phone.click("[data-video-library]");
+  await phone.tap("#bvCategoryToggle");
+  await checkMenu(phone, "landscape-types");
+  await phone.tap('[data-settings-choice-value="New Testament"]');
+  assert.equal(await phone.textContent(".bv-results h3"), "New Testament");
   await phone.click("[data-video-close]");
   await phone.close();
+
+  const classic = await device(1000, 720);
+  await classic.evaluate(() => localStorage.setItem("lw_control_material", "classic"));
+  await classic.reload();
+  // Browsers without popovers keep the menu inside the dialog's scrollport.
+  await classic.evaluate(() => { HTMLElement.prototype.showPopover = undefined; });
+  await classic.click(".bv-open");
+  const sheet = classic.locator(".bv-dialog");
+  assert.equal(await sheet.evaluate(el => getComputedStyle(el).backdropFilter), "none");
+  assert.equal(await classic.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
+  await classic.click("[data-video-library]");
+  await classic.click("#bvCategoryToggle");
+  await checkMenu(classic, "classic-types");
+  assert.ok(await classic.isVisible(".settings-choice-menu-contained"));
+  await classic.evaluate(() => window.BSBVideos.close());
+  await sheet.waitFor({ state: "detached" });
+  assert.equal(await classic.evaluate(() => activeSettingsChoiceMenu), null);
+  await classic.close();
+
+  const reduced = await device(390, 844);
+  await reduced.emulateMedia({ contrast: "more" });
+  await reduced.click(".bv-open");
+  await reduced.click("[data-video-library]");
+  await reduced.click("#bvCategoryToggle");
+  assert.equal(await reduced.locator("#app").evaluate(el => getComputedStyle(el).filter), "none");
+  for (const selector of [".bv-dialog", "#bvCategoryMenu"]) {
+    const [blur, fill] = await reduced.locator(selector).evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backdropFilter, style.backgroundColor];
+    });
+    assert.equal(blur, "none");
+    assert.match(fill, /^rgb\(/, "High-contrast video surfaces must be opaque");
+  }
+  await checkMenu(reduced, "contrast-types");
+  await reduced.close();
 
   const local = await device(1280, 800, "light", true);
   await local.evaluate(() => gotoReference("2 Thessalonians 1"));
@@ -210,7 +287,7 @@ try {
   assert.equal(await local.locator("iframe").count(), 0);
   await local.close();
   assert.deepEqual(errors, []);
-  console.log("Video entry points, filters, device preferences, plan progress, audio pause and reader position passed.");
+  console.log("Video entry points, glass and classic finishes, category menu, preferences, plan progress, audio pause and reader position passed.");
 } finally {
   await browser.close();
 }

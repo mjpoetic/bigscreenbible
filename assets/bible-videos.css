@@ -52,11 +52,12 @@
 }
 .bv-dialog[open] { display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; }
 .bv-dialog::backdrop { background: #051a21a8; backdrop-filter: blur(4px); }
-.bv-dialog :is(button, input, select) { font: inherit; color: inherit; background: transparent; border: none; margin: 0; }
-.bv-dialog :is(button, a, input, select, [tabindex]):focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
-.bv-dialog :is(button, header, nav, h2, .bv-filter, label, article, .bv-play) { display: flex; align-items: center; }
+/* Keep the shared choice button and its popover's grid and selection styles. */
+.bv-dialog :is(button, input):where(:not(.settings-choice *, .settings-choice-menu *)) { font: inherit; color: inherit; background: transparent; border: none; margin: 0; }
+.bv-dialog :is(button, a, input, [tabindex]):focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.bv-dialog :is(button, header, nav, h2, .bv-filter, label, article, .bv-play):where(:not(.settings-choice *, .settings-choice-menu *)) { display: flex; align-items: center; }
 .bv-dialog svg { width: 19px; height: 19px; flex: none; }
-.bv-dialog button { min-width: 42px; min-height: 42px; justify-content: center; border-radius: 12px; padding: 0; }
+.bv-dialog button:where(:not(.settings-choice *, .settings-choice-menu *)) { min-width: 42px; min-height: 42px; justify-content: center; border-radius: 12px; padding: 0; }
 .bv-dialog header { justify-content: space-between; margin: 10px 10px 0 var(--bv-gap); }
 .bv-dialog h2 { gap: 10px; font-size: 1.55em; margin: 0; letter-spacing: -.03em; }
 .bv-dialog h2 svg { width: 26px; height: 26px; color: var(--bv-accent); }
@@ -65,15 +66,18 @@
 .bv-dialog small, .bv-status { display: block; margin-top: 3px; font-size: .89em; font-weight: 500; color: var(--bv-note); }
 .bv-dialog nav { background: var(--bv-tint); margin: 0 var(--bv-gap); padding: 3px; border-radius: 15px; overflow-x: auto; flex-shrink: 0; }
 .bv-dialog nav button { min-width: max-content; flex: auto; font-weight: 650; padding: 0 8px; }
-.bv-dialog button:hover { background: var(--bv-tint); }
+.bv-dialog button:where(:not(.settings-choice *, .settings-choice-menu *)):hover { background: var(--bv-tint); }
 .bv-dialog nav [aria-pressed=true] { background: var(--teal); color: var(--accent-ink); box-shadow: 0 1px 4px #0002; }
 .bv-filter { gap: 8px; padding: 12px var(--bv-gap); border-bottom: 1px solid var(--line); }
-.bv-filter label, .bv-filter select { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); min-height: 42px; padding: 0 10px; }
+.bv-filter label, .bv-filter .settings-choice-toggle { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); min-height: 42px; padding: 0 10px; }
 .bv-filter label { flex: 1; gap: 8px; }
 .bv-filter svg { color: var(--bv-note); width: 16px; }
 .bv-filter input { width: 100%; min-width: 0; min-height: 40px; font-size: 16px; padding: 0; }
 .bv-filter input::placeholder { color: var(--bv-note); opacity: 1; }
-.bv-filter select { max-width: 42%; text-overflow: ellipsis; cursor: pointer; }
+.bv-filter .settings-choice { width: min(42%, 212px); }
+.bv-filter .settings-choice-option-label { white-space: normal; }
+.bv-dialog > .settings-choice-menu { inset: auto; margin: 0; background: var(--panel); }
+.bv-dialog > .settings-choice-menu-contained { position: absolute; }
 .bv-results { flex: 1; min-height: 140px; overflow: auto; overscroll-behavior: contain; padding: 0 var(--bv-gap) 12px; }
 .bv-results h3 { font-size: .84em; letter-spacing: .075em; text-transform: uppercase; color: var(--bv-accent); margin: 18px 0 6px; }
 .bv-context { margin: 14px 0 0; font-size: 1.35em; font-weight: 720; }
@@ -96,7 +100,7 @@
   .bv-row .bv-watch { gap: 7px; padding: 8px 4px; }
   .bv-play { width: 29px; height: 29px; }
   .bv-filter label { gap: 4px; padding: 0 6px; }
-  .bv-filter select { max-width: 40%; padding: 0 4px; }
+  .bv-filter .settings-choice-toggle { gap: 3px; padding: 4px 7px; }
 }
 @media (max-height: 530px) {
   .bv-dialog[open] { display: block; }
@@ -154,3 +158,73 @@
   .bv-screen iframe { max-height: max(200px, calc(var(--overlay-height) - 54px)); }
 }
 @media print { .bv-dialog.bv-playing { display: none; } }
+
+/* Frost the reader itself so the Scripture behind the sheet stays diffuse
+   even when WebKit doesn't sample the page through a modal backdrop. */
+html[data-control-material="glass"] body:has(> .bv-dialog[open]) > #app {
+  filter: var(--glass-blur);
+}
+/* The scrolling list and player controls use the same inset finish as
+   Settings, without a separate blur layer for every video. */
+html[data-control-material="glass"] :is(.bv-dialog, .bv-suggestion, .bv-picker, .rp-wrap .bv-day) {
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(145deg, var(--glass-reflection), transparent 62%), var(--bv-surface, var(--glass-fill));
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+html[data-control-material="glass"] .bv-dialog {
+  --bv-surface: color-mix(in srgb, var(--paper) 44%, var(--glass-fill));
+}
+html[data-control-material="glass"] .bv-dialog,
+html[data-control-material="glass"] #bvCategoryMenu {
+  --glass-blur: blur(32px) saturate(120%);
+  --overlay-blur: var(--glass-blur);
+}
+html[data-control-material="glass"] #bvCategoryMenu {
+  background-color: color-mix(in srgb, var(--paper) 94%, transparent);
+}
+html[data-control-material="glass"] .bv-dialog::backdrop {
+  background: rgb(0 0 0 / .2);
+  backdrop-filter: none;
+}
+html[data-control-material="glass"] .bv-dialog :is(
+  h2 button, nav, .bv-filter label, .settings-choice-toggle, .bv-row, .bv-links a
+) {
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--glass-reflection), transparent 62%),
+    color-mix(in srgb, var(--glass-fill) 72%, var(--glass-solid));
+  box-shadow: inset 0 1px 0 var(--glass-light);
+}
+html[data-control-material="glass"] .bv-dialog :is(h2 button, .bv-filter label, .bv-links a) { border-radius: 999px; }
+html[data-control-material="glass"] .bv-dialog :is(
+  h2 button, .bv-filter label, .settings-choice-toggle, .bv-links a
+):is(:hover, :focus-within, [aria-expanded=true]) {
+  border-color: var(--bv-accent);
+  background-color: color-mix(in srgb, var(--teal) 9%, var(--glass-solid));
+}
+html[data-control-material="glass"] .bv-dialog nav [aria-pressed=true] {
+  background: linear-gradient(145deg, var(--glass-reflection), transparent 62%), var(--teal);
+  box-shadow: inset 0 1px 0 var(--glass-light), 0 2px 5px #00191520;
+}
+html[data-control-material="glass"] .bv-row :is(.bv-play, [data-video-flag][aria-pressed=true]) {
+  border-radius: 50%;
+  background-image: linear-gradient(145deg, var(--glass-reflection), transparent 62%);
+  box-shadow: inset 0 1px 0 var(--glass-light), inset 0 0 0 1px var(--glass-edge);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  /* Some themes use a translucent panel even with the blur disabled. */
+  html[data-control-material] .bv-dialog, html[data-control-material] #bvCategoryMenu {
+    --glass-blur: none;
+    --bv-surface: var(--paper);
+    --panel: var(--paper);
+    --glass-solid: var(--paper);
+    --glass-fill: var(--paper);
+    background-color: var(--paper);
+  }
+  html[data-control-material] .bv-dialog::backdrop, .bv-dialog > .settings-choice-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

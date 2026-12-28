@@ -4,6 +4,7 @@ window.BSBVideos = (() => {
   const icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M10 7.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>';
   const watchedIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const categories = [...new Set(videos.map(video => video.category))];
+  const categoryChoices = [{ value: "", label: "All types" }, ...categories.map(label => ({ value: label, label }))];
   const suggestions = () => localStorage.getItem("lw_video_suggestions") !== "off";
   const storageKey = (owner = accountDataOwner() || guestDataOwner) => "lw_bible_videos:" + owner;
   const forget = owner => localStorage.removeItem(storageKey(owner));
@@ -117,22 +118,24 @@ window.BSBVideos = (() => {
     dialog.className = "bv-dialog";
     dialog.setAttribute("aria-labelledby", "bv-title");
     dialog.innerHTML = `<header><h2 id="bv-title">${icon} Videos</h2>
-      <button type="button" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
+      <button type="button" class="glass-close-control" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
       <div class="bv-player" hidden></div>
       <div class="bv-credit">Videos created and owned by <a href="https://bibleproject.com/" target="_blank" rel="noopener noreferrer">BibleProject ↗</a>
-        <small>Videos play here from <a href="https://www.youtube.com/@bibleproject" target="_blank" rel="noopener noreferrer">BibleProject’s YouTube channel ↗</a>.</small>
+        <small>Videos play here from <a href="https://www.youtube.com/@bibleproject" target="_blank" rel="noopener noreferrer">BibleProject’s YouTube channel&nbsp;↗</a>.</small>
         <small>AI helped match videos to passages. BibleProject did not create, review or endorse these recommendations.</small>
       </div>
       <nav aria-label="Video collections">${[...(list.length ? ["Suggested"] : []), "Library", "Saved", "Watched"].map(key =>
         `<button type="button" data-collection="${key}">${key}</button>`).join("")}</nav>
       <div class="bv-filter"><label>${icons.search}<input type="search" placeholder="Find videos" aria-label="Search all videos"></label>
-        <select aria-label="Filter by video category"><option value="">All types</option>${categories.map(c => `<option>${c}</option>`).join("")}</select></div>
+        ${settingsChoiceMarkup("bvCategory", "", categoryChoices, { ariaLabel: "Filter by video category", wide: true })}</div>
       <div class="bv-results" tabindex="0" aria-label="Videos" role="region"></div>
       <div class="bv-status" role="status"></div>`;
     const results = dialog.querySelector(".bv-results");
     const status = dialog.querySelector(".bv-status");
     const input = dialog.querySelector("input");
-    const category = dialog.querySelector("select");
+    const category = dialog.querySelector("#bvCategory");
+    const categoryToggle = dialog.querySelector("#bvCategoryToggle");
+    bindSettingsChoiceTrigger(categoryToggle);
     const player = dialog.querySelector(".bv-player");
     const heading = dialog.querySelector("h2");
     let returnTo;
@@ -187,6 +190,10 @@ window.BSBVideos = (() => {
     function renderList() {
       const prefs = preferences();
       const suggested = tab === "Suggested";
+      // Collection changes also reset this filter without firing a change event.
+      const label = category.selectedOptions[0].textContent;
+      categoryToggle.querySelector(".settings-choice-option-label").textContent = label;
+      categoryToggle.setAttribute("aria-label", category.getAttribute("aria-label") + ", " + label);
       const query = input.value.trim().toLowerCase().replaceAll("–", "-");
       const chapter = forChapterBySearch(query);
       const matches = suggested ? list : videos.filter(v => {
@@ -228,7 +235,8 @@ window.BSBVideos = (() => {
       event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
-        if (returnTo?.button) back();
+        if (activeSettingsChoiceMenu?.trigger === categoryToggle) closeSettingsChoiceMenu({ restoreFocus: true });
+        else if (returnTo?.button) back();
         else dialog.close();
       }
     });
@@ -261,9 +269,12 @@ window.BSBVideos = (() => {
         renderList();
         const next = buttons();
         (next[Math.min(index, next.length - 1)] || dialog.querySelector("nav [aria-pressed=true]")).focus({ preventScroll: true });
-      } else dialog.close();
+      } else if (button.matches("[data-video-close]")) dialog.close();
     });
-    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    dialog.addEventListener("close", () => {
+      if (activeSettingsChoiceMenu?.trigger === categoryToggle) closeSettingsChoiceMenu();
+      dialog.remove();
+    }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
     if (tab === "Suggested") watch(list[0]);
