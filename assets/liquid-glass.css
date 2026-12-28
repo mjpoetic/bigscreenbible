@@ -21,10 +21,20 @@ html[data-control-material="glass"][data-theme="dark"] {
    when the Reader's light/dark setting differs from the presentation theme. */
 html[data-control-material="glass"] .presentation,
 html[data-control-material="glass"][data-presentation-mode="big"] :is(
-  .search-history-dialog, .search-tips-popup, .search-scope-popover,
-  .bv-dialog.bv-big, #bvCategoryMenu
+  .search-history-dialog, .search-tips-popup, .search-scope-popover
 ) {
   --glass-solid: #18222d;
+  --glass-fill: var(--glass-solid);
+  --glass-ink: #fff;
+  --glass-edge: rgba(255, 255, 255, .36);
+  --glass-reflection: rgba(255, 255, 255, .14);
+  --glass-light: rgba(255, 255, 255, .4);
+  --glass-shadow: 0 6px 20px rgba(0, 0, 0, .2), inset 0 1px 0 var(--glass-light), inset 0 -1px 0 rgba(0, 0, 0, .18);
+}
+html[data-control-material="glass"][data-presentation-mode="big"] :is(
+  .bv-dialog.bv-big, #bvCategoryMenu
+) {
+  --glass-solid: var(--panel);
   --glass-fill: var(--glass-solid);
   --glass-ink: #fff;
   --glass-edge: rgba(255, 255, 255, .36);
@@ -42,10 +52,23 @@ html[data-control-material="glass"][data-presentation-mode="big"]:is(
   [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
   [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
 ) :is(
-  .search-history-dialog, .search-tips-popup, .search-scope-popover,
-  .bv-dialog.bv-big, #bvCategoryMenu
+  .search-history-dialog, .search-tips-popup, .search-scope-popover
 ) {
   --glass-solid: #fff;
+  --glass-ink: #201a16;
+  --glass-edge: rgba(32, 26, 22, .26);
+  --glass-reflection: rgba(255, 255, 255, .4);
+  --glass-light: rgba(255, 255, 255, .9);
+  --glass-shadow: 0 6px 20px rgba(32, 26, 22, .12), inset 0 1px 0 var(--glass-light), inset 0 -1px 0 rgba(32, 26, 22, .08);
+}
+html[data-control-material="glass"][data-presentation-mode="big"]:is(
+  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
+) :is(
+  .bv-dialog.bv-big, #bvCategoryMenu
+) {
+  --glass-solid: var(--panel);
   --glass-ink: #201a16;
   --glass-edge: rgba(32, 26, 22, .26);
   --glass-reflection: rgba(255, 255, 255, .4);

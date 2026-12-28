@@ -25389,12 +25389,15 @@ svg {
   --presentation-safe-right: max(var(--app-safe-area-right, env(safe-area-inset-right, 0px)), var(--android-safe-right, 0px));
 }
 @media (orientation: landscape) {
-  .presentation { --presentation-landscape-inset: max(14px, var(--presentation-safe-left)); }
+  .presentation {
+    --presentation-landscape-inset: max(14px, var(--presentation-safe-left));
+    --presentation-landscape-right-inset: max(14px, var(--presentation-safe-right));
+  }
   .presentation .presentation-top,
   .presentation .presentation-bottom,
   .presentation .presentation-text {
     padding-left: var(--presentation-landscape-inset);
-    padding-right: max(14px, var(--presentation-safe-right));
+    padding-right: var(--presentation-landscape-right-inset);
   }
 }
 
@@ -29635,19 +29638,23 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 /* The visible book starts 9px inside the 50px brand image. */
 #app .presentation[data-text-alignment="left"] {
   --presentation-left-inset: max(47px, var(--presentation-stage-pad-x), calc(var(--presentation-safe-left) + 27px));
+  --presentation-right-inset: max(var(--presentation-left-inset), calc(var(--presentation-safe-right) + 27px));
 }
 @media (max-width: 840px) and (orientation: portrait) {
   #app .presentation[data-text-alignment="left"] {
     --presentation-left-inset: max(24px, var(--presentation-safe-left));
+    --presentation-right-inset: max(var(--presentation-left-inset), var(--presentation-safe-right));
   }
 }
 @media (orientation: landscape) {
   #app .presentation[data-text-alignment="left"] {
     --presentation-left-inset: calc(var(--presentation-landscape-inset) + 9px);
+    --presentation-right-inset: max(var(--presentation-left-inset), calc(var(--presentation-landscape-right-inset) + 9px));
   }
 }
 #app .presentation[data-text-alignment="left"] .presentation-text {
   padding-left: var(--presentation-left-inset);
+  padding-right: var(--presentation-right-inset);
   text-align: left;
 }
 #app .presentation[data-text-alignment="left"] .presentation-passage {

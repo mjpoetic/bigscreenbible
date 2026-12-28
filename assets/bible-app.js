@@ -6746,6 +6746,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.20": [
+      "Left-aligned Big Screen Mode scripture now uses an equal buffer on the right side to match the left edge.",
+      "The Big Screen Videos window and dropdown now match the search results shading in both dark and light presentation themes.",
+    ],
     "2026.12.28.19": [
       "In Big Screen Mode, the video play button now stays visible beside the audio Bible button when other controls fade out.",
     ],
