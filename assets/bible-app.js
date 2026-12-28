@@ -6746,6 +6746,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.18": [
+      "Big Screen Mode audio and video icons now sit closer together and share Reader Mode’s aqua/amber glow and gentle zoom on hover or press.",
+    ],
     "2026.12.28.17": [
       "Added Spoken Gospel book introductions for all 66 books of the Bible alongside BibleProject videos.",
       "Videos now open to a horizontal carousel of YouTube-thumbnail cards with creator attribution links next to each video, plus a More for this book strip beneath the player.",

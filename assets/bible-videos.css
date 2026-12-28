@@ -504,31 +504,18 @@ html[data-control-material="glass"] :is(.bv-row, .bv-card-actions) :is(.bv-play,
   background: transparent;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 420ms ease, background var(--motion-fast) ease, color var(--motion-fast) ease;
+  transition: opacity 420ms ease, color var(--motion-fast) ease;
   -webkit-tap-highlight-color: transparent;
 }
 .presentation-reference-controls .bv-open svg {
   width: 21px;
   height: 21px;
-  transition: scale var(--motion-fast) ease, filter var(--motion-fast) ease;
 }
 .presentation.controls-visible .presentation-reference-controls .bv-open,
 .presentation-reference-controls:focus-within .bv-open,
 .presentation-reference-controls:hover .bv-open {
   opacity: 1;
   pointer-events: auto;
-}
-.presentation-reference-controls .bv-open:is(:hover, :focus-visible, :active, .media-touch) {
-  background: color-mix(in srgb, var(--presentation-accent, var(--gold)) 14%, transparent);
-}
-.presentation-reference-controls .bv-open:is(:hover, :focus-visible, :active, .media-touch) svg {
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--presentation-accent, var(--gold)) 70%, transparent));
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .presentation-reference-controls .bv-open:hover svg { scale: 1.1; }
-}
-.presentation-reference-controls .audio-bible-open:has(+ .bv-open) {
-  margin-right: 0;
 }
 .presentation .presentation-settings-popover .bv-picker {
   color: var(--presentation-accent, var(--teal));

@@ -32282,27 +32282,30 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   background: transparent;
 }
 /* Bring paired glyphs together without shrinking or overlapping their 44px targets. */
-.section-title .audio-bible-open:has(+ .bv-open) {
+:is(.section-title, .presentation-reference-controls) .audio-bible-open:has(+ .bv-open) {
   margin-left: 0;
+  margin-right: 0;
   padding-left: 10px;
 }
-.section-title .audio-bible-open + .bv-open {
+:is(.section-title, .presentation-reference-controls) .audio-bible-open + .bv-open {
   margin-left: 0;
   padding-right: 10px;
 }
 .section-title .bv-open svg { width: 21px; height: 21px; }
 .section-title :is(.audio-bible-open, .bv-open) svg { margin-bottom: 4px; }
-.section-title .audio-bible-open {
+:is(.section-title, .presentation-reference-controls) .audio-bible-open {
   --media-ink: light-dark(#008e9e, #95fff5);
   --media-glow: #38f5ed;
 }
-.section-title .bv-open {
+:is(.section-title, .presentation-reference-controls) .bv-open {
   --media-ink: light-dark(#ce6500, #ffe39a);
   --media-glow: #ffcb48;
 }
+:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open) {
+  -webkit-tap-highlight-color: transparent;
+}
 .section-title :is(.audio-bible-open, .bv-open) {
   font-size: inherit;
-  -webkit-tap-highlight-color: transparent;
 }
 .section-title :is(.audio-bible-open, .bv-open) svg {
   font-size: inherit;
@@ -32310,30 +32313,28 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   max-height: .88em;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .section-title :is(.audio-bible-open, .bv-open):hover svg { scale: 1.12; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):hover svg { scale: 1.12; }
 }
 /* The glyph glow replaces the shared inset shadow on these offset targets. */
-html #app .app-shell .section-title button:is(.audio-bible-open, .bv-open):active {
+html #app .app-shell :is(.section-title, .presentation-reference-controls) button:is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active, .media-touch) {
+  background: transparent;
   box-shadow: none;
 }
-.section-title :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active, .media-touch) svg {
+:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active, .media-touch) svg {
   color: var(--media-ink);
   filter: drop-shadow(0 0 2px var(--media-glow)) drop-shadow(0 0 6px var(--media-glow));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .section-title :is(.audio-bible-open, .bv-open) svg { transition: color var(--motion-fast) ease, filter var(--motion-fast) ease, scale var(--motion-fast) ease; }
-  .section-title :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { scale: 1.12; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open) svg { transition: color var(--motion-fast) ease, filter var(--motion-fast) ease, scale var(--motion-fast) ease; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { scale: 1.12; }
 }
 @media (hover: none) {
   /* Touch browsers may retain :hover after a tap. */
-  .section-title :is(.audio-bible-open, .bv-open):hover:not(:active, :focus-visible, .media-touch) svg {
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):hover:not(:active, :focus-visible, .media-touch) svg {
     color: inherit;
     filter: none;
   }
-  .section-title :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { transition-duration: 0s; }
-}
-.presentation-reference-controls .audio-bible-open:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { transition-duration: 0s; }
 }
 #audioBible {
   color: var(--ink);
