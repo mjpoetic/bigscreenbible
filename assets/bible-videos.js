@@ -118,6 +118,7 @@ window.BSBVideos = (() => {
     dialog.className = "bv-dialog";
     dialog.setAttribute("aria-labelledby", "bv-title");
     dialog.innerHTML = `<header><h2 id="bv-title">${icon} Videos</h2>
+      ${tab === "Suggested" ? `<button type="button" data-video-return title="Return to ${escapeHtml(list[0].title)}">${icons.arrowLeft} Back to player</button>` : ""}
       <button type="button" class="glass-close-control" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
       <div class="bv-player" hidden></div>
       <div class="bv-credit">Videos created and owned by <a href="https://bibleproject.com/" target="_blank" rel="noopener noreferrer">BibleProject ↗</a>
@@ -245,6 +246,7 @@ window.BSBVideos = (() => {
       if (owner !== storageKey()) return dialog.close();
       const button = event.target.closest("button");
       if (!button) return;
+      if (button.matches("[data-video-return]")) return watch(list[0], button);
       if (button.matches(".bv-watch")) return watch(videos.find(item => item.id === button.closest("article").dataset.videoId), button);
       if (button.matches("[data-video-library]")) return back("Library");
       if (button.matches("[data-video-back]")) return back("Suggested");

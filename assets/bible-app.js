@@ -331,6 +331,23 @@ function focusScriptureSearchWithoutPageScroll(event) {
   positionMobileFocusSearch();
 }
 
+// Touch browsers can defer :active until release. Give feedback on contact
+// without intercepting scrolling or the subsequent click.
+document.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch" || !event.isPrimary) return;
+  const button = event.target.closest(".section-title :is(.audio-bible-open, .bv-open)");
+  if (!button) return;
+  button.classList.add("media-touch");
+  function clear(ending) {
+    if (ending.pointerId !== event.pointerId) return;
+    button.classList.remove("media-touch");
+    document.removeEventListener("pointerup", clear, true);
+    document.removeEventListener("pointercancel", clear, true);
+  }
+  document.addEventListener("pointerup", clear, true);
+  document.addEventListener("pointercancel", clear, true);
+}, true);
+
 document.addEventListener("touchstart", startScriptureSearchTouch, { passive: true, capture: true });
 document.addEventListener("touchend", focusScriptureSearchWithoutPageScroll, { passive: false, capture: true });
 document.addEventListener("touchcancel", () => { scriptureSearchTouch = null; }, { passive: true });
@@ -6729,6 +6746,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.10": [
+      "Press chapter audio and video icons for a glow and gentle zoom. Choose Back to player in Videos to return to the overview you opened.",
+    ],
     "2026.12.28.9": [
       "Chapter audio and video icons grow slightly on hover while staying within the title height.",
     ],

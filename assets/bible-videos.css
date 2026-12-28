@@ -61,6 +61,28 @@
 .bv-dialog header { justify-content: space-between; margin: 10px 10px 0 var(--bv-gap); }
 .bv-dialog h2 { gap: 10px; font-size: 1.55em; margin: 0; letter-spacing: -.03em; }
 .bv-dialog h2 svg { width: 26px; height: 26px; color: var(--bv-accent); }
+.bv-dialog [data-video-return] {
+  gap: 4px;
+  padding-inline: 8px;
+  margin-inline: auto 6px;
+  font-weight: 650;
+  color: var(--bv-accent);
+}
+.bv-playing [data-video-return] { display: none; }
+@media (max-width: 380px) {
+  .bv-dialog [data-video-return] { font-size: .88em; padding-inline: 5px; }
+  .bv-dialog:not(.bv-playing) h2 { font-size: 1.25em; gap: 4px; }
+}
+@media (max-height: 530px) {
+  .bv-dialog:not(.bv-playing) header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 5px 10px 5px var(--bv-gap);
+    background: var(--paper);
+  }
+}
 .bv-credit { padding: 2px var(--bv-gap) 12px; font-weight: 600; }
 .bv-credit a { color: var(--bv-accent); text-decoration: underline; }
 .bv-dialog small, .bv-status { display: block; margin-top: 3px; font-size: .89em; font-weight: 500; color: var(--bv-note); }
@@ -189,7 +211,7 @@ html[data-control-material="glass"] .bv-dialog::backdrop {
   backdrop-filter: none;
 }
 html[data-control-material="glass"] .bv-dialog :is(
-  h2 button, nav, .bv-filter label, .settings-choice-toggle, .bv-row, .bv-links a
+  h2 button, [data-video-return], nav, .bv-filter label, .settings-choice-toggle, .bv-row, .bv-links a
 ) {
   border: 1px solid var(--glass-edge);
   border-radius: 16px;

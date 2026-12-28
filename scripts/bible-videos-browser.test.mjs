@@ -101,6 +101,7 @@ try {
     assert.equal(await menu.innerText(), "Videos");
     assert.equal(await menu.getAttribute("aria-label"), "Videos");
     await menu.click();
+    assert.equal(await page.locator("[data-video-return]").count(), 0);
     assert.equal((await page.innerText("#bv-title")).trim(), "Videos");
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
@@ -202,6 +203,16 @@ try {
   assert.equal(await reader.evaluate(() => captureReaderScroll().scriptureTop), position);
   await reader.close();
   const phone = await device(320, 568);
+  const touch = await phone.context().newCDPSession(phone);
+  for (const selector of [".audio-bible-open", ".bv-open"]) {
+    const glyph = phone.locator(".section-title " + selector + " svg");
+    const box = await glyph.boundingBox();
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+    await phone.waitForFunction(el => getComputedStyle(el).scale === "1.12" && getComputedStyle(el).filter.includes("drop-shadow"), await glyph.elementHandle());
+    await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await phone.waitForFunction(el => getComputedStyle(el).filter === "none", await glyph.elementHandle());
+  }
   await phone.goto("http://localhost/?mode=reader&ref=Genesis%201");
   await phone.click(".shared-passage-reader .bv-open");
   await capture(phone, "small-direct");
@@ -220,6 +231,10 @@ try {
   await phone.click("[data-video-back]");
   assert.equal(await phone.inputValue(".bv-filter select"), "Themes");
   assert.equal((await phone.innerText("#bvCategoryToggle")).trim(), "Themes");
+  assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
+  await phone.tap("[data-video-return]");
+  assert.equal(await phone.innerText("#bv-video-title"), "Genesis 1–11");
+  await phone.tap("[data-video-back]");
   assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
   await phone.click("[data-video-close]");
   await phone.click(".verse-of-day-read-button");
