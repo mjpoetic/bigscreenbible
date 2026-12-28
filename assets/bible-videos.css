@@ -502,20 +502,12 @@ html[data-control-material="glass"] :is(.bv-row, .bv-card-actions) :is(.bv-play,
   border-radius: 50%;
   color: var(--presentation-accent, var(--gold));
   background: transparent;
-  opacity: 0;
-  pointer-events: none;
   transition: opacity 420ms ease, color var(--motion-fast) ease;
   -webkit-tap-highlight-color: transparent;
 }
 .presentation-reference-controls .bv-open svg {
   width: 21px;
   height: 21px;
-}
-.presentation.controls-visible .presentation-reference-controls .bv-open,
-.presentation-reference-controls:focus-within .bv-open,
-.presentation-reference-controls:hover .bv-open {
-  opacity: 1;
-  pointer-events: auto;
 }
 .presentation .presentation-settings-popover .bv-picker {
   color: var(--presentation-accent, var(--teal));

@@ -32756,7 +32756,7 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
   opacity: 0;
   pointer-events: none;
 }
-body:has(#audioBible.immersive) .presentation.open:not(.controls-visible) .audio-bible-open:not(:focus-visible) { opacity: 0; }
+body:has(#audioBible.immersive) .presentation.open:not(.controls-visible) :is(.audio-bible-open, .bv-open):not(:focus-visible) { opacity: 0; }
 body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion))::before {
   content: "";
   position: absolute;

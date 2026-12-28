@@ -351,6 +351,21 @@ try {
     await big.waitForSelector(".presentation.open.controls-visible .presentation-reference-controls .bv-open");
     await capture(big, "big-ref-" + theme);
 
+    // Both audio and video icons remain visible when other Big Screen controls fade out.
+    const fadedState = await big.evaluate(() => {
+      const pres = document.querySelector(".presentation");
+      pres.classList.remove("controls-visible");
+      const audio = getComputedStyle(document.querySelector(".presentation-reference-controls .audio-bible-open"));
+      const video = getComputedStyle(document.querySelector(".presentation-reference-controls .bv-open"));
+      pres.classList.add("controls-visible");
+      return {
+        audioOpacity: audio.opacity,
+        videoOpacity: video.opacity,
+        videoPointerEvents: video.pointerEvents,
+      };
+    });
+    assert.deepEqual(fadedState, { audioOpacity: "1", videoOpacity: "1", videoPointerEvents: "auto" });
+
     // Remember exact Big Screen passage & verse.
     const beforeBig = await big.evaluate(() => ({
       ref: state.reference, verse: state.verse, part: state.presentationPart,

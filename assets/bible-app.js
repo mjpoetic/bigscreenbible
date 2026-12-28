@@ -6746,6 +6746,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.19": [
+      "In Big Screen Mode, the video play button now stays visible beside the audio Bible button when other controls fade out.",
+    ],
     "2026.12.28.18": [
       "Big Screen Mode audio and video icons now sit closer together and share Reader Mode’s aqua/amber glow and gentle zoom on hover or press.",
     ],
