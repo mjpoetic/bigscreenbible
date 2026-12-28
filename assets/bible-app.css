@@ -32236,12 +32236,27 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
 }
 .section-title .bv-open svg { width: 21px; height: 21px; }
 .section-title :is(.audio-bible-open, .bv-open) svg { margin-bottom: 4px; }
-.section-title :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible) svg {
-  filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 55%, transparent))
-          drop-shadow(0 0 6px color-mix(in srgb, currentColor 45%, transparent));
+.section-title .audio-bible-open {
+  --media-ink: light-dark(#008e9e, #95fff5);
+  --media-glow: #38f5ed;
+}
+.section-title .bv-open {
+  --media-ink: light-dark(#ce6500, #ffe39a);
+  --media-glow: #ffcb48;
+}
+.section-title :is(.audio-bible-open, .bv-open) {
+  -webkit-tap-highlight-color: transparent;
+}
+/* The glyph glow replaces the shared inset shadow on these offset targets. */
+html #app .app-shell .section-title button:is(.audio-bible-open, .bv-open):active {
+  box-shadow: none;
+}
+.section-title :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active) svg {
+  color: var(--media-ink);
+  filter: drop-shadow(0 0 2px var(--media-glow)) drop-shadow(0 0 6px var(--media-glow));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .section-title :is(.audio-bible-open, .bv-open) svg { transition: filter var(--motion-fast) ease; }
+  .section-title :is(.audio-bible-open, .bv-open) svg { transition: color var(--motion-fast) ease, filter var(--motion-fast) ease; }
 }
 .presentation-reference-controls .audio-bible-open:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--gold) 14%, transparent);
