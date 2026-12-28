@@ -6746,6 +6746,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.15": [
+      "Search history and search popups in Big Screen now match the light or dark theme selected in Big Screen.",
+      "Big Screen search uses the same red Clear and green Done buttons as Reader, and links and results no longer show a square glow on hover.",
+    ],
     "2026.12.28.14": [
       "Search Results and Topical Bible now follow the light or dark theme selected in Big Screen.",
     ],

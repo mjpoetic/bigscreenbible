@@ -19,8 +19,12 @@ html[data-control-material="glass"][data-theme="dark"] {
 }
 /* Big Screen has an independent palette. Its controls must stay legible even
    when the Reader's light/dark setting differs from the presentation theme. */
-html[data-control-material="glass"] .presentation {
+html[data-control-material="glass"] .presentation,
+html[data-control-material="glass"][data-presentation-mode="big"] :is(
+  .search-history-dialog, .search-tips-popup, .search-scope-popover
+) {
   --glass-solid: #18222d;
+  --glass-fill: var(--glass-solid);
   --glass-ink: #fff;
   --glass-edge: rgba(255, 255, 255, .36);
   --glass-reflection: rgba(255, 255, 255, .14);
@@ -31,6 +35,13 @@ html[data-control-material="glass"] .presentation:is(
   [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
   [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
+),
+html[data-control-material="glass"][data-presentation-mode="big"]:is(
+  [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
+  [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
+  [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
+) :is(
+  .search-history-dialog, .search-tips-popup, .search-scope-popover
 ) {
   --glass-solid: #fff;
   --glass-ink: #201a16;
@@ -41,7 +52,10 @@ html[data-control-material="glass"] .presentation:is(
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-control-material="glass"] { --glass-fill: color-mix(in srgb, var(--glass-solid) 78%, transparent); }
-  html[data-control-material="glass"] .presentation { --glass-fill: color-mix(in srgb, var(--glass-solid) 64%, transparent); }
+  html[data-control-material="glass"] .presentation,
+  html[data-control-material="glass"][data-presentation-mode="big"] :is(
+    .search-history-dialog, .search-tips-popup, .search-scope-popover
+  ) { --glass-fill: color-mix(in srgb, var(--glass-solid) 64%, transparent); }
 }
 /* Floating surfaces and exposed utility controls. Do not use a global button
    selector: verse-number/Strong's buttons and puzzle input are content. */
@@ -1761,7 +1775,7 @@ html[data-control-material="glass"] .coloring-studio .coloring-toolbar-row [aria
   }
 }
 
-/* Search tips use the active reading palette even over Big Screen. */
+/* Search tips follow the active palette, including Big Screen themes. */
 html[data-control-material="glass"] dialog.search-tips-popup {
   color: var(--ink);
   border: 1px solid var(--glass-edge);

@@ -4792,9 +4792,16 @@ dialog.game-challenge-confirm {
   max-height: min(62dvh, 560px);
 }
 
-/* Topical Bible mounts on body, outside the presentation section. */
-html[data-presentation-mode="big"] :is(.presentation-search-results, .topic-dialog) {
+/* Search dialogs and popovers mount on body, outside the presentation section. */
+html[data-presentation-mode="big"] :is(
+  .presentation-search-results,
+  .topic-dialog,
+  .search-history-dialog,
+  .search-tips-popup,
+  .search-scope-popover
+) {
   color-scheme: dark;
+  --paper: #070d16;
   --panel: #08101c;
   --ink: #f5f9ff;
   --muted: #bacbe0;
@@ -4805,14 +4812,22 @@ html[data-presentation-mode="big"] :is(.presentation-search-results, .topic-dial
   --accent-ink: #071a33;
   --gold: #d59a52;
   --gold-soft: #352518;
+  --red-letter: #ff858b;
 }
 
 html[data-presentation-mode="big"]:is(
   [data-presentation-theme="paper"], [data-presentation-theme="dawn"],
   [data-presentation-theme="meadow"], [data-presentation-theme="blush"],
   [data-presentation-theme="lavender"], [data-presentation-theme="sapphire"]
-) :is(.presentation-search-results, .topic-dialog) {
+) :is(
+  .presentation-search-results,
+  .topic-dialog,
+  .search-history-dialog,
+  .search-tips-popup,
+  .search-scope-popover
+) {
   color-scheme: light;
+  --paper: #fbfdff;
   --panel: #fbfdff;
   --ink: #07111f;
   --muted: #495c73;
@@ -4823,6 +4838,7 @@ html[data-presentation-mode="big"]:is(
   --accent-ink: #fff;
   --gold: #a96d24;
   --gold-soft: #f0dcc2;
+  --red-letter: #a4262c;
 }
 
 #presentation .presentation-search-results,
@@ -33448,6 +33464,45 @@ button[data-search-tips]::before { content: ""; position: absolute; inset: -5px;
 :is(.search-filter-chip, [data-search-tips], .topic-heading button, .search-results .search-result, .search-tips-popup button):focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
+}
+/* Big Screen's projection-accent glow suits floating controls, but it outlines
+   text links and result rows as rectangles inside the search panel. Keep the
+   panel's own feedback, matching Reader and Parallel. */
+#presentation .presentation-search-results :where(button:not(:disabled):is(:hover, :focus-visible)) {
+  box-shadow: none;
+  filter: none;
+  text-shadow: none;
+}
+@media (hover: hover) {
+  #presentation .presentation-search-results .search-results .search-result:hover {
+    box-shadow: inset 3px 0 var(--teal);
+  }
+}
+
+/* Match the red Clear and green Done glyphs used by Reader and Parallel search. */
+#presentation .presentation-search-results .search-results-actions button:is([data-clear-search-results], [data-search-done="true"]) {
+  --glass-edge: color-mix(in srgb, var(--glass-ink) 55%, transparent);
+  color: var(--glass-ink);
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+  background: color-mix(in srgb, currentColor 12%, var(--paper));
+}
+#presentation .presentation-search-results .search-results-actions button[data-clear-search-results] {
+  --glass-ink: light-dark(#aa2433, #ff858b);
+}
+#presentation .presentation-search-results .search-results-actions button[data-search-done="true"] {
+  --glass-ink: light-dark(#17673a, #78df9e);
+}
+#presentation .presentation-search-results .search-results-actions button:is([data-clear-search-results], [data-search-done="true"]):enabled:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 20%, var(--paper));
+}
+#presentation .presentation-search-results .search-results-actions button[data-clear-search-results]:disabled {
+  --glass-ink: var(--muted);
+  color: var(--muted);
+  border-color: var(--line);
+  background: var(--soft);
+  opacity: 0.55;
+  cursor: default;
 }
 @container (min-width: 351px) and (max-width: 410px) {
   .search-filter-row .search-filter-chip { padding-inline: 3px; gap: 2px; }
