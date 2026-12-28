@@ -6729,6 +6729,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.9": [
+      "Chapter audio and video icons grow slightly on hover while staying within the title height.",
+    ],
     "2026.12.28.8": [
       "Chapter headphones glow aqua and the video icon glows amber on hover or press. Holding either icon keeps the glow centered.",
     ],
