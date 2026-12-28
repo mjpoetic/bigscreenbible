@@ -40,7 +40,7 @@ window.BSBVideos = (() => {
   }
 
   function tool(className = "", index = null) {
-    return `<button type="button" class="${className}" data-videos aria-label="Bible Videos" aria-haspopup="dialog" data-tooltip="Bible Videos"${index === null ? "" : ` style="--focus-tool-index: ${index}"`}>${icon}</button>`;
+    return `<button type="button" class="${className}" data-videos aria-label="Videos" aria-haspopup="dialog" data-tooltip="Videos"${index === null ? "" : ` style="--focus-tool-index: ${index}"`}>${icon}</button>`;
   }
 
   function picker(ref) {
@@ -116,8 +116,8 @@ window.BSBVideos = (() => {
     const dialog = document.createElement("dialog");
     dialog.className = "bv-dialog";
     dialog.setAttribute("aria-labelledby", "bv-title");
-    dialog.innerHTML = `<header><h2 id="bv-title">${icon} Bible Videos</h2>
-      <button type="button" data-video-close aria-label="Close Bible Videos" autofocus>${icons.clear}</button></header>
+    dialog.innerHTML = `<header><h2 id="bv-title">${icon} Videos</h2>
+      <button type="button" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
       <div class="bv-player" hidden></div>
       <div class="bv-credit">Videos created and owned by <a href="https://bibleproject.com/" target="_blank" rel="noopener noreferrer">BibleProject ↗</a>
         <small>Videos play here from <a href="https://www.youtube.com/@bibleproject" target="_blank" rel="noopener noreferrer">BibleProject’s YouTube channel ↗</a>.</small>
@@ -174,7 +174,7 @@ window.BSBVideos = (() => {
       player.hidden = true;
       dialog.classList.remove("bv-playing");
       dialog.setAttribute("aria-labelledby", "bv-title");
-      heading.innerHTML = icon + " Bible Videos";
+      heading.innerHTML = icon + " Videos";
       if (!returnTo.button) {
         tab = collection;
         renderList();

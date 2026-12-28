@@ -6091,7 +6091,7 @@ function readingSettings(prefix = "", options = {}) {
     <div class="setting-group">
       <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("VideoSuggestionsToggle")}" data-video-suggestions ${globalThis.window?.BSBVideos?.suggestions() ? "checked" : ""} />
-        <span>Suggest Bible videos in Reader and Reading Plans</span>
+        <span>Suggest videos in Reader and Reading Plans</span>
       </label>
       <p class="setting-help">Show optional videos at the start of books and on relevant plan days. The chapter play icon stays available.</p>
     </div>
@@ -6729,9 +6729,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.4": [
+      "Look for Videos in the main menu to open the video library.",
+    ],
     "2026.12.28.3": [
       "Tap the play icon beside a chapter title to watch a BibleProject overview inside Big Screen Bible. Choose Related to explore more videos for that passage.",
-      "Open Bible Videos in the main menu to search the library, save videos or mark them watched on this device.",
+      "Open Videos in the main menu to search the library, save videos or mark them watched on this device.",
       "Reading Plans now suggest optional videos. Turn suggestions off in Scripture & Reading without affecting your progress.",
     ],
     "2026.12.27.7": [
@@ -9592,7 +9595,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "ShowMarkingsToggle", "Show highlights and ink markings", "Scripture & Reading", "hide underline circle annotations")}
       ${result("reading", "RedLettersToggle", "Words of Jesus in red", "Scripture & Reading", "red letters")}
       ${result("reading", "StrongNumbersToggle", "Strong's number lookups", "Scripture & Reading", "Strong numbers")}
-      ${result("reading", "VideoSuggestionsToggle", "Suggest Bible videos in Reader and Reading Plans", "Reading & navigation", "video BibleProject overview")}
+      ${result("reading", "VideoSuggestionsToggle", "Suggest videos in Reader and Reading Plans", "Reading & navigation", "video BibleProject overview")}
       ${result("reading", "SearchHistoryConfirmToggle", "Ask before deleting a search history item", "Reading & navigation", "confirm confirmation delete remove don’t ask again")}
       ${result("reading", "FocusPanelSwipeToggle", "Swipe for Focus Mode", "Reading & navigation", "gesture sidebar footer hide restore panel handle")}
       ${result("reading", "FooterChapterArrowsToggle", "Show chapter arrows in footer", "Scripture & Reading", "footer arrows previous next hide remove navigation")}
@@ -9913,7 +9916,7 @@ function topbar(settingsPanelRerender = false, accountPanelRerender = false, def
         <button class="primary-version-toggle portrait-navigation-toggle" id="portraitNavigationToggle" type="button" aria-expanded="${state.portraitNavigationOpen ? "true" : "false"}" aria-controls="headerModeNavigation" aria-label="${currentModeOption[1]}. Choose view mode"><span class="current-mode-icon" data-mode-icon="${currentModeOption[0]}" aria-hidden="true">${currentModeOption[2]}</span><span class="current-mode-label">${currentModeOption[1]}</span><span aria-hidden="true">⌄</span></button>
       <nav class="mode-tabs" id="headerModeNavigation" aria-label="View mode">
         ${modeOptions.map(([mode, label, icon]) => `<button class="${activeMode === mode ? "active" : ""}" data-mode="${mode}" aria-label="${label}" data-tooltip="${label}">${icon}<span class="mode-label">${label}</span>${["plans","prayer-wall"].includes(mode) ? '<span class="rp-beta">Beta</span>' : ""}</button>`).join("")}
-        ${window.BSBVideos ? `<button type="button" data-videos="library" aria-label="Bible Videos" aria-haspopup="dialog" data-tooltip="Bible Videos">${window.BSBVideos.icon}<span class="mode-label">Bible Videos</span></button>` : ""}
+        ${window.BSBVideos ? `<button type="button" data-videos="library" aria-label="Videos" aria-haspopup="dialog" data-tooltip="Videos">${window.BSBVideos.icon}<span class="mode-label">Videos</span></button>` : ""}
         <button class="mobile-mode-focus ${state.focusMode ? "active" : ""}" id="mobileFocusToggle" aria-label="${focusLabel}" data-tooltip="${focusLabel}">${state.focusMode ? icons.panels : icons.focus}<span class="mode-label">${focusLabel}</span></button>
         ${["memorize", "trivia", "plans"].includes(state.mode) ? `<button class="mode-workspace-settings" type="button" data-workspace-settings>${icons.settings}<span class="mode-label">Settings</span></button>` : ""}
       </nav>
@@ -31380,7 +31383,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
         ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
-        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Bible Videos BibleProject overview" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Bible Videos</button>` : ""}
+        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Videos BibleProject overview" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Videos</button>` : ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {

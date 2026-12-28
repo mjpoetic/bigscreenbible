@@ -78,7 +78,11 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".bv-dialog", {state: "detached"});
     if (await page.isVisible("#portraitNavigationToggle")) await page.click("#portraitNavigationToggle");
-    await page.click('[data-videos="library"]');
+    const menu = page.locator('[data-videos="library"]');
+    assert.equal(await menu.innerText(), "Videos");
+    assert.equal(await menu.getAttribute("aria-label"), "Videos");
+    await menu.click();
+    assert.equal((await page.innerText("#bv-title")).trim(), "Videos");
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
     assert.equal(await page.locator(".bv-row").count(), 149);
