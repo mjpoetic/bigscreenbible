@@ -211,7 +211,8 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
                         try self.store.install(Data(contentsOf: file), key: key, hash: hash, duration: duration, lead: lead,
                             metadata: ["name": String((call.getString("name") ?? key).prefix(120)),
                                        "credit": String((call.getString("credit") ?? "").prefix(512)),
-                                       "music": call.getBool("music") == true])
+                                       "mixRain": (call.getBool("mixRain") ?? call.getBool("music")) == true,
+                                       "music": (call.getBool("isMusic") ?? call.getBool("music")) == true])
                         call.resolve(self.inventory())
                     } catch { call.reject("Soundscape download failed") }
                 }
@@ -224,7 +225,7 @@ public final class BSBNarrationMixPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc public func start(_ call: CAPPluginCall) {
         let key = call.getString("sound") ?? ""
-        let withRain = call.getBool("music") == true
+        let withRain = (call.getBool("mixRain") ?? call.getBool("music")) == true
         DispatchQueue.main.async {
             self.clear(fade: true)
             self.retiredAtBoundary = false

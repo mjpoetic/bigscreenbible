@@ -6794,6 +6794,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.9": [
+      "Version 1.1.0 for iPhone and iPad adds seven more offline Bibles to Show Bible Passage in Shortcuts. Find What’s New and Rate Big Screen Bible in Settings under App, Help & Legal.",
+      "The iOS offline sound picker now shows built-in sounds and your downloads. Select additional recordings online to keep them on your device.",
+    ],
     "2026.12.29.8": [
       "Moved the Verse of the Day credit above the passage in Reader and adjusted longer readings to fit the available space while respecting text size preferences.",
     ],
@@ -9895,6 +9899,7 @@ function mainSettingsPageContent(prefix = "", page = state.settingsPage) {
     const termsId = prefix ? `${prefix}SettingsTermsLink` : "settingsTermsLink";
     return `
       ${appUpdateSettings(prefix, drilldown)}
+      ${window.BSBReleaseUI?.actions() || ""}
       <section class="settings-page-section">
         <h3>Help & legal</h3>
         <div class="settings-page-actions">
@@ -31854,6 +31859,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <section class="presentation-settings-page-section">
         <h3>App update</h3>
         ${appUpdateControls("presentation")}
+        ${window.BSBReleaseUI?.actions() || ""}
       </section>
       <section class="presentation-settings-page-section">
         <h3>Keyboard</h3>
@@ -36793,11 +36799,13 @@ function returnToRecentSocialGameResults() {
 }
 
 function exitTriviaGame() {
+  const finishedSolo = state.triviaGame?.complete && !state.triviaGame.challengeId;
   if (state.triviaGame?.challengeId && !state.triviaGame.complete) {
     return exitGameChallengeRoom(state.triviaGame.challengeId);
   }
   clearActiveGameChallenge();
   renderPreservingReaderScroll();
+  if (finishedSolo) globalThis.window?.BSBReleaseUI?.milestone();
 }
 
 function answerReferenceRush(reference) {
@@ -45929,6 +45937,7 @@ async function initializeBibleData() {
       restoreSavedReaderPositionAfterStartup();
     }
     maybeOfferPushNotifications();
+    if (!updateRestoreState) window.BSBReleaseUI?.startup();
     window.setTimeout(maybeCheckForAppUpdate, 1200);
   } catch (error) {
     console.error(error);
@@ -47038,6 +47047,7 @@ function handleNativeQuickAction(action) {
   const modes = { reader: "reader", parallel: "parallel", games: "trivia", search: "reader", continue: "reader" };
   if (!Object.hasOwn(modes, action) || !["ios", "android"].includes(window.Capacitor?.getPlatform?.())) return false;
   if (dataLoading || dataError || !state.startupApplied) return false;
+  window.BSBReleaseUI?.cancel();
   if (action === "search") return openQuickActionSearch();
   document.getElementById("quickActionSearchDialog")?.close();
   state.settingsOpen = false;
@@ -47081,6 +47091,7 @@ window.bsbHandleQuickAction = handleNativeQuickAction;
 // Native hosts retry until this page can accept navigation. Reuse website routing
 // (including readable passage paths) and retain query parameters and fragments.
 function handleNativeSharedLink(value) {
+  window.BSBReleaseUI?.cancel();
   if (!["ios", "android"].includes(window.Capacitor?.getPlatform?.())) return false;
   let url;
   try { url = new URL(value); } catch { return true; }

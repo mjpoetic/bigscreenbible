@@ -35,7 +35,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = fileURLToPath(new URL('../', import.meta.url));
   const backup = mkdtempSync(path.join(tmpdir(), 'bsb-generated-duplicates-'));
   let count = 0;
-  for (const relative of ['www', 'ios/App/App/public', 'android/app/src/main/assets/public', 'android/app/src/main/res/xml']) {
+  const paths = ['www', 'ios/App/App/public'];
+  if (!process.argv.includes('--ios')) paths.push('android/app/src/main/assets/public', 'android/app/src/main/res/xml');
+  for (const relative of paths) {
     const removed = cleanGeneratedAssets(path.join(root, relative), {
       authoredRoot: relative === 'android/app/src/main/res/xml' ? undefined : root, backupRoot: path.join(backup, relative),
     });

@@ -212,7 +212,7 @@
         const read = p?.record.marks[ref] > 0;
         const canMark = p && !p.record.paused && !p.future;
         const mark = canMark ? `<button type="button" class="rp-toggle" data-plan="${read ? "undo" : "read"}"
-          data-ref="${ref}" aria-label="Mark ${ref} ${read ? "unread" : "as read"}">
+          data-ref="${ref}" data-index="${index}" aria-label="Mark ${ref} ${read ? "unread" : "as read"}">
           <span class="rp-check ${read ? "is-read" : ""}">${read ? icons.done : ""}</span></button>` : "";
         return `<span class="rp-link">${mark}<button type="button" class="rp-chapter" data-plan="open" data-ref="${ref}" data-index="${index}">
           ${!canMark && read ? icons.done : ""}${ref}${canMark ? "" : icons.chevron}
@@ -432,6 +432,7 @@
     else {
       tab = p.complete ? "completed" : "mine";
       showDetails(plan, p.next?.index);
+      if (action === "read") window.BSBReleaseUI?.milestone();
     }
     showToast(action === "undo" ? "Marked unread" : p.complete ? "Plan complete · " + plan.title : `Day ${index + 1} complete`);
   }
@@ -528,6 +529,7 @@
       if (updated.complete || p.complete) tab = updated.complete ? "completed" : "mine";
       render();
       document.querySelector(`.rp-toggle[data-ref="${ref}"]`)?.focus({ preventScroll: true });
+      if (action === "read" && plan.days[Number(index)]?.chapters.every(key => updated.record.marks[key] > 0)) window.BSBReleaseUI?.milestone();
       showToast(updated.complete ? "Plan complete · " + plan.title : ref + (action === "read" ? " marked as read" : " marked unread"));
       return;
     }

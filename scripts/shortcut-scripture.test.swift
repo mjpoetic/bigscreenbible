@@ -30,10 +30,12 @@ struct ShortcutScriptureTests {
         let items = URLComponents(url: john.url, resolvingAgainstBaseURL: false)!.queryItems!
         precondition(items.first(where: { $0.name == "ref" })?.value == "John 3:16")
         precondition(items.first(where: { $0.name == "version" })?.value == "KJV")
-        for version in ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT"] {
+        for version in ["BSB", "KJV", "WEB", "ASV", "BBE", "YLT", "NEN", "CUVS", "CUVT", "IRVHI", "BMYO", "SRK", "RUSV"] {
             let url = URL(fileURLWithPath: "assets/bibles/\(version).js")
             let passage = try ShortcutScripture.passage("John 3:16", source: url, version: version)
             precondition(passage.version == version && !passage.text.isEmpty)
+            let range = try ShortcutScripture.passage("Ps 23:1-2", source: url, version: version)
+            precondition(range.reference == "Psalm 23:1-2" && range.text.contains("\n\n"), version)
             let query = URLComponents(url: passage.url, resolvingAgainstBaseURL: false)!.queryItems!
             precondition(query.first(where: { $0.name == "version" })?.value == version)
         }

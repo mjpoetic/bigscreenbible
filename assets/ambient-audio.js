@@ -82,6 +82,7 @@
     "night-crickets": "28cb709ed1489e4a0e03f5f12d1e55ab347046c6fb260bb0261669b45510b729"
   };
   const soundKey = sound => sound.nativeKey || sound.key;
+  const localReader = () => window.location?.pathname === "/offline.html" || window.location?.protocol === "capacitor:";
   let inventory = null, inventoryReady;
   const fetching = new Map();
   let downloadNote = "";
@@ -89,23 +90,26 @@
     if (Array.isArray(data.keys)) bundled = new Set(data.keys);
     if (!data.hashes || !Array.isArray(data.downloads)) return;
     inventory = data;
-    // The offline reader was installed with the app. Include recordings that
-    // were added to the website after this build was shipped.
-    if (window.location?.pathname === "/offline.html") {
+    // A smaller app bundle may know about more recordings than are installed.
+    // Keep the catalog array stable for open pickers. Removing a download offline
+    // must also remove its option and leave a usable default.
+    if (localReader()) {
+      const available = catalog.filter(s => supportsNative(s) && (!s.offlineOnly || cached(s.key)));
+      if (!available.some(s => s.key === preferences.sound) && active()) pause();
+      catalog.splice(0, catalog.length, ...available);
       for (const row of data.downloads) {
         if (catalog.some(s => soundKey(s) === row.key)) continue;
-        catalog.push({ key: row.key, name: row.name || row.key, music: !!row.music,
+        catalog.push({ key: row.key, name: row.name || row.key, music: !!row.music, mixRain: !!row.mixRain,
           src: "./assets/audio/ambient/" + row.key + ".mp3", credit: row.credit || "", offlineOnly: true });
       }
-      for (const sound of catalog.filter(s => s.offlineOnly)) {
-        if (!data.downloads.some(row => row.key === sound.key)) catalog.splice(catalog.indexOf(sound), 1);
-      }
-      if (!selected()) preferences.sound = "piano";
+      if (!selected()) preferences.sound = catalog.some(s => s.key === "piano") ? "piano" : "rain";
       document.querySelectorAll("[data-ambient-sound]").forEach(select => {
-        select.querySelectorAll("[data-offline-track]").forEach(option => option.remove());
+        for (const option of [...select.options]) {
+          if (!catalog.some(s => s.key === option.value)) option.remove();
+        }
         for (const sound of catalog.filter(s => s.offlineOnly)) {
+          if ([...select.options].some(option => option.value === sound.key)) continue;
           const option = new Option(sound.name, sound.key);
-          option.dataset.offlineTrack = "";
           option.dataset.choiceLabel = sound.name;
           option.dataset.choiceGroup = "Downloads";
           select.append(option);
@@ -118,7 +122,7 @@
   function cached(key) { return inventory?.downloads.find(row => row.key === key); }
   function needsDownload(sound) {
     const key = soundKey(sound);
-    return !!(inventory && sound.src && hashes[key] && window.location?.pathname !== "/offline.html"
+    return !!(inventory && sound.src && hashes[key] && !localReader()
       && inventory.hashes[key] !== hashes[key] && cached(key)?.hash !== hashes[key]);
   }
   function download(sound) {
@@ -127,7 +131,8 @@
     downloadNote = "";
     const pending = nativeMix.downloadSound({
       sound: key, hash: hashes[key], duration: Math.round(sound.seconds * 1000),
-      lead: Math.round((sound.lead || 0) * 1000), name: sound.name, credit: sound.credit, music: canMixRain(sound),
+      lead: Math.round((sound.lead || 0) * 1000), name: sound.name, credit: sound.credit,
+      isMusic: !!sound.music, mixRain: canMixRain(sound), music: canMixRain(sound),
     }).then(applyInventory).catch(() => {
       downloadNote = cached(key) || bundled.has(key)
         ? "Update failed. Using the previous recording." : "Download failed. Check your connection and retry.";
@@ -170,6 +175,7 @@
         }
         box.append(line);
       }
+      if (localReader()) row("Go online to download more sounds.");
       row(mb(rows.reduce((n, r) => n + r.bytes, 0)) + " downloaded. Built-in sounds stay on this device.");
       for (const key of fetching.keys()) row("Downloading " + (catalog.find(s => soundKey(s) === key)?.name || key) + "…");
       if (downloadNote) row(downloadNote);
@@ -461,16 +467,16 @@
     loading = true;
     publish();
     try {
-      const sound = selected();
-      if (inventoryReady && !inventory && nativeMix && linkedAudio) await inventoryReady;
+      if (inventoryReady && !inventory && nativeMix) await inventoryReady;
       if (token !== request) return;
+      const sound = selected();
       if (needsDownload(sound)) await download(sound);
       if (token !== request) return;
       const mixer = (linkedAudio || cached(soundKey(sound))) && supportsNative(sound) && narrationMixer();
       if (mixer) {
         usingNative = true;
         try {
-          await mixer.start({ linked: Boolean(linkedAudio), sound: sound.nativeKey || sound.key, music: canMixRain(sound), ...mixLevels() });
+          await mixer.start({ linked: Boolean(linkedAudio), sound: soundKey(sound), mixRain: canMixRain(sound), music: canMixRain(sound), ...mixLevels() });
         } catch {
           if (token !== request) return;
           // Older app bundles may lack a newly added soundscape.

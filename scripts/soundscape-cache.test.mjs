@@ -3,10 +3,16 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 // Exercise the actual Swift store against disposable files without a device or network.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const source = readFileSync(path.join(root, "ios/App/App/BSBNarrationMixPlugin.swift"), "utf8");
+const ambient = readFileSync(path.join(root, "assets/ambient-audio.js"), "utf8");
+const scope = { window: { addEventListener() {} }, document: { addEventListener() {} } };
+vm.runInNewContext(ambient, scope);
+const loops = scope.window.bsbAmbient.catalog.filter(sound => sound.lead)
+  .map(sound => [sound.nativeKey || sound.key, Math.round(sound.seconds * 1000), Math.round(sound.lead * 1000)]);
 const store = source.slice(source.indexOf("private struct SoundscapeStore"), source.indexOf("/// Render soundscapes"));
 const temp = mkdtempSync(path.join(tmpdir(), "soundscape-test-"));
 try {
@@ -48,6 +54,14 @@ func verify() throws {
     try store.remove(nil)
     let remaining = try FileManager.default.contentsOfDirectory(atPath: store.folder.path)
     precondition(remaining.isEmpty)
+    // Every padded loop must also decode when moved out of the app bundle.
+    for (key, duration, lead) in [${loops.map(([key, duration, lead]) => `("${key}", ${duration}, ${lead})`).join(", ")}] {
+        let data = try Data(contentsOf: URL(fileURLWithPath: "assets/audio/ambient/\\(key).mp3"))
+        try store.install(data, key: key, hash: SoundscapeStore.hash(data), duration: duration, lead: lead, metadata: [:])
+        let decoded = try TestMixer(store: reopened).buffer(key)
+        precondition(Int((Double(decoded.frameLength) * 1000 / decoded.format.sampleRate).rounded()) == duration, key)
+        try store.remove(key)
+    }
 }
 try verify()
 print("Soundscape cache integrity, replacement, persistence and removal passed")

@@ -5,6 +5,7 @@ www/
 android/app/src/main/assets/public/
 /android/app/src/main/res/xml/config [0-9]*.xml
 ios/App/App/public/
+/ios/App/App/config [0-9]*.xml
 
 # Local Firebase configuration and server credentials
 android/app/google-services.json

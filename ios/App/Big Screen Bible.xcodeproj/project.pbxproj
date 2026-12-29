@@ -24,9 +24,11 @@
 		B5B02500000000000000000F /* ScriptureWidget/ScriptureWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000004 /* ScriptureWidget/ScriptureWidget.swift */; };
 		B5B025000000000000000010 /* ScriptureWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000007 /* ScriptureWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B5B025000000000000000029 /* WidgetShared/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000028 /* WidgetShared/PrivacyInfo.xcprivacy */; };
-		B5B02500000000000000002A /* WidgetShared/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000028 /* WidgetShared/PrivacyInfo.xcprivacy */; };
+		B5B02500000000000000002A /* App/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5B125000000000000000003 /* App/PrivacyInfo.xcprivacy */; };
+		B5B125000000000000000004 /* WidgetShared/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5B025000000000000000028 /* WidgetShared/PrivacyInfo.xcprivacy */; };
 		B5B031000000000000000001 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = B5B031000000000000000002 /* Fonts */; };
 		B5B032000000000000000001 /* BSBAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B032000000000000000002 /* BSBAppShortcuts.swift */; };
+		B5B125000000000000000001 /* BSBReleasePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B125000000000000000002 /* BSBReleasePlugin.swift */; };
 		B5B032000000000000000003 /* ShortcutScripture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B032000000000000000004 /* ShortcutScripture.swift */; };
 		B5B107000000000000000003 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B107000000000000000001; };
 		B5B107000000000000000004 /* PassageShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B5B107000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -61,6 +63,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B5B125000000000000000003 /* App/PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -84,6 +87,7 @@
 		B5B025000000000000000028 /* WidgetShared/PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = WidgetShared/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
 		B5B031000000000000000002 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ScriptureWidget/Fonts; sourceTree = "<group>"; };
 		B5B032000000000000000002 /* BSBAppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSBAppShortcuts.swift; sourceTree = "<group>"; };
+		B5B125000000000000000002 /* BSBReleasePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSBReleasePlugin.swift; sourceTree = "<group>"; };
 		B5B032000000000000000004 /* ShortcutScripture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutScripture.swift; sourceTree = "<group>"; };
 		B5B107000000000000000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassageShare/ShareViewController.swift; sourceTree = SOURCE_ROOT; };
 		B5B107000000000000000002 /* PassageShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PassageShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -138,6 +142,8 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC31A1FED79650016851F /* SceneDelegate.swift */,
 				B5B032000000000000000002 /* BSBAppShortcuts.swift */,
+				B5B125000000000000000002 /* BSBReleasePlugin.swift */,
+				B5B125000000000000000003 /* App/PrivacyInfo.xcprivacy */,
 				B5B032000000000000000004 /* ShortcutScripture.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -266,7 +272,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B5B02500000000000000002A /* WidgetShared/PrivacyInfo.xcprivacy in Resources */,
+				B5B02500000000000000002A /* App/PrivacyInfo.xcprivacy in Resources */,
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
@@ -285,7 +291,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B5B107000000000000000007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B5B107000000000000000010, B5B107000000000000000011, ); runOnlyForDeploymentPostprocessing = 0; };
+		B5B107000000000000000007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B5B107000000000000000010, B5B107000000000000000011, B5B125000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -314,6 +320,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				504EC3191FED79650016851F /* SceneDelegate.swift in Sources */,
 				B5B032000000000000000001 /* BSBAppShortcuts.swift in Sources */,
+				B5B125000000000000000001 /* BSBReleasePlugin.swift in Sources */,
 				B5B032000000000000000003 /* ShortcutScripture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -477,7 +484,7 @@
 				BSB_NATIVE_PUSH_AVAILABLE = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -485,7 +492,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -503,7 +510,7 @@
 				BSB_NATIVE_PUSH_AVAILABLE = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -511,7 +518,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -526,7 +533,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ScriptureWidget/ScriptureWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScriptureWidget/Info.plist;
@@ -536,7 +543,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.ScriptureWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -552,7 +559,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ScriptureWidget/ScriptureWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScriptureWidget/Info.plist;
@@ -562,7 +569,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.ScriptureWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -576,13 +583,13 @@
         CLANG_ENABLE_MODULES = YES;
         CODE_SIGN_ENTITLEMENTS = PassageShare/PassageShare.entitlements;
         CODE_SIGN_STYLE = Automatic;
-        CURRENT_PROJECT_VERSION = 24;
+        CURRENT_PROJECT_VERSION = 25;
         DEVELOPMENT_TEAM = 8QY8QS9TH2;
         GENERATE_INFOPLIST_FILE = YES;
         INFOPLIST_FILE = PassageShare/Info.plist;
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-        MARKETING_VERSION = 1.0.5;
+        MARKETING_VERSION = 1.1.0;
         PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.PassageShare;
         PRODUCT_NAME = "$(TARGET_NAME)";
         SKIP_INSTALL = YES;
@@ -594,13 +601,13 @@
         CLANG_ENABLE_MODULES = YES;
         CODE_SIGN_ENTITLEMENTS = PassageShare/PassageShare.entitlements;
         CODE_SIGN_STYLE = Automatic;
-        CURRENT_PROJECT_VERSION = 24;
+        CURRENT_PROJECT_VERSION = 25;
         DEVELOPMENT_TEAM = 8QY8QS9TH2;
         GENERATE_INFOPLIST_FILE = YES;
         INFOPLIST_FILE = PassageShare/Info.plist;
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-        MARKETING_VERSION = 1.0.5;
+        MARKETING_VERSION = 1.1.0;
         PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.PassageShare;
         PRODUCT_NAME = "$(TARGET_NAME)";
         SKIP_INSTALL = YES;

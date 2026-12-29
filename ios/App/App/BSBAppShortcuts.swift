@@ -101,6 +101,7 @@ struct BSBAppShortcuts: AppShortcutsProvider {
 @available(iOS 26.0, *)
 enum ScriptureCardVersion: String, AppEnum {
     case bsb = "BSB", kjv = "KJV", web = "WEB", asv = "ASV", bbe = "BBE", ylt = "YLT"
+    case nen = "NEN", cuvs = "CUVS", cuvt = "CUVT", irvhi = "IRVHI", bmyo = "BMYO", srk = "SRK", rusv = "RUSV"
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Bible Translation"
     static var caseDisplayRepresentations: [ScriptureCardVersion: DisplayRepresentation] = [
         .bsb: "Berean Standard Bible (BSB)",
@@ -108,7 +109,14 @@ enum ScriptureCardVersion: String, AppEnum {
         .web: "World English Bible (WEB)",
         .asv: "American Standard Version (ASV)",
         .bbe: "Bible in Basic English (BBE)",
-        .ylt: "Young's Literal Translation (YLT)"
+        .ylt: "Young's Literal Translation (YLT)",
+        .nen: "Kiswahili · Open Kiswahili Contemporary Version (NEN)",
+        .cuvs: "简体中文 · 新标点和合本 (CUVS)",
+        .cuvt: "繁體中文 · 新標點和合本 (CUVT)",
+        .irvhi: "हिन्दी · इंडियन रिवाइज्ड वर्जन (IRVHI)",
+        .bmyo: "Yorùbá · Open Yoruba Contemporary Bible (BMYO)",
+        .srk: "Hausa · Sabon Rai Don Kowa (SRK)",
+        .rusv: "Русский · Синодальный перевод (RUSV)"
     ]
 }
 

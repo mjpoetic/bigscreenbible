@@ -287,6 +287,7 @@ class BSBBridgeViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(BSBWidgetPlugin())
+        bridge?.registerPluginInstance(BSBReleasePlugin())
         bridge?.registerPluginInstance(BSBPrintPlugin())
         bridge?.registerPluginInstance(BSBBrowserPlugin())
         bridge?.registerPluginInstance(BSBAuthPlugin())

@@ -32,7 +32,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=20260713-refined" />
     <link rel="manifest" href="../site.webmanifest?v=20260713-refined" />
     <meta name="theme-color" content="#111d37" />
-    <script src="../assets/theme-catalog.js?v=2026.12.29.8"></script>
+    <script src="../assets/theme-catalog.js?v=2026.12.29.9"></script>
     <link rel="preload" href="../assets/fonts/cinzel-900-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,8 +43,8 @@
     <script>
       window.BigScreenBibleThemeCatalog.watchStoredTheme();
     </script>
-    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.29.8" />
-    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.29.8" />
+    <link rel="stylesheet" href="../assets/bible-app.css?v=2026.12.29.9" />
+    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2026.12.29.9" />
   </head>
   <body class="about-body">
     <a class="skip-link" href="#main-content">Skip to policy</a>
@@ -67,7 +67,7 @@
         <header class="policy-header">
           <p class="about-eyebrow">Big Screen Bible</p>
           <h1>Privacy Policy</h1>
-          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: December 28, 2026</span></p>
+          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: December 29, 2026</span></p>
           <div class="policy-summary">
             <p class="about-lead">Big Screen Bible is a Bible reader, study workspace, Scripture display tool, and Bible games experience. You can use its main reading features without creating an account.</p>
             <p>This policy explains what information the application handles, why it is used, and the choices available to you.</p>
@@ -112,11 +112,21 @@
           </ul>
           <p>This device data exists even if you do not create an account. It stays in that browser or app web view unless it is cleared, overwritten, or synced to an account as described below.</p>
 
+          <h3>iPhone and iPad updates</h3>
+          <p>The app remembers which release highlights you’ve seen and when it last requested a review or opened the review link. These preferences stay on the device and help prevent repeated prompts. Apple handles ratings and reviews. The app does not receive your rating or learn whether you submitted a review.</p>
+
+          <h3>Audio Bible and background sounds</h3>
+          <p>When you listen online, the recording provider receives a request for the audio file and connection information such as your IP address. Your sleep timer, listening position and mixer preferences are stored locally. On iPhone and iPad, selecting an additional sound online can download it to your device. Use Manage Downloads in Sounds to remove saved recordings.</p>
+
+          <h3>Presenter Remote</h3>
+          <p>When you connect devices using the same account, Supabase Realtime carries display names, commands, Scripture references, visible Scripture text and layout, and playback status over a private account channel. Saved presentation queues stay on the device where you created them.</p>
+
           <h3>Optional Voice Recall</h3>
           <p>When you tap Speak in Memorize, supported phones use on-device English speech recognition. Big Screen Bible does not save or upload your audio or transcript. You can also type. Your keyboard’s dictation feature follows your keyboard provider’s settings.</p>
 
           <h3>Account and sign-in information</h3>
           <p>If you create an email-and-password account, your email address and password are sent to Supabase Auth for account creation and sign-in. Supabase assigns a user ID and records the sign-in provider. Big Screen Bible's sync table uses the Supabase user ID; it does not contain your password.</p>
+          <p>If you choose Sign in with Apple, Supabase Auth verifies your Apple sign-in and associates the Apple account identifier with your Big Screen Bible account. The sign-in can include your email address or Apple relay address. On iPhone and iPad, the app also saves your name in your account if Apple provides it. Deleting an Apple-linked account requires a new Apple confirmation so the service can revoke access.</p>
           <p>If you choose Google Sign-In, Google sends Supabase the information allowed by the Google sign-in flow. The resulting Supabase authentication record may include your email address, name or display name, avatar URL, Google or provider identifiers, provider name, and Supabase user ID. Big Screen Bible reads the user ID for account data, the email address for the private account display, and may use the provider name as an editable suggestion when you create a social profile. It does not use the provider avatar URL as your Big Screen Bible social avatar.</p>
           <p>Supabase also stores the authentication session needed to keep you signed in and refresh your session. To support account switching without repeated sign-in, Big Screen Bible keeps a separate Supabase access-and-refresh-token session in browser storage for each remembered account. It does not store account passwords.</p>
 
@@ -153,6 +163,7 @@
           <ul>
             <li>App settings, including selected translations, appearance, reading, display, startup, and game preferences.</li>
             <li>Bookmarks, notes, highlights, reading history, and reading-streak information.</li>
+            <li>Supported game records, including scores and best times.</li>
             <li>Saved Memorize passages, their translations, and review progress. A removal marker lets the app sync deletions across devices.</li>
             <li>Reading plans and progress, plus reflections, prayers, personal prayer wall notes and prayer status saved under that account. Journal entries are separate from your social profile. Journal searches run on your device.</li>
             <li>The date and time when the sync record was last updated.</li>
@@ -196,7 +207,9 @@
             <li><strong>Supabase:</strong> authentication, account sessions, the user-sync database, and server-side Edge Functions.</li>
             <li><strong>Native app push services:</strong> Apple APNs on iOS and Google Firebase Cloud Messaging on Android receive the device token and notification content needed to deliver enabled notifications.</li>
             <li><strong>Browser and operating-system push services:</strong> delivery of notifications through the push service selected by your browser or device, which may be operated by Apple, Google, Mozilla, Microsoft, or another browser provider.</li>
+            <li><strong>Apple:</strong> optional Sign in with Apple, authorization revocation for Apple-linked accounts, and App Store ratings and reviews.</li>
             <li><strong>Google:</strong> optional Google Sign-In and Google Fonts. Google Sign-In is only used if you choose it. Journal handwriting and size choices are saved locally. The included handwriting fonts are bundled. Applying a custom family name while online requests that family from Google Fonts. Journal text is not sent with the request.</li>
+            <li><strong>Audio:</strong> Recordings may come from OpenBible.com, eBible.org, Internet Archive, Public Domain Audio Bibles, Crossway or YouVersion, depending on the translation and narrator.</li>
             <li><strong>Videos:</strong> Opening Videos loads video thumbnails from YouTube (<code>i.ytimg.com</code>), and choosing a video loads YouTube’s privacy-enhanced player (<code>youtube-nocookie.com</code>). YouTube receives the video ID, the site origin and connection information such as your IP address. Links open YouTube and each video’s creator site. Saved videos, watched status and dismissed suggestions are stored on this device. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google’s Privacy Policy</a>.</li>
             <li><strong>GitHub Pages:</strong> static website hosting for bigscreenbible.com.</li>
             <li><strong>Bible content providers:</strong> Crossway's ESV API, API.Bible for supported licensed translations, and YouVersion Platform for supported YouVersion content.</li>

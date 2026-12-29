@@ -77,11 +77,12 @@ struct ShortcutScripture {
         guard let book = aliases[name] ?? aliases[compact] ?? (compact.filter(\.isLetter).count >= 3 && matches.count == 1 ? matches.first : nil),
               let chapter = group(2).flatMap(Int.init) else { throw ScriptureError.reference }
         let key = "\(book) \(chapter)"
+        let chapterKey = version == "BBE" && book == "Psalm" ? "Psalms \(chapter)" : key
         let raw = try String(contentsOf: source, encoding: .utf8)
         guard raw.hasPrefix("window.BIGSCREEN_BIBLE_\(version)="), let start = raw.firstIndex(of: "{"), let end = raw.lastIndex(of: "}") else { throw ScriptureError.unavailable }
         let data = Data(raw[start...end].utf8)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any], root["code"] as? String == version, let chapters = root["chapters"] as? [String: [String: Any]],
-              let verses = chapters[key]?["verses"] as? [[String: Any]] else { throw ScriptureError.reference }
+              let verses = chapters[chapterKey]?["verses"] as? [[String: Any]] else { throw ScriptureError.reference }
         var requested = Set<Int>()
         var reference = key
         if let list = group(3) {

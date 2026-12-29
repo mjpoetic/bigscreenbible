@@ -1,16 +1,16 @@
 # Siri and Apple Shortcuts
 
-Build 9 updates interactive Scripture cards on iOS 26 and later, including iOS 27.
+Build 25 updates interactive Scripture cards on iOS 26 and later, including iOS 27.
 
 ## Compact card actions
 
-- **Show Bible Passage** displays bundled Scripture in the selected translation without opening the full app. Enter a full book name and chapter, or a verse/range within one chapter: `John 3:16`, `Psalm 23`, or `1 Corinthians 13:4–7`. The Translation field offers BSB (default), KJV, WEB, ASV, BBE, and YLT. Cards support up to 40 verses and return text for later Shortcuts steps. Invalid references show an error rather than opening an unrelated passage.
+- **Show Bible Passage** displays bundled Scripture in the selected translation without opening the full app. Enter a full book name and chapter, or a verse/range within one chapter: `John 3:16`, `Psalm 23`, or `1 Corinthians 13:4–7`. The Translation field offers BSB (default), KJV, WEB, ASV, BBE, YLT, NEN, CUVS, CUVT, IRVHI, BMYO, SRK, and RUSV. Enter the book name or abbreviation in English for any of the 13 translations. Cards support up to 40 verses and return text for later Shortcuts steps. Invalid references show an error rather than opening an unrelated passage.
 - **Show Verse of the Day** retrieves the existing daily verse. If the service cannot be reached, a cached verse for today or a clearly labeled bundled offline selection is used. The service request has an eight-second timeout.
 - Both cards include **Open in Big Screen Bible**, which opens that specific passage and translation in the reader.
 
 Try “Siri, show a passage in Big Screen Bible” (then provide a reference), or “Siri, show today's verse in Big Screen Bible.”
 
-Siri AI controls its presentation and may show its own text response instead of the custom card. The actions return both Scripture text and a dialog for that case. Card appearance and Siri recognition still require physical-device verification.
+Siri AI controls its presentation and may show its own text response instead of the custom card. The actions return Scripture text and a snippet for that case. Card appearance and Siri recognition still require physical-device verification.
 
 ## Existing foreground actions
 
@@ -20,7 +20,7 @@ The app refreshes App Shortcut registration on launch. This is not a verified fi
 
 ## Device verification
 
-Install build 9 and open the app once. In Shortcuts, add the new **Show** action rather than an existing **Open** action.
+Install build 25 and open the app once. In Shortcuts, add the new **Show** action rather than an existing **Open** action.
 
 1. Run each Show action with the app closed and confirm the full app stays closed.
 2. Check verse text, reference, translation, and the open-in-app button. Tap the button and verify the same passage opens.
