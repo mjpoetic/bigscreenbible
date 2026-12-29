@@ -236,9 +236,8 @@ const initialResolvedAppearance = resolveAppearance(
 );
 const defaultScriptureFont = "literata";
 const defaultPresentationScriptureFont = "montserrat";
+const presentationTopFonts = ["montserrat", "jost"];
 const scriptureFonts = [
-  { code: "montserrat", name: "Montserrat" },
-  { code: "jost", name: "Jost" },
   { code: "literata", name: "Literata" },
   { code: "libre", name: "Libre Baskerville" },
   { code: "lora", name: "Lora" },
@@ -249,6 +248,8 @@ const scriptureFonts = [
   { code: "manrope", name: "Manrope" },
   { code: "lexend", name: "Lexend" },
   { code: "opendyslexic", name: "OpenDyslexic" },
+  { code: "montserrat", name: "Montserrat" },
+  { code: "jost", name: "Jost" },
   { code: "custom", name: "Custom device or Google font" },
 ];
 const scriptureFontCodes = scriptureFonts.map((font) => font.code);
@@ -4824,8 +4825,14 @@ function plainSettingsChoices(items) {
   return items.map((item) => ({ value: item.code, label: item.name }));
 }
 
-function scriptureFontSettingsChoices() {
-  return scriptureFonts.map((font) => ({
+function scriptureFontSettingsChoices(bigScreen = false) {
+  const ordered = bigScreen
+    ? [
+        ...presentationTopFonts.map((code) => scriptureFonts.find((font) => font.code === code)).filter(Boolean),
+        ...scriptureFonts.filter((font) => !presentationTopFonts.includes(font.code)),
+      ]
+    : scriptureFonts;
+  return ordered.map((font) => ({
     value: font.code,
     label: font.name,
     fontPreview: font.code,
@@ -6753,6 +6760,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.5": [
+      "Reader and Parallel keep Literata first in the font list with Montserrat and Jost at the bottom above Custom font, while Big Screen keeps Montserrat and Jost at the top.",
+      "Fixed Big Screen settings search input, icon, placeholder, clear button, and empty-state colors so they follow the active Big Screen theme even when Reader uses the opposite light or dark mode.",
+    ],
     "2026.12.29.4": [
       "Presenter Remote settings are now available only in Big Screen Mode. In Reader and Parallel, customize the verse or highlighter toolbar to add a remote button that saves passages to your current presentation queue on this device.",
     ],
@@ -31584,7 +31595,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         ${settingsColorMenuMarkup("presentation", true)}
       <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Scripture font typeface typography custom Google font weight">
         <span>Scripture font</span>
-        ${settingsChoiceMarkup("presentationScriptureFontSelect", state.presentationScriptureFont, scriptureFontSettingsChoices(), {
+        ${settingsChoiceMarkup("presentationScriptureFontSelect", state.presentationScriptureFont, scriptureFontSettingsChoices(true), {
           label: "Scripture font",
           ariaLabel: "Change scripture font",
           selectClass: "scripture-font-select",

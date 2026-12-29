@@ -27902,8 +27902,36 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
 }
 
 /* Keep Big Screen settings search within the existing compact popover. */
-.presentation-settings-popover .settings-search { min-height: 38px; padding: 3px 8px; }
-.presentation-settings-popover .settings-search input { min-height: 30px; padding: 0; }
+.presentation-settings-popover .settings-search {
+  min-height: 38px;
+  padding: 3px 8px;
+  border-color: var(--presentation-button-border);
+  background: var(--presentation-button-bg);
+  color: inherit;
+}
+.presentation-settings-popover .settings-search:focus-within {
+  border-color: var(--presentation-accent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--presentation-accent) 18%, transparent);
+}
+.presentation-settings-popover .settings-search input {
+  min-height: 30px;
+  padding: 0;
+  color: inherit;
+}
+.presentation-settings-popover .settings-search-icon,
+.presentation-settings-popover .settings-search input::placeholder {
+  color: var(--presentation-muted);
+}
+.presentation-settings-popover .settings-search-clear {
+  background: var(--presentation-button-bg);
+  color: inherit;
+}
+.presentation-settings-popover .settings-search-empty {
+  color: var(--presentation-muted);
+}
+.presentation-settings-popover .settings-search-empty strong {
+  color: inherit;
+}
 .presentation-settings-popover [hidden] { display: none !important; }
 .presentation-settings-popover .presentation-settings-choice-field:has(> [hidden]:only-child) { display: none; }
 

@@ -115,12 +115,16 @@ assert.match(presentationSettingsPanelSource, /dual presentation dual version bi
 assert.match(presentationSettingsPanelSource, /presentationSettingsDeepSearchResultsMarkup\(\)/);
 const presentationDeepSearchSource = extractFunction("presentationSettingsDeepSearchResultsMarkup");
 assert.match(presentationDeepSearchSource, /presentationTextAlignmentSelect[\s\S]*?align alignment left center/);
+assert.match(source, /const defaultScriptureFont = "literata";/);
 assert.match(source, /const defaultPresentationScriptureFont = "montserrat";/);
-assert.match(source, /const scriptureFonts = \[\s*\{ code: "montserrat", name: "Montserrat" \},\s*\{ code: "jost", name: "Jost" \},/);
+assert.match(source, /const scriptureFonts = \[\s*\{ code: "literata", name: "Literata" \},[\s\S]*?\{ code: "montserrat", name: "Montserrat" \},\s*\{ code: "jost", name: "Jost" \},\s*\{ code: "custom", name: "Custom device or Google font" \},\s*\];/);
+assert.match(source, /const presentationTopFonts = \["montserrat", "jost"\];/);
+assert.match(presentationSettingsPanelSource, /scriptureFontSettingsChoices\(true\)/);
 assert.match(source, /presentationScriptureFont:\s*localStorage\.getItem\("lw_presentation_scripture_font"\) \|\| defaultPresentationScriptureFont,/);
 assert.match(source, /remote:\s*'<svg[^>]*>[\s\S]*?<rect x="6\.5" y="6"/);
 assert.match(readFileSync(new URL("../assets/presenter.js", import.meta.url), "utf8"), /\$\{icons\.remote\}/);
 assert.match(styles, /\.presentation-settings-popover \.presentation-settings-page-titlebar > strong \{[^}]*font-size: 15px;/);
+assert.match(styles, /\.presentation-settings-popover \.settings-search \{[^}]*border-color: var\(--presentation-button-border\);[\s\S]*?color: inherit;/);
 assert.match(styles, /\[data-scripture-font="montserrat"\]/);
 assert.match(styles, /\[data-scripture-font="jost"\]/);
 assert.match(extractFunction("presentation"), /presentationSettingsPanelMarkup\(version, customFontField\)/);

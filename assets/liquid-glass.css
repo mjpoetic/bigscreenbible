@@ -1187,6 +1187,22 @@ html[data-control-material="glass"] .settings-search .settings-search-clear {
 html[data-control-material="glass"] .settings-search .settings-search-clear:hover {
   background: color-mix(in srgb, var(--ink) 10%, var(--glass-solid));
 }
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search,
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search input,
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search .settings-search-clear {
+  color: var(--glass-ink);
+}
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search .settings-search-icon,
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search input::placeholder {
+  color: color-mix(in srgb, var(--glass-ink) 68%, transparent);
+}
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search .settings-search-clear:hover {
+  background: color-mix(in srgb, var(--glass-ink) 12%, var(--glass-solid));
+}
+html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search:focus-within {
+  border-color: color-mix(in srgb, var(--presentation-accent) 60%, var(--glass-edge));
+  box-shadow: var(--glass-shadow), 0 0 0 2px color-mix(in srgb, var(--presentation-accent) 22%, transparent);
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html[data-control-material="glass"] .settings-search,
   html[data-control-material="glass"] .settings-search .settings-search-clear {
@@ -1194,6 +1210,11 @@ html[data-control-material="glass"] .settings-search .settings-search-clear:hove
     border-color: var(--line);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search,
+  html[data-control-material="glass"] .presentation .presentation-settings-popover .settings-search .settings-search-clear {
+    background: var(--glass-solid);
+    border-color: var(--glass-edge);
   }
 }
 
