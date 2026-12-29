@@ -483,12 +483,12 @@ window.BSBPresenter = (() => {
     }
   }
 
-  function settingsRow(big) {
-    const base = big ? "presentation-settings-destination" : "settings-destination";
-    return `<button type="button" class="${big ? base : base + "-row"}" data-presenter-open data-settings-search-item
+  function settingsRow() {
+    const base = "presentation-settings-destination";
+    return `<button type="button" class="${base}" data-presenter-open data-settings-search-item
       data-settings-search-text="presenter remote control start presentation big screen queue" aria-haspopup="dialog">
       <span class="${base}-icon" aria-hidden="true">${icons.remote}</span>
-      <span class="${base}-copy"><strong>Presenter Remote</strong>${big ? "<small>Start presentation · Open remote</small>" : ""}</span>
+      <span class="${base}-copy"><strong>Presenter Remote</strong><small>Start presentation · Open remote</small></span>
       <span class="${base}-chevron" aria-hidden="true"></span>
     </button>`;
   }
@@ -597,13 +597,34 @@ window.BSBPresenter = (() => {
     syncChoice(edition);
   }
 
+  function readQueues(user) {
+    const lists = JSON.parse(localStorage.getItem(storageKey(user)));
+    if (lists === null || (Array.isArray(lists) && !lists.length)) return [{ name: "My queue", items: [] }];
+    if (!Array.isArray(lists) || !Array.isArray(lists[0]?.items)) throw Error("Invalid queue");
+    return lists;
+  }
+
+  function enqueue(ref, version) {
+    const user = state.authUser?.id;
+    if (!user) return showToast("Sign in to save passages to a presentation queue.");
+    if (ref.length > 160) return showToast("Select a shorter passage to queue.");
+    try {
+      const lists = readQueues(user);
+      lists[0].items.push({ ref, version });
+      localStorage.setItem(storageKey(user), JSON.stringify(lists));
+      showToast(ref + " added to " + lists[0].name);
+    } catch {
+      showToast("Unable to save this queue on this device.");
+    }
+  }
+
   function desk(display = "") {
     const name = displays.get(display)?.name;
     if (display && !name) return;
     delete dialog.dataset.target;
     let lists;
-    try { lists = JSON.parse(localStorage.getItem(storageKey(owner))); } catch { /* storage unavailable */ }
-    if (!Array.isArray(lists) || !lists.length) lists = [{ name: "My queue", items: [] }];
+    try { lists = readQueues(owner); }
+    catch { return showToast("Unable to read presentation queues on this device."); }
     controller = { display, lists, seen: 0, awake: false, searchId: 0, shown: new Set() };
     const versionPicker = (key, ariaLabel) => settingsChoiceMarkup(key, state.versions[0],
       bibleVersionSettingsChoices(), { ariaLabel, wide: true });
@@ -1083,7 +1104,7 @@ window.BSBPresenter = (() => {
   }
 
   return {
-    settingsRow, sync, stopAudio, forget(user) { localStorage.removeItem(storageKey(user)); },
+    settingsRow, enqueue, sync, stopAudio, forget(user) { localStorage.removeItem(storageKey(user)); },
     get active() { return Boolean(host || controller); },
     get open() { return Boolean(dialog); },
     get frozen() { return Boolean(host?.frozen); },

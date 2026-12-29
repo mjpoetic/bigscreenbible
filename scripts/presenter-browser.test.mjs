@@ -86,13 +86,42 @@ async function device(mode, width, height, { tab, profile = context, account = "
     });
     render();
   }, { mode, account });
-  if (!tab) await page.locator("[data-presenter-open]:visible").first().click();
+  if (!tab && mode === "big") await page.locator("[data-presenter-open]:visible").first().click();
   return page;
 }
 
 try {
+  const study = await device("reader", 1200, 800, { account: "study" });
+  for (const mode of ["reader", "parallel"]) {
+    await study.evaluate(mode => {
+      Object.assign(state, { mode, settingsOpen: true, paragraphLayout: true, versions: ["BSB", "KJV"], selectedVerses: [] });
+      render();
+    }, mode);
+    assert.equal(await study.locator("[data-presenter-open]:visible").count(), 0);
+    await study.evaluate(() => { state.settingsOpen = false; render(); });
+    if (mode === "reader") await study.click('[data-verse-actions="16"]');
+    else await study.evaluate(() => { state.selectedVerses = [16, 17, 19]; render(); });
+    const toolbar = mode === "reader" ? ".verse-action-menu" : ".selection-bar";
+    const queue = study.locator(toolbar + " [data-menu-queue]");
+    await queue.waitFor({ state: "attached" });
+    assert.equal(await queue.isVisible(), false);
+    await study.click(toolbar + " [data-customize-toolbar]");
+    await study.click("[data-row=data-menu-queue] [data-control]");
+    await study.click(".toolbar-customizer [data-done]");
+    await study.evaluate(() => { closeVerseActionMenu(true); render(); });
+    if (mode === "reader") await study.click('[data-verse-actions="16"]');
+    await queue.click();
+  }
+  await study.evaluate(() => {
+    Object.assign(state, { mode: "big", presentationSettingsOpen: true, selectedVerses: [] });
+    render();
+  });
+  await study.click("[data-presenter-open]");
+  await study.click("[data-do=prepare]");
+  assert.deepEqual(await study.locator(".pr-item [data-do=preview]").evaluateAll(items => items.map(item => item.firstChild.textContent)), ["John 3:16", "John 3:16-17, 19"]);
+  await study.close();
   const screen = await device("big", 1366, 768);
-  const remote = await device("reader", 390, 844);
+  const remote = await device("big", 390, 844);
   const command = action => remote.click(`[data-command="${action}"]`);
   const choose = async (key, option) => {
     await remote.click(`#pr-${key}Toggle`);
@@ -303,14 +332,14 @@ try {
   secondBrowser = await chromium.launch();
   const other = await secondBrowser.newContext();
   await other.route("**/*", serve);
-  const second = await device("reader", 1024, 768, { profile: other });
+  const second = await device("big", 1024, 768, { profile: other });
   await second.click("[data-display]");
   await second.waitForSelector('#pr-preview[data-mask="black"]');
   await second.click("[data-command=black]");
   await tab.waitForSelector('#pr-preview[data-mask="live"]');
   assert.equal(await screen.evaluate(() => document.documentElement.dataset.presenting), "live");
   await second.evaluate(() => { state.authUser = { id: "different" }; render(); });
-  await second.evaluate(() => { state.settingsOpen = true; render(); });
+  await second.evaluate(() => { state.presentationSettingsOpen = true; render(); });
   await second.locator("[data-presenter-open]:visible").first().click();
   await second.waitForSelector("#pr-connection");
   await tab.click("[data-command=blur]");

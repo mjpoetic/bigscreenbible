@@ -11489,7 +11489,7 @@ select {
     & :is([data-menu-bookmark], [data-menu-widget]) { --toolbar-glyph: light-dark(#28714b, #86d3a7); }
     & :is([data-menu-copy], #copySelection, [data-menu-link], #copySelectionLink) { --toolbar-glyph: light-dark(#325da0, #a8c5ff); }
     & :is([data-menu-share], #shareSelection, [data-menu-select]) { --toolbar-glyph: light-dark(#08736c, #81d6ce); }
-    & :is([data-menu-print], #printSelection, [data-customize-toolbar]) { --toolbar-glyph: light-dark(#7145a5, #c5a4f4); }
+    & :is([data-menu-queue], [data-menu-print], #printSelection, [data-customize-toolbar]) { --toolbar-glyph: light-dark(#7145a5, #c5a4f4); }
   }
 
   html[data-reader-toolbar-colors="on"] :is(.verse-action-menu, .selection-bar) :is(button svg, button[data-customize-toolbar]) {

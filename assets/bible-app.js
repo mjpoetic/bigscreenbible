@@ -6753,6 +6753,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.4": [
+      "Presenter Remote settings are now available only in Big Screen Mode. In Reader and Parallel, customize the verse or highlighter toolbar to add a remote button that saves passages to your current presentation queue on this device.",
+    ],
     "2026.12.29.3": [
       "Big Screen defaults to Montserrat at weight 700 with Jost right beneath it from Google Fonts. Existing saved font choices stay unchanged.",
       "Big Screen settings now rename Bilingual presentation to Dual presentation, use a remote icon for Presenter Remote, remove the extra Videos button from settings, search inside settings subpages (including Text alignment), and enlarge subpage titles, labels, and the Settings back button.",
@@ -6882,7 +6885,7 @@ function appReleaseNotesMarkup(label = "Installed version") {
       "Post a reflection for the day, reply or leave a heart. Review a separate copy before sharing from your journal. Your prayers and reading progress stay private.",
     ],
     "2026.12.26.3": [
-      "In Big Screen settings, open Presenter Remote to start a button-free presentation. Open Presenter Remote in Settings on a second device signed into the same account.",
+      "In Big Screen settings, open Presenter Remote to start a button-free presentation. Open Presenter Remote in Big Screen settings on a second device signed into the same account.",
       "Preview Scripture privately, prepare a queue, control the display or switch to large one-handed controls. Double-tap the display or press Escape to end remote control.",
     ],
     "2026.12.26.2": [
@@ -9771,7 +9774,6 @@ function mainSettingsRootMarkup(prefix = "") {
   ].join(" · ");
   return `
     ${settingsSearchMarkup(prefix)}
-    ${globalThis.window?.BSBPresenter?.settingsRow(false) || ""}
     <div class="settings-quick-controls" aria-label="Quick settings" data-settings-search-group>
       <div class="setting-group" data-settings-search-item data-settings-search-text="Bible version translation">
         <span class="setting-label">Bible version</span>
@@ -30266,6 +30268,7 @@ const studyToolbarSharedButtons = {
   references: ["data-menu-cross-ref", "crossRefSelection"],
   languages: ["data-menu-original-languages", "originalLanguagesSelection"],
   note: ["data-menu-note", "noteSelection"],
+  queue: ["data-menu-queue", "data-menu-queue"],
   bookmark: ["data-menu-bookmark", "data-menu-bookmark"],
   widget: ["data-menu-widget", "data-menu-widget"],
   memorize: ["data-menu-memorize", "memorizeSelection"],
@@ -30453,6 +30456,9 @@ function configureStudyToolbar(container, kind) {
     ["bookmark", "Bookmark", icons.bookmarkAdd],
     ...(window.Capacitor?.isNativePlatform?.() ? [["widget", "My favorite passage", icons.book]] : []),
   ];
+  if (["reader", "parallel"].includes(state.mode) && !window.BSBImportedReader?.isActive()) {
+    optional.push(["queue", "Add to presentation queue", icons.remote]);
+  }
   optional.forEach(([action, label, glyph]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -30467,6 +30473,7 @@ function configureStudyToolbar(container, kind) {
       const numbers = kind === "verse" ? [Number(container.closest(".verse-action-menu")?.dataset.verse)] : selectedVerseNumbers();
       const reference = formatReferenceLabel(state.reference, numbers);
       if (kind === "verse") closeVerseActionMenu(true);
+      if (action === "queue") window.BSBPresenter.enqueue(reference, state.versions[0]);
       if (action === "bookmark") toggleStudyBookmark(reference);
       if (action === "memorize") addMemoryPassage(reference);
       if (action === "share") sharePassage(numbers);
@@ -31557,7 +31564,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
     return `
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
-        ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
+        ${globalThis.window?.BSBPresenter?.settingsRow() || ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {
