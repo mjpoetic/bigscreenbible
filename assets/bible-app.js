@@ -6794,6 +6794,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.7": [
+      "Reader now matches Big Screen’s Verse of the Day heading and places the source link on its own line.",
+    ],
     "2026.12.29.6": [
       "Bundled Montserrat and Jost variable Latin WOFF2 fonts (with Inter and system-ui fallbacks) so Big Screen display typography renders cleanly even offline.",
       "Grouped Scripture font menus by purpose with Display / Projection first in Big Screen and Reading / Serif first in Reader and Parallel, tightened Big Screen display tracking, and added visual Style presets (Stage Bold, Editorial, Minimal) directly above Scripture font in Big Screen settings.",
@@ -46242,10 +46245,10 @@ function verseOfDayAttributionMarkup(className = "") {
   const attributionText = item?.sourceUrl
     ? "Verse of the Day courtesy of VerseoftheDay.com / Heartlight."
     : "Today's Verse on VerseoftheDay.com / Heartlight.";
-  if (className === "presentation-attribution") {
+  if (!className || className === "presentation-attribution") {
     const credit = item?.sourceUrl ? "VerseoftheDay.com / Heartlight" : "Today on VerseoftheDay.com";
     return `
-      <aside class="verse-of-day-attribution presentation-attribution" aria-label="Verse of the Day source">
+      <aside class="verse-of-day-attribution ${className || "reader-attribution"}" aria-label="Verse of the Day source">
         <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" title="${attributionText}" aria-label="${attributionText}">
           <strong>Verse of the Day</strong><span>${credit}</span>
         </a>
