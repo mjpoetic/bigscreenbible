@@ -6794,6 +6794,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.8": [
+      "Moved the Verse of the Day credit above the passage in Reader and adjusted longer readings to fit the available space while respecting text size preferences.",
+    ],
     "2026.12.29.7": [
       "Reader now matches Big Screen’s Verse of the Day heading and places the source link on its own line.",
     ],
@@ -21926,6 +21929,41 @@ function focusedReaderVerse(number, content, marker = "", footnote = "", numbers
   return `<p class="verse-of-day-copy imported-reader-verse" data-focused-reader-verse="${number}" tabindex="0" aria-label="Select ${escapeHtml(formatReferenceLabel(chapterKey, numbers))}">${marker}<span data-passage-copy-text data-ink-chapter="${escapeHtml(chapterKey)}" data-ink-version="${escapeHtml(state.sharedPassage?.version || state.versions[0])}" class="paragraph-verse ${highlightClassForColor(color)} ${selected ? "selected passage-selected" : ""}" ${highlightStyleForColor(color)}>${content}</span>${footnote}${verseNoteIndicatorsMarkup(number, chapterBookmarkStarts(chapterKey), chapterKey)}</p>`;
 }
 
+let dailyReaderObserver;
+function observeDailyReader() {
+  dailyReaderObserver?.disconnect();
+  if (!state.isVerseOfDayActive || state.mode !== "reader") return;
+  const pane = document.querySelector(".scripture:has(> .verse-of-day-reader #verseOfDayReference)");
+  if (!pane) return;
+  dailyReaderObserver ??= new ResizeObserver(fitDailyReader);
+  dailyReaderObserver.observe(pane);
+}
+
+function fitDailyReader() {
+  const daily = document.querySelector(".scripture > .verse-of-day-reader:has(#verseOfDayReference)");
+  const copy = daily?.querySelector(".verse-of-day-copy");
+  if (!copy) return;
+  const pane = daily.parentElement;
+  const available = pane.getBoundingClientRect().top + pane.clientHeight
+    - daily.getBoundingClientRect().top - pane.scrollTop - 16;
+  // Fit at the default scale so pinch zoom and accessibility preferences still enlarge the result.
+  daily.style.setProperty("--text-scale", "1");
+  daily.classList.remove("daily-fitted");
+  let high = Math.ceil(parseFloat(getComputedStyle(copy).fontSize));
+  let low = Math.ceil(computedTextFonts().verse / state.textScale * 1.06);
+  if (daily.offsetHeight > available || high < low) {
+    daily.classList.add("daily-fitted");
+    while (low < high) {
+      const size = Math.ceil((low + high) / 2);
+      daily.style.setProperty("--daily-size", size + "px");
+      if (daily.offsetHeight <= available) low = size;
+      else high = size - 1;
+    }
+    daily.style.setProperty("--daily-size", low + "px");
+  }
+  daily.style.removeProperty("--text-scale");
+}
+
 function verseOfDayReaderView(interactive = false) {
   const item = state.verseOfDayItem;
   if (!item) return "";
@@ -21933,6 +21971,7 @@ function verseOfDayReaderView(interactive = false) {
   return `
     ${interactive ? selectionBar() : ""}
     <section class="verse-of-day-reader" aria-labelledby="verseOfDayReference">
+      ${verseOfDayAttributionMarkup()}
       <h1 class="section-title" id="verseOfDayReference"><button class="verse-of-day-reference-picker" type="button" data-passage-picker aria-label="Choose passage, currently ${escapeHtml(verseOfDayReferenceLabel(item))}" aria-haspopup="dialog" aria-expanded="${state.focusWorkspacePanel === "Verse"}">${escapeHtml(verseOfDayReferenceLabel(item))}</button>${audioBibleButton()}${window.BSBVideos?.chapterButton() || ""}</h1>
       ${interactive ? entries.map((entry) => focusedReaderVerse(entry.verse, escapeHtml(entry.text), "", "", expandedVersionVerseNumbers(state.reference, [entry.verse], state.versions[0]))).join("") : `<p class="verse-of-day-copy">${entries.map((entry) => escapeHtml(entry.text)).join(" ")}</p>`}
       <div class="verse-of-day-actions">
@@ -21945,7 +21984,6 @@ function verseOfDayReaderView(interactive = false) {
           <span>Memorize</span>
         </button>
       </div>
-      ${verseOfDayAttributionMarkup()}
       ${apiBibleAttributionMarkup([state.versions[0]])}
     </section>
   `;
@@ -33743,6 +33781,7 @@ function bindEvents() {
   brandVerseOfDay?.addEventListener("pointerleave", endFocusBrandVersionHold);
   brandVerseOfDay?.addEventListener("contextmenu", suppressFocusBrandContextMenu);
   bindFocusedReaderVerseSelection();
+  observeDailyReader();
   bindSharedPassageSections();
   document.getElementById("verseOfDayReadInBible")?.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -45740,6 +45779,7 @@ window.addEventListener("resize", () => {
   }
 });
 document.fonts?.addEventListener("loadingdone", () => {
+  if (state.isVerseOfDayActive && state.mode === "reader") fitDailyReader();
   if (state.mode !== "big") return;
   presentationFit = null;
   fitPresentationText();

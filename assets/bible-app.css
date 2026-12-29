@@ -10475,6 +10475,22 @@ select {
   margin: clamp(18px, 5vh, 64px) auto 0;
 }
 
+#app .scripture > .verse-of-day-reader:has(#verseOfDayReference) {
+  margin-top: 0;
+}
+#app .scripture #verseOfDayReference {
+  margin: 0 0 10px;
+}
+#app .scripture .verse-of-day-reader:has(#verseOfDayReference) .verse-of-day-copy {
+  line-height: 1.4;
+}
+#app .scripture .verse-of-day-reader.daily-fitted .verse-of-day-copy {
+  font-size: calc(var(--daily-size) * var(--text-scale, 1));
+}
+#app .scripture .verse-of-day-actions {
+  margin-top: 16px;
+}
+
 .verse-of-day-reference-picker {
   padding: 0;
   border: 0;
@@ -14911,12 +14927,13 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 #app .verse-of-day-attribution.reader-attribution {
   font-size: 13px;
   line-height: 1.25;
-  text-align: center;
+  margin: 0 0 12px;
+  text-align: left;
 }
-#app .verse-of-day-attribution.reader-attribution a {
+#app .verse-of-day-reader .verse-of-day-attribution.reader-attribution a {
   width: fit-content;
   max-width: 100%;
-  margin-inline: auto;
+  align-items: flex-start;
 }
 #app .verse-of-day-attribution.reader-attribution a,
 #app .presentation > .verse-of-day-attribution a {
