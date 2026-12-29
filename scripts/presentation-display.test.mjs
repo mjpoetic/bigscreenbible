@@ -19,6 +19,12 @@ function extractFunction(name) {
   throw new Error(`Could not extract ${name} from bible-app.js`);
 }
 
+const referencePosition = vm.runInNewContext(`(${extractFunction("normalizePresentationReferencePosition")})`);
+for (const value of [null, undefined, "", "invalid", "below"]) {
+  assert.equal(referencePosition(value), "below");
+}
+assert.equal(referencePosition("above"), "above");
+
 const scaleContext = {};
 vm.createContext(scaleContext);
 vm.runInContext(`

@@ -962,7 +962,7 @@ const state = {
   presentationStarCount: normalizePresentationStarCount(localStorage.getItem("lw_presentation_star_count")),
   presentationMotionIntensity: normalizePresentationMotionIntensity(localStorage.getItem("lw_presentation_motion_intensity")),
   presentationTextAlignment: localStorage.getItem("lw_presentation_text_alignment") === "left" ? "left" : "center",
-  presentationReferencePosition: localStorage.getItem("lw_presentation_reference_position") === "below" ? "below" : "above",
+  presentationReferencePosition: normalizePresentationReferencePosition(localStorage.getItem("lw_presentation_reference_position")),
   presentationTextScale: Number(localStorage.getItem("lw_presentation_text_scale") || defaultPresentationTextScale),
   startupMode: normalizeStartupMode(localStorage.getItem("lw_startup_mode"), localStorage.getItem("lw_start_big_screen") !== "false"),
   startVerseOfDay: localStorage.getItem("lw_start_verse_of_day") !== "false",
@@ -6749,6 +6749,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.28.23": [
+      "Big Screen now places the reference below Scripture by default. Your saved position still applies.",
+    ],
     "2026.12.28.22": [
       "Share buttons now use an upward arrow rising from a tray throughout Big Screen Bible.",
     ],
@@ -20287,7 +20290,7 @@ function applyCloudSnapshot(snapshot) {
   state.presentationStarCount = normalizePresentationStarCount(settings.presentationStarCount ?? localStorage.getItem("lw_presentation_star_count"));
   state.presentationMotionIntensity = normalizePresentationMotionIntensity(settings.presentationMotionIntensity ?? localStorage.getItem("lw_presentation_motion_intensity"));
   state.presentationTextAlignment = (settings.presentationTextAlignment ?? localStorage.getItem("lw_presentation_text_alignment")) === "left" ? "left" : "center";
-  state.presentationReferencePosition = (settings.presentationReferencePosition ?? localStorage.getItem("lw_presentation_reference_position")) === "below" ? "below" : "above";
+  state.presentationReferencePosition = normalizePresentationReferencePosition(settings.presentationReferencePosition ?? localStorage.getItem("lw_presentation_reference_position"));
   state.presentationTextScale = clampPresentationTextScale(
     Number(settings.presentationTextScale ?? localStorage.getItem("lw_presentation_text_scale")) || defaultPresentationTextScale,
   );
@@ -31543,7 +31546,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <div class="presentation-settings-choice-field">
         <span>Reference position</span>
         ${settingsChoiceMarkup("presentationReferencePositionSelect", state.presentationReferencePosition, [
-          { value: "above", label: "Above Scripture (default)" }, { value: "below", label: "Below Scripture" },
+          { value: "above", label: "Above Scripture" }, { value: "below", label: "Below Scripture (default)" },
         ], { label: "Reference position", ariaLabel: "Big Screen reference position", selectClass: "presentation-theme-select" })}
       </div>
       <div class="presentation-settings-choice-field setting-tooltip-area" data-tooltip="${escapeHtml(themeFamilySettingsTooltip("Big Screen"))}">
@@ -34422,7 +34425,7 @@ function bindEvents() {
     render();
   });
   document.getElementById("presentationReferencePositionSelect")?.addEventListener("change", (event) => {
-    state.presentationReferencePosition = event.target.value === "below" ? "below" : "above";
+    state.presentationReferencePosition = normalizePresentationReferencePosition(event.target.value);
     localStorage.setItem("lw_presentation_reference_position", state.presentationReferencePosition);
     scheduleCloudSync();
     render();
@@ -44295,6 +44298,10 @@ function isTypingTarget(target) {
 
 function clampTextScale(value) {
   return Math.round(Math.min(1.6, Math.max(0.8, Number(value) || 1)) * 10) / 10;
+}
+
+function normalizePresentationReferencePosition(value) {
+  return value === "above" ? "above" : "below";
 }
 
 function clampPresentationTextScale(value) {
