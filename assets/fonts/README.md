@@ -15,6 +15,19 @@ Google Fonts CSS API on 2026-09-26; its SIL Open Font License is included.
 
 - Cinzel: https://github.com/google/fonts/tree/main/ofl/cinzel
 
+## Big Screen display fonts
+
+Montserrat and Jost variable Latin WOFF2 files (normal and italic, weights
+100–900) are bundled for instant online and offline rendering in Big Screen
+Mode and Reader Mode. They are declared in `assets/bible-app.css` with Latin
+`unicode-range` descriptors so Google Fonts still supplies extended character
+sets when online. Downloaded unmodified from the Google Fonts CSS API on
+2026-12-29; their SIL Open Font Licenses are included as `Montserrat-OFL.txt`
+and `Jost-OFL.txt`.
+
+- Montserrat: https://github.com/google/fonts/tree/main/ofl/montserrat
+- Jost: https://github.com/google/fonts/tree/main/ofl/jost
+
 ## Offline default reading fonts
 
 Inter (400/500/600/700) and Literata (400/600/700) are bundled for the native

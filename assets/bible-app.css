@@ -47,6 +47,43 @@
   src: url("./fonts/cinzel-900-latin.woff2") format("woff2");
 }
 
+/* Bundled Big Screen display fonts (Latin variable subsets, 100–900). */
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/montserrat-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/montserrat-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/jost-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/jost-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Search moves its floating controls above the keyboard while the scripture
    keeps the same reading canvas throughout keyboard opening and dismissal. */
 html[data-scripture-search="true"] .app-shell,
@@ -159,12 +196,12 @@ html:has(#verseActionMenu:not([data-customizing], .motion-exit), .selection-bar:
 
 [data-scripture-font="montserrat"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Montserrat", Arial, sans-serif;
+  --scripture-font: "Montserrat", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="jost"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Jost", Arial, sans-serif;
+  --scripture-font: "Jost", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="lora"] {
@@ -189,22 +226,22 @@ html:has(#verseActionMenu:not([data-customizing], .motion-exit), .selection-bar:
 
 [data-scripture-font="noto-sans"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Noto Sans", Arial, sans-serif;
+  --scripture-font: "Noto Sans", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="figtree"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Figtree", Arial, sans-serif;
+  --scripture-font: "Figtree", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="source-sans"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Source Sans 3", Arial, sans-serif;
+  --scripture-font: "Source Sans 3", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="manrope"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Manrope", Arial, sans-serif;
+  --scripture-font: "Manrope", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font="opendyslexic"] {
@@ -214,7 +251,7 @@ html:has(#verseActionMenu:not([data-customizing], .motion-exit), .selection-bar:
 
 [data-scripture-font="lexend"] {
   --scripture-heading-font: var(--scripture-font);
-  --scripture-font: "Lexend", Arial, sans-serif;
+  --scripture-font: "Lexend", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 [data-scripture-font] {
@@ -2267,11 +2304,11 @@ button {
 }
 
 .settings-choice-option-content[data-font-preview="montserrat"] {
-  --settings-choice-preview-font: "Montserrat", Arial, sans-serif;
+  --settings-choice-preview-font: "Montserrat", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="jost"] {
-  --settings-choice-preview-font: "Jost", Arial, sans-serif;
+  --settings-choice-preview-font: "Jost", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="literata"] {
@@ -2291,19 +2328,19 @@ button {
 }
 
 .settings-choice-option-content[data-font-preview="noto-sans"] {
-  --settings-choice-preview-font: "Noto Sans", Arial, sans-serif;
+  --settings-choice-preview-font: "Noto Sans", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="figtree"] {
-  --settings-choice-preview-font: "Figtree", Arial, sans-serif;
+  --settings-choice-preview-font: "Figtree", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="source-sans"] {
-  --settings-choice-preview-font: "Source Sans 3", Arial, sans-serif;
+  --settings-choice-preview-font: "Source Sans 3", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="manrope"] {
-  --settings-choice-preview-font: "Manrope", Arial, sans-serif;
+  --settings-choice-preview-font: "Manrope", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="opendyslexic"] {
@@ -2311,7 +2348,7 @@ button {
 }
 
 .settings-choice-option-content[data-font-preview="lexend"] {
-  --settings-choice-preview-font: "Lexend", Arial, sans-serif;
+  --settings-choice-preview-font: "Lexend", "Inter", system-ui, -apple-system, Arial, sans-serif;
 }
 
 .settings-choice-option-content[data-font-preview="custom"] {
@@ -14524,6 +14561,156 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   max-width: 100%;
   --presentation-base-size: clamp(34px, 5.8vw, 240px);
   font: var(--scripture-font-weight, 700) max(16px, var(--presentation-base-size) * var(--presentation-fit-scale, 1)) / var(--presentation-line-height, 1.12) var(--scripture-font);
+  letter-spacing: var(--presentation-letter-spacing, normal);
+}
+
+.presentation[data-scripture-font="montserrat"] .presentation-copy {
+  --presentation-letter-spacing: -0.02em;
+}
+
+.presentation[data-scripture-font="jost"] .presentation-copy {
+  --presentation-letter-spacing: -0.015em;
+}
+
+.presentation-style-presets-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.presentation-settings-popover .presentation-style-presets-custom {
+  color: var(--presentation-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.presentation-style-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.presentation-style-preset {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  padding: 4px 4px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease;
+}
+
+.presentation-style-preset:hover,
+.presentation-style-preset:focus-visible {
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+  outline: 0;
+}
+
+.presentation-style-preset[aria-pressed="true"] {
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--presentation-accent) 12%, transparent);
+}
+
+.presentation-style-preset[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  color: #152241;
+  font: 800 10px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+[data-presentation-scheme="light"] .presentation .presentation-style-preset[aria-pressed="true"]::after {
+  background: var(--presentation-accent);
+  color: #fff;
+}
+
+.presentation-settings-popover .presentation-style-preset-preview {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(16, 26, 44, 0.92), rgba(26, 39, 64, 0.88));
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: none;
+}
+
+[data-presentation-scheme="light"] .presentation .presentation-style-preset-preview {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(244, 239, 230, 0.9));
+  color: inherit;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.presentation-style-preset[data-preset-align="left"] .presentation-style-preset-preview {
+  align-items: flex-start;
+}
+
+.presentation-style-preset[data-preset-ref="above"] .presentation-style-preset-preview {
+  flex-direction: column;
+}
+
+.presentation-style-preset-preview b {
+  font-weight: var(--preset-weight, 700);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.presentation-style-preset[data-preset-font="montserrat"] .presentation-style-preset-preview b {
+  font-family: "Montserrat", "Inter", system-ui, -apple-system, Arial, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.presentation-style-preset[data-preset-font="literata"] .presentation-style-preset-preview b {
+  font-family: "Literata", Georgia, serif;
+}
+
+.presentation-style-preset[data-preset-font="jost"] .presentation-style-preset-preview b {
+  font-family: "Jost", "Inter", system-ui, -apple-system, Arial, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.presentation-style-preset-ref {
+  display: block;
+  width: 24px;
+  height: 2px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.58;
+}
+
+.presentation-settings-popover .presentation-style-preset-name {
+  overflow: hidden;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 @media (hover: hover) and (pointer: fine) {

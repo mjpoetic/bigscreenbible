@@ -236,22 +236,35 @@ const initialResolvedAppearance = resolveAppearance(
 );
 const defaultScriptureFont = "literata";
 const defaultPresentationScriptureFont = "montserrat";
-const presentationTopFonts = ["montserrat", "jost"];
+const scriptureFontGroups = Object.freeze({
+  display: "Display / Projection",
+  serif: "Reading / Serif",
+  sans: "Clean Sans",
+  accessibility: "Accessibility",
+  custom: "Custom",
+});
+const presentationFontGroupOrder = ["display", "serif", "sans", "accessibility", "custom"];
+const readerFontGroupOrder = ["serif", "sans", "accessibility", "display", "custom"];
 const scriptureFonts = [
-  { code: "literata", name: "Literata" },
-  { code: "libre", name: "Libre Baskerville" },
-  { code: "lora", name: "Lora" },
-  { code: "crimson", name: "Crimson Text" },
-  { code: "noto-sans", name: "Noto Sans" },
-  { code: "figtree", name: "Figtree" },
-  { code: "source-sans", name: "Source Sans 3" },
-  { code: "manrope", name: "Manrope" },
-  { code: "lexend", name: "Lexend" },
-  { code: "opendyslexic", name: "OpenDyslexic" },
-  { code: "montserrat", name: "Montserrat" },
-  { code: "jost", name: "Jost" },
-  { code: "custom", name: "Custom device or Google font" },
+  { code: "literata", name: "Literata", group: "serif" },
+  { code: "libre", name: "Libre Baskerville", group: "serif" },
+  { code: "lora", name: "Lora", group: "serif" },
+  { code: "crimson", name: "Crimson Text", group: "serif" },
+  { code: "noto-sans", name: "Noto Sans", group: "sans" },
+  { code: "figtree", name: "Figtree", group: "sans" },
+  { code: "source-sans", name: "Source Sans 3", group: "sans" },
+  { code: "manrope", name: "Manrope", group: "sans" },
+  { code: "lexend", name: "Lexend", group: "accessibility" },
+  { code: "opendyslexic", name: "OpenDyslexic", group: "accessibility" },
+  { code: "montserrat", name: "Montserrat", group: "display" },
+  { code: "jost", name: "Jost", group: "display" },
+  { code: "custom", name: "Custom device or Google font", group: "custom" },
 ];
+const presentationStylePresets = Object.freeze([
+  { id: "stage-bold", name: "Stage Bold", shortName: "Stage Bold", detail: "Montserrat · 700 · Center · Ref below", font: "montserrat", weight: 700, alignment: "center", referencePosition: "below" },
+  { id: "classic-editorial", name: "Classic Editorial", shortName: "Editorial", detail: "Literata · 400 · Left · Ref above", font: "literata", weight: 400, alignment: "left", referencePosition: "above" },
+  { id: "soft-minimal", name: "Soft Minimal", shortName: "Minimal", detail: "Jost · 500 · Center · Ref below", font: "jost", weight: 500, alignment: "center", referencePosition: "below" },
+]);
 const scriptureFontCodes = scriptureFonts.map((font) => font.code);
 const genericCustomFontFamilies = new Set([
   "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui",
@@ -4826,17 +4839,38 @@ function plainSettingsChoices(items) {
 }
 
 function scriptureFontSettingsChoices(bigScreen = false) {
-  const ordered = bigScreen
-    ? [
-        ...presentationTopFonts.map((code) => scriptureFonts.find((font) => font.code === code)).filter(Boolean),
-        ...scriptureFonts.filter((font) => !presentationTopFonts.includes(font.code)),
-      ]
-    : scriptureFonts;
+  const order = bigScreen ? presentationFontGroupOrder : readerFontGroupOrder;
+  const ordered = order.flatMap((group) => scriptureFonts.filter((font) => font.group === group));
   return ordered.map((font) => ({
     value: font.code,
     label: font.name,
     fontPreview: font.code,
+    group: scriptureFontGroups[font.group],
   }));
+}
+
+function activePresentationStylePreset() {
+  return presentationStylePresets.find((preset) => (
+    state.presentationScriptureFont === preset.font
+    && state.presentationCustomScriptureFontWeight === preset.weight
+    && state.presentationTextAlignment === preset.alignment
+    && state.presentationReferencePosition === preset.referencePosition
+  ))?.id || "";
+}
+
+function applyPresentationStylePreset(presetId) {
+  const preset = presentationStylePresets.find((entry) => entry.id === presetId);
+  if (!preset) return;
+  state.presentationScriptureFont = preset.font;
+  localStorage.setItem("lw_presentation_scripture_font", preset.font);
+  state.presentationScriptureFontWeights[`font:${preset.font}`] = { weight: preset.weight, updatedAt: Date.now() };
+  restoreScriptureFontWeight(true);
+  state.presentationTextAlignment = preset.alignment;
+  localStorage.setItem("lw_presentation_text_alignment", preset.alignment);
+  state.presentationReferencePosition = preset.referencePosition;
+  localStorage.setItem("lw_presentation_reference_position", preset.referencePosition);
+  scheduleCloudSync();
+  render();
 }
 
 function bibleVersionSettingsChoices() {
@@ -6760,6 +6794,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.6": [
+      "Bundled Montserrat and Jost variable Latin WOFF2 fonts (with Inter and system-ui fallbacks) so Big Screen display typography renders cleanly even offline.",
+      "Grouped Scripture font menus by purpose with Display / Projection first in Big Screen and Reading / Serif first in Reader and Parallel, tightened Big Screen display tracking, and added visual Style presets (Stage Bold, Editorial, Minimal) directly above Scripture font in Big Screen settings.",
+    ],
     "2026.12.29.5": [
       "Reader and Parallel keep Literata first in the font list with Montserrat and Jost at the bottom above Custom font, while Big Screen keeps Montserrat and Jost at the top.",
       "Fixed Big Screen settings search input, icon, placeholder, clear button, and empty-state colors so they follow the active Big Screen theme even when Reader uses the opposite light or dark mode.",
@@ -31568,6 +31606,29 @@ function presentationBackgroundMotionMarkup() {
   return `<div class="presentation-motion" data-motion="${motion}" data-intensity="${intensity}" aria-hidden="true">${layers}</div>${motion === "stars" ? "" : '<div class="presentation-motion-shade" aria-hidden="true"></div>'}`;
 }
 
+function presentationStylePresetsMarkup() {
+  const activeId = activePresentationStylePreset();
+  return `
+    <div class="presentation-settings-choice-field presentation-style-presets-field" data-settings-search-item data-settings-search-text="style presets stage bold classic editorial soft minimal font weight alignment reference preset display projection">
+      <div class="presentation-style-presets-heading">
+        <span>Style presets</span>
+        ${activeId ? "" : `<small class="presentation-style-presets-custom">Custom</small>`}
+      </div>
+      <div class="presentation-style-presets" id="presentationStylePresets" role="group" aria-label="Big Screen style presets">
+        ${presentationStylePresets.map((preset) => `
+          <button type="button" class="presentation-style-preset" data-presentation-style-preset="${preset.id}" data-preset-font="${preset.font}" data-preset-align="${preset.alignment}" data-preset-ref="${preset.referencePosition}" aria-pressed="${activeId === preset.id}" title="${escapeHtml(`${preset.name} — ${preset.detail}`)}" aria-label="${escapeHtml(`${preset.name}: ${preset.detail}`)}">
+            <span class="presentation-style-preset-preview" aria-hidden="true">
+              <i class="presentation-style-preset-ref"></i>
+              <b style="--preset-weight: ${preset.weight}">Aa</b>
+            </span>
+            <span class="presentation-style-preset-name">${escapeHtml(preset.shortName)}</span>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
 function presentationSettingsPanelMarkup(version, customFontField = "") {
   const page = presentationSettingsPages[state.presentationSettingsPage] ? state.presentationSettingsPage : "root";
   const transitionClass = presentationSettingsPageTransition ? `presentation-settings-page-${presentationSettingsPageTransition}` : "";
@@ -31593,6 +31654,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ], { ariaLabel: "Second Bible version", wide: true })}
         </div>
         ${settingsColorMenuMarkup("presentation", true)}
+        ${presentationStylePresetsMarkup()}
       <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Scripture font typeface typography custom Google font weight">
         <span>Scripture font</span>
         ${settingsChoiceMarkup("presentationScriptureFontSelect", state.presentationScriptureFont, scriptureFontSettingsChoices(true), {
@@ -34528,6 +34590,9 @@ function bindEvents() {
     scheduleCloudSync();
   });
   document.getElementById("presentationVideoPlay")?.addEventListener("click", () => syncPresentationVideo(document.querySelector(".presentation-background-video")));
+  document.querySelectorAll("[data-presentation-style-preset]").forEach((button) => {
+    button.addEventListener("click", () => applyPresentationStylePreset(button.dataset.presentationStylePreset));
+  });
   document.getElementById("presentationTextAlignmentSelect")?.addEventListener("change", (event) => {
     state.presentationTextAlignment = event.target.value === "left" ? "left" : "center";
     localStorage.setItem("lw_presentation_text_alignment", state.presentationTextAlignment);

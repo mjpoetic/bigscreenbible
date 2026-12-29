@@ -117,9 +117,16 @@ const presentationDeepSearchSource = extractFunction("presentationSettingsDeepSe
 assert.match(presentationDeepSearchSource, /presentationTextAlignmentSelect[\s\S]*?align alignment left center/);
 assert.match(source, /const defaultScriptureFont = "literata";/);
 assert.match(source, /const defaultPresentationScriptureFont = "montserrat";/);
-assert.match(source, /const scriptureFonts = \[\s*\{ code: "literata", name: "Literata" \},[\s\S]*?\{ code: "montserrat", name: "Montserrat" \},\s*\{ code: "jost", name: "Jost" \},\s*\{ code: "custom", name: "Custom device or Google font" \},\s*\];/);
-assert.match(source, /const presentationTopFonts = \["montserrat", "jost"\];/);
+assert.match(source, /const scriptureFonts = \[\s*\{ code: "literata", name: "Literata", group: "serif" \},[\s\S]*?\{ code: "montserrat", name: "Montserrat", group: "display" \},\s*\{ code: "jost", name: "Jost", group: "display" \},\s*\{ code: "custom", name: "Custom device or Google font", group: "custom" \},\s*\];/);
+assert.match(source, /const presentationFontGroupOrder = \["display", "serif", "sans", "accessibility", "custom"\];/);
+assert.match(source, /const readerFontGroupOrder = \["serif", "sans", "accessibility", "display", "custom"\];/);
 assert.match(presentationSettingsPanelSource, /scriptureFontSettingsChoices\(true\)/);
+assert.match(presentationSettingsPanelSource, /presentationStylePresetsMarkup\(\)/);
+assert.match(extractFunction("presentationStylePresetsMarkup"), /presentationStylePresets\.map/);
+assert.match(styles, /src: url\("\.\/fonts\/montserrat-latin\.woff2"\) format\("woff2"\);/);
+assert.match(styles, /src: url\("\.\/fonts\/jost-latin\.woff2"\) format\("woff2"\);/);
+assert.match(styles, /\[data-scripture-font="montserrat"\] \{[^}]*"Montserrat", "Inter", system-ui, -apple-system, Arial, sans-serif;/);
+assert.match(styles, /\[data-scripture-font="jost"\] \{[^}]*"Jost", "Inter", system-ui, -apple-system, Arial, sans-serif;/);
 assert.match(source, /presentationScriptureFont:\s*localStorage\.getItem\("lw_presentation_scripture_font"\) \|\| defaultPresentationScriptureFont,/);
 assert.match(source, /remote:\s*'<svg[^>]*>[\s\S]*?<rect x="6\.5" y="6"/);
 assert.match(readFileSync(new URL("../assets/presenter.js", import.meta.url), "utf8"), /\$\{icons\.remote\}/);
