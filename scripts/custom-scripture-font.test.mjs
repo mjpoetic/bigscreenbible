@@ -316,7 +316,7 @@ vm.runInContext(`
   ${extractFunction("scriptureFontWeightMarkup")}
   ${extractFunction("settingsScriptureFontMarkup")}
 `, fontSettingsContext);
-for (const font of ["lora", "libre", "literata", "crimson", "noto-sans", "figtree", "source-sans", "manrope", "opendyslexic", "lexend", "custom"]) {
+for (const font of ["montserrat", "jost", "lora", "libre", "literata", "crimson", "noto-sans", "figtree", "source-sans", "manrope", "opendyslexic", "lexend", "custom"]) {
   fontSettingsContext.state.scriptureFont = font;
   for (const prefix of ["", "mobile"]) {
     const markup = fontSettingsContext.settingsScriptureFontMarkup(prefix);

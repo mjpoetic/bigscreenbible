@@ -514,15 +514,6 @@ html[data-control-material="glass"] :is(.bv-row, .bv-card-actions) :is(.bv-play,
   width: 21px;
   height: 21px;
 }
-.presentation .presentation-settings-popover .bv-picker {
-  color: var(--presentation-accent, var(--teal));
-  background: var(--presentation-button-bg, color-mix(in srgb, var(--teal) 10%, transparent));
-  border: 1px solid var(--presentation-button-border, transparent);
-}
-.presentation .presentation-settings-popover .bv-picker:is(:hover, :focus-visible) {
-  border-color: var(--presentation-accent, var(--teal));
-  text-decoration: none;
-}
 
 /* Big Screen themed library (Phase 2). */
 .bv-dialog.bv-big {

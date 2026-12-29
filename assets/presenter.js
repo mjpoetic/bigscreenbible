@@ -487,7 +487,7 @@ window.BSBPresenter = (() => {
     const base = big ? "presentation-settings-destination" : "settings-destination";
     return `<button type="button" class="${big ? base : base + "-row"}" data-presenter-open data-settings-search-item
       data-settings-search-text="presenter remote control start presentation big screen queue" aria-haspopup="dialog">
-      <span class="${base}-icon" aria-hidden="true">${icons.screen}</span>
+      <span class="${base}-icon" aria-hidden="true">${icons.remote}</span>
       <span class="${base}-copy"><strong>Presenter Remote</strong>${big ? "<small>Start presentation · Open remote</small>" : ""}</span>
       <span class="${base}-chevron" aria-hidden="true"></span>
     </button>`;

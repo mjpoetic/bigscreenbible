@@ -763,6 +763,13 @@ html[data-control-material="glass"] .presentation .presentation-settings-popover
   background: linear-gradient(145deg, var(--glass-reflection), transparent 62%), var(--glass-fill);
   box-shadow: var(--glass-shadow);
   color: var(--glass-ink);
+  min-height: 38px;
+}
+html[data-control-material="glass"] .presentation .presentation-settings-popover [data-presentation-settings-back] {
+  padding: 0 12px 0 8px;
+  box-shadow: inset 0 1px 0 var(--glass-light);
+}
+html[data-control-material="glass"] .presentation .presentation-settings-popover .app-update-button {
   min-height: 44px;
 }
 html[data-control-material="glass"] .presentation .presentation-settings-popover .app-update-button.primary-btn {

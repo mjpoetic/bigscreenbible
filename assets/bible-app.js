@@ -235,7 +235,10 @@ const initialResolvedAppearance = resolveAppearance(
   Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches),
 );
 const defaultScriptureFont = "literata";
+const defaultPresentationScriptureFont = "montserrat";
 const scriptureFonts = [
+  { code: "montserrat", name: "Montserrat" },
+  { code: "jost", name: "Jost" },
   { code: "literata", name: "Literata" },
   { code: "libre", name: "Libre Baskerville" },
   { code: "lora", name: "Lora" },
@@ -470,9 +473,9 @@ const readerPageScrollSpeeds = [
 ];
 const readerPageScrollSpeedCodes = readerPageScrollSpeeds.map((speed) => speed.code);
 
-function normalizedScriptureFont(font) {
+function normalizedScriptureFont(font, fallback = defaultScriptureFont) {
   const normalized = legacyScriptureFontCodes[font] || font;
-  return scriptureFontCodes.includes(normalized) ? normalized : defaultScriptureFont;
+  return scriptureFontCodes.includes(normalized) ? normalized : fallback;
 }
 
 function normalizedInterfaceTextSize(size) {
@@ -892,7 +895,7 @@ const state = {
   customScriptureFont: localStorage.getItem("lw_custom_scripture_font") || "",
   customScriptureFontWeight: normalizedCustomScriptureFontWeight(localStorage.getItem("lw_custom_scripture_font_weight")),
   scriptureFontWeights: normalizedScriptureFontWeights(localStorage.getItem("lw_scripture_font_weights")),
-  presentationScriptureFont: localStorage.getItem("lw_presentation_scripture_font") || localStorage.getItem("lw_scripture_font") || defaultScriptureFont,
+  presentationScriptureFont: localStorage.getItem("lw_presentation_scripture_font") || defaultPresentationScriptureFont,
   presentationCustomScriptureFont: localStorage.getItem("lw_presentation_custom_scripture_font") ?? localStorage.getItem("lw_custom_scripture_font") ?? "",
   presentationCustomScriptureFontWeight: normalizedCustomScriptureFontWeight(localStorage.getItem("lw_presentation_custom_scripture_font_weight"), true),
   presentationScriptureFontWeights: normalizedScriptureFontWeights(localStorage.getItem("lw_presentation_scripture_font_weights")),
@@ -1217,7 +1220,7 @@ if (state.versions.length === 0) state.versions = ["BSB", "KJV"];
 if (!state.versions.some(isBundledTranslation)) state.versions.push("BSB");
 if (!presentationThemeCodes.includes(state.presentationTheme)) state.presentationTheme = defaultPresentationTheme;
 state.scriptureFont = normalizedScriptureFont(state.scriptureFont);
-state.presentationScriptureFont = normalizedScriptureFont(state.presentationScriptureFont);
+state.presentationScriptureFont = normalizedScriptureFont(state.presentationScriptureFont, defaultPresentationScriptureFont);
 restoreScriptureFontWeight(false, state.customScriptureFontWeight);
 restoreScriptureFontWeight(true, state.presentationCustomScriptureFontWeight);
 // Freeze the inherited choice once so later Reader changes cannot change Big Screen.
@@ -1628,6 +1631,7 @@ const icons = {
   noteAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v16h-13z" stroke-width="1.7"/><path d="M7.5 9h5M7.5 13h4.5M7.5 17h3" stroke-width="1.6"/><path d="M20 2.75v5.5M17.25 5.5h5.5" stroke-width="2.2"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>',
   screen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 16v5"/></svg>',
+  remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3.6a5.4 5.4 0 0 1 7 0"/><rect x="6.5" y="6" width="11" height="16" rx="3.2"/><circle cx="12" cy="10.4" r="1.4"/><path d="M9.6 15.2h4.8"/><circle cx="10.1" cy="18.5" r=".75" fill="currentColor" stroke="none"/><circle cx="13.9" cy="18.5" r=".75" fill="currentColor" stroke="none"/></svg>',
   games: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5c0-1.7 1.3-3 3-3s3 1.3 3 3h4a1 1 0 0 1 1 1v3c1.7 0 3 1.3 3 3s-1.3 3-3 3v4a1 1 0 0 1-1 1h-4c0 1.7-1.3 3-3 3s-3-1.3-3-3H5a1 1 0 0 1-1-1v-4h1.5c1.7 0 3-1.3 3-3s-1.3-3-3-3H4V6a1 1 0 0 1 1-1z"/></svg>',
   wordSearch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/><path d="m5.3 18.2 3.4-3.4 3.2 3.2 6.8-7" stroke-width="2.2"/></svg>',
   crossword: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z" fill="currentColor" stroke="none"/></svg>',
@@ -6749,6 +6753,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.3": [
+      "Big Screen defaults to Montserrat at weight 700 with Jost right beneath it from Google Fonts. Existing saved font choices stay unchanged.",
+      "Big Screen settings now rename Bilingual presentation to Dual presentation, use a remote icon for Presenter Remote, remove the extra Videos button from settings, search inside settings subpages (including Text alignment), and enlarge subpage titles, labels, and the Settings back button.",
+    ],
     "2026.12.29.2": [
       "Videos has a smaller Back to player button and shorter notes about playback and creators.",
     ],
@@ -20226,7 +20234,7 @@ function applyCloudSnapshot(snapshot) {
   state.scriptureFont = normalizedScriptureFont(settings.scriptureFont);
   state.customScriptureFont = sanitizeFontName(settings.customScriptureFont || "");
   state.customScriptureFontWeight = normalizedCustomScriptureFontWeight(settings.customScriptureFontWeight);
-  state.presentationScriptureFont = normalizedScriptureFont(settings.presentationScriptureFont ?? settings.scriptureFont);
+  state.presentationScriptureFont = normalizedScriptureFont(settings.presentationScriptureFont, defaultPresentationScriptureFont);
   state.presentationCustomScriptureFont = sanitizeFontName(settings.presentationCustomScriptureFont ?? settings.customScriptureFont ?? "");
   state.presentationCustomScriptureFontWeight = normalizedCustomScriptureFontWeight(settings.presentationCustomScriptureFontWeight, true);
   state.scriptureFontWeights = normalizedScriptureFontWeights(settings.scriptureFontWeights);
@@ -31305,13 +31313,13 @@ const presentationSettingsPages = Object.freeze({
 function presentationSettingsDestinationRow(page, title, summary) {
   const searchTerms = {
     motion: "animation background motion flowing light starlight stars vapor aurora palette video loop intensity dim blur",
-    look: "theme family color palette appearance popup text font size zoom settings spotlight",
-    accessibility: "screen reading screen reader selection speak VoiceOver native speech",
-    presenting: "no buttons interface copy sharing Bible text format sound mode transition volume haptics vibration",
-    sounds: "ambient rain white pink brown noise sleep timer volume",
-    notifications: "push notifications daily reminders morning reading evening nudge time schedule friend requests game challenges",
-    offline: "download included Bibles storage translations",
-    app: "help tour about update version keyboard shortcuts",
+    look: "theme family color palette appearance light dark system text alignment align center left reference position above below popup text font size zoom settings spotlight",
+    accessibility: "screen reading screen reader selection speak VoiceOver Siri native speech",
+    presenting: "no buttons hide controls interface copy sharing Bible text format sound mode transition volume haptics vibration",
+    sounds: "ambient still waters first light evening stars rain ocean white pink brown noise peaceful piano hymn Amazing Grace lo-fi music sleep timer volume",
+    notifications: "push notifications daily reminders morning reading evening nudge reading plan time schedule friend requests game challenges",
+    offline: "download included Bibles storage translations airplane internet",
+    app: "help tour about update version keyboard shortcuts email support legal privacy terms",
   };
   const glyphs = settingsDestinationGlyphs();
   const glyph = page === "motion" ? motionGlyph : page === "look" ? glyphs.appearance : page === "presenting" ? icons.screen : page === "offline" ? icons.book : page === "notifications" ? glyphs.startup : glyphs[page];
@@ -31322,6 +31330,78 @@ function presentationSettingsDestinationRow(page, title, summary) {
       <span class="presentation-settings-destination-chevron" aria-hidden="true"></span>
     </button>
   `;
+}
+
+function presentationSettingsDeepSearchResultsMarkup() {
+  const glyphs = settingsDestinationGlyphs();
+  const glyphFor = (page) => page === "motion" ? motionGlyph : page === "look" ? glyphs.appearance : page === "presenting" ? icons.screen : page === "offline" ? icons.book : page === "notifications" ? glyphs.startup : glyphs[page];
+  const result = (page, target, title, category, searchText = "") => `
+    <button class="presentation-settings-destination" type="button"
+      data-presentation-settings-page="${page}" data-presentation-settings-target="${target}"
+      data-settings-search-item data-settings-search-only
+      data-settings-search-text="${escapeHtml(`${title} ${category} ${searchText}`)}" hidden>
+      <span class="presentation-settings-destination-icon" aria-hidden="true">${glyphFor(page) || icons.settings}</span>
+      <span class="presentation-settings-destination-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(category)}</small></span>
+      <span class="presentation-settings-destination-chevron" aria-hidden="true"></span>
+    </button>
+  `;
+  return `
+    <nav class="presentation-settings-destinations presentation-settings-search-destinations" aria-label="Matching Big Screen settings" data-settings-search-group data-settings-search-only hidden>
+      ${result("motion", "presentationMotionGallery", "Background motion", "Motion", "animation flowing light starlight stars vapor aurora video loop off")}
+      ${result("motion", "presentationAuroraPalette", "Color palette", "Motion · Aurora", "aurora palette northern heavenly gold twilight theme")}
+      ${result("motion", "presentationMotionIntensitySelect", "Motion intensity", "Motion", "speed subtle medium strong animation")}
+      ${result("motion", "presentationStarCount", "Number of stars", "Motion · Starlight", "stars starlight count density")}
+      ${result("motion", "presentationVideoUrl", "Direct video URL", "Motion · Video Loop", "background video mp4 webm link loop")}
+      ${result("motion", "presentationVideoDim", "Video dim", "Motion · Video Loop", "darken opacity video background")}
+      ${result("motion", "presentationVideoBlur", "Video blur", "Motion · Video Loop", "soften blur video background")}
+      ${result("look", "presentationSettingsSpotlightSelect", "Settings spotlight", "Look & Feel", "window backdrop background dim blur off")}
+      ${result("look", "presentationAppearanceMode", "Appearance", "Look & Feel", "light dark system theme mode")}
+      ${result("look", "presentationTextAlignmentSelect", "Text alignment", "Look & Feel", "align alignment left center scripture text justify")}
+      ${result("look", "presentationReferencePositionSelect", "Reference position", "Look & Feel", "above below scripture citation verse reference")}
+      ${result("look", "presentationThemeFamilySelect", "Theme family", "Look & Feel", "linked palette colors themes")}
+      ${result("look", "presentationThemeSelect", "Big Screen color", "Look & Feel", "theme color palette preset background")}
+      ${result("look", "presentationPopupTextSizeLabel", "Popup text size", "Look & Feel", "pinch zoom dialogs search Strong cross references preview notes")}
+      ${result("accessibility", "presentationScriptureScreenReadingToggle", "Scripture screen reading", "Accessibility", "screen reader VoiceOver Siri Speak Screen native speech selection")}
+      ${result("presenting", "presentationNoButtonsToggle", "No buttons", "Presenting", "hide controls double tap escape shift n presentation interface")}
+      ${result("presenting", "presentationPassageShareFormatSelect", "Bible text format", "Presenting · Copy & sharing", "copy share quotation plain text")}
+      ${result("presenting", "presentationModeTransitionSoundsToggle", "Mode transition sounds", "Presenting · Sound", "audio cue transition sound")}
+      ${result("presenting", "presentationModeTransitionVolume", "Mode transition volume", "Presenting · Sound", "audio loudness volume")}
+      ${nativeHapticsPlugin() ? result("presenting", "presentationHapticsToggle", "Haptic feedback", "Presenting · Sound", "vibration haptics tactile strength") : ""}
+      ${window.bsbAmbient ? result("sounds", "presentationAmbientSoundSelect", "Ambient Sounds", "Sounds", "still waters first light evening stars rain ocean white pink brown noise peaceful piano hymn Amazing Grace spiritual lo-fi music") : ""}
+      ${window.bsbAmbient ? result("sounds", "presentationAmbientVolume", "Ambient volume", "Sounds", "background sound loudness rain mix") : ""}
+      ${window.bsbAmbient ? result("sounds", "presentationAmbientTimerSelect", "Sleep timer", "Sounds", "fade timer minutes ambient") : ""}
+      ${result("notifications", "presentationPushNotificationsToggle", "Allow notifications", "Notifications", "push notifications device reminders")}
+      ${result("notifications", "presentationPushMorningTime", "Morning reading reminder", "Notifications", "daily reminder morning time schedule")}
+      ${result("notifications", "presentationPushEveningToggle", "Evening nudge if unopened", "Notifications", "daily reminder evening time")}
+      ${result("notifications", "presentationPlanReminder", "Daily plan reminder", "Notifications", "reading plan notification reminder schedule")}
+      ${result("notifications", "presentationPushFriendRequestToggle", "Friend request notifications", "Notifications", "social activity friend requests")}
+      ${result("notifications", "presentationPushGameChallengeToggle", "Game challenge notifications", "Notifications", "social activity challenges")}
+      ${result("notifications", "presentationPushChallengeAcceptedToggle", "Accepted challenge notifications", "Notifications", "social activity accepted")}
+      ${window.bsbOffline || window.bsbWebLibrary ? result("offline", "presentationOfflineBibles", "Offline Bibles", "Offline Bibles", "download internet storage airplane BSB KJV WEB ASV BBE YLT") : ""}
+      ${result("app", "presentationAppUpdateButton", "Check for app updates", "Help & App", "update refresh installed version")}
+      ${result("app", "presentationKeyboardShortcuts", "Keyboard shortcuts", "Help & App", "arrow keys shift n escape keyboard")}
+      ${result("app", "presentationAboutMenuButton", "About & Legal", "Help & App", "information privacy policy terms of service legal")}
+      ${result("app", "presentationSupportLink", "Email Support", "Help & App", "contact email help support@bigscreenbible.com")}
+    </nav>
+  `;
+}
+
+function focusPresentationSettingsTarget(targetId) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  const setting = target.closest(".presentation-settings-choice-field, .presentation-text-size-setting, .presentation-star-settings, .presentation-video-settings, .motion-gallery, .presentation-help, .presentation-settings-page-section, .sound-volume-control, .push-reminder-row, .setting-group") || target;
+  const focusTarget = target.matches(".settings-native-choice")
+    ? target.closest("[data-settings-choice]")?.querySelector("[data-settings-choice-toggle]")
+    : target.matches("button, input, select, textarea, a[href], [tabindex]")
+      ? target
+      : setting.querySelector("button, input:not([tabindex='-1']), select:not([tabindex='-1']), textarea, a[href], [tabindex]:not([tabindex='-1'])");
+  setting.classList.add("settings-search-target-focus");
+  setting.scrollIntoView({
+    block: "center",
+    behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth",
+  });
+  requestAnimationFrame(() => focusTarget?.focus({ preventScroll: true }));
+  window.setTimeout(() => setting.classList.remove("settings-search-target-focus"), 1800);
 }
 
 function normalizePresentationBackgroundMotion(value) {
@@ -31478,7 +31558,6 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       <div class="presentation-settings-page presentation-settings-page-root ${transitionClass}">
         ${settingsSearchMarkup("presentation")}
         ${globalThis.window?.BSBPresenter?.settingsRow(true) || ""}
-        ${globalThis.window?.BSBVideos ? `<button class="ghost-btn bv-picker" type="button" data-settings-search-item data-settings-search-text="Videos BibleProject Spoken Gospel overview introduction" data-videos aria-haspopup="dialog">${window.BSBVideos.icon} Videos</button>` : ""}
         <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="Bible version translation">
           <span>Bible version</span>
           ${settingsChoiceMarkup("presentationVersionSelect", version, bibleVersionSettingsChoices(), {
@@ -31488,8 +31567,8 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
             wide: true,
           })}
         </div>
-        <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="bilingual presentation second language translation">
-          <span>Bilingual presentation</span>
+        <div class="presentation-settings-choice-field" data-settings-search-item data-settings-search-text="dual presentation dual version bilingual presentation second version language translation">
+          <span>Dual presentation</span>
           ${settingsChoiceMarkup("presentationBilingualVersion", secondPresentationVersion(), [
             { value: "", label: "Off" },
             ...bibleVersionSettingsChoices().filter(choice => choice.value !== version),
@@ -31518,7 +31597,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${startupModePicker("presentationStartupModeSelect")}
         </div>
         <button class="ghost-btn presentation-help-btn" data-settings-search-item data-settings-search-text="Help tour tutorial" id="presentationHelpButton" type="button">?<span>Help & Tour</span></button>
-        <nav class="presentation-settings-destinations" aria-label="More Big Screen settings">
+        <nav class="presentation-settings-destinations" aria-label="More Big Screen settings" data-settings-search-group data-settings-browse-only>
           ${presentationSettingsDestinationRow("motion", "Motion", motionStyles[state.presentationBackgroundMotion])}
           ${presentationSettingsDestinationRow("look", "Look & Feel", "Colors · Popup text")}
           ${presentationSettingsDestinationRow("accessibility", "Accessibility", `Screen reading ${state.scriptureScreenReading ? "on" : "off"}`)}
@@ -31529,6 +31608,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${presentationSettingsDestinationRow("app", "Help & App", `Version ${appVersion}`)}
           ${settingsStoreBadgesMarkup()}
         </nav>
+        ${presentationSettingsDeepSearchResultsMarkup()}
       </div>
     `;
   }
@@ -31545,7 +31625,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
   } else if (page === "look") {
     content = `
       ${settingsSpotlightControl("presentation")}
-      <div class="setting-group">
+      <div class="setting-group" id="presentationAppearanceMode">
         <span class="setting-label">Appearance</span>
         ${settingsAppearanceModeMarkup()}
       </div>
@@ -31581,7 +31661,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
     `;
   } else if (page === "motion") {
     content = `
-      <div class="motion-gallery" role="group" aria-label="Background Motion">
+      <div class="motion-gallery" id="presentationMotionGallery" role="group" aria-label="Background Motion">
         ${Object.entries(motionStyles).map(([id, name]) => `
           <button type="button" data-motion-choice="${id}" aria-pressed="${state.presentationBackgroundMotion === id}">
             <span aria-hidden="true">${id === "video" ? "▷" : id === "off" ? "⊘" : ""}</span>${name}
@@ -31656,7 +31736,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
       </section>
       <section class="presentation-settings-page-section">
         <h3>Keyboard</h3>
-        <div class="presentation-help">
+        <div class="presentation-help" id="presentationKeyboardShortcuts">
           <div><kbd>←</kbd><kbd>→</kbd> Move through parts and verses</div>
           <div><kbd>Shift</kbd><kbd>+</kbd><kbd>−</kbd> Change text size</div>
           <div><kbd>Shift</kbd> + <kbd>N</kbd> Toggle No buttons</div>
@@ -31664,7 +31744,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         </div>
       </section>
       <button class="ghost-btn presentation-about-settings-btn" id="presentationAboutMenuButton" type="button" aria-label="About and legal information" aria-haspopup="dialog" aria-expanded="${state.aboutMenuOpen ? "true" : "false"}">${icons.info}<span>About & Legal</span></button>
-      <a class="ghost-btn presentation-about-settings-btn settings-support-link" href="mailto:support@bigscreenbible.com">${icons.email}<span>Email Support</span></a>
+      <a class="ghost-btn presentation-about-settings-btn settings-support-link" id="presentationSupportLink" href="mailto:support@bigscreenbible.com">${icons.email}<span>Email Support</span></a>
     `;
   }
 
@@ -34474,9 +34554,14 @@ function bindEvents() {
   document.querySelectorAll("[data-presentation-settings-page]").forEach((button) => {
     button.addEventListener("click", () => {
       if (!presentationSettingsPages[button.dataset.presentationSettingsPage]) return;
+      const targetId = button.dataset.presentationSettingsTarget || "";
+      const popover = document.getElementById("presentationSettingsPopover");
+      if (popover) popover.scrollTop = 0;
       state.presentationSettingsPage = button.dataset.presentationSettingsPage;
+      state.settingsSearchQuery = "";
       presentationSettingsPageTransition = "forward";
       render();
+      if (targetId) requestAnimationFrame(() => focusPresentationSettingsTarget(targetId));
     });
   });
   document.querySelector("[data-presentation-settings-back]")?.addEventListener("click", () => {
