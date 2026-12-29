@@ -81,6 +81,10 @@ try {
     assert.equal(await frame.count(), 0);
     assert.ok(await page.locator('.bv-card[data-video-id="genesis-1-11"]').isVisible());
     assert.ok(await page.locator('.bv-card[data-video-id="sg-genesis"]').isVisible());
+    if (width >= 1280) {
+      assert.ok(await page.locator(".bv-credit small").evaluateAll(notes =>
+        notes.length === 2 && notes.every(note => note.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(note).lineHeight)))));
+    }
     const creditText = await page.innerText(".bv-credit");
     assert.ok(!/AI helped/i.test(creditText), "Header credit must not advertise AI matching");
     assert.ok(!/BibleProject|Spoken Gospel/.test(creditText), "Header credit must be provider-agnostic");
@@ -265,6 +269,8 @@ try {
   assert.equal(await phone.inputValue(".bv-filter select"), "Themes");
   assert.equal((await phone.innerText("#bvCategoryToggle")).trim(), "Themes");
   assert.equal(await phone.inputValue(".bv-filter input"), "image of god");
+  assert.equal((await phone.locator("[data-video-return]").boundingBox()).height,
+    (await phone.locator("[data-video-close]").boundingBox()).height);
   await phone.tap("[data-video-return]");
   assert.equal(await phone.innerText("#bv-video-title"), "Image of God");
   await phone.tap("[data-video-back]");

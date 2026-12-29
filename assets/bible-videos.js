@@ -270,8 +270,8 @@ window.BSBVideos = (() => {
       <button type="button" class="glass-close-control" data-video-close aria-label="Close Videos" autofocus>${icons.clear}</button></header>
       <div class="bv-player" hidden></div>
       <div class="bv-credit">Curated video resources from independent creators
-        <small>Thumbnails load from YouTube. Videos play here through YouTube’s privacy-enhanced player after you choose one.</small>
-        <small>Each video is owned by its creator, credited below. Creators have not reviewed or endorsed these passage matches.</small>
+        <small>YouTube provides thumbnails and privacy-enhanced playback on demand.</small>
+        <small>Creators own their videos and haven’t reviewed or endorsed our passage matches.</small>
       </div>
       <nav aria-label="Video collections">${[...(list.length ? ["Suggested"] : []), "Library", "Saved", "Watched"].map(key =>
         `<button type="button" data-collection="${key}">${key}</button>`).join("")}</nav>

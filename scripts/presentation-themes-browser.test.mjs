@@ -32,6 +32,9 @@ try {
         const reader = mode === "light" ? "dark" : "light";
         localStorage.setItem("lw_control_material", material);
         applyResolvedAppearance(updateAppearance(state.appearance, { colorScheme: reader }));
+        // Recreate the first five seconds of Big Screen for each theme.
+        state.bibleReturnMessageStartedAt = null;
+        state.bibleReturnMessageHidden = false;
         setPresentationTheme(code);
         const root = document.documentElement.dataset;
         function check(ok, message) {
@@ -67,6 +70,9 @@ try {
         if (material === "glass") {
           checkColor(stage.getPropertyValue("--glass-solid"), mode, "Glass controls");
         }
+        surface("#bibleReturnHint", "p");
+        surface("#bibleReturnHint", "button");
+        surface("#bibleReturnHint", ".bible-return-hint-eyebrow");
         const panel = surface(".presentation-search-results");
         for (const button of ["[data-open-search-history]", "[data-clear-search-results]", "[data-search-done]",
           "[data-search-scope-trigger]", ".topic-suggestions", ".search-result"]) {

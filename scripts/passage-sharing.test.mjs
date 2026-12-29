@@ -149,20 +149,18 @@ assert.equal(
 );
 
 assert.match(source, /id="presentationShare"/);
-assert.match(source, /id="presentationShareMobile"/);
+assert.doesNotMatch(source, /id="presentationShareMobile"/);
 assert.match(source, /querySelectorAll\("\[data-presentation-share\]"\)/);
-assert.match(source, /presentation-reference-share-glyph/);
-assert.match(source, /M12\.5 8\.25C8\.8 8\.8 6\.55 11 5\.75 15/);
+assert.match(source, /class="presentation-media-actions"[^>]*>[\s\S]*?data-presentation-share/);
+assert.match(source, /M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3/);
 assert.match(source, /data-return-shared-version/);
 assert.match(source, /url\.searchParams\.set\("version"/);
 assert.match(source, /await applySharedVersionFromUrl\(verses\)/);
 assert.match(source, /passageShareFormat: state\.passageShareFormat/);
 assert.match(extractFunction("clearSharedVersionOverride"), /url\.searchParams\.delete\("version"\)/);
 assert.match(extractFunction("persistentVersions"), /sharedVersionOverride\?\.returnVersions/);
-assert.match(styles, /\.presentation \.presentation-reference-share \{[\s\S]*?opacity: 0;/);
-assert.match(styles, /\.presentation-reference-share-glyph \{[\s\S]*?width: 24px;[\s\S]*?height: 24px;/);
-assert.match(styles, /\.presentation\.controls-visible \.presentation-reference-share,[\s\S]*?opacity: 1;/);
-assert.match(styles, /@media \(max-width: 560px\) and \(orientation: portrait\) \{[\s\S]*?\.presentation \.presentation-reference-share-inline \{[\s\S]*?display: none;[\s\S]*?\.presentation-reference-mobile-share \{[\s\S]*?display: flex;/);
+assert.match(styles, /#presentation \.presentation-media-actions \.presentation-reference-share \{[^}]*opacity: 0;[^}]*pointer-events: none;[^}]*transition: opacity 600ms ease;/);
+assert.match(styles, /#presentation:is\(\.controls-visible, :focus-within\) \.presentation-media-actions \.presentation-reference-share \{\s*opacity: 1;/);
 
 const versionUrlContext = {
   URLSearchParams,

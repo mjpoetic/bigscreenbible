@@ -336,7 +336,7 @@ function focusScriptureSearchWithoutPageScroll(event) {
 // without intercepting scrolling or the subsequent click.
 document.addEventListener("pointerdown", event => {
   if (event.pointerType !== "touch" || !event.isPrimary) return;
-  const button = event.target.closest(":is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open)");
+  const button = event.target.closest(":is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share)");
   if (!button) return;
   button.classList.add("media-touch");
   function clear(ending) {
@@ -6749,6 +6749,16 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.29.2": [
+      "Videos has a smaller Back to player button and shorter notes about playback and creators.",
+    ],
+    "2026.12.29.1": [
+      "Big Screen centers the daily heading above Scripture and gives the reference its own line. Audio, Video and Share appear beside the translation.",
+      "Share glows violet on hover or touch and fades with the other controls. The Back to Bible tip follows the Big Screen theme.",
+    ],
+    "2026.12.28.25": [
+      "New visitors can turn on daily Scripture reminders after the welcome tour. No account is required.",
+    ],
     "2026.12.28.23": [
       "Big Screen now places the reference below Scripture by default. Your saved position still applies.",
     ],
@@ -16357,8 +16367,9 @@ function clearLocalPushSubscription() {
 
 function pushPromptEligible() {
   return Boolean(
-    state.authUser
+    (state.authUser || state.firstVisitPushPending)
     && state.pushInitialized
+    && !state.pushBusy
     && state.pushSupported
     && !state.pushEnabled
     && !state.pushPermissionDenied
@@ -16377,6 +16388,7 @@ function pushPromptEligible() {
 
 function maybeOfferPushNotifications() {
   if (state.pushPromptVisible || !pushPromptEligible()) return;
+  state.firstVisitPushPending = false;
   state.pushPromptVisible = true;
   state.accountOpen = false;
   state.settingsOpen = false;
@@ -31788,15 +31800,15 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   const partIndex = Math.max(0, Math.min(parts.length - 1, Number(state.presentationPart) || 0));
   const part = parts[partIndex];
   const text = part.text;
+  if (verseOfDayItem) state.verse = part.verse;
   const textMarkup = renderRedLetterText(
     text,
     [],
     part.start,
     [],
-    verseOfDayItem ? [] : lineBreaksForVerse(verse, version),
+    lineBreaksForVerse(verseOfDayItem ? currentVerse() : verse, version),
   );
   state.presentationPart = partIndex;
-  if (verseOfDayItem) state.verse = part.verse;
   const sharedReference = second && matchingPresentationReferences(currentVerse(), version, second);
   const paginated = parts.length > 1;
   const presentationReferenceBase = localizedReference(verseOfDayItem ? part.reference : referenceLabel());
@@ -31850,22 +31862,24 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
         <div class="presentation-ref ${paginated ? "paginated" : ""}">
           ${state.presentationNoButtons ? `<span class="presentation-reference-row"><span class="presentation-reference-label">${escapeHtml(presentationReferenceBase)}</span>${presentationProgress}</span>${sharedReference ? "" : primaryPicker}` : `
           <div class="presentation-reference-controls" aria-label="Current passage ${escapeHtml(presentationReference)}">
-            ${presentationReferencePicker("book", availableBooks, presentationBook)}
-            <span class="presentation-reference-space" aria-hidden="true">&nbsp;</span>
-            ${presentationReferencePicker("chapter", chapters, presentationChapter)}
-            <span class="presentation-reference-colon" aria-hidden="true">:</span>
-            ${presentationReferencePicker("verse", verses, state.verse)}
-            ${second && !sharedReference ? primaryPicker : ""}
-            ${presentationProgress}
-            ${state.mode === "big" ? audioBibleButton() : ""}
-            ${state.mode === "big" ? window.BSBVideos?.bigScreenButton() || "" : ""}
-            <button class="ghost-btn presentation-reference-share presentation-reference-share-inline" id="presentationShare" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
+            <div class="presentation-reference-details">
+              ${presentationReferencePicker("book", availableBooks, presentationBook)}
+              <span class="presentation-reference-space" aria-hidden="true">&nbsp;</span>
+              ${presentationReferencePicker("chapter", chapters, presentationChapter)}
+              <span class="presentation-reference-colon" aria-hidden="true">:</span>
+              ${presentationReferencePicker("verse", verses, state.verse)}
+              ${presentationProgress}
+            </div>
+            <div class="presentation-reference-tools">
+              ${sharedReference ? "" : primaryPicker}
+              <div class="presentation-media-actions">
+                ${state.mode === "big" ? audioBibleButton() : ""}
+                ${state.mode === "big" ? window.BSBVideos?.bigScreenButton() || "" : ""}
+                <button class="presentation-reference-share" id="presentationShare" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage">${icons.share}</button>
+              </div>
+            </div>
           </div>
-          ${second ? "" : primaryPicker}
           `}
-          <div class="presentation-reference-mobile-share">
-            <button class="ghost-btn presentation-reference-share presentation-reference-share-mobile" id="presentationShareMobile" type="button" aria-label="Share ${escapeHtml(presentationReference)}" data-presentation-share data-tooltip="Share passage"><span class="presentation-reference-share-glyph" aria-hidden="true">${icons.share}</span></button>
-          </div>
           ${sharedVersionReturnButton("presentation")}
         </div>
   `;
@@ -31946,13 +31960,12 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
         <div class="presentation-passage">
           ${copyMarkup}
           ${state.presentationReferencePosition === "below" ? referenceMarkup : ""}
-          ${state.isVerseOfDayActive ? `<span class="presentation-verse-of-day-label">Verse of the Day</span>` : ""}
-          ${state.isVerseOfDayActive ? verseOfDayAttributionMarkup("presentation-attribution") : ""}
           ${apiBibleAttributionMarkup(displayedVersions, "presentation-attribution")}
         </div>
         ${nextPreview ? `<div class="presentation-swipe-preview presentation-swipe-preview-next" aria-hidden="true"><span>Next</span><strong>${escapeHtml(nextPreview.reference)}</strong><p>${escapeHtml(nextPreview.text)}</p></div>` : ""}
         ${bibleVersionLoadingIndicator(versionLoadingState)}
       </div>
+      ${state.isVerseOfDayActive ? verseOfDayAttributionMarkup("presentation-attribution") : ""}
       <div class="presentation-scale-feedback" id="presentationScaleFeedback" role="status" aria-live="polite"><span class="presentation-scale-feedback-mark" aria-hidden="true">Aa</span><span class="presentation-scale-feedback-label">${Math.round(state.presentationTextScale * 100)}%</span></div>
       <div class="presentation-bottom${state.sharedPassage ? compactContinue ? " has-compact-continue" : " has-continue-chapter" : ""}">
         ${state.presentationSettingsOpen ? settingsSpotlightMarkup("presentation") : ""}
@@ -32324,18 +32337,17 @@ function aboutMenuOverlay() {
 function pushConsentPrompt() {
   if (!state.pushPromptVisible) return "";
   return `
-    <section class="tutorial-welcome-overlay push-consent-overlay open" role="dialog" aria-modal="true" aria-labelledby="pushConsentTitle">
+    <section class="tutorial-welcome-overlay push-consent-overlay open" role="dialog" aria-modal="true" aria-labelledby="pushConsentTitle" aria-describedby="pushConsentDescription">
       <div class="tutorial-welcome-card push-consent-card">
         <img class="tutorial-welcome-logo" src="./assets/brand-mark.png?v=20260713-polished" alt="" />
-        <div class="shortcut-eyebrow">Stay connected</div>
-        <h2 id="pushConsentTitle">Turn on notifications?</h2>
-        <p>Receive daily Scripture reminders plus timely friend requests and game challenges while you are signed in.</p>
+        <h2 id="pushConsentTitle">Stay Connected</h2>
+        <p id="pushConsentDescription">Get daily Scripture reminders on this device. <strong>No account required.</strong></p>
         <div class="push-consent-schedule" aria-label="Default notification choices">
           <span><strong>7:00 AM</strong> Verse of the Day</span>
-          <span><strong>6:00 PM</strong> Unread reminder</span>
-          <span><strong>Friend activity</strong> Requests and challenges</span>
+          <span><strong>6:00 PM</strong> Reminder if you haven’t opened the app today</span>
+          ${state.authUser ? '<span><strong>Friend activity</strong> Requests and challenges while signed in</span>' : ""}
         </div>
-        <p class="push-consent-note">Times use this device’s local timezone. You can change each notification choice or turn everything off in Settings.</p>
+        <p class="push-consent-note">Times are local. Change them or turn off notifications in Settings.</p>
         <div class="tutorial-actions">
           <button class="primary-btn" id="enablePushPrompt" type="button">Enable notifications</button>
           <button class="ghost-btn" id="dismissPushPrompt" type="button">Not now</button>
@@ -41436,6 +41448,7 @@ function closeOpenPopoversOnOutsidePointerDown(event) {
 }
 
 function markTutorialSeen() {
+  state.firstVisitPushPending = localStorage.getItem(tutorialStorageKey) !== "true";
   state.tutorialIntroVisible = false;
   localStorage.setItem(tutorialStorageKey, "true");
 }
@@ -45421,6 +45434,15 @@ function applyPresentationFit(layout, recheck = false) {
     presentation.classList.toggle("presentation-overflow", scale <= layout.minimum);
   } else if (!recheck) return;
 
+  // Position the heading in the free space above the fitted passage. Never include
+  // it in the fit measurement or shift the text when switching to the daily verse.
+  if (layout.dailyHeading) {
+    const space = (passage.parentElement.clientHeight - passage.offsetHeight) / 2;
+    const heading = layout.dailyHeading;
+    heading.style.setProperty("--space-above-verse", Math.max(0, space) + "px");
+    heading.classList.toggle("compact", space < 50);
+  }
+
   // Check the painted verse after the gesture settles. A correction can only
   // lower this layout's cap. Never restart the search from the requested zoom.
   const revision = ++layout.revision;
@@ -45491,6 +45513,7 @@ function fitPresentationText(measurePinchLimit = false) {
     const length = scripture.trim().replace(/\s+/g, " ").length;
     const layout = {
       key, presentation, passage, copy, width, height, revision: 0, corrections: 0,
+      dailyHeading: presentation.querySelector(".verse-of-day-attribution"),
       lineHeight: length > 220 ? 1.06 : length > 150 ? 1.09 : 1.12,
       minimum: (viewport.clientWidth < 720 ? 0.46 : 0.52) * 0.6,
       lengthScale: Math.min(
@@ -46051,6 +46074,15 @@ function verseOfDayAttributionMarkup(className = "") {
   const attributionText = item?.sourceUrl
     ? "Verse of the Day courtesy of VerseoftheDay.com / Heartlight."
     : "Today's Verse on VerseoftheDay.com / Heartlight.";
+  if (className === "presentation-attribution") {
+    const credit = item?.sourceUrl ? "VerseoftheDay.com / Heartlight" : "Today on VerseoftheDay.com";
+    return `
+      <aside class="verse-of-day-attribution presentation-attribution" aria-label="Verse of the Day source">
+        <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" title="${attributionText}" aria-label="${attributionText}">
+          <strong>Verse of the Day</strong><span>${credit}</span>
+        </a>
+      </aside>`;
+  }
   const classes = ["verse-of-day-attribution", className].filter(Boolean).join(" ");
   return `
     <aside class="${classes}" aria-label="Verse of the Day source">

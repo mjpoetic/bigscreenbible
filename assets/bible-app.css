@@ -4792,9 +4792,10 @@ dialog.game-challenge-confirm {
   max-height: min(62dvh, 560px);
 }
 
-/* Search and video dialogs can mount on body, outside the presentation section. */
+/* Keep the first-use hint and body-mounted dialogs on the Big Screen palette. */
 html[data-presentation-mode="big"] :is(
   .presentation-search-results,
+  .bible-return-hint,
   .topic-dialog,
   .search-history-dialog,
   .search-tips-popup,
@@ -4819,6 +4820,7 @@ html[data-presentation-mode="big"] :is(
 
 html[data-presentation-mode="big"][data-presentation-scheme="light"] :is(
   .presentation-search-results,
+  .bible-return-hint,
   .topic-dialog,
   .search-history-dialog,
   .search-tips-popup,
@@ -13369,62 +13371,64 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   max-width: 100%;
   white-space: nowrap;
 }
-
-.presentation .presentation-reference-share {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 2px);
-  width: 42px;
-  min-width: 42px;
-  min-height: 42px;
-  height: 42px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--presentation-accent);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-5px, -50%) scale(0.92);
-  transition: opacity 600ms ease, transform 600ms ease;
+.presentation-reference-controls:has(> .presentation-reference-tools) {
+  flex-direction: column;
+  gap: 2px;
 }
-
-.presentation-reference-share-glyph {
+.presentation-reference-details,
+.presentation-reference-tools,
+.presentation-media-actions {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+/* Recenter the row by half the Share target when it fades. */
+.presentation-reference-tools {
+  gap: 8px;
+  transition: translate 600ms ease;
+}
+#presentation[data-text-alignment="center"]:not(.controls-visible, :focus-within) .presentation-reference-tools {
+  translate: 17px 0;
+}
+#presentation .presentation-media-actions > button {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--presentation-button-border);
-  border-radius: 999px;
-  background: var(--presentation-button-bg);
-  transition: box-shadow var(--motion-fast) ease, filter var(--motion-fast) ease;
-}
-
-.presentation-reference-share-glyph svg {
-  width: 15px;
-  height: 15px;
-}
-
-.presentation-reference-mobile-share {
-  display: none;
-}
-
-.presentation .presentation-reference-share:not(:disabled):hover,
-.presentation .presentation-reference-share:not(:disabled):focus-visible {
+  width: 34px;
+  min-width: 34px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   box-shadow: none;
-  filter: none;
+  cursor: pointer;
 }
-
-.presentation .presentation-reference-share:not(:disabled):hover .presentation-reference-share-glyph,
-.presentation .presentation-reference-share:not(:disabled):focus-visible .presentation-reference-share-glyph {
-  box-shadow: 0 0 16px color-mix(in srgb, var(--presentation-accent) 28%, transparent);
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--presentation-accent) 20%, transparent));
+#presentation .presentation-media-actions svg {
+  width: 18px;
+  height: 18px;
 }
-
-.presentation.controls-visible .presentation-reference-share,
-.presentation-reference-controls:focus-within .presentation-reference-share {
+#presentation .presentation-media-actions .audio-bible-open {
+  color: light-dark(#36559d, #c7d4ff);
+}
+#presentation .presentation-media-actions .presentation-reference-share {
+  --media-ink: light-dark(#7632ba, #e6bcff);
+  --media-glow: light-dark(#af79f2, #bc78ff);
+  color: var(--presentation-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms ease;
+}
+#presentation:is(.controls-visible, :focus-within) .presentation-media-actions .presentation-reference-share {
   opacity: 1;
   pointer-events: auto;
-  transform: translate(0, -50%) scale(1);
+}
+#presentation .presentation-media-actions button:focus-visible {
+  outline: 2px solid var(--presentation-accent);
+  outline-offset: -4px;
 }
 
 .presentation .shared-version-return-presentation {
@@ -14663,15 +14667,6 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   backdrop-filter: blur(10px);
 }
 
-.presentation-verse-of-day-label {
-  margin-top: clamp(20px, 3.2vh, 38px);
-  color: currentColor;
-  opacity: 0.58;
-  font: 700 clamp(11px, 1vw, 14px) / 1.2 var(--ui-font);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .presentation-attribution {
   align-items: center;
   max-width: min(1100px, 92vw);
@@ -14682,16 +14677,76 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
   line-height: 1.25;
 }
 
-.verse-of-day-attribution.presentation-attribution {
-  margin-top: clamp(9px, 1.3vh, 14px);
-  color: currentColor;
-  opacity: 0.58;
-  font-size: clamp(9px, 0.75vw, 11px);
+/* Outside the passage so the daily heading never affects the Scripture scale. */
+#app .presentation > .verse-of-day-attribution {
+  position: absolute;
+  grid-area: 2 / 1 / 3 / 2;
+  top: max(0px, var(--space-above-verse, 0px) - clamp(50px, 8vh, 72px));
+  justify-self: center;
+  margin: 0;
+  z-index: 2;
+  color: var(--presentation-muted);
+  opacity: 1;
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
 }
-
-.verse-of-day-attribution.presentation-attribution a:hover,
-.verse-of-day-attribution.presentation-attribution a:focus-visible {
-  color: currentColor;
+#app .presentation > .verse-of-day-attribution a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  text-decoration: none;
+}
+.presentation > .verse-of-day-attribution strong {
+  font-size: clamp(17px, 1.4vw, 22px);
+  font-weight: 800;
+  color: var(--presentation-accent);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+.presentation > .verse-of-day-attribution span {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+#app .presentation > .verse-of-day-attribution a:is(:hover, :focus-visible) {
+  color: var(--presentation-accent);
+}
+/* The header is available when the reference is below a tall passage. */
+#app .presentation[data-reference-position="below"] > .verse-of-day-attribution.compact {
+  grid-row: 1 / 2;
+  top: auto;
+  align-self: center;
+  padding-top: max(6px, var(--app-safe-area-top, env(safe-area-inset-top, 0px)));
+  --daily-actions-space: calc(var(--presentation-landscape-right-inset, 16px) + 242px);
+  translate: min(0px, 50vw - 50% - var(--daily-actions-space)) 0;
+}
+#app .presentation[data-reference-position="below"].search-active > .verse-of-day-attribution.compact {
+  display: none;
+}
+@media (max-width: 840px) {
+  #app .presentation[data-reference-position="below"] > .verse-of-day-attribution.compact {
+    --daily-actions-space: calc(var(--presentation-landscape-right-inset, 16px) + 188px);
+  }
+}
+@media (max-width: 699px) and (orientation: portrait), (max-width: 559px) {
+  #app .presentation[data-reference-position="below"] > .verse-of-day-attribution.compact {
+    --daily-actions-space: 120px;
+  }
+}
+@media (max-width: 375px) {
+  #app .presentation > .verse-of-day-attribution.compact { font-size: 9px; }
+  .presentation > .verse-of-day-attribution.compact strong { font-size: 12px; }
+}
+#app .presentation[data-reference-position="above"] > .verse-of-day-attribution.compact a {
+  flex-direction: row;
+  gap: 8px;
+  font-size: 10px;
+}
+.presentation[data-reference-position="above"] > .verse-of-day-attribution.compact strong {
+  font-size: 12px;
 }
 
 .presentation.presentation-overflow .presentation-text {
@@ -16183,6 +16238,10 @@ kbd {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 18px;
+}
+
+.push-consent-schedule:where(:has(> span:nth-child(2):last-child)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .push-consent-schedule span {
@@ -20188,35 +20247,6 @@ svg {
 @media (max-width: 560px) and (orientation: portrait) {
   .presentation-top {
     align-items: start;
-  }
-
-  .presentation .presentation-reference-share-inline {
-    display: none;
-  }
-
-  .presentation-reference-mobile-share {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 34px;
-    margin-top: -5px;
-    margin-bottom: -3px;
-  }
-
-  .presentation .presentation-reference-share-mobile {
-    position: static;
-    width: 42px;
-    min-width: 42px;
-    min-height: 42px;
-    height: 42px;
-    transform: scale(0.92);
-  }
-
-  .presentation.controls-visible .presentation-reference-share-mobile,
-  .presentation-reference-share-mobile:focus-visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: scale(1);
   }
 
   .chapter-tools-clip {
@@ -24844,7 +24874,8 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .presentation .presentation-bottom,
-  .presentation .presentation-reference-share,
+  #presentation .presentation-reference-tools,
+  #presentation .presentation-media-actions .presentation-reference-share,
   .presentation .presentation-account-menu { transition: none; }
 }
 
@@ -26844,19 +26875,6 @@ button.delete-account-button:disabled { opacity: .55; cursor: wait; }
   .crossword-clue-columns > section + section { margin-top: 0; }
 }
 
-/* Only the glyph is framed; the larger button remains an invisible hit area. */
-#app #presentation .presentation-reference-share {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-#app #presentation .presentation-reference-share:focus-visible {
-  outline: none;
-}
-#app #presentation .presentation-reference-share:focus-visible .presentation-reference-share-glyph {
-  outline: 2px solid var(--presentation-accent);
-  outline-offset: 2px;
-}
 .scripture [data-verse].verse-arrival-halo {
   animation: verse-arrival-halo 3.2s ease-out both;
 }
@@ -27042,8 +27060,7 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
 }
 #app .presentation.no-buttons .presentation-reference-label { cursor: default; }
 #app .presentation.no-buttons :is(.presentation-search-slot, .presentation-actions,
-  .presentation-bottom, .search-return-action, .presentation-reference-mobile-share, .shared-version-notice,
-  .presentation-verse-of-day-label,
+  .presentation-bottom, .search-return-action, .shared-version-notice,
   .presentation-attribution, .presentation-scale-feedback, .presentation-swipe-preview,
   .presentation-search-results, .bible-version-loading-indicator) { display: none !important; }
 #app .app-shell:has(.presentation.open.no-buttons) > :not(.presentation) {
@@ -27865,9 +27882,16 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
   z-index: 80;
 }
 
+/* Preserve room for both sets of header controls when the reference is above. */
+@media (min-width: 561px), (orientation: landscape) {
+  .presentation[data-reference-position="above"][data-text-alignment="center"]:not(.search-active, .no-buttons) .presentation-top {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  }
+}
+
 /* Narrow phones need room for the reference independently of account actions.
    Use the available viewport width rather than identifying a device/platform. */
-@media (max-width: 420px) and (orientation: portrait) {
+@media (max-width: 560px) and (orientation: portrait) {
   .presentation:not(.search-active) .presentation-top {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 8px;
@@ -27891,27 +27915,6 @@ html[data-presentation-mode="big"][data-presentation-theme="sunrise"],
     max-width: 100%;
     margin-top: 0;
     font-size: clamp(14px, 3.8vw, 17px);
-  }
-
-  .presentation-reference-controls {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .presentation-reference-controls .presentation-part-position {
-    flex-basis: 100%;
-  }
-
-  .presentation .presentation-reference-mobile-share {
-    height: 44px;
-    margin: 0;
-  }
-
-  .presentation .presentation-reference-share-mobile {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
   }
 }
 
@@ -29480,7 +29483,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
   pointer-events: none;
   animation: bible-return-glow 2.8s ease-out infinite;
 }
-.bible-return-hint { position: absolute; right: 0; top: calc(100% + 16px); width: min(240px, 70vw); padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--panel, #252525) 64%, transparent); color: var(--ink, #fff); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); box-shadow: 0 14px 36px #0002, inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent); font-size: 14px; line-height: 1.5; animation: bible-return-hint-in 260ms ease-out; opacity: 1; transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1); }
+.bible-return-hint { position: absolute; right: 0; top: calc(100% + 16px); width: min(240px, 70vw); padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); box-shadow: 0 14px 36px #0002, inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent); font-size: 14px; line-height: 1.5; animation: bible-return-hint-in 260ms ease-out; opacity: 1; transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1); }
 .bible-return-hint p { margin: 0 0 8px; }
 .bible-return-hint button { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 8px; padding: 6px 12px; }
 .search-return-action { position: fixed; z-index: 65; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: 90vw; padding: 9px 14px; border-radius: 20px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 3px 14px #0002; font-size: 13px; }
@@ -29537,7 +29540,7 @@ html .memorize-shell .memory-workspace .memory-saved .memory-actions [data-memor
 }
 
 /* Let first-use guidance explain the book icon on narrow portrait screens. */
-@media (max-width: 699px) and (orientation: portrait) {
+@media (max-width: 699px) and (orientation: portrait), (max-width: 559px) {
   .presentation .presentation-bible-toggle { width: 44px; padding-inline: 0; gap: 0; }
   .presentation .presentation-bible-toggle > span { display: none; }
 }
@@ -29878,6 +29881,12 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
     --presentation-stage-pad-x: 14px;
     --presentation-stage-pad-y: 8px;
   }
+  #app .presentation[data-reference-position="above"] {
+    --presentation-stage-pad-y: 22px;
+  }
+  @media (max-width: 559px) {
+    #app .presentation { --presentation-stage-pad-y: 20px; }
+  }
   #app .presentation.open {
     grid-template-rows:
       minmax(calc(48px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))), auto)
@@ -29916,55 +29925,35 @@ html[data-reader-platform="android"] .app-shell .focus-passage-notch {
   }
 }
 
-/* A single reference row in left-aligned layouts, including narrow phones.
-   Keep the 44px share target in flow; shorten only an unusually long book name. */
-#app .presentation[data-text-alignment="left"] .presentation-reference-controls,
-#app .presentation[data-text-alignment="left"] .presentation-reference-row {
-  width: 100%;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
+#app .presentation .presentation-reference-details {
+  font-size: clamp(18px, 5.4vw, 21px);
+  line-height: 1.15;
 }
-#app .presentation[data-text-alignment="left"] .presentation-part-position {
-  flex: 0 0 auto;
+#app .presentation .presentation-reference-tools .presentation-version-picker-toggle {
+  font-size: 14px;
 }
-#app .presentation[data-text-alignment="left"] .presentation-reference-picker {
+#app .presentation[data-text-alignment="left"] .presentation-reference-controls:has(> .presentation-reference-tools) {
+  align-items: flex-start;
+}
+#app .presentation .presentation-reference-details .presentation-reference-picker {
   flex-shrink: 0;
 }
-#app .presentation[data-text-alignment="left"] .presentation-book-picker {
+#app .presentation .presentation-reference-details .presentation-book-picker {
   flex-shrink: 1;
-  min-width: 0;
 }
-#app .presentation[data-text-alignment="left"] .presentation-book-picker > .presentation-reference-toggle {
+.presentation-reference-details .presentation-book-picker > .presentation-reference-toggle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#app .presentation[data-text-alignment="left"] .presentation-reference-share-inline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: static;
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  transform: none;
+#app .presentation[data-text-alignment="left"] .presentation-part-position {
+  flex: 0 0 auto;
 }
-#app .presentation[data-text-alignment="left"] .presentation-reference-mobile-share {
-  display: none;
-}
-
-/* Keep the version close to the text baseline, without letting the share
-   button's larger touch target add an empty-looking line between rows. */
 #app .presentation[data-text-alignment="left"] .presentation-ref {
   gap: 2px;
 }
 #app .presentation[data-text-alignment="left"] .presentation-reference-controls {
   min-height: 24px;
-}
-#app .presentation[data-text-alignment="left"] .presentation-reference-share-inline {
-  margin-block: -10px;
 }
 #app .presentation[data-text-alignment="left"] .presentation-title-version-control .presentation-version-picker-toggle {
   min-height: 24px;
@@ -32265,12 +32254,12 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   background: transparent;
 }
 /* Bring paired glyphs together without shrinking or overlapping their 44px targets. */
-:is(.section-title, .presentation-reference-controls) .audio-bible-open:has(+ .bv-open) {
+.section-title .audio-bible-open:has(+ .bv-open) {
   margin-left: 0;
   margin-right: 0;
   padding-left: 10px;
 }
-:is(.section-title, .presentation-reference-controls) .audio-bible-open + .bv-open {
+.section-title .audio-bible-open + .bv-open {
   margin-left: 0;
   padding-right: 10px;
 }
@@ -32284,7 +32273,7 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   --media-ink: light-dark(#ce6500, #ffe39a);
   --media-glow: #ffcb48;
 }
-:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open) {
+:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share) {
   -webkit-tap-highlight-color: transparent;
 }
 .section-title :is(.audio-bible-open, .bv-open) {
@@ -32296,28 +32285,28 @@ html #app #coloringBook .coloring-size-arrows button:is(:active,:focus-visible) 
   max-height: .88em;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):hover svg { scale: 1.12; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share):hover svg { scale: 1.12; }
 }
 /* The glyph glow replaces the shared inset shadow on these offset targets. */
-html #app .app-shell :is(.section-title, .presentation-reference-controls) button:is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active, .media-touch) {
+html #app .app-shell :is(.section-title, .presentation-reference-controls) button:is(.audio-bible-open, .bv-open, .presentation-reference-share):is(:hover, :focus-visible, :active, .media-touch) {
   background: transparent;
   box-shadow: none;
 }
-:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:hover, :focus-visible, :active, .media-touch) svg {
+:is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share):is(:hover, :focus-visible, :active, .media-touch) svg {
   color: var(--media-ink);
   filter: drop-shadow(0 0 2px var(--media-glow)) drop-shadow(0 0 6px var(--media-glow));
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open) svg { transition: color var(--motion-fast) ease, filter var(--motion-fast) ease, scale var(--motion-fast) ease; }
-  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { scale: 1.12; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share) svg { transition: color var(--motion-fast) ease, filter var(--motion-fast) ease, scale var(--motion-fast) ease; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share):is(:active, .media-touch) svg { scale: 1.12; }
 }
 @media (hover: none) {
   /* Touch browsers may retain :hover after a tap. */
-  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):hover:not(:active, :focus-visible, .media-touch) svg {
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share):hover:not(:active, :focus-visible, .media-touch) svg {
     color: inherit;
     filter: none;
   }
-  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open):is(:active, .media-touch) svg { transition-duration: 0s; }
+  :is(.section-title, .presentation-reference-controls) :is(.audio-bible-open, .bv-open, .presentation-reference-share):is(:active, .media-touch) svg { transition-duration: 0s; }
 }
 #audioBible {
   color: var(--ink);
@@ -33170,36 +33159,13 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   border: 0;
   letter-spacing: inherit;
 }
-.bilingual-verse .presentation-version-picker-chevron,
-.bilingual-verse .presentation-reference-mobile-share { display: none; }
-#app .presentation .bilingual-verse .presentation-reference-share-inline {
-  display: inline-flex;
-  position: static;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  min-width: 32px;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  margin: -3px 0;
-  transform: none;
-}
-#app .presentation .bilingual-verse .audio-bible-open {
-  width: 32px;
-  height: 32px;
-  margin: -2px 0;
-}
-
-.bilingual-verse .presentation-reference-controls > .presentation-version-control,
+.bilingual-verse .presentation-version-picker-chevron { display: none; }
 .bilingual-verse .presentation-reference-controls + .presentation-version-control {
   display: inline-flex;
   align-items: center;
   gap: .35em;
   flex-shrink: 0;
 }
-.bilingual-verse .presentation-reference-controls > .presentation-version-control { margin-left: .35em; }
-.bilingual-verse .presentation-reference-controls > .presentation-version-control::before,
 .bilingual-verse .presentation-reference-controls + .presentation-version-control::before { content: "·"; }
 
 #app .presentation .bilingual-verse .presentation-book-picker {
@@ -33211,9 +33177,8 @@ html[data-control-material="glass"] .bible-version-filters :is(.bible-version-se
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
-#app .presentation .bilingual-verse .presentation-reference-controls {
-  flex-wrap: wrap;
-  row-gap: .25em;
+#app .presentation .bilingual-verse .presentation-reference-details {
+  font-size: inherit;
 }
 #app .presentation .bilingual-verse .presentation-version-control { flex-shrink: 0; }
 
