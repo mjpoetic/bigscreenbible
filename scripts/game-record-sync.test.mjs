@@ -72,7 +72,7 @@ function device() {
     'captureGameRecords','applyGameRecords','captureCloudSnapshot','normalizeCloudRow',
     'captureMemoryPassages','mergeMemoryPassages','applyMemoryPassages','applySyncedMemoryPassages',
     'memoryPassages','syncMemoryOnOpen',
-    'latestReadingPosition','localAccountReadingPosition','rememberCloudReadingPosition','maybeOfferReadingResume','refreshCloudReadingPosition','saveAccountReadingPosition','canTrackAccountReading',
+    'latestReadingPosition','localAccountReadingPosition','rememberCloudReadingPosition','readingResumeEnabled','setReadingResumeEnabled','maybeOfferReadingResume','refreshCloudReadingPosition','saveAccountReadingPosition','canTrackAccountReading',
     'normalizedVersionsUpdatedAt','normalizeStudyToolbarColor','normalizeStudyToolbarLayout','normalizeStudyToolbarPreference','readStudyToolbarLayout','captureStudyToolbarLayouts',
     'mergeStudyToolbarLayouts','applyStudyToolbarLayouts','saveStudyToolbarLayout','studyToolbarPalette','saveStudyToolbarPalette','refreshStudyToolbarLayouts',
     'wordMarkKey','mergeWordMarks','mergeAnnotationDates','normalizedScriptureFontWeights','mergeScriptureFontWeights','mergeCloudSnapshots','uniqueList','blankLocalSnapshot','upsertCloudSnapshot']) vm.runInContext(extract(name), ctx);
@@ -386,7 +386,7 @@ function setupReading(device, id) {
   let dialog;
   const navigations = [];
   const document = {
-    visibilityState: 'visible',
+    visibilityState: 'visible', querySelectorAll: () => [],
     querySelector: () => dialog?.open ? dialog : null,
     createElement: () => ({
       setAttribute() {},
@@ -438,6 +438,18 @@ await readingDestination.refreshCloudReadingPosition();
 readingDestination.maybeOfferReadingResume();
 phoneReading.dialog.close('resume');
 assert.deepEqual(phoneReading.navigations, [['John 3:21', true]]);
+readingDestination.state.cloudReadingPosition.position = { ...savedReadingPosition, savedAt: savedReadingPosition.savedAt + 1000 };
+readingDestination.maybeOfferReadingResume();
+assert.match(phoneReading.dialog.innerHTML, /Don’t ask again/);
+phoneReading.dialog.close('disable');
+readingDestination.state.cloudReadingPosition.position.savedAt++;
+readingDestination.maybeOfferReadingResume();
+assert.equal(phoneReading.dialog, null, 'Opt-out suppresses newer positions');
+assert.equal(readingSource.readingResumeEnabled(), true);
+readingDestination.setReadingResumeEnabled(true);
+readingDestination.maybeOfferReadingResume();
+assert.ok(phoneReading.dialog.open);
+phoneReading.dialog.close('dismiss');
 console.log('Cross-device reading position and resume tests passed');
 
 // Two offline devices can add different styles and erase one without resurrecting it.

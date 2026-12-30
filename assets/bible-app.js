@@ -6143,6 +6143,13 @@ function readingSettings(prefix = "", options = {}) {
     </div>
     <div class="setting-group">
       <label class="setting-checkbox">
+        <input type="checkbox" id="${controlId("ReadingResumeToggle")}" data-reading-resume ${readingResumeEnabled() ? "checked" : ""} />
+        <span>Ask to resume reading from another device</span>
+      </label>
+      <p class="setting-help">This setting applies only to this device. Your reading position still syncs when you’re signed in.</p>
+    </div>
+    <div class="setting-group">
+      <label class="setting-checkbox">
         <input type="checkbox" id="${controlId("SearchHistoryConfirmToggle")}" data-search-history-confirm ${confirmSearchDeletion() ? "checked" : ""} />
         <span>Ask before deleting a search history item</span>
       </label>
@@ -6775,6 +6782,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.6": [
+      "Choose “Don’t ask again” on the Resume reading prompt. Turn it back on in Settings under Reading & navigation.",
+    ],
     "2026.12.30.5": [
       "If an update check fails while you’re offline, the app now checks again when you reconnect.",
     ],
@@ -9968,6 +9978,7 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("reading", "RedLettersToggle", "Words of Jesus in red", "Scripture & Reading", "red letters")}
       ${result("reading", "StrongNumbersToggle", "Strong's number lookups", "Scripture & Reading", "Strong numbers")}
       ${result("reading", "VideoSuggestionsToggle", "Suggest videos in Reader and Reading Plans", "Reading & navigation", "video BibleProject overview")}
+      ${result("reading", "ReadingResumeToggle", "Ask to resume reading from another device", "Reading & navigation", "prompt sync position continue do not ask again")}
       ${result("reading", "SearchHistoryConfirmToggle", "Ask before deleting a search history item", "Reading & navigation", "confirm confirmation delete remove don’t ask again")}
       ${result("reading", "FocusPanelSwipeToggle", "Swipe for Focus Mode", "Reading & navigation", "gesture sidebar footer hide restore panel handle")}
       ${result("reading", "FooterChapterArrowsToggle", "Show chapter arrows in footer", "Scripture & Reading", "footer arrows previous next hide remove navigation")}
@@ -20170,7 +20181,17 @@ function rememberCloudReadingPosition(userId, value) {
   }
 }
 
+function readingResumeEnabled() {
+  return localStorage.getItem("lw_reading_resume_enabled") !== "false";
+}
+
+function setReadingResumeEnabled(enabled) {
+  localStorage.setItem("lw_reading_resume_enabled", String(enabled));
+  document.querySelectorAll("[data-reading-resume]").forEach(input => { input.checked = enabled; });
+}
+
 function maybeOfferReadingResume() {
+  if (!readingResumeEnabled()) return;
   const { userId, position } = state.cloudReadingPosition || {};
   if (!position || state.authBusy || state.authUser?.id !== userId || accountDataOwner() !== userId
     || dataLoading || dataError || !state.startupApplied || document.visibilityState === "hidden"
@@ -20194,6 +20215,7 @@ function maybeOfferReadingResume() {
       <h2 id="readingResumeTitle">Resume reading?</h2>
       <p>You left off at <strong>${escapeHtml(position.reference)}</strong> on another device.</p>
       <div class="reading-resume-actions">
+        <button class="ghost-btn" value="disable">Don’t ask again</button>
         <button class="ghost-btn" value="dismiss" autofocus>Not now</button>
         <button class="primary-btn" value="resume">Resume</button>
       </div>
@@ -20201,6 +20223,7 @@ function maybeOfferReadingResume() {
   dialog.addEventListener("close", () => {
     dialog.remove();
     if (dialog.returnValue === "account-change" || state.authUser?.id !== userId || accountDataOwner() !== userId) return;
+    if (dialog.returnValue === "disable") setReadingResumeEnabled(false);
     localStorage.setItem(dismissedKey, String(position.savedAt));
     if (dialog.returnValue !== "resume") return;
     cancelReaderAppResumeRestore();
@@ -33531,6 +33554,9 @@ function bindEvents() {
         choice.setAttribute("aria-pressed", String(active));
       });
     });
+  });
+  document.querySelectorAll("[data-reading-resume]").forEach((input) => {
+    input.addEventListener("change", () => setReadingResumeEnabled(input.checked));
   });
   document.querySelectorAll("[data-search-history-confirm]").forEach((input) => {
     input.addEventListener("change", () => setSearchDeletionConfirmation(input.checked));
