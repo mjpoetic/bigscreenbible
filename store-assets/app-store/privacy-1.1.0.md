@@ -1,4 +1,4 @@
-# App privacy and age rating · iOS 1.1.0 (25)
+# App privacy and age rating · iOS 1.1.0 (26)
 
 Internal draft for App Store Connect. No answers have been submitted. Compare the live service and provider agreements with the [privacy notice](../../privacy/index.html), the [app manifest](../../ios/App/App/PrivacyInfo.xcprivacy) and the privacy report from the signed archive. Include features reached through the embedded website. Use [Apple’s app privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) for the final answers.
 

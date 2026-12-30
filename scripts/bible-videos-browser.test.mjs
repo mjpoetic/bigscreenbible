@@ -207,9 +207,13 @@ try {
   await page.evaluate(() => switchMode("parallel", {immediate:true}));
   await page.click(".bv-open");
   await page.click("[data-video-close]");
-  await page.evaluate(() => switchMode("big", {immediate:true}));
-  await page.click("#presentationSettingsToggle");
-  await page.click("#presentationSettingsPopover [data-videos]");
+  // Big Screen exposes videos next to the reference when suggestions are on.
+  await page.evaluate(() => {
+    localStorage.removeItem("lw_video_suggestions");
+    switchMode("big", { immediate: true });
+    revealPresentationControls();
+  });
+  await page.click(".presentation-reference-controls .bv-open");
   await page.click('.bv-card[data-video-id="matthew-1-13"] .bv-watch');
   assert.equal(await page.innerText(".bv-info h3"), "Matthew 1–13");
   await page.click("[data-video-close]");
@@ -495,19 +499,18 @@ try {
   }), "Mobile title and corner credit must not overlap");
   await bigPhone.click("[data-video-close]");
   await bigPhone.waitForSelector(".bv-dialog", { state: "detached" });
-  // Offline hides the reference button and shows .bv-offline if opened from Settings.
+  // The connection can drop after opening the picker but before pressing Play.
+  await bigPhone.click(".presentation-reference-controls .bv-open");
   await bigPhone.evaluate(() => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
-    render();
   });
-  assert.equal(await bigPhone.locator(".presentation-reference-controls .bv-open").count(), 0);
-  await bigPhone.click("#presentationSettingsToggle");
-  await bigPhone.click("#presentationSettingsPopover [data-videos]");
   await bigPhone.click('.bv-card[data-video-id="genesis-1-11"] .bv-watch');
   await bigPhone.waitForSelector(".bv-offline");
   assert.equal(await bigPhone.locator(".bv-dialog iframe").count(), 0);
   await bigPhone.click(".bv-offline button");
   await bigPhone.waitForSelector(".bv-dialog", { state: "detached" });
+  await bigPhone.evaluate(() => render());
+  assert.equal(await bigPhone.locator(".presentation-reference-controls .bv-open").count(), 0);
   await bigPhone.close();
 
   assert.deepEqual(errors, []);

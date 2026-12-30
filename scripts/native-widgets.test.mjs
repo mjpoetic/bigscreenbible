@@ -80,6 +80,42 @@ assert.match(scene, /captureWidgetProgress\(\)/, 'iOS captures progress from the
 const activity = readFileSync('android/app/src/main/java/com/bigscreenbible/app/MainActivity.java', 'utf8');
 assert.match(activity, /public void onPause\(\) \{\s*(?:if \(offlineReader != null\) offlineReader\.pause\(\);\s*)?captureWidgetProgress\(\)/, 'Android captures progress before backgrounding');
 
+// Execute the actual Java text block used by WebView when Android pauses.
+const pauseScript = activity.match(/String WIDGET_PROGRESS = """([\s\S]+?)""";/)?.[1];
+assert.ok(pauseScript);
+const pauseStore = new Map();
+const pauseSnapshot = () => JSON.parse(vm.runInNewContext(pauseScript, {
+  localStorage: { getItem: key => pauseStore.get(key) ?? null },
+}));
+const original = { reference: 'John 3:16', text: 'Saved text', source: 'BSB', version: 'BSB' };
+const translated = { ...original, text: 'Translated verse', version: 'KJV', source: 'KJV' };
+const daily = { ...translated, reference: 'Psalm 23:1', day: '2026-12-29' };
+pauseStore.set('lw_versions', JSON.stringify(['KJV', 'BSB']));
+pauseStore.set('lw_reading_streak', JSON.stringify({ current: 7, days: ['2026-12-29'], privateToken: 'never-share' }));
+pauseStore.set('lw_widget_background', '#112233');
+pauseStore.set('lw_widget_font', 'Lora');
+pauseStore.set('lw_widget_content', 'favorite');
+pauseStore.set('lw_widget_favorite', JSON.stringify(original));
+pauseStore.set('lw_widget_published_content', JSON.stringify({ daily, favorite: translated }));
+assert.deepEqual(pauseSnapshot(), { current: 7, days: ['2026-12-29'], background: '#112233',
+  fontFamily: 'Lora', daily, favorite: translated });
+pauseStore.set('lw_widget_content', 'daily');
+assert.equal(pauseSnapshot().favorite, null);
+pauseStore.set('lw_widget_content', 'favorite');
+pauseStore.set('lw_widget_version_mode', 'original');
+assert.equal(pauseSnapshot().daily, null);
+assert.deepEqual(pauseSnapshot().favorite, original);
+pauseStore.delete('lw_widget_version_mode');
+pauseStore.set('lw_versions', '["NEN"]');
+assert.equal(pauseSnapshot().daily, null, 'never republish the prior language');
+pauseStore.set('lw_widget_published_content', 'broken');
+assert.equal(pauseSnapshot().daily, null);
+assert.deepEqual(pauseSnapshot().favorite, original);
+pauseStore.clear();
+assert.equal(pauseSnapshot().daily, null);
+assert.equal(pauseSnapshot().favorite, null);
+console.log('Android background snapshots preserve translations and font while respecting resets.');
+
 settings.set('lw_widget_content', 'favorite');
 settings.set('lw_widget_favorite', JSON.stringify({reference: 'John 3:16', text: 'For God so loved the world', source: 'KJV', version: 'KJV', secret: 'never-share'}));
 assert.equal(context.nativeWidgetFavorite().text, 'For God so loved the world');

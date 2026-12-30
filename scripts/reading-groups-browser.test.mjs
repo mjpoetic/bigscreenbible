@@ -130,6 +130,7 @@ try {
   await visible(friend, ".rt-blank");
   await capture(friend, "reading");
   await friend.click(".rt-reading .bv-day");
+  await friend.locator(".bv-card .bv-watch:visible").first().click();
   await friend.waitForSelector(".bv-screen iframe");
   await friend.click("[data-video-close]");
   visitor = await device(readers[2], 360, link.hash);

@@ -330,6 +330,11 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
     private var loadFailed = false
     private var disconnectReported = false
     private var openedOfflineAutomatically = false
+    private var offlineReady = false
+    private var lostConnection = false
+    private var offeredReturn = false
+    private var offlineSession = 0
+    private var recoveryRetry: DispatchWorkItem?
     private var recoveryProbe: URLSessionDataTask?
     private var template = ""
     private var manifest = "{}"
@@ -382,6 +387,7 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
 
     deinit {
         monitor.cancel()
+        recoveryRetry?.cancel()
         recoveryProbe?.cancel()
     }
 
@@ -394,6 +400,7 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
             pathStatus = status
             pathChangedAt = ProcessInfo.processInfo.systemUptime
         }
+        if status == .unsatisfied { lostConnection = true }
         if status == .satisfied { disconnectReported = false }
         evaluateConnection()
         if status == .satisfied { recoverOnlineReader() }
@@ -464,6 +471,9 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
               canLeaveReader() else { return }
         launchTimeout?.cancel()
         connectionCheck?.cancel()
+        resetRecovery()
+        offeredReturn = false
+        lostConnection = loadFailed || pathStatus == .unsatisfied
         loadFailed = false
         disconnectReported = false
         openedOfflineAutomatically = automatic
@@ -472,28 +482,61 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
         webView.load(URLRequest(url: local.appendingPathComponent("offline.html")))
     }
 
+    private func resetRecovery() {
+        offlineSession += 1
+        offlineReady = false
+        recoveryRetry?.cancel()
+        recoveryRetry = nil
+        recoveryProbe?.cancel()
+        recoveryProbe = nil
+    }
+
     private func reconnect() {
-        guard let webView = controller?.webView, let url = controller?.bridge?.config.appStartServerURL,
+        guard let controller, let webView = controller.webView, let url = controller.bridge?.config.appStartServerURL,
               url.host == "bigscreenbible.com", canLeaveReader() else { return }
+        if offlineReady && pathStatus == .unsatisfied {
+            guard controller.presentedViewController == nil else { return }
+            let alert = UIAlertController(title: "Still offline", message: "Connect to the internet to return online.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            controller.present(alert, animated: true)
+            return
+        }
+        resetRecovery()
         openedOfflineAutomatically = false
         armLaunchTimeout()
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
     }
 
     private func recoverOnlineReader() {
-        guard openedOfflineAutomatically, isActive, pathStatus != .unsatisfied, recoveryProbe == nil,
+        guard offlineReady, !offeredReturn, isActive, pathStatus != .unsatisfied, recoveryProbe == nil,
               controller?.webView?.url?.path == "/offline.html",
               let url = URL(string: "https://bigscreenbible.com/app-version.json") else { return }
+        recoveryRetry?.cancel()
+        let session = offlineSession
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
         let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
             let status = (response as? HTTPURLResponse)?.statusCode
             let version = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
             let reachable = status == 200 && response?.url?.host == url.host && version?["version"]?.isEmpty == false
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.offlineSession == session else { return }
                 self.recoveryProbe = nil
-                guard reachable, self.isActive, self.pathStatus != .unsatisfied, self.openedOfflineAutomatically,
+                guard self.offlineReady, self.isActive,
                       let webView = self.controller?.webView, webView.url?.path == "/offline.html" else { return }
+                guard reachable, self.pathStatus != .unsatisfied else {
+                    self.lostConnection = true
+                    let retry = DispatchWorkItem { [weak self] in self?.recoverOnlineReader() }
+                    self.recoveryRetry = retry
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: retry)
+                    return
+                }
+                if !self.openedOfflineAutomatically {
+                    if self.lostConnection {
+                        self.offeredReturn = true
+                        webView.evaluateJavaScript("window.dispatchEvent(new Event('bsb-online-available'))")
+                    }
+                    return
+                }
                 // Use the same snapshot and passage transfer as the Reconnect button.
                 webView.evaluateJavaScript("window.bsbOffline?.reconnect()")
             }
@@ -533,6 +576,11 @@ private final class BSBOfflineStore: NSObject, WKScriptMessageHandler {
                 storageHealthy = false
             }
         case "ready":
+            if origin.protocol == "capacitor" {
+                offlineReady = true
+                recoverOnlineReader()
+                return
+            }
             guard origin.protocol == "https" else { return }
             launchTimeout?.cancel()
             loadFailed = false

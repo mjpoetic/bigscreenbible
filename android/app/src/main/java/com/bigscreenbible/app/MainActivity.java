@@ -149,32 +149,41 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
     }
 
-    // Capture on backgrounding even when the live site predates the widget bridge.
+    // Use the translated content the Reader already resolved. The saved favorite
+    // alone can be in a different translation, and a pause cannot await a fetch.
+    private static final String WIDGET_PROGRESS = """
+        (() => {
+          const read = key => {
+            try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+          };
+          const streak = read('lw_reading_streak') || {};
+          const published = read('lw_widget_published_content') || {};
+          const original = localStorage.getItem('lw_widget_version_mode') === 'original';
+          const version = read('lw_versions')?.[0];
+          const matches = item => !original && item && (!version || item.version === version);
+          const saved = localStorage.getItem('lw_widget_content') === 'favorite' && read('lw_widget_favorite');
+          const favorite = saved && matches(published.favorite) && published.favorite.reference === saved.reference
+            ? published.favorite : saved || null;
+          return JSON.stringify({
+            current: streak.current, lastVisit: streak.lastVisit, days: streak.days,
+            background: localStorage.getItem('lw_widget_background'),
+            fontFamily: localStorage.getItem('lw_widget_font_choice') || localStorage.getItem('lw_widget_font'),
+            favorite, daily: matches(published.daily) ? published.daily : null
+          });
+        })()
+        """;
+
     private void captureWidgetProgress() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         String value = getBridge().getWebView().getUrl();
         if (value == null) return;
         String host = Uri.parse(value).getHost();
         if (!"bigscreenbible.com".equals(host) && !"localhost".equals(host)) return;
-        getBridge().getWebView().evaluateJavascript("JSON.stringify({...JSON.parse(localStorage.getItem('lw_reading_streak') || '{}'), background: localStorage.getItem('lw_widget_background') || null, favorite: localStorage.getItem('lw_widget_content') === 'favorite' ? JSON.parse(localStorage.getItem('lw_widget_favorite') || 'null') : null})", result -> {
+        getBridge().getWebView().evaluateJavascript(WIDGET_PROGRESS, result -> {
             try {
-                String raw = new org.json.JSONArray("[" + result + "]").optString(0, "{}");
-                org.json.JSONObject saved = new org.json.JSONObject(raw);
-                org.json.JSONArray input = saved.optJSONArray("days"), days = new org.json.JSONArray();
-                if (input != null) for (int i = Math.max(0, input.length() - 400); i < input.length(); i++) days.put(input.getString(i));
-                org.json.JSONObject snapshot = new org.json.JSONObject()
-                    .put("current", Math.max(0, Math.min(saved.optInt("current", 0), 100000)))
-                    .put("lastVisit", saved.optString("lastVisit", "")).put("days", days);
-                String background = saved.optString("background", "");
-                if (background.matches("#[0-9a-fA-F]{6}")) snapshot.put("background", background);
-                org.json.JSONObject favorite = saved.optJSONObject("favorite");
-                if (ScriptureWidgetProvider.validFavorite(favorite)) snapshot.put("favorite", favorite);
-                android.content.SharedPreferences prefs = ScriptureWidgetProvider.prefs(this);
-                if (!snapshot.toString().equals(prefs.getString("snapshot", ""))) {
-                    prefs.edit().putString("snapshot", snapshot.toString()).apply();
-                    ScriptureWidgetProvider.updateAll(this);
-                }
-            } catch (Exception ignored) { /* An uninitialized page has no check-in yet. */ }
+                Object raw = new org.json.JSONTokener(result).nextValue();
+                if (raw instanceof String) BSBWidgetPlugin.store(this, new org.json.JSONObject((String) raw));
+            } catch (org.json.JSONException ignored) { /* The page may be unloading. */ }
         });
     }
 

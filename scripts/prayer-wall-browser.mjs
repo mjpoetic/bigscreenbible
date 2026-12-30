@@ -70,7 +70,9 @@ export async function exercisePrayerWall({host,friend,visitor,readers,rpc,reques
   await visitor.setViewportSize({width:844,height:390});
   await capture(visitor,"wall-landscape");
   await visitor.setViewportSize({width:360,height:800});
-  await tap(visitor,"open");
+  // Requests created together can sort in any order. Only another member’s
+  // request offers the Pray and Report actions.
+  await tap(visitor, "open", '.pw-sticky:has([data-wall="pray"])');
   await modal(visitor,"report");
   assert.match(await visitor.inputValue("#socialReportDetails"), /Prayer wall/);
   await visitor.click("[data-safety-cancel]");

@@ -65,6 +65,9 @@ final class BSBOfflineReader {
     private boolean destroyed;
     private boolean offline;
     private boolean automaticallyOffline;
+    private boolean lostConnection;
+    private boolean offeredReturn;
+    private int offlineSession;
     private boolean ready;
     private boolean loadFailed;
     private boolean probing;
@@ -332,6 +335,9 @@ final class BSBOfflineReader {
     private void networkChanged() {
         main.post(() -> {
             if (destroyed) return;
+            // Remember an outage even if the offline document is still loading
+            // or the reader is backgrounded when connectivity changes.
+            if (offline && !hasNetwork()) lostConnection = true;
             main.removeCallbacks(connectionCheck);
             main.postDelayed(connectionCheck, offline || !ready ? 2000 : 5000);
         });
@@ -353,6 +359,10 @@ final class BSBOfflineReader {
         main.removeCallbacks(startupTimeout);
         offline = true;
         automaticallyOffline = automatic;
+        offlineSession++;
+        probing = false;
+        lostConnection = !hasNetwork() || loadFailed;
+        offeredReturn = false;
         startingOfflineDocument = true;
         clearReaderHistory = true;
         webView.stopLoading();
@@ -375,14 +385,28 @@ final class BSBOfflineReader {
     }
 
     private void recover() {
-        if (!resumed || !offline || !automaticallyOffline || startingOfflineDocument || probing || !hasNetwork()) return;
+        if (!resumed || !offline || offeredReturn || startingOfflineDocument || probing) return;
+        if (!hasNetwork()) {
+            lostConnection = true;
+            return;
+        }
+        int session = offlineSession;
         probing = true;
         new Thread(() -> {
             boolean reachable = checkLiveSite();
             main.post(() -> {
+                if (destroyed || !offline || session != offlineSession) return;
                 probing = false;
-                if (!destroyed && reachable && resumed && offline && automaticallyOffline && hasNetwork()) {
+                if (!resumed) return;
+                if (!reachable || !hasNetwork()) {
+                    lostConnection = true;
+                    main.removeCallbacks(connectionCheck);
+                    main.postDelayed(connectionCheck, 30000);
+                } else if (automaticallyOffline) {
                     webView.evaluateJavascript("window.bsbOffline?.reconnect()", null);
+                } else if (lostConnection) {
+                    offeredReturn = true;
+                    webView.evaluateJavascript("window.dispatchEvent(new Event('bsb-online-available'))", null);
                 }
             });
         }, "BSB-online-probe").start();

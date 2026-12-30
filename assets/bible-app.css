@@ -11561,6 +11561,7 @@ select {
 
 .parallel-table {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -11730,7 +11731,7 @@ select {
 .parallel-head,
 .parallel-row {
   display: grid;
-  grid-template-columns: 54px repeat(var(--version-count), minmax(190px, 1fr));
+  grid-template-columns: 54px repeat(var(--version-count), minmax(0, 1fr));
   background: var(--panel);
   scroll-margin-block: 140px;
 }
@@ -11771,6 +11772,8 @@ select {
 }
 
 .parallel-row .parallel-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: var(--scripture-font-weight, 400) var(--parallel-font) / 1.7 var(--scripture-font);
 }
 
@@ -19632,14 +19635,22 @@ svg {
     line-height: 1.58;
   }
 
+  /* Share the space left after the rail and display cutout. */
   .parallel-head,
   .parallel-row {
-    grid-template-columns: 42px repeat(var(--version-count), minmax(220px, 1fr));
-    min-width: 760px;
+    grid-template-columns: 42px repeat(var(--version-count), minmax(0, 1fr));
   }
 
-  .scripture.parallel-mode {
-    overflow-x: auto;
+  @media (orientation: landscape) {
+    .parallel-head .parallel-version-selector,
+    .parallel-row .parallel-copy {
+      padding-inline: clamp(8px, 1.8vw, 14px);
+    }
+
+    .parallel-head .parallel-version-trigger {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   @media (orientation: portrait) {
@@ -25491,10 +25502,55 @@ svg {
 }
 
 .offline-reader-status {
+  position: fixed;
   z-index: 390;
-  right: auto;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  gap: 0 6px;
+  padding: 2px;
+  border: 1px solid #ffffff38;
+  border-radius: 26px;
+  box-shadow: 0 4px 18px #0003;
+  background: rgba(22,29,40,.84);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: white;
+  font: 500 14px/1.3 system-ui, sans-serif;
+}
+.offline-reader-status button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 24px;
+  color: #ffd17b;
+  background: transparent;
+  font: 700 14px system-ui, sans-serif;
+}
+.offline-reader-status button:focus-visible { outline: 2px solid white; }
+.offline-reader-status [data-offline-reconnect] {
+  margin-left: 6px;
+  background: #ffba351c;
+}
+.offline-reader-status .offline-toggle { padding: 0; }
+.offline-reader-status .offline-stay { color: white; font-weight: 500; }
+.offline-reader-status.is-offer { width: 270px; padding: 6px; }
+.offline-reader-status.is-offer span { width: 185px; }
+.offline-reader-status.is-compact > :not(.offline-toggle),
+.offline-reader-status [hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .offline-reader-status:not(.is-compact) > :not(.offline-toggle) {
+    animation: offline-toast-in .2s ease-out;
+  }
+  @keyframes offline-toast-in { from { opacity: 0; } }
 }
 
 .offline-reader-status[hidden] {
@@ -27401,12 +27457,6 @@ html #app .app-shell button:not(:disabled):not([aria-disabled="true"]):active {
 /* Let Scripture scroll behind the controls, with room to lift the final verse above them. */
 #app .reader.focus-reading-verses > .scripture {
   padding-bottom: calc(88px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
-}
-@media (max-width: 840px) and (orientation: landscape) {
-  .reader.focus-reading-verses :is(.parallel-head, .parallel-row) {
-    min-width: 0;
-    grid-template-columns: 42px repeat(var(--version-count), minmax(0, 1fr));
-  }
 }
 @media (min-width: 540px) {
   #app .reader.focus-reading-verses > .reader-auto-scroll-button {

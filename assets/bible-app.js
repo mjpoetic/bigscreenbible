@@ -6794,6 +6794,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.1": [
+      "The offline notice shrinks to an icon as you read. Tap it for connection options. If you opened the offline reader yourself, you can choose whether to return online when the connection is restored.",
+      "Parallel Study now fits both translations side by side on smaller landscape screens, including phones with a camera cutout.",
+      "Android 1.1.0 includes 13 offline Bibles and keeps your widget font and translated daily verse when you leave the app.",
+    ],
     "2026.12.29.9": [
       "Version 1.1.0 for iPhone and iPad adds seven more offline Bibles to Show Bible Passage in Shortcuts. Find What’s New and Rate Big Screen Bible in Settings under App, Help & Legal.",
       "The iOS offline sound picker now shows built-in sounds and your downloads. Select additional recordings online to keep them on your device.",
@@ -8902,13 +8907,57 @@ function syncOfflineStatus() {
   if (!status) {
     status = document.createElement("div");
     status.id = "offlineReaderStatus";
-    status.className = "app-update-notice offline-reader-status";
-    status.innerHTML = '<p role="status">Offline reader</p><div class="app-update-notice-actions"><button type="button" class="primary-btn" data-offline-reconnect>Return online</button></div>';
+    status.className = "offline-reader-status";
+    status.innerHTML = `<button class="offline-toggle" type="button" aria-label="Offline reader" aria-expanded="true">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M2 8q2-2 4-2M10 5q7-1 12 3M5 12q2-2 5-2M15 10l4 2M8.5 16q3.5-3 7 0M12 20h.1"/></svg>
+      </button><span role="status">Offline reader</span>
+      <button type="button" class="offline-stay" hidden>Stay Offline</button>
+      <button type="button" data-offline-reconnect>Return Online</button>`;
+    const toggle = status.querySelector(".offline-toggle");
+    const stay = status.querySelector(".offline-stay");
+    const label = status.querySelector('[role="status"]');
+    let timer;
+    function expand(open) {
+      clearTimeout(timer);
+      status.classList.toggle("is-compact", !open);
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open && stay.hidden) timer = setTimeout(() => {
+        const hovering = window.matchMedia("(hover: hover)").matches && status.matches(":hover");
+        if (!status.hidden && !hovering && !status.querySelector(":focus-visible")) expand(false);
+      }, 5000);
+    }
+    function dismissOffer() {
+      stay.hidden = true;
+      label.textContent = "Offline reader";
+      status.classList.remove("is-offer");
+      expand(false);
+    }
+    toggle.onclick = () => stay.hidden ? expand(status.classList.contains("is-compact")) : dismissOffer();
+    stay.onclick = () => { dismissOffer(); toggle.focus({ preventScroll: true }); };
+    status.addEventListener("focusout", () => {
+      if (!status.classList.contains("is-compact")) expand(true);
+    });
+    status.addEventListener("pointerleave", () => {
+      if (!status.classList.contains("is-compact")) expand(true);
+    });
+    window.addEventListener("bsb-online-available", () => {
+      status.classList.add("is-offer");
+      label.textContent = "Connection restored";
+      stay.hidden = false;
+      expand(true);
+    }, { once: true });
+    window.addEventListener("offline", () => { if (!stay.hidden) dismissOffer(); });
+    status.hidden = true;
+    status.addEventListener("offline-shown", () => {
+      if (!status.classList.contains("is-compact")) expand(true);
+    });
     document.body.appendChild(status);
   }
+  const wasHidden = status.hidden;
   status.hidden = Boolean(state.settingsOpen || state.presentationSettingsOpen || state.accountOpen
     || state.tutorialActive || state.tutorialIntroVisible || state.streakPopupVisible
     || (state.mode === "big" && !state.presentationControlsVisible));
+  if (wasHidden && !status.hidden) status.dispatchEvent(new Event("offline-shown"));
   const footerHeight = document.querySelector(".footer-region")?.getBoundingClientRect().height || 76;
   status.style.bottom = state.mode === "big" ? "calc(90px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))"
     : state.focusMode || state.footerCollapsed ? "max(8px, var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))"
@@ -9270,14 +9319,14 @@ function restorePendingAppUpdatePosition() {
   restoreReaderScroll(pendingAppUpdateRestore.scrollState);
 }
 
-function stageAppUpdatePositionRestore(scrollState, restoredVersion) {
+function stageAppUpdatePositionRestore(scrollState, restoredVersion, { announce = true } = {}) {
   if (!restoredVersion) return;
   pendingAppUpdateRestore = { scrollState, restoredVersion };
   window.clearTimeout(appUpdateRestoreAnnouncementTimer);
   window.clearTimeout(appUpdateRestoreCleanupTimer);
   appUpdateRestoreAnnouncementTimer = window.setTimeout(() => {
     restorePendingAppUpdatePosition();
-    showToast(restoredVersion === appVersion ? `Updated to version ${appVersion}` : "Big Screen Bible refreshed");
+    if (announce) showToast(restoredVersion === appVersion ? `Updated to version ${appVersion}` : "Big Screen Bible refreshed");
   }, 1400);
   appUpdateRestoreCleanupTimer = window.setTimeout(() => {
     restorePendingAppUpdatePosition();
@@ -45925,7 +45974,11 @@ async function initializeBibleData() {
     const savedRestoreState = consumeAppUpdateRestoreState() || offlineRestoreState;
     const updateRestoreState = new URLSearchParams(window.location.search).has("nativeLink") ? null : savedRestoreState;
     const updateScrollState = applyAppUpdateRestoreState(updateRestoreState);
-    stageAppUpdatePositionRestore(updateScrollState, updateRestoreState?.targetVersion || "");
+    // Switching readers reuses the scroll restore. An update message here
+    // would cover the offline controls and announce an update that never ran.
+    stageAppUpdatePositionRestore(updateScrollState, updateRestoreState?.targetVersion || "", {
+      announce: updateRestoreState !== offlineRestoreState,
+    });
     dataLoading = false;
     render();
     // The bundled bridge's legacy DOM check only recognizes Reader and Big Screen.
