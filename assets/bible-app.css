@@ -5521,7 +5521,7 @@ html[data-presentation-mode="big"][data-presentation-scheme="light"] :is(
   top: -2px;
   right: -2px;
   border-radius: 50%;
-  background: var(--teal);
+  background: var(--update-dot);
   box-shadow: 0 0 0 2px var(--soft);
 }
 .settings-destination-row.settings-update-holding { box-shadow: inset 0 0 0 2px var(--teal); }
@@ -6005,7 +6005,7 @@ html[data-presentation-mode="big"][data-presentation-scheme="light"] :is(
 }
 
 .app-update-settings.update-available .setting-help {
-  color: var(--teal);
+  color: color-mix(in srgb, var(--update-dot) 48%, var(--ink));
   font-weight: 700;
 }
 
@@ -14079,6 +14079,7 @@ html[data-mode-transition="exit-big"]::view-transition-new(root) {
 }
 
 .presentation-settings-destination-icon {
+  position: relative;
   display: flex;
   width: 20px;
   height: 20px;
@@ -17630,15 +17631,6 @@ kbd {
 .status-toast.show .status-toast-action {
   display: block;
   margin: 2px auto 0;
-}
-
-.app-update-notice {
-  animation: bottom-notice-spotlight 2s ease-out;
-}
-
-@keyframes bottom-notice-spotlight {
-  0%, 35% { outline: 2px solid #ffc95c; outline-offset: 3px; }
-  100% { outline: 2px solid #ffc95c00; outline-offset: 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -24949,7 +24941,10 @@ svg {
   }
 }
 
-/* Update availability stays visible until the user refreshes. */
+/* A Settings dot survives the toast. Keep priority legible on custom themes. */
+[data-update-priority="routine"] { --update-dot: #19ad63; }
+[data-update-priority="feature"] { --update-dot: #3689ff; --update-highlight: #98caff; }
+[data-update-priority="critical"] { --update-dot: #f04148; --update-highlight: #ffb3ad; }
 #settingsToggle, #presentationSettingsToggle, #mobileControlsToggle { position: relative; }
 .app-update-indicator {
   position: absolute;
@@ -24958,55 +24953,122 @@ svg {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--teal);
+  background: var(--update-dot);
   box-shadow: 0 0 0 2px var(--panel);
   pointer-events: none;
 }
 .mobile-floating-settings.has-app-update.mobile-settings-idle:not(.active) { opacity: 1; pointer-events: auto; transform: none; }
+.app-update-settings.update-available .setting-help::before,
+.app-version-dialog[data-update-priority]:not([data-update-priority=""]) [role="status"]::before {
+  content: "";
+  display: inline-block;
+  width: .7em;
+  height: .7em;
+  margin-inline-end: .5em;
+  border-radius: 50%;
+  background: var(--update-dot);
+}
+
 .app-update-notice {
   position: fixed;
-  z-index: 150;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(84px, calc(68px + env(safe-area-inset-bottom)));
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--ink);
-  box-shadow: 0 8px 32px #0003;
-}
-/* Settings has its own update controls. Keep the floating notice clear of the portrait panel. */
-@media (max-width: 840px) and (orientation: portrait) {
-  .app-shell:has(.mobile-settings-popover) #appUpdateNotice {
-    display: none;
-  }
-}
-
-.app-update-notice p { margin: 0 0 8px; font-weight: 650; }
-.app-update-notice-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.app-update-notice-actions button { min-height: 44px; }
-
-.app-update-notice [hidden] { display: none; }
-.app-update-notice.is-collapsed { padding: 0; border-radius: 999px; }
-.app-update-bubble {
-  display: inline-flex;
+  z-index: 390;
+  left: var(--app-safe-area-left, env(safe-area-inset-left, 0px));
+  right: var(--app-safe-area-right, env(safe-area-inset-right, 0px));
+  bottom: calc(max(var(--update-footer, 0px), var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px))) + 8px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 114px;
+  grid-template-rows: 44px 44px;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: inherit;
+  gap: 2px;
+  width: 280px;
+  max-width: var(--overlay-width);
+  height: 102px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+  box-shadow: 0 4px 18px #0003;
+  background: rgba(22, 29, 40, .9);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: white;
+  font: 500 14px/1.3 system-ui, sans-serif;
+}
+.app-update-notice > svg {
+  justify-self: center;
+  color: var(--update-highlight);
+}
+.app-update-notice [role="status"] { grid-column: 2 / -1; min-width: 0; }
+.app-update-notice strong, .app-update-notice small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-update-notice small { color: #ffffffcb; margin-top: 2px; font-size: 12px; }
+.app-update-notice button {
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 24px;
+  color: inherit;
+  font: 600 14px system-ui, sans-serif;
   background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
-.app-update-bubble span { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
-.app-update-bubble:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.app-update-notice [data-app-update-later] { grid-column: 1 / 3; }
+.app-update-notice [data-app-update-accept] {
+  color: var(--update-highlight);
+  background: color-mix(in srgb, var(--update-dot) 18%, transparent);
+  font-weight: 750;
+}
+.app-update-notice button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.app-update-notice button:enabled:hover { background: #ffffff18; }
+.app-update-notice.is-compact {
+  height: 50px;
+  padding: 2px;
+  grid-template-columns: 40px minmax(0, 1fr) 76px 44px;
+  grid-template-rows: 44px;
+  border-radius: 26px;
+}
+.app-update-notice.is-compact [role="status"] { grid-column: 2; font-size: 13px; }
+.app-update-notice.is-compact small { display: none; }
+.app-update-notice.is-compact [data-app-update-later] {
+  grid-column: 4;
+  grid-row: 1;
+  color: #ffffffcc;
+  font: 400 22px system-ui, sans-serif;
+}
+.app-update-notice.is-compact [data-app-update-accept] { grid-column: 3; grid-row: 1; }
+@media (max-width: 384px) {
+  /* Leave the bottom corner controls tappable even on a narrow phone. */
+  .app-update-notice { margin-bottom: 52px; }
+}
+@media (max-width: 300px) {
+  .app-update-notice.is-compact { grid-template-columns: minmax(0, 1fr) 70px 44px; padding-left: 12px; }
+  .app-update-notice.is-compact svg { display: none; }
+  .app-update-notice.is-compact [role="status"] { grid-column: 1; }
+  .app-update-notice.is-compact [data-app-update-accept] { grid-column: 2; }
+  .app-update-notice.is-compact [data-app-update-later] { grid-column: 3; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-update-notice {
+    animation: update-toast-arrive 320ms cubic-bezier(.2,.75,.25,1);
+    transition: height 360ms cubic-bezier(.4,0,.2,1), padding 360ms cubic-bezier(.4,0,.2,1);
+  }
+  .app-update-notice.is-compact > * { animation: update-toast-compact 360ms ease-out; }
+  @keyframes update-toast-arrive {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @keyframes update-toast-compact {
+    0%, 35% { opacity: 0; }
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .app-update-notice { background: #161d28; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .app-update-notice button { border: 1px solid currentColor; }
+}
 
 /* Floating reading controls share the same idle treatment at every viewport size. */
 .focus-control-fade-now { --reading-control-fade-duration: 220ms; }

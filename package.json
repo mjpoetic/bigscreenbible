@@ -92,6 +92,7 @@
     "test:printing": "node scripts/native-print.test.mjs",
     "test:native-push": "node scripts/native-push.test.mjs && deno test --allow-env supabase/functions/_shared/apns.test.ts supabase/functions/_shared/fcm.test.ts",
     "test:offline": "node scripts/native-offline.test.mjs",
+    "test:update-toast": "node scripts/app-update-toast-browser.test.mjs",
     "test:offline-banner": "node scripts/offline-toast-browser.test.mjs",
     "test:native-auth": "node scripts/native-google-auth.test.mjs && node scripts/apple-auth.test.mjs",
     "test:native-links": "node scripts/native-links.test.mjs",

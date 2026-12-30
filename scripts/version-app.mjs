@@ -1,3 +1,4 @@
+import { appRelease } from "./app-release.mjs";
 import { createHash } from "node:crypto";
 import { checkReleaseNotes } from "./release-notes-check.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +14,9 @@ if (!/^[a-z0-9._-]{1,80}$/i.test(version)) {
 }
 
 checkReleaseNotes(version);
+const versionPath = path.join(rootDir, "app-version.json");
+const previous = JSON.parse(readFileSync(versionPath, "utf8"));
+const release = appRelease(previous, version, process.argv[3] ?? (previous.version === version ? previous.priority : undefined));
 
 // The app compares content hashes, so unrelated releases never force a download.
 const ambientPath = path.join(rootDir, "assets/ambient-audio.js");
@@ -22,8 +26,7 @@ const hashes = Object.fromEntries(Array.from(ambient.matchAll(/assets\/audio\/am
 const manifest = JSON.stringify(hashes, null, 2).replaceAll("\n", "\n  ");
 writeFileSync(ambientPath, ambient.replace(/const hashes = \{[^}]*\};/, `const hashes = ${manifest};`));
 
-const versionPath = path.join(rootDir, "app-version.json");
-writeFileSync(versionPath, `${JSON.stringify({ version }, null, 2)}\n`);
+writeFileSync(versionPath, `${JSON.stringify(release, null, 2)}\n`);
 
 const htmlFiles = ["404.html", "index.html", "about.html", "assets/video-player.html", "privacy/index.html", "terms/index.html", "moderation/index.html", "prototypes/game-music/index.html", "scripts/coloring-browser-tests.html"];
 const firstPartyAssetPattern = /((?:\.\.\/|\.\/|\/)assets\/[^"'?]+\.(?:css|js))\?v=[^"']+/gi;
@@ -41,4 +44,4 @@ for (const htmlFile of htmlFiles) {
   writeFileSync(htmlPath, html);
 }
 
-console.log(`App release version set to ${version}`);
+console.log(`App release version set to ${version} (${release.priority})`);

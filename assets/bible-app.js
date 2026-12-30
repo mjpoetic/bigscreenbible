@@ -770,30 +770,10 @@ const socialAvatarKeys = socialAvatarOptions.map((option) => option.key);
 const confettiModuleUrl = "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.module.mjs";
 const defaultVerseOfDaySourceUrl = "https://www.verseoftheday.com/";
 let lastAppUpdateCheckAt = 0;
-let dismissedAppUpdateVersion = "";
-let appUpdateNoticeVersion = "";
-let appUpdateNoticeCollapsed = false;
-let appUpdateNoticeTimer = 0;
-const appUpdateNoticeIdleMs = 90 * 1000;
-
-function scheduleAppUpdateNoticeCollapse(reset = false) {
-  if (reset) {
-    window.clearTimeout(appUpdateNoticeTimer);
-    appUpdateNoticeTimer = 0;
-  }
-  if (appUpdateNoticeTimer || appUpdateNoticeCollapsed) return;
-  appUpdateNoticeTimer = window.setTimeout(() => {
-    appUpdateNoticeTimer = 0;
-    const notice = document.getElementById("appUpdateNotice");
-    if (!notice || !shouldShowAppUpdateNotice()) return;
-    if (state.appUpdateBusy || notice.contains(document.activeElement) || notice.matches(":hover")) {
-      scheduleAppUpdateNoticeCollapse();
-      return;
-    }
-    appUpdateNoticeCollapsed = true;
-    syncAppUpdateNotification();
-  }, appUpdateNoticeIdleMs);
-}
+const appUpdateSettingsSelector = "#settingsToggle, #railSettingsToggle, #mobileFloatingSettings, #presentationSettingsToggle, #mobileControlsToggle";
+const appAnnouncementMemory = {};
+let activeAppUpdateNotice = null;
+let appUpdateRetryTimer = 0;
 let pendingAppUpdateRestore = null;
 let appUpdateRestoreAnnouncementTimer = 0;
 let appUpdateRestoreCleanupTimer = 0;
@@ -1007,6 +987,7 @@ const state = {
   appUpdateAvailable: false,
   appUpdateRefreshOffered: false,
   appUpdateVersion: "",
+  appUpdateAnnouncement: null,
   appUpdateStatus: "Check for a newly published version without closing the app.",
   startupApplied: false,
   settingsOpen: false,
@@ -2322,6 +2303,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     wordSearchTimer = 0;
     clearInterval(crosswordTimer);
     crosswordTimer = 0;
+    activeAppUpdateNotice?.close();
     app.innerHTML = loadingScreen();
     return;
   }
@@ -2335,7 +2317,6 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   previousVideo?.remove();
   const previousToast = document.querySelector(".status-toast-region");
   const previousFocusNotice = document.getElementById("focusModeNotice");
-  const previousUpdateNotice = document.getElementById("appUpdateNotice");
   const previousSocialPopup = document.getElementById("gameChallengePopupDialog")?.parentElement;
   const previousTutorial = state.tutorialActive ? captureTutorialPosition() : null;
   const previousShell = app.querySelector(".app-shell");
@@ -2403,7 +2384,6 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
     shell.classList.toggle("toast-visible", Boolean(previousToast.querySelector(".show")));
   }
   if (previousFocusNotice) shell.querySelector("#focusModeNotice").replaceWith(previousFocusNotice);
-  if (previousUpdateNotice) shell.append(previousUpdateNotice);
   restoreFocusPickerMotion(focusPickerMotion);
   settingsPageTransition = "";
   syncPresentationVideo(previousVideo);
@@ -6794,6 +6774,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.4": [
+      "Routine updates now show a green dot in Settings. Blue feature updates appear at most once a day, and red critical updates can appear right away. Notices shrink and disappear so you can keep reading.",
+    ],
     "2026.12.30.3": [
       "BSB Psalm introductions now stay visible above verse 1 when you turn off section headings. Copying the verse still gives you just the verse text and reference.",
     ],
@@ -8814,14 +8797,15 @@ function runAppUpdateAction() {
 async function runSettingsUpdateShortcut() {
   if (state.appUpdateBusy) return;
   if (state.appUpdateAvailable) {
-    dismissedAppUpdateVersion = state.appUpdateVersion;
+    activeAppUpdateNotice?.close();
+    rememberAppAnnouncement({ manual: true });
     syncAppUpdateNotification();
   } else if (state.appUpdateRefreshOffered) {
     runAppUpdateAction();
     return;
   } else {
     showToast("Checking for updates…", { pending: true });
-    await checkForAppUpdate({ manual: true, fromSettingsHold: true });
+    await checkForAppUpdate({ manual: true });
   }
   if (state.appUpdateAvailable) {
     showToast(`Version ${state.appUpdateVersion} is ready.`, {
@@ -8845,6 +8829,7 @@ function syncAppVersionDialog(dialog = document.getElementById("appVersionDialog
   if (!dialog) return;
   const localBuild = isLocalNativeAppBuild();
   const button = dialog.querySelector(".app-update-button");
+  dialog.dataset.updatePriority = state.appUpdateAvailable ? state.appUpdateAnnouncement?.priority || "routine" : "";
   button.hidden = localBuild;
   button.setAttribute("aria-disabled", String(state.appUpdateBusy));
   button.classList.toggle("primary-btn", state.appUpdateAvailable);
@@ -8993,82 +8978,241 @@ function appUpdateMetadataUrl() {
   return url;
 }
 
+function publishedAppAnnouncement(payload, installed, published) {
+  // A subsequent patch still includes any features and urgent fixes the
+  // installed copy lacks. Only the install target changes on a routine push.
+  for (const priority of ["critical", "feature"]) {
+    const id = payload.priority === priority ? published : payload.announcements?.[priority];
+    if (typeof id !== "string" || !/^[a-z0-9._-]{1,80}$/i.test(id)) continue;
+    if (id !== published && (!/^\d+(?:\.\d+)+$/.test(id) || isPublishedAppVersionNewer(id, published))) continue;
+    if (isPublishedAppVersionNewer(id, installed)) return { priority, id };
+  }
+  return null;
+}
+
+function appUpdatePriorityLabel() {
+  return { routine: "Routine update", feature: "Feature update", critical: "Critical update" }[state.appUpdateAnnouncement?.priority || "routine"];
+}
+
+function appAnnouncementHistory(priority) {
+  const memory = appAnnouncementMemory[priority];
+  try {
+    const saved = JSON.parse(localStorage.getItem("lw_app_announcement_" + priority));
+    if (typeof saved?.id === "string" && Number.isFinite(saved.shownAt)
+        && (!memory || isPublishedAppVersionNewer(saved.id, memory.id))) return saved;
+  } catch {}
+  return memory;
+}
+
+function rememberAppAnnouncement({ manual = false } = {}) {
+  if (!state.appUpdateAnnouncement) return;
+  const { priority, id } = state.appUpdateAnnouncement;
+  const previous = appAnnouncementHistory(priority);
+  if (previous && !isPublishedAppVersionNewer(id, previous.id)) return;
+  // A shortcut check answers the reader's request without starting a new cooldown.
+  const record = { id, shownAt: manual ? previous?.shownAt || 0 : Date.now() };
+  appAnnouncementMemory[priority] = record;
+  try { localStorage.setItem("lw_app_announcement_" + priority, JSON.stringify(record)); } catch {}
+}
+
+function appAnnouncementDelay() {
+  const { priority, id } = state.appUpdateAnnouncement;
+  const previous = appAnnouncementHistory(priority);
+  if (!previous) return 0;
+  if (!isPublishedAppVersionNewer(id, previous.id)) return Infinity;
+  const elapsed = Date.now() - previous.shownAt;
+  return priority === "feature" && previous.shownAt && elapsed >= 0
+    ? Math.max(0, 24 * 60 * 60 * 1000 - elapsed) : 0;
+}
+
 function shouldShowAppUpdateNotice() {
-  return state.appUpdateAvailable
-    && state.appUpdateVersion !== dismissedAppUpdateVersion
+  return state.appUpdateAvailable && Boolean(state.appUpdateAnnouncement)
     && document.visibilityState === "visible"
     && !dataLoading && !dataError
     && state.mode !== "big"
+    && !(state.focusMode && ["reader", "parallel"].includes(state.mode))
     && !(state.mode === "trivia" && state.triviaGame && !state.triviaGame.complete)
-    && !state.tutorialActive;
+    && !state.tutorialActive && !state.tutorialIntroVisible
+    && !state.settingsOpen && !state.accountOpen;
 }
 
 function syncAppUpdateNotification() {
   const shell = document.querySelector(".app-shell");
-  if (!shell || dataLoading || dataError) return;
-  for (const button of shell.querySelectorAll("#settingsToggle, #mobileFloatingSettings, #presentationSettingsToggle, #mobileControlsToggle")) {
+  window.clearTimeout(appUpdateRetryTimer);
+  if (!shell || dataLoading || dataError) {
+    activeAppUpdateNotice?.close();
+    return;
+  }
+  shell.dataset.updatePriority = state.appUpdateAvailable ? state.appUpdateAnnouncement?.priority || "routine" : "";
+  for (const button of shell.querySelectorAll(appUpdateSettingsSelector)) {
     if (!button.dataset.updateBaseLabel) button.dataset.updateBaseLabel = button.getAttribute("aria-label") || "Settings";
     button.classList.toggle("has-app-update", state.appUpdateAvailable);
-    button.setAttribute("aria-label", button.dataset.updateBaseLabel + (state.appUpdateAvailable ? ". Update available" : ""));
+    button.setAttribute("aria-label", button.dataset.updateBaseLabel + (state.appUpdateAvailable ? `. ${appUpdatePriorityLabel()} available` : ""));
     const dot = button.querySelector(".app-update-indicator");
     if (state.appUpdateAvailable && !dot) {
       const indicator = document.createElement("span");
       indicator.className = "app-update-indicator";
       indicator.setAttribute("aria-hidden", "true");
       button.append(indicator);
+      if (button.id === "mobileFloatingSettings") button.classList.remove("focus-control-faded", "focus-control-hidden");
     } else if (!state.appUpdateAvailable) dot?.remove();
   }
-  if (appUpdateNoticeVersion !== state.appUpdateVersion) {
-    document.getElementById("appUpdateNotice")?.remove();
-    appUpdateNoticeVersion = state.appUpdateVersion;
-    appUpdateNoticeCollapsed = false;
-    window.clearTimeout(appUpdateNoticeTimer);
-    appUpdateNoticeTimer = 0;
-  }
-  let notice = document.getElementById("appUpdateNotice");
+
   if (!shouldShowAppUpdateNotice()) {
-    window.clearTimeout(appUpdateNoticeTimer);
-    appUpdateNoticeTimer = 0;
-    notice?.remove();
+    activeAppUpdateNotice?.close();
     return;
   }
-  if (!notice) {
-    notice = document.createElement("section");
-    notice.id = "appUpdateNotice";
-    notice.className = "app-update-notice";
-    notice.setAttribute("aria-label", "App update");
-    notice.innerHTML = `<button type="button" class="app-update-bubble" data-app-update-expand aria-label="Update available. Show update options"><span aria-hidden="true"></span>Update ready</button><p role="status">An update is ready</p><div class="app-update-notice-actions"><button type="button" class="primary-btn" data-app-update-accept>Update now</button><button type="button" class="ghost-btn" data-app-update-later>Later</button></div>`;
-    notice.querySelector("[data-app-update-expand]").addEventListener("click", () => {
-      appUpdateNoticeCollapsed = false;
-      syncAppUpdateNotification();
-      notice.querySelector("[data-app-update-accept]").focus({ preventScroll: true });
-      scheduleAppUpdateNoticeCollapse(true);
-    });
-    for (const eventName of ["pointerdown", "pointermove", "keydown", "focusin", "focusout"]) {
-      notice.addEventListener(eventName, () => scheduleAppUpdateNoticeCollapse(true));
-    }
-    notice.querySelector("[data-app-update-accept]").addEventListener("click", () => {
-      if (state.appUpdateAvailable && !state.appUpdateBusy) applyAppUpdate();
-    });
-    notice.querySelector("[data-app-update-later]").addEventListener("click", () => {
-      dismissedAppUpdateVersion = state.appUpdateVersion;
-      window.clearTimeout(appUpdateNoticeTimer);
-      appUpdateNoticeTimer = 0;
-      notice.remove();
-      const settings = [...document.querySelectorAll(".app-shell :is(#settingsToggle, #mobileFloatingSettings, #mobileControlsToggle)")]
-        .find((button) => button.getClientRects().length);
-      settings?.focus({ preventScroll: true });
-    });
-    shell.append(notice);
+  if (activeAppUpdateNotice?.id === state.appUpdateAnnouncement.id) {
+    activeAppUpdateNotice.sync();
+    return;
   }
-  notice.classList.toggle("is-collapsed", appUpdateNoticeCollapsed);
-  notice.querySelector("[data-app-update-expand]").hidden = !appUpdateNoticeCollapsed;
-  notice.querySelector("p").hidden = appUpdateNoticeCollapsed;
-  notice.querySelector(".app-update-notice-actions").hidden = appUpdateNoticeCollapsed;
-  if (!appUpdateNoticeCollapsed) scheduleAppUpdateNoticeCollapse();
-  const updateButton = notice.querySelector("[data-app-update-accept]");
-  updateButton.disabled = state.appUpdateBusy;
-  updateButton.textContent = state.appUpdateRefreshing ? "Updating…" : "Update now";
+  activeAppUpdateNotice?.close();
+  if (state.appUpdateRefreshing) return;
+  const delay = appAnnouncementDelay();
+  if (delay === Infinity) return;
+  if (delay > 0) {
+    appUpdateRetryTimer = window.setTimeout(syncAppUpdateNotification, delay);
+    return;
+  }
+  // Some transient surfaces close without a full app render. Wait for a
+  // natural pause before consuming the announcement or starting its clock.
+  if (state.appUpdateBusy || state.streakPopupVisible || state.autoScrollActive || readerTouchGesture
+      || Date.now() < readerUserScrollIntentUntil || shell.classList.contains("toast-visible")
+      || document.querySelector("dialog[open], input:focus, textarea:focus, [contenteditable=true]:focus")) {
+    appUpdateRetryTimer = window.setTimeout(syncAppUpdateNotification, 1000);
+    return;
+  }
+  activeAppUpdateNotice = showAppUpdateNotice();
+  rememberAppAnnouncement();
+}
+
+function showAppUpdateNotice() {
+  const { priority, id } = state.appUpdateAnnouncement;
+  const notice = document.createElement("section");
+  notice.id = "appUpdateNotice";
+  notice.className = "app-update-notice";
+  notice.dataset.updatePriority = priority;
+  notice.setAttribute("aria-label", appUpdatePriorityLabel());
+  notice.innerHTML = `
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 8a10 10 0 0 0-17 0M3 16a10 10 0 0 0 17 0M21 3v5h-5M3 21v-5h5"/>
+    </svg>
+    <div role="status" aria-atomic="true"><strong>${appUpdatePriorityLabel()} ready</strong><small></small></div>
+    <button type="button" data-app-update-later>Later</button>
+    <button type="button" data-app-update-accept>Update now</button>`;
+  const later = notice.querySelector("[data-app-update-later]");
+  const accept = notice.querySelector("[data-app-update-accept]");
+  const version = notice.querySelector("small");
+  let compact = false;
+  let remaining = 8000;
+  let timer = 0;
+  let started = 0;
+  let hovering = false;
+  let pressing = false;
+  let closed = false;
+  let footer;
+
+  function position() {
+    const height = footer?.getBoundingClientRect().height || 0;
+    notice.style.setProperty("--update-footer", Math.ceil(height) + "px");
+  }
+  const observer = new ResizeObserver(position);
+
+  function sync() {
+    const nextFooter = document.querySelector(".footer-region");
+    if (nextFooter !== footer) {
+      observer.disconnect();
+      footer = nextFooter;
+      if (footer) observer.observe(footer);
+    }
+    position();
+    const label = `Version ${state.appUpdateVersion}`;
+    if (version.textContent !== label) version.textContent = label;
+    accept.disabled = state.appUpdateBusy;
+    const action = state.appUpdateRefreshing ? "Updating…" : compact ? "Update" : "Update now";
+    if (accept.textContent !== action) accept.textContent = action;
+    updateTimer();
+  }
+
+  function close(animate = false) {
+    if (closed) return;
+    closed = true;
+    activeAppUpdateNotice = null;
+    observer.disconnect();
+    window.clearTimeout(timer);
+    if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      notice.remove();
+      return;
+    }
+    const dot = [...document.querySelectorAll(".app-update-indicator")].find(el => el.getClientRects().length);
+    const rect = notice.getBoundingClientRect();
+    const target = dot?.getBoundingClientRect();
+    const x = target ? target.left - rect.left - rect.width / 2 : 0;
+    const y = target ? target.top - rect.top - rect.height / 2 : 16;
+    const travel = Math.min(.28, 48 / Math.hypot(x, y));
+    notice.inert = true;
+    notice.animate([
+      { opacity: 1, transform: "scale(1)" },
+      { opacity: 0, transform: `translate(${x * travel}px, ${y * travel}px) scale(.65)` },
+    ], { duration: 240, easing: "ease-in", fill: "forwards" }).onfinish = () => notice.remove();
+    dot?.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)" }, { transform: "scale(1)" }],
+      { delay: 180, duration: 420 });
+  }
+
+  function advance() {
+    timer = 0;
+    if (compact) return close(true);
+    compact = true;
+    remaining = 5000;
+    notice.classList.add("is-compact");
+    // The shorter visual label is still the same announcement.
+    notice.querySelector('[role="status"]').setAttribute("aria-live", "off");
+    notice.querySelector("strong").textContent = priority === "critical" ? "Critical update" : "Update ready";
+    notice.append(later);
+    later.textContent = "×";
+    later.setAttribute("aria-label", "Dismiss update");
+    sync();
+  }
+
+  function updateTimer() {
+    if (closed) return;
+    if (pressing || hovering || state.appUpdateBusy || notice.contains(document.activeElement)) {
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+        remaining = Math.max(0, remaining - (performance.now() - started));
+      }
+    } else if (!timer) {
+      started = performance.now();
+      timer = window.setTimeout(advance, remaining);
+    }
+  }
+
+  notice.addEventListener("pointerenter", event => {
+    hovering = event.pointerType === "mouse";
+    updateTimer();
+  });
+  notice.addEventListener("pointerdown", () => { pressing = true; updateTimer(); });
+  for (const event of ["pointerup", "pointerleave", "pointercancel"]) {
+    notice.addEventListener(event, () => {
+      pressing = false;
+      if (event !== "pointerup") hovering = false;
+      updateTimer();
+    });
+  }
+  notice.addEventListener("focusin", updateTimer);
+  notice.addEventListener("focusout", () => queueMicrotask(updateTimer));
+  accept.addEventListener("click", runAppUpdateAction);
+  later.addEventListener("click", () => {
+    const keyboard = later.matches(":focus-visible");
+    close(true);
+    if (keyboard) [...document.querySelectorAll(appUpdateSettingsSelector)]
+      .find(button => button.getClientRects().length)?.focus({ preventScroll: true });
+  });
+  // Reader renders replace the shell. Keep the toast, focus and timer intact.
+  document.body.append(notice);
+  sync();
+  return { id, sync, close };
 }
 
 function renderAppUpdateStatus() {
@@ -9102,6 +9246,7 @@ function isPublishedAppVersionNewer(publishedVersion, installedVersion) {
 async function checkForAppUpdate(options = {}) {
   if (isLocalNativeAppBuild()) {
     state.appUpdateAvailable = false;
+    state.appUpdateAnnouncement = null;
     state.appUpdateRefreshOffered = false;
     state.appUpdateStatus = localNativeAppUpdateMessage();
     if (options.manual) renderAppUpdateStatus();
@@ -9133,10 +9278,11 @@ async function checkForAppUpdate(options = {}) {
     }
     state.appUpdateVersion = publishedVersion;
     state.appUpdateAvailable = isPublishedAppVersionNewer(publishedVersion, appVersion);
-    if (options.fromSettingsHold && state.appUpdateAvailable) dismissedAppUpdateVersion = publishedVersion;
+    state.appUpdateAnnouncement = state.appUpdateAvailable ? publishedAppAnnouncement(payload, appVersion, publishedVersion) : null;
+    if (manual && state.appUpdateAvailable) rememberAppAnnouncement({ manual: true });
     state.appUpdateRefreshOffered = !state.appUpdateAvailable && (manual || state.appUpdateRefreshOffered);
     state.appUpdateStatus = state.appUpdateAvailable
-      ? `Version ${publishedVersion} is ready. Update now to load it.`
+      ? `${appUpdatePriorityLabel()} available · Version ${publishedVersion}`
       : state.appUpdateRefreshOffered
         ? "You have the latest version. If anything still looks outdated, refresh the app here."
         : "Big Screen Bible is up to date.";
@@ -9673,7 +9819,7 @@ function settingsDestinationGlyphs() {
 function settingsDestinationRow(page, title, summary, searchText) {
   const glyphs = settingsDestinationGlyphs();
   const updateAvailable = page === "app" && state.appUpdateAvailable;
-  const tooltip = updateAvailable ? `${summary} · Update available. Press and hold to update.` : summary;
+  const tooltip = updateAvailable ? `${summary} · ${appUpdatePriorityLabel()} available. Press and hold to update.` : summary;
   return `
     <div class="settings-destination-item ${updateAvailable ? "has-update" : ""}">
       <button class="settings-destination-row setting-tooltip-area" type="button" data-settings-page="${page}" data-settings-search-item data-settings-search-text="${escapeHtml(searchText)}" data-tooltip="${escapeHtml(tooltip)}" aria-label="${escapeHtml(`${title}. ${tooltip}`)}" ${updateAvailable ? 'data-settings-update-hold' : ""}>
@@ -31482,7 +31628,7 @@ function presentationSettingsDestinationRow(page, title, summary) {
   const glyph = page === "motion" ? motionGlyph : page === "look" ? glyphs.appearance : page === "presenting" ? icons.screen : page === "offline" ? icons.book : page === "notifications" ? glyphs.startup : glyphs[page];
   return `
     <button class="presentation-settings-destination" type="button" data-presentation-settings-page="${page}" data-settings-search-item data-settings-search-text="${escapeHtml(`${title} ${summary} ${searchTerms[page] || ""}`)}">
-      <span class="presentation-settings-destination-icon" aria-hidden="true">${glyph || icons.settings}</span>
+      <span class="presentation-settings-destination-icon" aria-hidden="true">${glyph || icons.settings}${page === "app" && state.appUpdateAvailable ? '<span class="settings-update-dot"></span>' : ""}</span>
       <span class="presentation-settings-destination-copy"><strong>${title}</strong><small>${escapeHtml(summary)}</small>${page === "sounds" ? '<small data-ambient-now hidden></small>' : ""}</span>
       <span class="presentation-settings-destination-chevron" aria-hidden="true"></span>
     </button>
@@ -31786,7 +31932,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
           ${presentationSettingsDestinationRow("sounds", "Sounds", "Ambient sounds · Sleep timer")}
           ${presentationSettingsDestinationRow("notifications", "Notifications", "Push notifications · Reminder times")}
           ${window.bsbOffline || window.bsbWebLibrary ? presentationSettingsDestinationRow("offline", "Offline Bibles", window.bsbWebLibrary ? "Manage browser download" : `${window.bsbOffline.manifest?.versions?.length || translationCodes.filter(isBundledTranslation).length} Bibles included on this device`) : ""}
-          ${presentationSettingsDestinationRow("app", "Help & App", `Version ${appVersion}`)}
+          ${presentationSettingsDestinationRow("app", "Help & App", state.appUpdateAvailable ? `${appUpdatePriorityLabel()} available` : `Version ${appVersion}`)}
           ${settingsStoreBadgesMarkup()}
         </nav>
         ${presentationSettingsDeepSearchResultsMarkup()}
@@ -45584,6 +45730,7 @@ function formatReferenceLabel(chapterKey, verseNumbers = selectedVerseNumbers())
 function showToast(message, { pending = false, dismissible = false, undo, action, actionLabel } = {}) {
   const toast = document.getElementById("toast");
   if (!toast) return;
+  activeAppUpdateNotice?.close();
   clearTimeout(statusToastTimer);
   toast.textContent = message;
   let button, closeButton;

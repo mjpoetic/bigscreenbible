@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const names = ['isLocalNativeAppBuild', 'localNativeAppUpdateMessage', 'appReleaseNotesMarkup', 'appUpdateControls',
+  'appUpdatePriorityLabel', 'publishedAppAnnouncement', 'appAnnouncementHistory', 'rememberAppAnnouncement',
   'appUpdateButtonLabel', 'runAppUpdateAction', 'runSettingsUpdateShortcut', 'appUpdateMetadataUrl', 'isPublishedAppVersionNewer', 'checkForAppUpdate', 'applyAppUpdate'];
 const functions = names.map((name) => {
   const start = source.search(new RegExp(`(?:async )?function ${name}\\(`));
@@ -82,11 +83,12 @@ await vm.runInContext('runSettingsUpdateShortcut()', shortcut);
 assert.equal(refreshes, 1);
 assert.equal(checks, 2, 'The second hold refreshes without another update check');
 shortcutState.appUpdateRefreshOffered = false;
-shortcut.dismissedAppUpdateVersion = '';
-shortcut.fetch = async () => ({ ok: true, json: async () => ({ version: '2026.11.25.36' }) });
+shortcut.activeAppUpdateNotice = null;
+shortcut.appAnnouncementMemory = {};
+shortcut.fetch = async () => ({ ok: true, json: async () => ({ version: '2026.11.25.36', priority: 'feature' }) });
 shortcut.showToast = (message, options) => messages.push({ message, ...options });
 shortcut.syncAppUpdateNotification = shortcut.renderAppUpdateStatus = () => {
-  if (shortcutState.appUpdateAvailable) assert.equal(shortcut.dismissedAppUpdateVersion, shortcutState.appUpdateVersion);
+  if (shortcutState.appUpdateAvailable) assert.equal(shortcut.appAnnouncementMemory.feature.id, shortcutState.appUpdateVersion);
 };
 for (let hold = 0; hold < 2; hold++) {
   await vm.runInContext('runSettingsUpdateShortcut()', shortcut);

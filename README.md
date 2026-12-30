@@ -35,6 +35,16 @@ Before publishing an app-shell update, assign one release version so the in-app 
 npm run version:app -- 2026.07.18.2
 ```
 
+The optional last argument sets the announcement priority. Choose it when versioning the release.
+
+| Command | What readers see |
+| --- | --- |
+| `npm run version:app -- 2026.07.18.2` | Routine (default). Green Settings dot only. |
+| `npm run version:app -- 2026.07.18.3 feature` | Blue dot and a toast for a significant feature, at most once per rolling 24 hours. |
+| `npm run version:app -- 2026.07.18.4 critical` | Red dot and one toast for an urgent fix, bypassing the feature cooldown. |
+
+The version script carries the latest feature and critical release IDs forward in `announcements`. Keep these in the manifest. The highest priority missing from the installed version determines the dot until the reader updates. A routine patch never reannounces an older release. Each toast offers the newest published version. Dismissal and automatic expiry both count as seen in that browser or app on that device. Readers can always update from Settings → App, Help & Legal → App updates.
+
 Commit the resulting `app-version.json` and HTML changes with the release. Home Screen users can then check Settings → App updates, and a newly published version can refresh in place while preserving the active mode, passage, selected verses, and reading position.
 
 Run `npm run check:app-version` before committing. GitHub Actions runs the same consistency check for pull requests and pushes to `main`, and fails when app-shell changes have no matching release version. If a device still shows older assets after a successful check, Settings → App updates offers a context-preserving **Refresh app** fallback.
