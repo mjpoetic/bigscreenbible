@@ -6794,6 +6794,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.3": [
+      "BSB Psalm introductions now stay visible above verse 1 when you turn off section headings. Copying the verse still gives you just the verse text and reference.",
+    ],
     "2026.12.30.2": [
       "The offline notice now shrinks and expands smoothly as you read. It follows your device’s Reduce Motion setting.",
     ],
@@ -22059,10 +22062,10 @@ function paragraphStartForVerse(verse, version) {
 }
 
 function sectionHeadingsForVerse(verse, version) {
-  if (!state.sectionHeadings) return [];
   const headings = verse?.sectionHeadings?.[version];
   if (!Array.isArray(headings)) return [];
   return headings
+    .filter((heading) => state.sectionHeadings || heading?.superscription === true)
     .map((heading) => ({
       text: String(heading?.text || "").trim(),
       level: Math.max(1, Math.min(4, Number(heading?.level) || 1)),
@@ -46665,6 +46668,7 @@ function applySectionHeadingMetadata(merged) {
         const normalized = headings
           .map((heading) => ({
             text: String(heading?.text || "").trim(),
+            superscription: heading?.superscription === true,
             level: Math.max(1, Math.min(4, Number(heading?.level) || 1)),
           }))
           .filter((heading) => heading.text);

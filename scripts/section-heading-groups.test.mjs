@@ -106,7 +106,7 @@ assert.match(
 );
 assert.match(
   extractFunction("presentation"),
-  /lineBreaksForVerse\(verse, version\)/,
+  /lineBreaksForVerse\(verseOfDayItem \? currentVerse\(\) : verse, version\)/,
 );
 
 console.log("Section heading grouping tests passed");
@@ -141,3 +141,51 @@ assert.match(chapters["Psalm 24"].verses[0].text, /^The earth is the LORD’s/);
 assert.match(chapters["Zechariah 12"].verses[0].text, /^This is the burden/);
 assert.equal(bsbHeadings["Zechariah 12"][1].length, 1);
 console.log("BSB Psalm superscriptions and chapter openings passed");
+
+// Exercise the bundled metadata through the shared Reader/Focus and Parallel renderers.
+const merged = Object.fromEntries(Object.keys(bsbHeadings).map(key => [
+  key, { verses: [{ n: 1, BSB: chapters[key].verses[0].text }] },
+]));
+Object.assign(context, {
+  bibleSectionHeadings: { versions: { BSB: bsbHeadings } },
+  window: {},
+  scriptureHeadingTextMarkup: text => text,
+  translationProvider: () => ({}),
+  uniqueVersionVerses: verses => verses,
+  versionVerseLabel: verse => verse.n,
+  expandedVersionVerseNumbers: (_, numbers) => numbers,
+  formatReferenceLabel: key => key + ":1",
+  translationDisplayCode: code => code,
+  currentChapter: () => merged[context.settings.reference],
+});
+vm.runInContext([
+  "applySectionHeadingMetadata", "mergeSectionHeadings", "sectionHeadingsForVerse",
+  "sectionHeadingsMarkup", "parallelSectionHeadingsMarkup", "getVerseText",
+  "passageLines", "passageVersion", "formatCitedScripture", "formattedPassageText", "passageText",
+].map(extractFunction).join("\n") + "\nglobalThis.settings = state;", context);
+context.applySectionHeadingMetadata(merged);
+Object.assign(context.settings, { versions: ["BSB"], passageShareFormat: "plain" });
+const titles = Object.keys(bsbHeadings).filter(key => bsbHeadings[key][1]?.some(h => h.superscription));
+assert.equal(titles.length, 116);
+for (const key of ["Psalm 23", "Psalm 80", "Psalm 121"]) assert.ok(titles.includes(key));
+for (const key of [...titles, "Psalm 1", "Genesis 1"]) {
+  context.settings.reference = key;
+  const verse = merged[key].verses[0];
+  const headings = bsbHeadings[key][1];
+  for (const enabled of [false, true]) {
+    context.settings.sectionHeadings = enabled;
+    const expected = headings.filter(h => enabled || h.superscription);
+    if (!enabled && !titles.includes(key)) assert.equal(expected.length, 0);
+    for (const markup of [
+      context.sectionHeadingsMarkup(verse, "BSB"),
+      context.sectionHeadingsMarkup(verse, "BSB", "scripture-heading-group-paragraph"),
+      context.parallelSectionHeadingsMarkup(verse, ["BSB", "KJV"]),
+    ]) {
+      if (!expected.length) assert.equal(markup, "", key);
+      assert.deepEqual([...markup.matchAll(/<h2 class="scripture-heading scripture-heading-level-(\d)">(.*?)<\/h2>/g)]
+        .map(([, level, text]) => [Number(level), text]), Array.from(expected, h => [h.level, h.text]), key);
+    }
+    assert.equal(context.passageText([1]), chapters[key].verses[0].text + "\n" + key + ":1 (BSB)", key);
+  }
+}
+console.log("BSB superscription visibility and verse copying passed");
