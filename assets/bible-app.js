@@ -983,6 +983,7 @@ const state = {
   pushBusy: false,
   pushPromptVisible: false,
   appUpdateBusy: false,
+  appUpdateCheckFailed: false,
   appUpdateRefreshing: false,
   appUpdateAvailable: false,
   appUpdateRefreshOffered: false,
@@ -6774,6 +6775,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.5": [
+      "If an update check fails while you’re offline, the app now checks again when you reconnect.",
+    ],
     "2026.12.30.4": [
       "Routine updates now show a green dot in Settings. Blue feature updates appear at most once a day, and red critical updates can appear right away. Notices shrink and disappear so you can keep reading.",
     ],
@@ -9276,6 +9280,7 @@ async function checkForAppUpdate(options = {}) {
     if (!/^[a-z0-9._-]{1,80}$/i.test(publishedVersion)) {
       throw new Error("Published app version is missing or invalid");
     }
+    state.appUpdateCheckFailed = false;
     state.appUpdateVersion = publishedVersion;
     state.appUpdateAvailable = isPublishedAppVersionNewer(publishedVersion, appVersion);
     state.appUpdateAnnouncement = state.appUpdateAvailable ? publishedAppAnnouncement(payload, appVersion, publishedVersion) : null;
@@ -9287,6 +9292,7 @@ async function checkForAppUpdate(options = {}) {
         ? "You have the latest version. If anything still looks outdated, refresh the app here."
         : "Big Screen Bible is up to date.";
   } catch (error) {
+    state.appUpdateCheckFailed = true;
     console.warn("Big Screen Bible update check failed", error);
     if (manual) state.appUpdateStatus = "Unable to check right now. Confirm that this device is online and try again.";
   } finally {
@@ -9296,7 +9302,9 @@ async function checkForAppUpdate(options = {}) {
   }
 }
 
-function maybeCheckForAppUpdate() {
+function maybeCheckForAppUpdate({ reconnected = false } = {}) {
+  // In a hidden tab, leave the retry due for the next visibility change.
+  if (reconnected && state.appUpdateCheckFailed) lastAppUpdateCheckAt = 0;
   if (document.visibilityState !== "visible" || dataLoading || dataError || state.appUpdateBusy) return;
   if (Date.now() - lastAppUpdateCheckAt < appUpdateCheckIntervalMs) return;
   checkForAppUpdate();
@@ -47027,6 +47035,7 @@ window.setInterval(() => {
   }
 }, 60 * 1000);
 window.addEventListener("online",()=>{
+  maybeCheckForAppUpdate({ reconnected: true });
   if(document.getElementById("coloringBook"))void syncColoringOnOpen();
   void syncMemoryOnOpen();
   if (state.authUser || state.mode === "plans") void window.BSBReadingPlans.refresh();

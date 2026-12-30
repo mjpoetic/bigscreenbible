@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/bible-app.js', import.meta.url), 'utf8');
 const names = ['isLocalNativeAppBuild', 'localNativeAppUpdateMessage', 'appReleaseNotesMarkup', 'appUpdateControls',
   'appUpdatePriorityLabel', 'publishedAppAnnouncement', 'appAnnouncementHistory', 'rememberAppAnnouncement',
-  'appUpdateButtonLabel', 'runAppUpdateAction', 'runSettingsUpdateShortcut', 'appUpdateMetadataUrl', 'isPublishedAppVersionNewer', 'checkForAppUpdate', 'applyAppUpdate'];
+  'appUpdateButtonLabel', 'runAppUpdateAction', 'runSettingsUpdateShortcut', 'appUpdateMetadataUrl', 'isPublishedAppVersionNewer', 'checkForAppUpdate', 'maybeCheckForAppUpdate', 'applyAppUpdate'];
 const functions = names.map((name) => {
   const start = source.search(new RegExp(`(?:async )?function ${name}\\(`));
   assert.ok(start >= 0, name);
@@ -138,3 +138,31 @@ for (const mode of ['reader', 'parallel', 'big', 'trivia']) {
   assert.deepEqual([...context.state.sharedPassage.verses], [23], 'Genuine shared passages survive updates');
 }
 console.log('Update startup and shared-passage restoration passed');
+
+// An offline check should not keep Settings stale after reconnecting.
+Object.assign(shortcut, {
+  document: { visibilityState: 'visible' }, dataLoading: false, dataError: null,
+  appUpdateCheckIntervalMs: 900000, console: { warn() {} },
+});
+shortcut.renderAppUpdateStatus = () => {};
+shortcut.fetch = async () => { throw new Error('offline'); };
+await shortcut.checkForAppUpdate();
+let retries = 0;
+shortcut.fetch = async () => {
+  retries++;
+  return { ok: true, json: async () => ({ version: '2026.11.25.37', priority: 'routine' }) };
+};
+shortcut.maybeCheckForAppUpdate();
+assert.equal(retries, 0, 'Ordinary focus events still respect the interval');
+shortcut.document.visibilityState = 'hidden';
+shortcut.maybeCheckForAppUpdate({ reconnected: true });
+assert.equal(retries, 0);
+shortcut.document.visibilityState = 'visible';
+shortcut.maybeCheckForAppUpdate();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(retries, 1, 'Retry on return after reconnecting in the background');
+assert.equal(shortcutState.appUpdateVersion, '2026.11.25.37');
+assert.equal(shortcutState.appUpdateAnnouncement, null);
+shortcut.maybeCheckForAppUpdate({ reconnected: true });
+assert.equal(retries, 1, 'Successful checks keep the normal interval');
+console.log('Update checks recover after reconnecting');
