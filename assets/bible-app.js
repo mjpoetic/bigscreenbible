@@ -982,6 +982,7 @@ const state = {
   pushStatus: "Checking notification support…",
   pushBusy: false,
   pushPromptVisible: false,
+  updatePreview: new URLSearchParams(location.search).get("update-preview") === "1" ? {} : null,
   appUpdateBusy: false,
   appUpdateCheckFailed: false,
   appUpdateRefreshing: false,
@@ -6782,6 +6783,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.7": [
+      "Moderators can preview update dots and notifications in the Reader from the Admin Dashboard.",
+    ],
     "2026.12.30.6": [
       "Choose “Don’t ask again” on the Resume reading prompt. Turn it back on in Settings under Reading & navigation.",
     ],
@@ -9004,6 +9008,49 @@ function publishedAppAnnouncement(payload, installed, published) {
   return null;
 }
 
+// Reserve this tab before startup checks. Only the dashboard's verified
+// moderator callback can mount controls or simulate an installation.
+if (state.updatePreview) {
+  document.addEventListener("DOMContentLoaded", () => window.openAdminPreview(() => {
+    const preview = state.updatePreview;
+    const panel = document.createElement("details");
+    panel.className = "update-preview";
+    panel.open = true;
+    panel.innerHTML = `
+      <summary>Update preview</summary>
+      <p>Choose a priority to play or replay it. Update now only simulates installation.</p>
+      <div>
+        <button type="button" data-update-priority="routine">Routine</button>
+        <button type="button" data-update-priority="feature">Feature</button>
+        <button type="button" data-update-priority="critical">Critical</button>
+      </div>
+      <p role="status">Routine shows a dot only. Feature and Critical play the 8 + 5 second toast. Exit Focus Mode to see it.</p>
+      <footer><button type="button">Reset</button><a href="./moderation/">Back to Dashboard</a></footer>`;
+    const status = panel.querySelector('[role="status"]');
+    function simulate(priority, installed = false) {
+      activeAppUpdateNotice?.close();
+      preview.seen = false;
+      state.appUpdateAvailable = Boolean(priority);
+      state.appUpdateVersion = priority ? appVersion + ".demo" : "";
+      state.appUpdateAnnouncement = priority && priority !== "routine" ? { priority, id: "demo" } : null;
+      state.appUpdateStatus = priority ? `${appUpdatePriorityLabel()} available · Preview only`
+        : installed ? "Simulated update complete." : "Preview reset. Choose a priority.";
+      status.textContent = state.appUpdateStatus;
+      panel.querySelectorAll("[data-update-priority]").forEach(button =>
+        button.setAttribute("aria-pressed", String(button.dataset.updatePriority === priority)));
+      renderAppUpdateStatus();
+    }
+    preview.install = () => {
+      simulate(null, true);
+      showToast("Preview complete. No update installed.");
+    };
+    panel.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+      simulate(button.dataset.updatePriority);
+    }));
+    document.body.append(panel);
+  }), { once: true });
+}
+
 function appUpdatePriorityLabel() {
   return { routine: "Routine update", feature: "Feature update", critical: "Critical update" }[state.appUpdateAnnouncement?.priority || "routine"];
 }
@@ -9020,6 +9067,7 @@ function appAnnouncementHistory(priority) {
 
 function rememberAppAnnouncement({ manual = false } = {}) {
   if (!state.appUpdateAnnouncement) return;
+  if (state.updatePreview) { state.updatePreview.seen = true; return; }
   const { priority, id } = state.appUpdateAnnouncement;
   const previous = appAnnouncementHistory(priority);
   if (previous && !isPublishedAppVersionNewer(id, previous.id)) return;
@@ -9030,6 +9078,7 @@ function rememberAppAnnouncement({ manual = false } = {}) {
 }
 
 function appAnnouncementDelay() {
+  if (state.updatePreview) return state.updatePreview.seen ? Infinity : 0;
   const { priority, id } = state.appUpdateAnnouncement;
   const previous = appAnnouncementHistory(priority);
   if (!previous) return 0;
@@ -9258,6 +9307,10 @@ function isPublishedAppVersionNewer(publishedVersion, installedVersion) {
 }
 
 async function checkForAppUpdate(options = {}) {
+  if (state.updatePreview) {
+    if (options.manual) showToast("Choose a priority in Update preview.");
+    return;
+  }
   if (isLocalNativeAppBuild()) {
     state.appUpdateAvailable = false;
     state.appUpdateAnnouncement = null;
@@ -9366,6 +9419,7 @@ async function refreshCurrentAppAssets() {
 }
 
 async function applyAppUpdate() {
+  if (state.updatePreview) return state.updatePreview.install?.();
   if (isLocalNativeAppBuild()) return checkForAppUpdate({ manual: true });
   const targetVersion = state.appUpdateVersion || appVersion;
   const restoreState = currentAppUpdateRestoreState(targetVersion);
@@ -12120,7 +12174,7 @@ function accountPanel(prefix = "") {
         ${socialProfileCard(prefix)}
         ${socialConnectionsSection(prefix)}
         ${streakCard(prefix)}
-        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">${icons.adminDashboard} Administration</span></div><p>Preview sounds and fonts. Only moderation requires an authenticator code.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open Admin Dashboard</a></section>` : ""}
+        ${state.authUser?.id && state.moderatorAccessUserId === state.authUser.id ? `<section class="account-card"><div class="account-card-head"><span class="setting-label">${icons.adminDashboard} Administration</span></div><p>Preview sounds, fonts and update notices. Only moderation requires an authenticator code.</p><a class="ghost-btn compact-account-btn" href="https://bigscreenbible.com/moderation/">Open Admin Dashboard</a></section>` : ""}
         <section class="account-card account-card-signed-in">
           <div class="account-card-head">
             <span class="setting-label">Account sync</span>

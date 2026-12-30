@@ -127,6 +127,30 @@ try {
   await page.waitForFunction(v => appVersion === v && state.appUpdateVersion === v, release.version, { timeout: 15000 });
   assert.equal(await page.evaluate(() => state.reference), passage);
   assert.equal(await toast.count(), 0);
+  // Moderator membership is covered by moderator-access.test.mjs.
+  await page.route("**/admin-preview-access.js*", route => route.fulfill({
+    contentType: "application/javascript", body: "window.openAdminPreview = open => open();",
+  }));
+  await page.goto("http://localhost/?mode=reader&update-preview=1");
+  await page.waitForSelector(".reader");
+  const history = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("lw_app_announcement")));
+  const before = await history();
+  const panel = page.locator(".update-preview");
+  await panel.getByText("Routine", { exact: true }).click();
+  assert.ok(await dot.isVisible());
+  assert.equal(await toast.count(), 0);
+  for (const kind of ["Feature", "Feature", "Critical"]) {
+    await panel.getByText(kind, { exact: true }).click();
+    await toast.waitFor();
+    assert.match(await toast.innerText(), new RegExp(kind));
+    await toast.getByText("Later").click();
+    await toast.waitFor({ state: "detached" });
+  }
+  await panel.getByText("Critical", { exact: true }).click();
+  await toast.getByText("Update now").click();
+  assert.ok(await panel.isVisible());
+  assert.equal(await dot.count(), 0);
+  assert.deepEqual(await history(), before);
   assert.deepEqual(errors, []);
   console.log("Routine dots, deferred feature, persisted dismissal, cooldown, two stages, critical bypass and Settings passed.");
 } finally {
