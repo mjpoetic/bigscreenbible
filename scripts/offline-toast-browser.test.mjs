@@ -37,7 +37,7 @@ try {
   });
   await page.reload();
   await page.waitForSelector(".reader");
-  await page.addStyleTag({ content: "* { transition: none !important; animation: none !important; }" });
+
   assert.equal(await page.evaluate(() => state.reference), "John 3");
   const action = toast.getByRole("button", { name: "Return Online" });
   const toggle = toast.locator(".offline-toggle");
@@ -58,6 +58,7 @@ try {
   await toggle.focus();
   await page.keyboard.press("Enter");
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  await action.waitFor({ state: "visible" });
   await page.keyboard.press("Tab");
   assert.ok(await action.evaluate(button => document.activeElement === button));
   await page.keyboard.press("Enter");
@@ -83,6 +84,23 @@ try {
   assert.ok(await action.isVisible(), "Return Online is still available after staying offline");
   await page.evaluate(() => stageAppUpdatePositionRestore(null, appVersion));
   await page.waitForFunction(() => window.messages.some(message => message.includes("Updated to version")));
+  // Reduced motion should finish immediately. With motion enabled, inspect
+  // the actual midpoint without depending on the speed of the test machine.
+  await toggle.click();
+  assert.equal((await toast.boundingBox()).width, 50);
+  assert.equal(await toast.evaluate(el => el.getAnimations().length), 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const widths = await toast.evaluate(el => {
+    const start = el.offsetWidth;
+    el.querySelector(".offline-toggle").click();
+    const transition = el.getAnimations().find(a => a.transitionProperty === "width");
+    transition.pause();
+    transition.currentTime = transition.effect.getTiming().duration / 2;
+    const middle = el.offsetWidth;
+    transition.finish();
+    return [start, middle, el.offsetWidth];
+  });
+  assert.ok(widths[0] < widths[1] && widths[1] < widths[2], widths.join(" → "));
   assert.deepEqual(errors, []);
   console.log("Offline toast collapse, reopen, reconnect and one-time offer passed.");
 } finally {

@@ -6794,6 +6794,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.2": [
+      "The offline notice now shrinks and expands smoothly as you read. It follows your device’s Reduce Motion setting.",
+    ],
     "2026.12.30.1": [
       "The offline notice shrinks to an icon as you read. Tap it for connection options. If you opened the offline reader yourself, you can choose whether to return online when the connection is restored.",
       "Parallel Study now fits both translations side by side on smaller landscape screens, including phones with a camera cutout.",
