@@ -6783,6 +6783,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.8": [
+      "The update preview panel collapses when you choose a priority so you can see the Reader.",
+    ],
     "2026.12.30.7": [
       "Moderators can preview update dots and notifications in the Reader from the Admin Dashboard.",
     ],
@@ -9024,7 +9027,8 @@ if (state.updatePreview) {
         <button type="button" data-update-priority="feature">Feature</button>
         <button type="button" data-update-priority="critical">Critical</button>
       </div>
-      <p role="status">Routine shows a dot only. Feature and Critical play the 8 + 5 second toast. Exit Focus Mode to see it.</p>
+      <div><button type="button" data-demo-toast>Demo toast</button><span>8s expanded · 5s compact</span></div>
+      <p role="status">Routine shows a dot only. Demo toast plays a feature notice even in Focus Mode.</p>
       <footer><button type="button">Reset</button><a href="./moderation/">Back to Dashboard</a></footer>`;
     const status = panel.querySelector('[role="status"]');
     function simulate(priority, installed = false) {
@@ -9045,7 +9049,13 @@ if (state.updatePreview) {
       showToast("Preview complete. No update installed.");
     };
     panel.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
-      simulate(button.dataset.updatePriority);
+      preview.demoToast = button.hasAttribute("data-demo-toast");
+      const priority = preview.demoToast ? "feature" : button.dataset.updatePriority;
+      if (priority) {
+        panel.open = false;
+        panel.querySelector("summary").focus({ preventScroll: true });
+      }
+      simulate(priority);
     }));
     document.body.append(panel);
   }), { once: true });
@@ -9093,7 +9103,7 @@ function shouldShowAppUpdateNotice() {
     && document.visibilityState === "visible"
     && !dataLoading && !dataError
     && state.mode !== "big"
-    && !(state.focusMode && ["reader", "parallel"].includes(state.mode))
+    && (state.updatePreview?.demoToast || !(state.focusMode && ["reader", "parallel"].includes(state.mode)))
     && !(state.mode === "trivia" && state.triviaGame && !state.triviaGame.complete)
     && !state.tutorialActive && !state.tutorialIntroVisible
     && !state.settingsOpen && !state.accountOpen;

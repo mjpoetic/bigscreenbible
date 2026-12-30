@@ -136,17 +136,31 @@ try {
   const history = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("lw_app_announcement")));
   const before = await history();
   const panel = page.locator(".update-preview");
-  await panel.getByText("Routine", { exact: true }).click();
+  const play = async kind => {
+    if (!(await panel.evaluate(el => el.open))) await panel.locator("summary").click();
+    await panel.getByText(kind, { exact: true }).click();
+    assert.equal(await panel.evaluate(el => el.open), false, kind);
+  };
+  await panel.getByText("Reset", { exact: true }).click();
+  assert.ok(await panel.evaluate(el => el.open));
+  await play("Routine");
   assert.ok(await dot.isVisible());
   assert.equal(await toast.count(), 0);
   for (const kind of ["Feature", "Feature", "Critical"]) {
-    await panel.getByText(kind, { exact: true }).click();
+    await play(kind);
     await toast.waitFor();
     assert.match(await toast.innerText(), new RegExp(kind));
     await toast.getByText("Later").click();
     await toast.waitFor({ state: "detached" });
   }
-  await panel.getByText("Critical", { exact: true }).click();
+  await page.evaluate(() => { state.focusMode = true; render(); });
+  await play("Demo toast");
+  await toast.waitFor();
+  await page.mouse.move(0, 0);
+  await page.locator("#appUpdateNotice.is-compact").waitFor({ timeout: 9500 });
+  await toast.waitFor({ state: "detached", timeout: 6500 });
+  await page.evaluate(() => { state.focusMode = false; render(); });
+  await play("Critical");
   await toast.getByText("Update now").click();
   assert.ok(await panel.isVisible());
   assert.equal(await dot.count(), 0);
