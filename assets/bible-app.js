@@ -952,6 +952,7 @@ const state = {
   presentationTheme: initialResolvedAppearance.presentationTheme,
   presentationAuroraPalette: normalizeAuroraPalette(localStorage.getItem("lw_aurora_palette")),
   presentationBackgroundMotion: normalizePresentationBackgroundMotion(localStorage.getItem("lw_presentation_background_motion")),
+  presentationLoop: videoLoops.normalize(localStorage.getItem("lw_presentation_loop")),
   presentationVideoUrlDraft: null,
   presentationVideoUrl: normalizePresentationVideoUrl(localStorage.getItem("lw_presentation_video_url")),
   presentationVideoDim: normalizePresentationVideoDim(localStorage.getItem("lw_presentation_video_dim")),
@@ -2315,6 +2316,7 @@ function render({ preserveAutoScroll = false, preserveFloatingControls = false }
   enforceVersionLimit();
   if (state.mode !== "big") state.presentationControlsVisible = true;
   const gamesTabScroll = document.querySelector(".trivia-mode-tabs")?.scrollLeft || 0;
+  videoLoops.prepare();
   const previousVideo = document.querySelector(".presentation-background-video");
   previousVideo?.remove();
   const previousToast = document.querySelector(".status-toast-region");
@@ -6783,6 +6785,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.11": [
+      "Turn on audio for your own videos and direct links in Big Screen → Motion → Video Loop. Videos start muted and can automatically lower their volume during Audio Bible narration.",
+    ],
+    "2026.12.30.10": [
+      "In Big Screen, open Motion → Video Loop to try six new backgrounds. Download favorites for offline use or choose a private video from your device.",
+    ],
     "2026.12.30.9": [
       "In Update Preview, selecting Feature or Critical now plays the notification directly, even in Focus Mode.",
     ],
@@ -20373,6 +20381,7 @@ function captureCloudSnapshot() {
       libraryOpen: state.libraryOpen,
       presentationAuroraPalette: state.presentationAuroraPalette,
       presentationBackgroundMotion: state.presentationBackgroundMotion,
+      presentationLoop: state.presentationLoop,
       presentationVideoUrl: state.presentationVideoUrl,
       presentationVideoDim: state.presentationVideoDim,
       presentationVideoBlur: state.presentationVideoBlur,
@@ -20664,6 +20673,7 @@ function applyCloudSnapshot(snapshot) {
   state.libraryOpen = settings.libraryOpen !== false;
   state.presentationAuroraPalette = normalizeAuroraPalette(settings.presentationAuroraPalette ?? localStorage.getItem("lw_aurora_palette"));
   state.presentationBackgroundMotion = normalizePresentationBackgroundMotion(settings.presentationBackgroundMotion ?? localStorage.getItem("lw_presentation_background_motion"));
+  state.presentationLoop = videoLoops.normalize(settings.presentationLoop ?? (settings.presentationVideoUrl ? "" : localStorage.getItem("lw_presentation_loop")));
   state.presentationVideoUrl = normalizePresentationVideoUrl(settings.presentationVideoUrl ?? localStorage.getItem("lw_presentation_video_url"));
   state.presentationVideoDim = normalizePresentationVideoDim(settings.presentationVideoDim ?? localStorage.getItem("lw_presentation_video_dim"));
   state.presentationVideoBlur = normalizePresentationVideoBlur(settings.presentationVideoBlur ?? localStorage.getItem("lw_presentation_video_blur"));
@@ -20792,6 +20802,7 @@ function persistCloudSnapshotLocally(snapshot) {
   localStorage.setItem("lw_presentation_theme", state.presentationTheme);
   localStorage.setItem("lw_aurora_palette", state.presentationAuroraPalette);
   localStorage.setItem("lw_presentation_background_motion", state.presentationBackgroundMotion);
+  localStorage.setItem("lw_presentation_loop", state.presentationLoop);
   localStorage.setItem("lw_presentation_video_url", String(state.presentationVideoUrl));
   localStorage.setItem("lw_presentation_video_dim", String(state.presentationVideoDim));
   localStorage.setItem("lw_presentation_video_blur", String(state.presentationVideoBlur));
@@ -21387,6 +21398,7 @@ function openAudioBible(startChapter = false, presenter = null) {
   function updateListening() {
     const playing = !audio.paused && !audio.ended;
     panel.classList.toggle("audio-playing", playing);
+    videoLoops.syncAudio();
     syncPresentationMotion();
     miniPlay.textContent = playing ? "Ⅱ" : "▶︎";
     miniPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -21983,6 +21995,7 @@ function openAudioBible(startChapter = false, presenter = null) {
     audio.load();
     audio.dispose?.();
     panel.remove();
+    videoLoops.syncAudio();
     syncPresentationMotion();
   }
   panel.dismiss = dismiss;
@@ -31751,6 +31764,7 @@ function presentationSettingsDeepSearchResultsMarkup() {
       ${result("motion", "presentationAuroraPalette", "Color palette", "Motion · Aurora", "aurora palette northern heavenly gold twilight theme")}
       ${result("motion", "presentationMotionIntensitySelect", "Motion intensity", "Motion", "speed subtle medium strong animation")}
       ${result("motion", "presentationStarCount", "Number of stars", "Motion · Starlight", "stars starlight count density")}
+      ${result("motion", "chooseLoop", "Choose video from device", "Motion · Video Loop", "file local personal private save offline download backgrounds")}
       ${result("motion", "presentationVideoUrl", "Direct video URL", "Motion · Video Loop", "background video mp4 webm link loop")}
       ${result("motion", "presentationVideoDim", "Video dim", "Motion · Video Loop", "darken opacity video background")}
       ${result("motion", "presentationVideoBlur", "Video blur", "Motion · Video Loop", "soften blur video background")}
@@ -31789,7 +31803,8 @@ function presentationSettingsDeepSearchResultsMarkup() {
 function focusPresentationSettingsTarget(targetId) {
   const target = document.getElementById(targetId);
   if (!target) return;
-  const setting = target.closest(".presentation-settings-choice-field, .presentation-text-size-setting, .presentation-star-settings, .presentation-video-settings, .motion-gallery, .presentation-help, .presentation-settings-page-section, .sound-volume-control, .push-reminder-row, .setting-group") || target;
+  if (target.closest("details")) target.closest("details").open = true;
+  const setting = target.closest(".presentation-settings-choice-field, .presentation-text-size-setting, .presentation-star-settings, .motion-gallery, .presentation-help, .presentation-settings-page-section, .sound-volume-control, .push-reminder-row, .setting-group") || target;
   const focusTarget = target.matches(".settings-native-choice")
     ? target.closest("[data-settings-choice]")?.querySelector("[data-settings-choice-toggle]")
     : target.matches("button, input, select, textarea, a[href], [tabindex]")
@@ -31832,39 +31847,43 @@ function normalizePresentationVideoBlur(value) {
 }
 function syncPresentationVideo(previousVideo) {
   const slot = document.querySelector(".presentation-video-slot");
-  if (previousVideo?.motionPreferenceListener) {
-    window.matchMedia("(prefers-reduced-motion: reduce)").removeEventListener("change", previousVideo.motionPreferenceListener);
-    previousVideo.motionPreferenceListener = null;
-  }
-  if (!slot) { previousVideo?.pause(); return; }
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (reduced.matches) { previousVideo?.pause(); return; }
-  const video = previousVideo?.getAttribute("src") === state.presentationVideoUrl ? previousVideo : document.createElement("video");
+  const src = videoLoops.source(Boolean(slot) && !reduced.matches);
+  if (!src) { videoLoops.attachAudio(null); previousVideo?.pause(); return; }
+  const video = previousVideo?.getAttribute("src") === src ? previousVideo : document.createElement("video");
   if (video !== previousVideo) previousVideo?.pause();
   video.classList.add("presentation-background-video");
-  video.muted = true;
+  if (video !== previousVideo) video.muted = true;
   video.loop = true;
   video.playsInline = true;
   video.setAttribute("aria-hidden", "true");
-  if (!video.getAttribute("src")) video.src = state.presentationVideoUrl;
+  if (!video.getAttribute("src")) video.src = src;
+  else if (video.error) video.load();
   slot.append(video);
+  videoLoops.attachAudio(video);
   video.onplaying = () => video.classList.add("playing");
   video.onerror = () => {
+    if (!video.isConnected || videoLoops.restoreMutedLink(video)) return;
+    videoLoops.muteAfterError(video, "Audio unavailable.");
     video.classList.remove("playing");
     const status = document.getElementById("presentationVideoStatus");
     if (status) status.textContent = "Video could not load. The theme background is shown.";
   };
-  video.play()?.catch(() => {
+  video.play()?.catch(async error => {
+    if (!video.isConnected || video.error || error.name === "AbortError") return;
+    if (!video.muted) {
+      videoLoops.muteAfterError(video, "The browser blocked audio. Turn it on to try again.");
+      try { await video.play(); return; } catch { /* Show the manual play action below. */ }
+    }
     video.classList.remove("playing");
     const status = document.getElementById("presentationVideoStatus");
     if (status) status.textContent = "Playback was blocked. Use Play video to try again.";
   });
-  if (!video.motionPreferenceListener) {
-    video.motionPreferenceListener = () => { if (reduced.matches) { video.pause(); video.classList.remove("playing"); } };
-    reduced.addEventListener("change", video.motionPreferenceListener);
-    video.addEventListener("emptied", () => reduced.removeEventListener("change", video.motionPreferenceListener), { once: true });
-  }
 }
+
+window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+  if (state.mode === "big" && state.presentationBackgroundMotion === "video") render();
+});
 
 // Integrate the actual rate so replacing the passage preserves the animation phase.
 function presentationMotionSeconds() {
@@ -31907,7 +31926,6 @@ function syncPresentationMotion() {
 function presentationBackgroundMotionMarkup() {
   if (state.mode !== "big" || state.presentationBackgroundMotion === "off") return "";
   if (state.presentationBackgroundMotion === "video") {
-    if (!state.presentationVideoUrl) return "";
     return `<div class="presentation-motion presentation-video-slot" data-motion="video" aria-hidden="true" style="--video-opacity:${1 - state.presentationVideoDim / 100};--video-blur:${state.presentationVideoBlur}px"></div>`;
   }
   // Use the same clock across passage changes, including alternating cycles.
@@ -32108,10 +32126,7 @@ function presentationSettingsPanelMarkup(version, customFontField = "") {
         <input id="presentationStarCount" type="range" min="8" max="160" step="1" value="${state.presentationStarCount}" />
       </div>` : ""}
       ${state.presentationBackgroundMotion === "video" ? `<div class="presentation-video-settings">
-        <label for="presentationVideoUrl">Direct video URL</label>
-        <input id="presentationVideoUrl" type="url" value="${escapeHtml(state.presentationVideoUrlDraft ?? state.presentationVideoUrl)}" placeholder="https://example.com/background.mp4" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
-        <button type="button" class="ghost-btn" id="presentationVideoApply">Apply video</button>
-        <p class="setting-help" id="presentationVideoStatus" role="status">Use a direct HTTPS MP4 or WebM link. Webpage and YouTube links are not supported. Video plays muted; the theme stays visible while loading.</p>
+        ${videoLoops.markup(state.presentationVideoUrlDraft ?? state.presentationVideoUrl)}
         <label for="presentationVideoDim">Dim <output>${state.presentationVideoDim}%</output></label>
         <input id="presentationVideoDim" type="range" min="25" max="90" value="${state.presentationVideoDim}" />
         <label for="presentationVideoBlur">Blur <output>${state.presentationVideoBlur}px</output></label>
@@ -34909,6 +34924,7 @@ function bindEvents() {
     }
     scheduleCloudSync();
   });
+  videoLoops.bind();
   document.getElementById("presentationVideoUrl")?.addEventListener("blur", resumeViewportRefreshAfterInput);
   document.getElementById("presentationVideoUrl")?.addEventListener("input", (event) => {
     state.presentationVideoUrlDraft = event.target.value;
@@ -34923,8 +34939,7 @@ function bindEvents() {
     state.presentationVideoUrl = url;
     state.presentationVideoUrlDraft = null;
     localStorage.setItem("lw_presentation_video_url", url);
-    scheduleCloudSync();
-    render();
+    videoLoops.select("");
   });
   for (const [id, field, key, normalize] of [
     ["presentationVideoDim", "presentationVideoDim", "lw_presentation_video_dim", normalizePresentationVideoDim],
@@ -34987,13 +35002,14 @@ function bindEvents() {
     button.addEventListener("click", () => {
       if (!presentationSettingsPages[button.dataset.presentationSettingsPage]) return;
       const targetId = button.dataset.presentationSettingsTarget || "";
+      const needsVideo = /^(chooseLoop|presentationVideo)/.test(targetId) && state.presentationBackgroundMotion !== "video";
       const popover = document.getElementById("presentationSettingsPopover");
       if (popover) popover.scrollTop = 0;
       state.presentationSettingsPage = button.dataset.presentationSettingsPage;
       state.settingsSearchQuery = "";
       presentationSettingsPageTransition = "forward";
       render();
-      if (targetId) requestAnimationFrame(() => focusPresentationSettingsTarget(targetId));
+      if (targetId) requestAnimationFrame(() => focusPresentationSettingsTarget(needsVideo ? "presentationMotionGallery" : targetId));
     });
   });
   document.querySelector("[data-presentation-settings-back]")?.addEventListener("click", () => {

@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import "./build-widget-catalog.mjs";
 import "./build-passage-import-catalog.mjs";
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, readdirSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +33,10 @@ mkdirSync(outDir, { recursive: true });
 const appSource = readFileSync(path.join(rootDir, "assets/bible-app.js"), "utf8");
 const loops = new Set(Array.from(appSource.matchAll(/assets\/audio\/game-music\/[\w-]+\.wav/g), match => match[0]));
 const excluded = new Set(["assets/brand-mark-source.png"]);
+// Keep thumbnails in the shell. Full videos are on-demand downloads.
+for (const file of readdirSync(path.join(rootDir, "assets/loops"))) {
+  if (file.endsWith(".mp4")) excluded.add("assets/loops/" + file);
+}
 for (const wav of loops) {
   const legacy = wav.replace(/\.wav$/, ".mp3");
   if (!appSource.includes(legacy)) excluded.add(legacy);
