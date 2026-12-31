@@ -12,6 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var pendingQuickAction: String?
     private var sharedTextDeliveryInFlight = false
     private var sharedTextAttempts = 0
+    private var deferredShareIDs = Set<String>()
     private var sharedTextRetry: DispatchWorkItem?
     private var quickActionRetry: DispatchWorkItem?
     private var quickActionDeliveryInFlight = false
@@ -93,6 +94,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     // The extension queues imports in the App Group; remove only after web acknowledgement.
     private func receiveSharedText() {
+        deferredShareIDs.removeAll()
         sharedTextAttempts = 0
         deliverSharedText()
     }
@@ -100,29 +102,39 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func deliverSharedText() {
         guard !sharedTextDeliveryInFlight, sharedTextAttempts < 200,
               window?.windowScene?.activationState == .foregroundActive,
-              let store = UserDefaults(suiteName: "group.com.bigscreenbible.app"),
-              let queue = ((store.array(forKey: "bsbShareReaderInbox") as? [[String: String]])?.isEmpty == false
-                ? store.array(forKey: "bsbShareReaderInbox") : store.array(forKey: "bsbSharedTextInbox")) as? [[String: String]],
-              let item = queue.first, let text = item["text"], let id = item["id"] else { return }
+              let store = UserDefaults(suiteName: "group.com.bigscreenbible.app") else { return }
+        // A full list library or a different signed-in profile should not block
+        // unrelated edits. Reconsider deferred items at the next activation.
+        let edits = store.array(forKey: "bsbShareReaderInbox") as? [[String: String]] ?? []
+        let edit = edits.first { !deferredShareIDs.contains($0["id"] ?? "") }
+        let imports = store.array(forKey: "bsbSharedTextInbox") as? [[String: String]]
+        guard let item = edit ?? imports?.first, let text = item["text"], let id = item["id"] else { return }
         sharedTextAttempts += 1
         guard let controller = window?.rootViewController as? CAPBridgeViewController,
               let webView = controller.webView else { retrySharedText(); return }
-        let readerChange = (store.array(forKey: "bsbShareReaderInbox") as? [[String: String]])?.first?["id"] == id
+        let readerChange = edit != nil
         let inboxKey = readerChange ? "bsbShareReaderInbox" : "bsbSharedTextInbox"
         let action = item["action"]
         let explicitAction = action == "read" || action == "bookmarks"
         let arguments: [String] = readerChange ? [text, id] : explicitAction ? [text, action!] : [text]
-        let handler = readerChange ? "bsbReceiveShareReaderChange" : explicitAction ? "bsbReceiveSharedImport" : "bsbReceiveSharedText"
-        guard let host = webView.url?.host, ["bigscreenbible.com", "localhost"].contains(host),
-              let data = try? JSONSerialization.data(withJSONObject: arguments),
-              let argument = String(data: data, encoding: .utf8) else { retrySharedText(); return }
+        let readerHandler = item["schema"] == "2" ? "bsbReceiveShareReaderChangeV2" : "bsbReceiveShareReaderChange"
+        let handler = readerChange ? readerHandler : explicitAction ? "bsbReceiveSharedImport" : "bsbReceiveSharedText"
+        guard let host = webView.url?.host, ["bigscreenbible.com", "localhost"].contains(host) else { retrySharedText(); return }
         sharedTextDeliveryInFlight = true
-        webView.evaluateJavaScript("window.\(handler)?.(...\(argument)) === true") { [weak self] result, _ in
+        // A conflicting note may require an explicit choice before acknowledging.
+        webView.callAsyncJavaScript("return await window[handler]?.(...args)",
+            arguments: ["handler": handler, "args": arguments], in: nil, in: .page) { [weak self] outcome in
             guard let self else { return }
             self.sharedTextDeliveryInFlight = false
-            if result as? Bool == true {
+            if case .success(let result) = outcome, result as? String == "defer" {
+                self.deferredShareIDs.insert(id)
+            } else if case .success(let result) = outcome, result as? Bool == true {
                 let latest = store.array(forKey: inboxKey) as? [[String: String]] ?? []
                 store.set(latest.filter { $0["id"] != id }, forKey: inboxKey)
+                self.sharedTextAttempts = 0
+                if readerChange && latest.count == self.deferredShareIDs.count + 1 {
+                    (self.window?.rootViewController as? BSBBridgeViewController)?.captureWidgetProgress()
+                }
             }
             self.retrySharedText()
         }
@@ -222,7 +234,30 @@ class BSBBridgeViewController: CAPBridgeViewController {
     // Installed beta shells also work with the currently deployed web release.
     func captureWidgetProgress() {
         guard let host = webView?.url?.host, ["bigscreenbible.com", "localhost"].contains(host) else { return }
-        webView?.evaluateJavaScript("JSON.stringify({...JSON.parse(localStorage.getItem('lw_reading_streak') || '{}'), shareReader: {versions: JSON.parse(localStorage.getItem('lw_versions') || '[\"BSB\",\"KJV\"]'), bookmarks: JSON.parse(localStorage.getItem('lw_bookmarks') || '[]'), highlights: JSON.parse(localStorage.getItem('lw_highlights') || '{}'), notes: JSON.parse(localStorage.getItem('lw_notes') || '{}')}, background: localStorage.getItem('lw_widget_background') || null, fontFamily: localStorage.getItem('lw_widget_font'), ...JSON.parse(localStorage.getItem('lw_widget_published_content') || '{\"favorite\":null,\"daily\":null}')})") { result, _ in
+        webView?.evaluateJavaScript("""
+        (() => {
+          const get = key => localStorage.getItem("lw_" + key);
+          const read = (key, fallback) => {
+            try { return JSON.parse(get(key)) ?? fallback; } catch { return fallback; }
+          };
+          return JSON.stringify({
+            ...read("reading_streak", {}),
+            shareReader: {
+              versions: read("versions", ["BSB", "KJV"]), bookmarks: read("bookmarks", []),
+              highlights: read("highlights", {}), notes: read("notes", {}),
+              owner: get("account_data_owner") || "guest",
+              preferred: get("share_reader_version") || "app", fallback: get("share_reader_fallback") || "BSB",
+              showRecents: get("share_reader_recents") !== "false", showBadges: get("share_reader_badges") !== "false",
+              recent: (get("recent_bible_versions") || "").split(",").filter(Boolean).slice(0, 3),
+              format: get("passage_share_format") || "quotation", theme: get("theme") || "system",
+              font: get("scripture_font") || "literata", customFont: get("custom_scripture_font") || "",
+              scale: Number(get("text_scale")) || 1, listCount: read("imported_passages_v1", []).length || 0
+            },
+            background: get("widget_background"), fontFamily: get("widget_font"),
+            ...read("widget_published_content", { favorite: null, daily: null })
+          });
+        })()
+        """) { result, _ in
             guard let raw = result as? String, let data = raw.data(using: .utf8),
                   let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             if let annotations = value["shareReader"] as? [String: Any] {
@@ -309,7 +344,7 @@ class BSBBridgeViewController: CAPBridgeViewController {
             ? "development" : "production"
         let pushAvailable = Bundle.main.object(forInfoDictionaryKey: "BSBNativePushAvailable") as? String != "NO"
         configuration.userContentController.addUserScript(WKUserScript(
-            source: "window.bsbAPNSEnvironment = '\(environment)'; window.bsbNativePushAvailable = \(pushAvailable);",
+            source: "window.bsbShareReaderV2 = true; window.bsbAPNSEnvironment = '\(environment)'; window.bsbNativePushAvailable = \(pushAvailable);",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         offlineStore.install(on: configuration.userContentController)
         return super.webView(with: frame, configuration: configuration)

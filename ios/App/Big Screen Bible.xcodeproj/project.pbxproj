@@ -484,7 +484,7 @@
 				BSB_NATIVE_PUSH_AVAILABLE = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -492,7 +492,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -510,7 +510,7 @@
 				BSB_NATIVE_PUSH_AVAILABLE = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -518,7 +518,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -533,7 +533,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ScriptureWidget/ScriptureWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScriptureWidget/Info.plist;
@@ -543,7 +543,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.ScriptureWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -559,7 +559,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ScriptureWidget/ScriptureWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = 8QY8QS9TH2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScriptureWidget/Info.plist;
@@ -569,7 +569,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.ScriptureWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -583,13 +583,13 @@
         CLANG_ENABLE_MODULES = YES;
         CODE_SIGN_ENTITLEMENTS = PassageShare/PassageShare.entitlements;
         CODE_SIGN_STYLE = Automatic;
-        CURRENT_PROJECT_VERSION = 27;
+        CURRENT_PROJECT_VERSION = 28;
         DEVELOPMENT_TEAM = 8QY8QS9TH2;
         GENERATE_INFOPLIST_FILE = YES;
         INFOPLIST_FILE = PassageShare/Info.plist;
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-        MARKETING_VERSION = 1.1.0;
+        MARKETING_VERSION = 1.1.1;
         PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.PassageShare;
         PRODUCT_NAME = "$(TARGET_NAME)";
         SKIP_INSTALL = YES;
@@ -601,13 +601,13 @@
         CLANG_ENABLE_MODULES = YES;
         CODE_SIGN_ENTITLEMENTS = PassageShare/PassageShare.entitlements;
         CODE_SIGN_STYLE = Automatic;
-        CURRENT_PROJECT_VERSION = 27;
+        CURRENT_PROJECT_VERSION = 28;
         DEVELOPMENT_TEAM = 8QY8QS9TH2;
         GENERATE_INFOPLIST_FILE = YES;
         INFOPLIST_FILE = PassageShare/Info.plist;
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
-        MARKETING_VERSION = 1.1.0;
+        MARKETING_VERSION = 1.1.1;
         PRODUCT_BUNDLE_IDENTIFIER = com.bigscreenbible.app.PassageShare;
         PRODUCT_NAME = "$(TARGET_NAME)";
         SKIP_INSTALL = YES;

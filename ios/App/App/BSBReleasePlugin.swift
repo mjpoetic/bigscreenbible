@@ -108,16 +108,12 @@ private struct ReleaseHighlights: View {
                 }
                 .padding(.top, 32)
                 VStack(alignment: .leading, spacing: 21) {
-                    feature("headphones", .blue, "Listen at your own pace",
-                            "Mix narration with rain or music, set a sleep timer and control playback from the Lock Screen.")
-                    feature("globe", .teal, "13 Bibles offline",
-                            "Read without a connection or choose a translation in the Show Bible Passage shortcut on iOS 26 or later.")
-                    feature("calendar", .orange, "Read and pray together",
-                            "Start a reading plan, keep a private journal or share prayer requests with your group.")
-                    feature("rectangle.on.rectangle", .indigo, "Present from a second device",
-                            "In Big Screen settings, open Presenter Remote to queue passages and guide your presentation.")
-                    feature("play.rectangle", .red, "Explore the books of the Bible",
-                            "Open Videos for introductions from BibleProject and Spoken Gospel.")
+                    feature("square.and.arrow.up", .blue, "Read from the share sheet",
+                            "Select text in another app, tap Share and choose Big Screen Bible. Search translations by name or language, including 13 offline Bibles.")
+                    feature("globe", .teal, "Choose your default Bible",
+                            "Open Settings → Sharing & Printing to choose a translation and an offline fallback for the Share Extension.")
+                    feature("square.and.pencil", .orange, "Take notes as you read",
+                            "Tap a verse to add or edit a note. Use Select to copy several verses together or save the whole list to Imported Passages.")
                 }
                 .padding(.vertical, 26)
                 .frame(maxWidth: 470, alignment: .leading)

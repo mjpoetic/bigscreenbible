@@ -229,8 +229,51 @@
     document.body.append(importStatus);
   }
 
-  // Acknowledge only after both the change and replay receipt are durable.
-  window.bsbReceiveShareReaderChange = (text, id) => {
+  function resolveSharedNote(ref, current, incoming) {
+    return new Promise(resolve => {
+      const panel = document.createElement('dialog');
+      panel.className = 'passage-import-dialog';
+      panel.setAttribute('aria-label', 'Review note changes');
+      panel.innerHTML = `<h2>Review note for ${esc(ref)}</h2>
+        <div class="passage-import-body"><p>This note changed after you opened the share sheet. Choose which version to keep.</p>
+        <label>Current note<textarea readonly rows="5"></textarea></label>
+        <label>Share Extension<textarea readonly rows="5"></textarea></label>
+        <div class="passage-import-actions">
+          <button type="button" class="ghost-btn" value="keep">Keep current</button>
+          <button type="button" class="primary-btn" value="use">${incoming ? 'Use shared edit' : 'Delete note'}</button>
+        </div></div>`;
+      const fields = panel.querySelectorAll('textarea');
+      fields[0].value = current || '(Deleted)';
+      fields[1].value = incoming || '(Delete note)';
+      for (const button of panel.querySelectorAll('button')) button.onclick = () => panel.close(button.value);
+      panel.addEventListener('cancel', event => event.preventDefault());
+      panel.addEventListener('close', () => { panel.remove(); resolve(panel.returnValue); }, { once: true });
+      document.body.append(panel);
+      panel.showModal();
+    });
+  }
+
+  function storeSharedChange(key, next, receipts) {
+    const previous = localStorage.getItem(key);
+    localStorage.setItem(key, JSON.stringify(next));
+    try { localStorage.setItem('lw_share_reader_receipts', JSON.stringify(receipts)); }
+    catch (error) {
+      if (previous === null) localStorage.removeItem(key); else localStorage.setItem(key, previous);
+      throw error;
+    }
+  }
+
+  // Never let a pre-upgrade receiver interpret removal as addition or skip a note conflict.
+  window.bsbReceiveShareReaderChangeV2 = (text, id) => receiveReaderChange(text, id, true);
+  window.bsbReceiveShareReaderChange = (text, id) => receiveReaderChange(text, id, false);
+  let lastImportWarning = '';
+  function warnOnce(id, message, options) {
+    if (lastImportWarning === id) return;
+    lastImportWarning = id;
+    showToast(message, options);
+  }
+
+  function receiveReaderChange(text, id, enhanced, decision) {
     if (dataLoading || !Object.keys(bibleData).length || typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id)
       || typeof text !== 'string' || text.length > 1000000) return false;
     const receiptsKey = 'lw_share_reader_receipts';
@@ -239,45 +282,87 @@
       if (!Array.isArray(receipts)) return false;
       if (receipts.includes(id)) return true;
       const change = JSON.parse(text);
-      if (!['bookmarks', 'highlights', 'notes'].includes(change.kind) || !Array.isArray(change.refs)
-        || !change.refs.length || change.refs.length > 20000 || typeof change.value !== 'string') return false;
-      for (const ref of change.refs) {
+      if (enhanced && change.owner && change.owner !== (localStorage.getItem('lw_account_data_owner') || 'guest')) {
+        warnOnce(id, 'Shared changes are waiting for the original profile.');
+        return 'defer';
+      }
+      const { kind, refs, value } = change;
+      const list = enhanced && kind === 'list';
+      if ((!list && !['bookmarks', 'highlights', 'notes'].includes(kind)) || !Array.isArray(refs)
+        || !refs.length || refs.length > (list ? 100 : 20000) || typeof value !== 'string') return false;
+      if (kind === 'notes' && (refs.length !== 1 || value.length > 20000 || (enhanced && typeof change.base !== 'string'))) return false;
+      if (kind === 'bookmarks' && value !== '' && !(enhanced && value === 'remove')) return false;
+      if (kind === 'highlights' && !['none', 'yellow', 'blue', 'pink', 'green', 'orange', 'purple', '#fde68a', '#bfdbfe', '#fbcfe8', '#bbf7d0', '#ddd6fe'].includes(value)) return false;
+      for (const ref of refs) {
         if (typeof ref !== 'string') return false;
-        if (change.kind === 'bookmarks') {
-          const parsed = BSBPassageImport.extract(ref, bookAliases, bibleData);
-          if (parsed.length !== 1 || parsed[0].error || parsed[0].ref !== ref) { loadSharedKJV(); return false; }
-        } else {
-          const verse = ref.match(/^(.*):([1-9][0-9]{0,2})$/);
-          if (!verse || !bibleData[verse[1]]?.verses.some(item => item.n === Number(verse[2]))) { loadSharedKJV(); return false; }
+        const verse = ref.match(/^(.*):([1-9][0-9]{0,2})$/);
+        if (verse && bibleData[verse[1]]?.verses.some(item => item.n === Number(verse[2]))) continue;
+        if (kind === 'highlights' && !verse) return false;
+        const parsed = BSBPassageImport.extract(ref, bookAliases, bibleData);
+        if (parsed.length !== 1 || parsed[0].ref !== ref.replace(/, /g, ',')) return false;
+        if (parsed[0].error) {
+          // The Reader might not have loaded the translation containing this verse yet.
+          if (enhanced && Array.isArray(change.sources)) {
+            const code = change.sources.find(c => translationCodes.includes(c) && isBundledTranslation(c) && !loadedVersionData.has(c) && !loadingVersions.has(c));
+            if (code) { void loadBibleVersion(code).then(rebuildBibleData).catch(() => {}); return false; }
+          }
+          loadSharedKJV();
+          return false;
         }
       }
-      if (change.kind === 'highlights' && !['none', 'yellow', 'blue', 'pink', 'green', 'orange', 'purple', '#fde68a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#ddd6fe'].includes(change.value)) return false;
-      if (change.kind === 'notes' && (change.refs.length !== 1 || change.value.length > 20000)) return false;
-      const key = 'lw_' + change.kind;
-      const next = change.kind === 'bookmarks' ? [...new Set([...state.bookmarks, ...change.refs])] : { ...state[change.kind] };
-      if (change.kind !== 'bookmarks') for (const ref of change.refs) {
-        if (change.value === 'none' && change.kind === 'highlights' || !change.value && change.kind === 'notes') delete next[ref];
-        else next[ref] = change.value;
+      const updated = [...receipts, id].slice(-1000);
+      if (list) {
+        if (!value.trim() || value.length > 120) return false;
+        const lists = readLists();
+        if (lists.some(item => item.id === id)) return true;
+        if (lists.length >= 100) {
+          warnOnce(id, 'Shared list waiting. Delete a saved list to make room.', { actionLabel: 'Saved lists', action: home });
+          return 'defer';
+        }
+        storeSharedChange(storageKey, [{ id, title: value, refs: [...new Set(refs)], createdAt: new Date().toISOString() }, ...lists], updated);
+        try { showToast('Saved to Imported Passages', { actionLabel: 'View', action: () => showList(id) }); } catch {}
+        return true;
       }
-      const previous = localStorage.getItem(key);
-      localStorage.setItem(key, JSON.stringify(next));
-      try { localStorage.setItem(receiptsKey, JSON.stringify([...receipts, id].slice(-1000))); }
-      catch (error) {
-        if (previous === null) localStorage.removeItem(key); else localStorage.setItem(key, previous);
-        throw error;
+      if (enhanced && kind === 'notes') {
+        const current = state.notes[refs[0]] || '';
+        if (change.base !== current && value !== current) {
+          if (decision?.current !== current) {
+            return resolveSharedNote(refs[0], current, value).then(choice => {
+              if (!choice) return false;
+              return receiveReaderChange(text, id, true, { current, choice });
+            });
+          }
+          if (decision.choice === 'keep') {
+            localStorage.setItem(receiptsKey, JSON.stringify(updated));
+            return true;
+          }
+          if (decision.choice !== 'use') return false;
+        }
       }
-      if (typeof recordAnnotationDate === 'function') {
-        const refs = change.kind === 'bookmarks' ? change.refs.filter(ref => !state.bookmarks.includes(ref))
-          : change.refs.filter(ref => next[ref]);
-        refs.forEach(ref => recordAnnotationDate(change.kind, ref));
+      const removed = new Set(kind === 'bookmarks' && value === 'remove' ? refs : []);
+      const next = kind !== 'bookmarks' ? { ...state[kind] } : removed.size
+        ? state.bookmarks.filter(ref => !removed.has(ref)) : [...new Set([...state.bookmarks, ...refs])];
+      if (kind !== 'bookmarks') for (const ref of refs) {
+        if (value === 'none' && kind === 'highlights' || !value && kind === 'notes') delete next[ref];
+        else next[ref] = value;
       }
-      state[change.kind] = next;
-    } catch { return false; }
-    // Persistence succeeded. A rendering or sync failure must not replay an edit.
+      storeSharedChange('lw_' + kind, next, updated);
+      const previous = state[kind];
+      state[kind] = next;
+      try {
+        if (typeof recordAnnotationDate === 'function') {
+          const added = kind === 'bookmarks' ? refs.filter(ref => !removed.size && !previous.includes(ref)) : refs.filter(ref => next[ref]);
+          added.forEach(ref => recordAnnotationDate(kind, ref));
+        }
+      } catch {}
+    } catch {
+      if (enhanced) warnOnce(id, 'Shared changes are still waiting. Check device storage and reopen the app.');
+      return false;
+    }
     try { scheduleCloudSync(); } catch {}
     try { queueAnnotationRefresh(); } catch {}
     return true;
-  };
+  }
 
   const params = new URLSearchParams(location.search);
   const inboxId = params.get('import-shared');

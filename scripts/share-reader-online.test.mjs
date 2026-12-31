@@ -66,11 +66,16 @@ assert.ok(read('ios/App/App/SceneDelegate.swift').includes('deliverShareTracking
 console.log('Online share wiring: shared providers, preferred-version snapshot, stale-request cancellation and durable reporting present.');
 
 assert.equal(catalog.online.translations.find(item => item.code === 'KJV').endpoint, '');
-for (const code of ['BSB', 'KJV']) {
+assert.equal(Object.keys(catalog.ranges).length, 13);
+assert.deepEqual(Object.keys(catalog.ranges).sort(), catalog.online.translations.filter(v => v.provider === 'local').map(v => v.code).sort());
+for (const code of Object.keys(catalog.ranges)) {
   const bytes = Buffer.from(read('assets/bibles/' + code + '.js'));
   assert.equal(Object.keys(catalog.ranges[code]).length, 1189);
   for (const [title, [offset, length]] of Object.entries(catalog.ranges[code])) {
-    assert.equal(JSON.parse(bytes.subarray(offset, offset + length)).title, title);
+    const decoded = JSON.parse(bytes.subarray(offset, offset + length));
+    assert.equal(decoded.title.replace(/^Psalms /, 'Psalm '), title);
+    const valid = new Set(catalog.validation[title].verses.map(verse => verse.n));
+    assert.ok(decoded.verses.every(verse => valid.has(verse.n)), code + ' ' + title);
   }
 }
 function chapter(code, key) {
@@ -85,4 +90,4 @@ assert.deepEqual(catalog.highlights.map(s => s.value), ['yellow', 'blue', 'pink'
 for (const swatch of catalog.highlights) {
   assert.ok(css.includes(`.highlight-swatch.highlight-${swatch.value} {\n  background: ${swatch.hex};`), 'Use the actual website swatch');
 }
-console.log('Bundled KJV, KJV-only verse validation, and all six website swatches passed.');
+console.log('All 13 offline Bibles, KJV-only verse validation, and all six website swatches passed.');

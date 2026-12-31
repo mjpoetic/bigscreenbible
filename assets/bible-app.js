@@ -6717,6 +6717,42 @@ function passageShareFormatHelp() {
     || passageShareFormats[0].description;
 }
 
+const shareReaderKeys = {
+  ShareReaderVersion: "lw_share_reader_version",
+  ShareReaderFallback: "lw_share_reader_fallback",
+  ShareReaderRecents: "lw_share_reader_recents",
+  ShareReaderBadges: "lw_share_reader_badges",
+};
+
+function shareExtensionSettings(prefix, options) {
+  if (!window.bsbShareReaderV2) return "";
+  const id = name => prefix ? prefix + name : name[0].toLowerCase() + name.slice(1);
+  const versions = bibleVersionSettingsChoices();
+  const choice = (name, label, choices, fallback) => {
+    const stored = localStorage.getItem(shareReaderKeys[name]);
+    const selected = choices.some(item => item.value === stored) ? stored : fallback;
+    return `<div class="setting-group">
+      <span class="setting-label">${label}</span>
+      ${settingsChoiceMarkup(id(name), selected, choices, { label, wide: true })}
+    </div>`;
+  };
+  const toggle = (name, label) => `<label class="setting-checkbox">
+    <input id="${id(name)}" type="checkbox" ${localStorage.getItem(shareReaderKeys[name]) !== "false" ? "checked" : ""}>
+    <span>${label}</span></label>`;
+  return settingsDisclosure("shareExtension", "Share Extension", `
+    <p class="setting-help">Choose how passages open when you share text to Big Screen Bible. Tap Aa in the extension to set a separate text size on this device.</p>
+    ${choice("ShareReaderVersion", "Default Bible version", [
+      { value: "app", label: "Follow main app" },
+      { value: "last", label: "Remember last used in extension" },
+      ...versions,
+    ], "app")}
+    ${choice("ShareReaderFallback", "Offline fallback Bible", versions.filter(item => isBundledTranslation(item.value)), "BSB")}
+    <p class="setting-help">If a passage can’t load, we’ll show the offline translation and label it. Your default stays the same.</p>
+    ${toggle("ShareReaderRecents", "Show recent versions")}
+    ${toggle("ShareReaderBadges", "Show offline availability")}
+  `, options);
+}
+
 function sharingSettings(prefix = "", options = {}) {
   const controlId = prefix ? `${prefix}PassageShareFormatSelect` : "passageShareFormatSelect";
   return settingsDisclosure("sharing", "Copy & sharing", `
@@ -6785,6 +6821,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.31.3": [
+      "In the updated iOS Share Extension, tap Aa to adjust text size. Bookmark selected verses as a range or choose Bookmark each verse from the More menu.",
+      "In iOS 1.1.1, choose your Share Extension Bible and offline fallback in Sharing & Printing. Search by language or version and read from all 13 offline Bibles.",
+      "Share text to Big Screen Bible to edit notes, copy selected verses or save a list to Imported Passages. Requires the updated iOS app.",
+    ],
     "2026.12.31.2": [
       "Removed the extra Demo toast button from Update Preview. Select Feature or Critical to play the notification.",
     ],
@@ -10086,6 +10127,12 @@ function settingsDeepSearchResultsMarkup(prefix = "") {
       ${result("sounds", "GameVolume", "Game volume", "Sounds", "music result feedback countdown loudness")}
       ${result("sounds", "WordSearchSoundsToggle", "Game interaction and feedback sounds", "Sounds", "letter word confirmation countdown")}
       ${result("sharing", "PassageShareFormatSelect", "Bible text format", "Sharing & Printing", "copy share quotation plain")}
+      ${window.bsbShareReaderV2 ? [
+        result("sharing", "ShareReaderVersion", "Share Extension default Bible version", "Sharing & Printing", "translation imported passages iOS"),
+        result("sharing", "ShareReaderFallback", "Offline fallback Bible", "Sharing & Printing", "share extension translation"),
+        result("sharing", "ShareReaderRecents", "Show recent versions", "Sharing & Printing", "share extension"),
+        result("sharing", "ShareReaderBadges", "Show offline availability", "Sharing & Printing", "share extension"),
+      ].join("") : ""}
       ${result("sharing", "PrintLayoutLabel", "Print layout", "Sharing & Printing", "reader big screen study")}
       ${result("sharing", "PrintVerseNumbersToggle", "Print verse numbers", "Sharing & Printing", "printing")}
       ${result("sharing", "PrintFullVersionNameToggle", "Full Bible version name in print", "Sharing & Printing", "printing")}
@@ -10193,7 +10240,7 @@ function mainSettingsPageContent(prefix = "", page = state.settingsPage) {
   if (page === "reading") return `${displaySettings(prefix, drilldown)}${readingSettings(prefix, drilldown)}`;
   if (page === "offline") return offlineBibleSettings(prefix);
   if (page === "sounds") return soundsSettings(prefix, drilldown);
-  if (page === "sharing") return `${sharingSettings(prefix, drilldown)}${printingSettings(prefix, drilldown)}`;
+  if (page === "sharing") return `${sharingSettings(prefix, drilldown)}${shareExtensionSettings(prefix, drilldown)}${printingSettings(prefix, drilldown)}`;
   if (page === "startup") return startupReminderSettings(prefix, drilldown);
   if (page === "app") {
     const helpId = prefix ? `${prefix}SettingsHelpButton` : "settingsHelpButton";
@@ -33898,6 +33945,16 @@ function bindEvents() {
       renderPreservingReaderScroll();
     });
   });
+  if (window.bsbShareReaderV2) {
+    for (const [name, key] of Object.entries(shareReaderKeys)) {
+      for (const id of [name[0].toLowerCase() + name.slice(1), "mobile" + name]) {
+        document.getElementById(id)?.addEventListener("change", ({ target }) => {
+          localStorage.setItem(key, target.type === "checkbox" ? String(target.checked) : target.value);
+          renderPreservingReaderScroll();
+        });
+      }
+    }
+  }
   ["passageShareFormatSelect", "mobilePassageShareFormatSelect", "presentationPassageShareFormatSelect"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", (event) => {
       setPassageShareFormat(event.target.value);

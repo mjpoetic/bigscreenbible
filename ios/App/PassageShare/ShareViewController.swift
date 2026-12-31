@@ -18,7 +18,6 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
     private var selectedRefs = Set<String>()
     private var selectionRows: [(ref: String, number: UIButton, body: UILabel)] = []
     private let highlightButton = UIButton(type: .system)
-    private var verseAnchors: [String: UIView] = [:]
     private var scriptureFont: UIFont = .systemFont(ofSize: 26)
     private let status = UILabel()
     private let footer = UIStackView()
@@ -31,7 +30,38 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
     private let store = UserDefaults(suiteName: "group.com.bigscreenbible.app")
     private let versionButton = UIButton(type: .system)
     private var baselineVersions: [String: String] = [:]
-    private var localChapters: [String: [String: [String: Any]]] = [:]
+    private var ranges: [String: [String: [Int]]] = [:]
+    private var languages: [[String]] = []
+    private lazy var snapshot = store?.dictionary(forKey: "bsbShareReaderSnapshot") ?? [:]
+    private let retryButton = UIButton(type: .system)
+    private let appearanceButton = UIButton(type: .system)
+    private let copySelection = UIButton(type: .system)
+    private let selectionMenu = UIButton(type: .system)
+    private let saveListButton = UIButton(type: .system)
+    private var textScale: CGFloat = 1
+    private var appScale: CGFloat = 1
+    private var pendingLists = 0
+    private var combinedLabels: [String: String] = [:]
+    private var anchors: [(id: String, row: UIView)] = []
+    private var offlineFallback: String {
+        if let code = snapshot["fallback"] as? String, ranges[code] != nil { return code }
+        return "BSB"
+    }
+    private var recentCodes: [String] {
+        let local = store?.stringArray(forKey: "bsbShareRecent") ?? []
+        let recent = snapshot["recent"] as? [String] ?? []
+        let app = snapshot["versions"] as? [String] ?? []
+        var seen = Set<String>()
+        return Array((local + recent + app.prefix(1)).filter { code in
+            versions.contains { $0["code"] as? String == code } && seen.insert(code).inserted
+        }.prefix(3))
+    }
+    private var preferredVersion: String {
+        let choice = snapshot["preferred"] as? String ?? "app"
+        let primary = (snapshot["versions"] as? [String])?.first ?? "BSB"
+        if choice == "last" { return store?.stringArray(forKey: "bsbShareRecent")?.first ?? primary }
+        return choice == "app" ? primary : choice
+    }
     private var swatches: [[String: String]] = []
     private var baseline: [(ref: String, verses: [(ref: String, text: String)])] = []
     private var online: [String: Any] = [:]
@@ -55,7 +85,15 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         view.tintColor = accent
+        switch snapshot["theme"] as? String {
+        case "dark": overrideUserInterfaceStyle = .dark
+        case "light": overrideUserInterfaceStyle = .light
+        default: break
+        }
+        appScale = min(2, max(0.65, CGFloat(snapshot["scale"] as? Double ?? 1)))
+        textScale = (store?.object(forKey: "bsbShareTextScale") as? Double).map { min(2, max(0.6, CGFloat($0))) } ?? appScale
         registerScriptureFont()
+        configureAppearance()
         let logo = UIImageView(image: UIImage(systemName: "book.pages"))
         let appBundle = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
         if let image = UIImage(contentsOfFile: appBundle.appendingPathComponent("public/assets/brand-mark.png").path) { logo.image = image }
@@ -113,7 +151,9 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         footer.axis = .vertical
         footer.spacing = 14
         footer.addArrangedSubview(label("Save these passages", style: .headline))
-        let actions = UIStackView(arrangedSubviews: [bookmarks, highlightButton])
+        stylePill(saveListButton, title: "Save to Imported Passages", symbol: "text.badge.plus")
+        saveListButton.addAction(UIAction { [weak self] _ in self?.promptForList() }, for: .touchUpInside)
+        let actions = UIStackView(arrangedSubviews: [bookmarks, highlightButton, saveListButton])
         actions.axis = .vertical
         actions.spacing = 10
         actions.alignment = .leading
@@ -123,11 +163,33 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         let separator = UIView()
         separator.backgroundColor = .separator
         separator.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-        selectButton.setTitle("Select", for: .normal)
+        for button in [selectButton, toggleAll] {
+            var config = UIButton.Configuration.plain()
+            config.contentInsets = .init(top: 4, leading: 0, bottom: 4, trailing: 0)
+            config.baseForegroundColor = accent
+            button.configuration = config
+        }
+        selectButton.configuration?.title = "Select"
         selectButton.isHidden = true
         selectButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         selectButton.addTarget(self, action: #selector(toggleSelection), for: .touchUpInside)
-        let info = UIStackView(arrangedSubviews: [status, selectButton])
+        retryButton.setImage(UIImage(systemName: "arrow.clockwise"), for: .normal)
+        retryButton.accessibilityLabel = "Retry translation"
+        retryButton.isHidden = true
+        retryButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.selectVersion(self.selectedVersion)
+        }, for: .touchUpInside)
+        for button in [retryButton, appearanceButton, selectButton] {
+            let touchWidth = button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            touchWidth.priority = UILayoutPriority(999)
+            touchWidth.isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        }
+        toggleAll.isHidden = true
+        toggleAll.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        toggleAll.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let info = UIStackView(arrangedSubviews: [status, retryButton, appearanceButton, toggleAll, selectButton])
         info.spacing = 8
         info.alignment = .center
         toggleAll.addTarget(self, action: #selector(toggleAllVerses), for: .touchUpInside)
@@ -137,12 +199,28 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         stylePill(colorSelection, title: "", symbol: "highlighter")
         colorSelection.accessibilityLabel = "Highlight selected verses"
         colorSelection.addTarget(self, action: #selector(highlightSelection), for: .touchUpInside)
-        for button in [toggleAll, saveSelection, colorSelection] {
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        copySelection.setImage(UIImage(systemName: "doc.on.doc"), for: .normal)
+        copySelection.accessibilityLabel = "Copy selected verses"
+        copySelection.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.copyVerses(self.selectionInReadingOrder)
+        }, for: .touchUpInside)
+        selectionMenu.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
+        selectionMenu.accessibilityLabel = "More selection actions"
+        selectionMenu.showsMenuAsPrimaryAction = true
+        for button in [saveSelection, colorSelection, copySelection, selectionMenu] {
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            let width = button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            width.priority = UILayoutPriority(999)
+            width.isActive = true
             selectionBar.addArrangedSubview(button)
         }
-        selectionBar.spacing = 12
-        selectionBar.distribution = .equalSpacing
+        selectionBar.spacing = 4
+        saveSelection.configuration?.contentInsets = .init(top: 8, leading: 8, bottom: 8, trailing: 8)
+        colorSelection.configuration?.contentInsets = .init(top: 8, leading: 8, bottom: 8, trailing: 8)
+        selectionBar.distribution = .fill
+        saveSelection.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        saveSelection.configuration?.titleLineBreakMode = .byWordWrapping
         selectionBar.isHidden = true
         let stack = UIStackView(arrangedSubviews: [header, info, separator, reader, selectionBar])
         stack.axis = .vertical
@@ -166,9 +244,48 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             || previousTraitCollection.hasDifferentColorAppearance(comparedTo: traitCollection) { renderReader() }
     }
 
+    private func applySize(_ scale: CGFloat?) {
+        if let scale {
+            textScale = min(2, max(0.6, scale))
+            store?.set(Double(textScale), forKey: "bsbShareTextScale")
+        } else {
+            store?.removeObject(forKey: "bsbShareTextScale")
+            textScale = appScale
+        }
+        configureAppearance()
+        renderReader()
+    }
+
+    private func configureAppearance() {
+        appearanceButton.setImage(UIImage(systemName: "textformat.size"), for: .normal)
+        appearanceButton.accessibilityLabel = "Scripture size"
+        appearanceButton.accessibilityValue = "\(Int((textScale * 100).rounded()))%"
+        appearanceButton.showsMenuAsPrimaryAction = true
+        func sizeAction(_ title: String, _ symbol: String, _ scale: CGFloat?) -> UIAction {
+            let disabled = scale.map { min(2, max(0.6, $0)) == textScale } ?? (store?.object(forKey: "bsbShareTextScale") == nil)
+            return UIAction(title: title, image: UIImage(systemName: symbol),
+                            attributes: disabled ? .disabled : []) { [weak self] _ in self?.applySize(scale) }
+        }
+        appearanceButton.menu = UIMenu(title: "Scripture size · \(appearanceButton.accessibilityValue ?? "")", children: [
+            sizeAction("Larger", "plus", textScale + 0.1),
+            sizeAction("Smaller", "minus", textScale - 0.1),
+            sizeAction("Use Reader size", "arrow.counterclockwise", nil)
+        ])
+    }
+
     private func registerScriptureFont() {
+        let code = snapshot["font"] as? String ?? "literata"
+        let names = ["libre": "Libre Baskerville", "lora": "Lora", "crimson": "Crimson Text",
+                     "noto-sans": "Noto Sans", "figtree": "Figtree", "source-sans": "Source Sans 3",
+                     "manrope": "Manrope", "lexend": "Lexend", "opendyslexic": "OpenDyslexic",
+                     "montserrat": "Montserrat", "jost": "Jost", "custom": snapshot["customFont"] as? String ?? ""]
+        if let name = names[code], !name.isEmpty, let font = UIFont(name: name, size: 26) {
+            scriptureFont = font
+            return
+        }
         let appBundle = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        let url = appBundle.appendingPathComponent("public/assets/fonts/literata-400.ttf")
+        let file = ["literata", "libre", "lora", "crimson", "custom"].contains(code) ? "literata" : "inter"
+        let url = appBundle.appendingPathComponent("public/assets/fonts/\(file)-400.ttf")
         if FileManager.default.fileExists(atPath: url.path) {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             if let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
@@ -240,9 +357,28 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             try file.seek(toOffset: UInt64(range[0]))
             guard let data = try file.read(upToCount: range[1]),
                   let chapter = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  chapter["title"] as? String == key else { return nil }
+                  chapter["title"] as? String == (code == "BBE" ? key.replacingOccurrences(of: "Psalm ", with: "Psalms ") : key) else { return nil }
             return chapter
         } catch { return nil }
+    }
+
+    private typealias Verse = (ref: String, text: String)
+
+    // Read only the requested byte ranges. Never keep a whole Bible in extension memory.
+    private func localVerses(_ key: String, numbers: [Int], code: String) -> [Verse]? {
+        guard let range = ranges[code]?[key],
+              let rows = offlineChapter(key, code: code, range: range)?["verses"] as? [[String: Any]] else { return nil }
+        var texts: [Int: String] = [:]
+        for row in rows {
+            guard let n = row["n"] as? Int, let text = row["text"] as? String,
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            texts[n] = text
+            if let range = row["range"] as? [String: Int], let start = range["start"], let end = range["end"] {
+                combinedLabels["\(code)|\(key):\(n)"] = "\(start)-\(end)"
+            }
+        }
+        let verses: [Verse] = numbers.compactMap { n in texts[n].map { ("\(key):\(n)", $0) } }
+        return verses.count == numbers.count && !verses.isEmpty ? verses : nil
     }
 
     private func showText(_ text: String) {
@@ -268,51 +404,37 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             status.text = "This text has too many passages. Share a smaller section and try again."
             return
         }
+        self.ranges = ranges
+        languages = catalog["languages"] as? [[String]] ?? []
+        online = catalog["online"] as? [String: Any] ?? [:]
+        versions = online["translations"] as? [[String: Any]] ?? []
         swatches = catalog["highlights"] as? [[String: String]] ?? []
         for item in matches {
             guard let ref = item["ref"] as? String, let key = item["key"] as? String else { continue }
             if let error = item["error"] as? String, !error.isEmpty { issues.append("\(ref): \(error)"); continue }
-            let numbers = Set(item["verses"] as? [Int] ?? [])
-            for code in ["BSB", "KJV"] where localChapters[code]?[key] == nil {
-                guard let range = ranges[code]?[key],
-                      let chapter = offlineChapter(key, code: code, range: range) else {
-                    status.text = "Offline Scripture could not load. Please try again."
-                    return
-                }
-                localChapters[code, default: [:]][key] = chapter
-            }
-            var fallback = "BSB"
-            var source = localChapters["BSB"]?[key]?["verses"] as? [[String: Any]] ?? []
-            if !numbers.isSubset(of: Set(source.compactMap { $0["n"] as? Int })) {
-                fallback = "KJV"
-                source = localChapters["KJV"]?[key]?["verses"] as? [[String: Any]] ?? []
-            }
-            let verses = source.compactMap { verse -> (ref: String, text: String)? in
-                guard let n = verse["n"] as? Int, numbers.contains(n), let text = verse["text"] as? String else { return nil }
-                return ("\(key):\(n)", text)
-            }
-            if verses.count == numbers.count && !verses.isEmpty {
+            let numbers = item["verses"] as? [Int] ?? []
+            var tried = Set<String>()
+            // Some versifications contain references absent from both BSB and KJV.
+            let candidates = [offlineFallback, "BSB", "KJV", preferredVersion] + ranges.keys.sorted()
+            for code in candidates where tried.insert(code).inserted {
+                guard let verses = localVerses(key, numbers: numbers, code: code) else { continue }
                 passages.append((ref, verses))
-                if fallback != "BSB" { baselineVersions[ref] = fallback }
-            } else { issues.append("\(ref): This complete passage is unavailable in the offline Bibles.") }
+                baselineVersions[ref] = code
+                break
+            }
+            if baselineVersions[ref] == nil { issues.append("\(ref): No offline Bible contains this complete passage.") }
         }
         guard !passages.isEmpty else {
             status.text = issues.isEmpty ? "No Bible references found. Share the devotional text itself; a webpage link does not contain its text." : issues.joined(separator: "\n")
             return
         }
-        online = catalog["online"] as? [String: Any] ?? [:]
-        versions = online["translations"] as? [[String: Any]] ?? []
         baseline = passages
         restoreAnnotations()
-        status.text = "Tap a verse for tools."
         footer.isHidden = false
-        renderReader()
-        let preferred = (store?.dictionary(forKey: "bsbShareReaderSnapshot")?["versions"] as? [String])?.first ?? "BSB"
-        selectVersion(preferred)
+        selectVersion(preferredVersion)
     }
 
     private func restoreAnnotations() {
-        let snapshot = store?.dictionary(forKey: "bsbShareReaderSnapshot") ?? [:]
         highlights = snapshot["highlights"] as? [String: String] ?? [:]
         notes = snapshot["notes"] as? [String: String] ?? [:]
         bookmarked = Set(snapshot["bookmarks"] as? [String] ?? [])
@@ -321,41 +443,162 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                   let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let kind = payload["kind"] as? String, let refs = payload["refs"] as? [String],
                   let value = payload["value"] as? String else { continue }
-            if kind == "bookmarks" { bookmarked.formUnion(refs) }
+            if let owner = payload["owner"] as? String, owner != (snapshot["owner"] as? String ?? "guest") { continue }
+            if kind == "list" { pendingLists += 1 }
+            if kind == "bookmarks" {
+                if value == "remove" { bookmarked.subtract(refs) } else { bookmarked.formUnion(refs) }
+            }
             if kind == "highlights" { for ref in refs { highlights[ref] = value == "none" ? nil : value } }
             if kind == "notes", let ref = refs.first { notes[ref] = value.isEmpty ? nil : value }
         }
         updateBookmarkButton()
     }
 
+    // Use the Reader's reference keys, including comma-space for gaps. Never
+    // fill unselected verses or span chapters in a single bookmark.
+    private func groupedReferences(_ refs: [String]) -> [String] {
+        var chapters: [String] = []
+        var groups: [String: Set<Int>] = [:]
+        for ref in refs {
+            let parts = ref.split(separator: ":")
+            guard parts.count == 2, let n = Int(parts[1]) else { continue }
+            let key = String(parts[0])
+            if groups[key] == nil { chapters.append(key) }
+            groups[key, default: []].insert(n)
+        }
+        return chapters.map { key in
+            var runs: [ClosedRange<Int>] = []
+            for n in (groups[key] ?? []).sorted() {
+                if let last = runs.last, last.upperBound + 1 == n {
+                    runs[runs.count - 1] = last.lowerBound...n
+                } else { runs.append(n...n) }
+            }
+            let suffix = runs.map { $0.lowerBound == $0.upperBound ? "\($0.lowerBound)" : "\($0.lowerBound)-\($0.upperBound)" }
+            return key + ":" + suffix.joined(separator: ", ")
+        }
+    }
+
     private func updateBookmarkButton() {
-        bookmarks.configuration?.title = Set(passages.map { $0.ref }).isSubset(of: bookmarked) ? "All bookmarked" : "Bookmark all"
+        let refs = groupedReferences(allRefs)
+        let saved = !refs.isEmpty && refs.allSatisfy(bookmarked.contains)
+        bookmarks.configuration?.title = saved ? "Remove saved \(refs.count == 1 ? "bookmark" : "bookmarks")"
+            : allRefs.count <= 1 ? "Bookmark" : refs.count == 1 ? "Bookmark range" : "Bookmark all ranges"
+        bookmarks.configuration?.image = UIImage(systemName: saved ? "bookmark.slash" : "bookmark")
+        bookmarks.accessibilityHint = refs.joined(separator: ". ")
+    }
+
+    private func toggleBookmarks(_ refs: [String]) {
+        guard !refs.isEmpty else { return }
+        let missing = refs.filter { !bookmarked.contains($0) }
+        if !missing.isEmpty {
+            save(kind: "bookmarks", refs: missing)
+            return
+        }
+        let title = refs.count == 1 ? "Remove bookmark?" : "Remove \(refs.count) bookmarks?"
+        let alert = UIAlertController(title: title, message: refs.joined(separator: "\n"), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Remove", style: .destructive) { [weak self] _ in
+            self?.save(kind: "bookmarks", refs: refs, value: "remove")
+        })
+        present(alert, animated: true)
+    }
+
+    private func promptForList() {
+        guard (snapshot["listCount"] as? Int ?? 0) + pendingLists < 100 else {
+            status.text = "You have 100 lists. Delete a list in Imported Passages to make room."
+            return
+        }
+        let alert = UIAlertController(title: "Save to Imported Passages", message: "Save this list of references on this device.", preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = "List name"
+            field.text = self.passages.first?.ref
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak alert] _ in
+            guard let self else { return }
+            let title = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard title.utf16.count <= 120 else { self.status.text = "Use a list name of up to 120 characters."; return }
+            if self.save(kind: "list", refs: self.passages.map(\.ref), value: title.isEmpty ? "Imported passages" : title) {
+                self.pendingLists += 1
+                self.saveListButton.configuration?.title = "List saved"
+                self.saveListButton.isEnabled = false
+            }
+        })
+        present(alert, animated: true)
     }
 
     private func renderReader() {
         guard isViewLoaded else { return }
         if presentedViewController is ShareVersePalette { dismiss(animated: false) }
         let offset = reader.contentOffset
+        let firstVisible = offset.y > 0 ? anchors.first { $0.row.convert($0.row.bounds, to: reader).maxY > offset.y } : nil
+        let relativeY = firstVisible.map { $0.row.convert($0.row.bounds, to: reader).minY - offset.y } ?? 0
         readingStack.arrangedSubviews.forEach { readingStack.removeArrangedSubview($0); $0.removeFromSuperview() }
-        verseAnchors.removeAll()
+        anchors.removeAll()
         selectionRows.removeAll()
         selectButton.isHidden = allRefs.count < 2
         selectedRefs.formIntersection(allRefs)
         footer.isHidden = selecting
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 6
-        let font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: scriptureFont)
+        let font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: scriptureFont.withSize(26 * textScale))
         for (index, passage) in passages.enumerated() {
             let section = UIStackView()
             section.axis = .vertical
             section.spacing = 20
             let heading = label("\(passage.ref) (\(displayCode(displayedVersions[passage.ref] ?? "BSB")))", style: .title2)
             heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: UIFont(name: "Georgia-Italic", size: 23) ?? scriptureFont.withSize(23))
-            section.addArrangedSubview(heading)
+            let copy = UIButton(type: .system)
+            copy.setImage(UIImage(systemName: "doc.on.doc"), for: .normal)
+            copy.accessibilityLabel = "Copy \(passage.ref)"
+            copy.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            copy.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            copy.addAction(UIAction { [weak self] _ in self?.copyVerses(passage.verses.map(\.ref), index: index) }, for: .touchUpInside)
+            let titleRow = UIStackView(arrangedSubviews: selecting ? [heading] : [heading, copy])
+            titleRow.alignment = .center
+            heading.accessibilityTraits.insert(.header)
+            section.addArrangedSubview(titleRow)
+            if let range = groupedReferences(passage.verses.map(\.ref)).first, passage.verses.count > 1, !selecting {
+                let tools = UIStackView()
+                tools.spacing = 8
+                tools.distribution = .fillEqually
+                func addTool(_ title: String, _ symbol: String, _ action: @escaping () -> Void) {
+                    var config = UIButton.Configuration.tinted()
+                    config.title = title
+                    config.image = UIImage(systemName: symbol)
+                    config.imagePadding = 6
+                    config.cornerStyle = .capsule
+                    config.titleLineBreakMode = .byWordWrapping
+                    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                        var result = attributes
+                        result.font = UIFont.preferredFont(forTextStyle: .footnote)
+                        return result
+                    }
+                    let button = UIButton(configuration: config, primaryAction: UIAction { _ in action() })
+                    button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                    button.accessibilityLabel = "\(title) for \(range)"
+                    tools.addArrangedSubview(button)
+                }
+                if notes[range] != nil {
+                    addTool("Edit note", "square.and.pencil") { [weak self] in self?.editNote(range, verses: passage.verses) }
+                }
+                if bookmarked.contains(range) {
+                    addTool("Remove bookmark", "bookmark.slash") { [weak self] in self?.toggleBookmarks([range]) }
+                }
+                if !tools.arrangedSubviews.isEmpty {
+                    section.setCustomSpacing(6, after: titleRow)
+                    section.addArrangedSubview(tools)
+                }
+            }
             if let notice = notices[passage.ref] { section.addArrangedSubview(label(notice, style: .footnote, color: .secondaryLabel)) }
+            var shownLabels = Set<String>()
             for verse in passage.verses {
+                let combined = combinedLabels["\(displayedVersions[passage.ref] ?? "")|\(verse.ref)"]
+                if !selecting, let combined, !shownLabels.insert(combined).inserted { continue }
                 let number = UIButton(type: .system)
-                number.setTitle(String(verse.ref.split(separator: ":").last ?? ""), for: .normal)
+                number.setTitle((selecting ? nil : combined) ?? String(verse.ref.split(separator: ":").last ?? ""), for: .normal)
+                number.titleLabel?.adjustsFontSizeToFitWidth = true
                 number.titleLabel?.font = .preferredFont(forTextStyle: .caption1)
                 number.setTitleColor(.secondaryLabel, for: .normal)
                 number.widthAnchor.constraint(equalToConstant: 32).isActive = true
@@ -403,10 +646,10 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                 row.alignment = .top
                 row.spacing = 6
                 section.addArrangedSubview(row)
-                verseAnchors[verse.ref] = number
+                anchors.append(("\(index)|\(verse.ref)", row))
                 if notes[verse.ref] != nil || bookmarked.contains(verse.ref) {
                     let annotation = UIButton(type: .system)
-                    let title = [bookmarked.contains(verse.ref) ? "Bookmarked" : nil, notes[verse.ref] != nil ? "View note" : nil].compactMap { $0 }.joined(separator: " · ")
+                    let title = [bookmarked.contains(verse.ref) ? "Bookmarked" : nil, notes[verse.ref] != nil ? "View & edit note" : nil].compactMap { $0 }.joined(separator: " · ")
                     var config = UIButton.Configuration.plain()
                     config.title = title
                     config.image = UIImage(systemName: notes[verse.ref] != nil ? "note.text" : "bookmark.fill")
@@ -416,7 +659,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
                     annotation.contentHorizontalAlignment = .leading
                     annotation.addAction(UIAction { [weak self, weak number] _ in
                         guard let self, let number else { return }
-                        if !self.selecting && self.notes[verse.ref] != nil { self.editNote(verse.ref) }
+                        if !self.selecting && self.notes[verse.ref] != nil { self.editNote(verse.ref, verses: [verse]) }
                         else { self.verseTools(verse.ref, passageIndex: index, anchor: number) }
                     }, for: .touchUpInside)
                     annotation.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -431,7 +674,13 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         }
         if !issues.isEmpty { readingStack.addArrangedSubview(label("References needing correction\n" + issues.joined(separator: "\n"), style: .footnote, color: .secondaryLabel)) }
         if !passages.isEmpty { readingStack.addArrangedSubview(footer) }
-        for (version, copyright) in copyrights.sorted(by: { $0.key < $1.key }) {
+        var credits = copyrights
+        for version in versions {
+            guard let code = version["code"] as? String, displayedVersions.values.contains(code),
+                  let credit = version["credit"] as? String else { continue }
+            credits[code] = credit
+        }
+        for (version, copyright) in credits.sorted(by: { $0.key < $1.key }) {
             let attribution = UIStackView()
             attribution.axis = .vertical
             attribution.spacing = 8
@@ -449,16 +698,25 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         }
         if selecting { refreshSelection() }
         view.layoutIfNeeded()
-        reader.setContentOffset(CGPoint(x: 0, y: min(offset.y, max(0, reader.contentSize.height - reader.bounds.height))), animated: false)
+        var y = offset.y
+        if let id = firstVisible?.id, let row = anchors.first(where: { $0.id == id })?.row {
+            y = row.convert(row.bounds, to: reader).minY - relativeY
+        }
+        reader.setContentOffset(CGPoint(x: 0, y: max(0, min(y, reader.contentSize.height + reader.contentInset.bottom - reader.bounds.height))), animated: false)
     }
 
-    private var allRefs: [String] { Array(Set(passages.flatMap { $0.verses.map { $0.ref } })).sorted() }
+    private var allRefs: [String] {
+        var seen = Set<String>()
+        return passages.flatMap { $0.verses.map(\.ref) }.filter { seen.insert($0).inserted }
+    }
 
     @objc private func toggleSelection() {
         selecting.toggle()
         selectedRefs.removeAll()
         selectionBar.isHidden = !selecting
-        selectButton.setTitle(selecting ? "Done" : "Select", for: .normal)
+        appearanceButton.isHidden = selecting
+        toggleAll.isHidden = !selecting
+        selectButton.configuration?.title = selecting ? "Done" : "Select"
         status.text = "Tap a verse for tools."
         renderReader()
     }
@@ -470,8 +728,35 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
 
     private func refreshSelection() {
         status.text = selectedRefs.isEmpty ? "Tap verses to select." : "\(selectedRefs.count) selected"
-        toggleAll.setTitle(selectedRefs.isEmpty ? "Select all" : "Clear", for: .normal)
-        saveSelection.isEnabled = !selectedRefs.isSubset(of: bookmarked)
+        toggleAll.configuration?.title = selectedRefs.isEmpty ? "Select all" : "Clear"
+        let refs = selectionInReadingOrder
+        let grouped = groupedReferences(refs)
+        let saved = !refs.isEmpty && grouped.allSatisfy(bookmarked.contains)
+        let title = saved ? "Remove bookmark\(grouped.count > 1 ? "s" : "")"
+            : refs.count <= 1 ? "Bookmark" : grouped.count == 1 ? "Bookmark range" : "Bookmark ranges"
+        saveSelection.configuration?.title = title
+        saveSelection.configuration?.image = UIImage(systemName: saved ? "bookmark.slash" : "bookmark")
+        saveSelection.accessibilityLabel = title
+        saveSelection.accessibilityHint = grouped.joined(separator: ". ")
+        saveSelection.isEnabled = !refs.isEmpty
+        copySelection.isEnabled = !refs.isEmpty
+        var actions: [UIAction] = []
+        if let ref = grouped.first, grouped.count == 1 {
+            actions.append(UIAction(title: notes[ref] == nil ? "Add note" : "Edit note", image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
+                guard let self else { return }
+                var remaining = Set(refs)
+                self.editNote(ref, verses: self.passages.flatMap(\.verses).filter { remaining.remove($0.ref) != nil })
+            })
+        }
+        if refs.count > grouped.count {
+            let individual = refs.allSatisfy(bookmarked.contains)
+            actions.append(UIAction(title: individual ? "Remove individual bookmarks" : "Bookmark each verse", image: UIImage(systemName: "bookmark")) { [weak self] _ in
+                self?.toggleBookmarks(refs)
+            })
+        }
+        selectionMenu.menu = UIMenu(title: grouped.joined(separator: " · "), children: actions)
+        selectionMenu.isHidden = actions.isEmpty && !refs.isEmpty
+        selectionMenu.isEnabled = !actions.isEmpty
         colorSelection.isEnabled = !selectedRefs.isEmpty
         for row in selectionRows {
             let chosen = selectedRefs.contains(row.ref)
@@ -488,8 +773,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
     }
 
     @objc private func bookmarkSelection() {
-        let refs = selectionInReadingOrder.filter { !bookmarked.contains($0) }
-        if !refs.isEmpty { save(kind: "bookmarks", refs: refs) }
+        toggleBookmarks(groupedReferences(selectionInReadingOrder))
     }
 
     @objc private func highlightSelection() {
@@ -506,7 +790,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         showPalette(title: ref, refs: [ref], anchor: anchor, passageIndex: passageIndex)
     }
 
-    @objc private func bookmarkAll() { save(kind: "bookmarks", refs: passages.map { $0.ref }) }
+    @objc private func bookmarkAll() { toggleBookmarks(groupedReferences(allRefs)) }
     @objc private func highlightAll() { showPalette(title: "Highlight all", refs: allRefs, anchor: highlightButton) }
 
     private func showPalette(title: String, refs: [String], anchor: UIView, passageIndex: Int? = nil) {
@@ -520,51 +804,102 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         palette.selectedColor = selected.map { legacy[$0] ?? $0 }
         palette.isBookmarked = refs.count == 1 && bookmarked.contains(refs[0])
         palette.hasVerseActions = passageIndex != nil
+        palette.hasNote = refs.first.map { notes[$0] != nil } ?? false
         palette.onColor = { [weak self, weak palette] color in
             palette?.dismiss(animated: true) { self?.save(kind: "highlights", refs: refs, value: color) }
         }
         palette.onAction = { [weak self, weak palette] action in
             palette?.dismiss(animated: true) {
                 guard let self, let index = passageIndex, self.passages.indices.contains(index), let ref = refs.first else { return }
-                if action == "bookmark" { self.save(kind: "bookmarks", refs: refs) }
-                if action == "note" { self.editNote(ref) }
-                if action == "copy", let verse = self.passages[index].verses.first(where: { $0.ref == ref }) {
-                    let version = self.displayCode(self.displayedVersions[self.passages[index].ref] ?? "BSB")
-                    UIPasteboard.general.string = "\(verse.text) — \(ref) (\(version))"
-                    self.status.text = "Copied \(ref) (\(version))."
-                    UIAccessibility.post(notification: .announcement, argument: "Verse copied")
-                }
+                if action == "bookmark" { self.toggleBookmarks(refs) }
+                if action == "note" { self.editNote(ref, verses: self.passages[index].verses.filter { $0.ref == ref }) }
+                if action == "copy" { self.copyVerses(refs, index: index) }
             }
         }
         presentTools(palette, anchor: anchor, width: min(360, view.bounds.width - 32))
     }
 
-    private func editNote(_ ref: String) {
+    private func formattedCopy(_ refs: [String], index: Int? = nil) -> String {
+        var remaining = Set(refs)
+        var blocks: [String] = []
+        for (i, passage) in passages.enumerated() where index == nil || index == i {
+            let rows = passage.verses.filter { remaining.remove($0.ref) != nil }
+            guard !rows.isEmpty else { continue }
+            let code = displayedVersions[passage.ref] ?? "BSB"
+            var seen = Set<String>()
+            var lines: [String] = []
+            var cited: [String] = []
+            for row in rows {
+                let parts = row.ref.components(separatedBy: ":")
+                let label = combinedLabels["\(code)|\(row.ref)"] ?? parts[1]
+                guard seen.insert(label).inserted else { continue }
+                let bounds = label.split(separator: "-").compactMap { Int($0) }
+                if let start = bounds.first, let end = bounds.last, start <= end {
+                    cited += (start...end).map { "\(parts[0]):\($0)" }
+                }
+                lines.append(rows.count > 1 ? "\(label). \(row.text)" : row.text)
+            }
+            let citation = "\(groupedReferences(cited).joined(separator: ", ")) (\(displayCode(code)))"
+            let text = lines.joined(separator: "\n")
+            switch snapshot["format"] as? String {
+            case "plain": blocks.append("\(text)\n\(citation)")
+            case "compact": blocks.append("“\(lines.joined(separator: " "))” — \(citation)")
+            default: blocks.append("“\(text)”\n— \(citation)")
+            }
+        }
+        return blocks.joined(separator: "\n\n")
+    }
+
+    private func copyVerses(_ refs: [String], index: Int? = nil) {
+        let text = formattedCopy(refs, index: index)
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        status.text = refs.count == 1 ? "Verse copied." : "Copied \(refs.count) verses."
+        UIAccessibility.post(notification: .announcement, argument: status.text)
+    }
+
+    private func editNote(_ ref: String, verses: [Verse]) {
         let editor = ShareNoteController()
-        editor.title = ref
+        editor.title = notes[ref] == nil ? "Add note" : "Edit note"
+        editor.preview = "\(ref) · " + verses.map(\.text).joined(separator: " ")
         editor.initialText = notes[ref] ?? ""
         editor.onSave = { [weak self] text in self?.save(kind: "notes", refs: [ref], value: text) ?? false }
-        present(UINavigationController(rootViewController: editor), animated: true)
+        let navigation = UINavigationController(rootViewController: editor)
+        navigation.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
+        navigation.presentationController?.delegate = editor
+        present(navigation, animated: true)
     }
 
     @discardableResult private func save(kind: String, refs: [String], value: String = "") -> Bool {
         guard let store else { status.text = "Could not save. Please try again."; return false }
         var queue = store.array(forKey: inboxKey) as? [[String: String]] ?? []
         guard queue.count < 500 else { status.text = "Open Big Screen Bible to sync saved changes before adding more."; return false }
-        let payload: [String: Any] = ["kind": kind, "refs": refs, "value": value]
+        guard let first = refs.first else { return false }
+        var payload: [String: Any] = ["kind": kind, "refs": refs, "value": value,
+            "sources": Array(Set(baselineVersions.values)), "owner": snapshot["owner"] as? String ?? "guest"]
+        if kind == "notes" { payload["base"] = notes[first] ?? "" }
         guard let data = try? JSONSerialization.data(withJSONObject: payload), let text = String(data: data, encoding: .utf8) else { return false }
-        queue.append(["id": UUID().uuidString, "text": text])
+        queue.append(["id": UUID().uuidString, "text": text, "schema": "2"])
         store.set(queue, forKey: inboxKey)
         guard let saved = store.array(forKey: inboxKey) as? [[String: String]], saved == queue else {
             status.text = "Could not save. Please try again."; return false
         }
-        if kind == "bookmarks" { bookmarked.formUnion(refs) }
+        if kind == "bookmarks" {
+            if value == "remove" { bookmarked.subtract(refs) } else { bookmarked.formUnion(refs) }
+        }
         if kind == "highlights" { for ref in refs { highlights[ref] = value == "none" ? nil : value } }
         if kind == "notes" { notes[refs[0]] = value.isEmpty ? nil : value }
         updateBookmarkButton()
-        status.text = "Saved · Changes appear when you next open Big Screen Bible."
         renderReader()
-        if selecting { status.text = "Saved · \(selectedRefs.count) selected" }
+        switch kind {
+        case "notes": status.text = value.isEmpty ? "Note deleted." : "Note saved."
+        case "bookmarks":
+            let action = value == "remove" ? "Removed" : "Bookmarked"
+            status.text = refs.count == 1 ? "\(action) · \(first)" : "\(action) · \(refs.count) references"
+        case "list": status.text = "List saved. Open Big Screen Bible to view it."
+        default: status.text = "Saved · Changes appear when you next open Big Screen Bible."
+        }
+        UIAccessibility.post(notification: .announcement, argument: status.text)
         return true
     }
 
@@ -591,14 +926,15 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         let picker = ShareVersionPicker()
         picker.accent = accent
         picker.selectedVersion = selectedVersion
-        let preferred = store?.dictionary(forKey: "bsbShareReaderSnapshot")?["versions"] as? [String] ?? []
-        picker.versions = versions.sorted { a, b in
-            let aRank = preferred.firstIndex(of: a["code"] as? String ?? "") ?? 100
-            let bRank = preferred.firstIndex(of: b["code"] as? String ?? "") ?? 100
-            return aRank == bRank ? (a["code"] as? String ?? "") < (b["code"] as? String ?? "") : aRank < bRank
-        }
+        picker.versions = versions.sorted { ($0["code"] as? String ?? "") < ($1["code"] as? String ?? "") }
+        picker.languages = languages
+        picker.offlineCodes = Set(ranges.keys)
+        picker.recent = snapshot["showRecents"] as? Bool == false ? [] : recentCodes
+        picker.showBadges = snapshot["showBadges"] as? Bool != false
         picker.onSelect = { [weak self, weak picker] code in
-            picker?.dismiss(animated: true) { self?.selectVersion(code) }
+            guard let self else { return }
+            self.store?.set(Array(([code] + self.recentCodes.filter { $0 != code }).prefix(3)), forKey: "bsbShareRecent")
+            picker?.dismiss(animated: true) { self.selectVersion(code) }
         }
         presentTools(picker, anchor: versionButton, width: min(360, view.bounds.width - 32))
     }
@@ -607,34 +943,37 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
         onlineTask?.cancel()
         generation = UUID()
         let version = versions.first(where: { $0["code"] as? String == requested })
-        selectedVersion = version == nil ? "BSB" : requested
+        selectedVersion = version == nil ? offlineFallback : requested
         versionButton.configuration?.title = displayCode(selectedVersion)
+        versionButton.accessibilityValue = displayCode(selectedVersion)
+        retryButton.isHidden = true
         passages = baseline
         displayedVersions = baselineVersions
         notices.removeAll()
         copyrights.removeAll()
         loading = false
-        if version == nil && requested != "BSB" {
-            for passage in passages { notices[passage.ref] = "\(requested) is available in the full app. Showing BSB here." }
-        }
-        if selectedVersion == "KJV" {
-            let chapters = localChapters["KJV"] ?? [:]
-            for (chapter, source) in chapters {
-                let payload: [String: Any] = ["version": "KJV", "verses": source["verses"] ?? []]
-                applyOnlineChapter(chapter, data: try? JSONSerialization.data(withJSONObject: payload), code: "KJV", needsTracking: false)
+        if ranges[selectedVersion] != nil {
+            for (index, passage) in baseline.enumerated() {
+                let key = passage.ref.components(separatedBy: ":")[0]
+                let numbers = passage.verses.compactMap { Int($0.ref.split(separator: ":").last ?? "") }
+                if displayedVersions[passage.ref] != selectedVersion,
+                   let verses = localVerses(key, numbers: numbers, code: selectedVersion) {
+                    passages[index] = (passage.ref, verses)
+                    displayedVersions[passage.ref] = selectedVersion
+                }
+                if displayedVersions[passage.ref] != requested {
+                    notices[passage.ref] = "\(displayCode(requested)) unavailable. Showing \(displayCode(displayedVersions[passage.ref] ?? offlineFallback)) instead."
+                }
             }
-            if selecting { refreshSelection(); return }
-            status.text = notices.isEmpty ? "KJV · Available offline. Tap a verse for tools." : "Some passages are unavailable in KJV. Their offline fallback is labeled."
+            status.text = notices.isEmpty ? "Tap a verse for tools." : "Offline replacements are labeled below."
+            renderReader()
             return
         }
-        if selectedVersion == "BSB" {
-            for passage in passages where baselineVersions[passage.ref] != nil { notices[passage.ref] = "This complete passage is unavailable in BSB. Showing KJV instead." }
-        }
-        guard selectedVersion != "BSB", let version,
-              let endpoint = version["endpoint"] as? String,
+        guard let version, let endpoint = version["endpoint"] as? String, !endpoint.isEmpty,
               let base = online["url"] as? String, let key = online["anonKey"] as? String,
               let baseURL = URL(string: base), baseURL.scheme == "https", baseURL.host == "yyldnatfhzobyeqnvqjv.supabase.co" else {
-            status.text = "Tap a verse for tools."
+            status.text = "Couldn’t connect. Showing offline text."
+            retryButton.isHidden = false
             renderReader()
             return
         }
@@ -679,8 +1018,9 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             guard !Task.isCancelled, let self, self.generation == requestID else { return }
             self.loading = false
             let failures = self.notices.count
+            self.retryButton.isHidden = failures == 0
             if self.selecting { self.refreshSelection(); return }
-            self.status.text = failures == 0 ? "Tap a verse for tools." : "\(self.displayCode(code)) unavailable for \(failures) \(failures == 1 ? "passage" : "passages"). Offline text is shown instead. Choose a version to retry."
+            self.status.text = failures == 0 ? "Tap a verse for tools." : "\(self.displayCode(code)) unavailable for \(failures) \(failures == 1 ? "passage" : "passages"). Showing offline text."
         }
     }
 
@@ -709,7 +1049,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             }
         }
         if displayed {
-            if code != "KJV" { copyrights[code] = payload?["copyright"] as? String ?? (code == "ESV" ? "ESV® Bible © 2001 by Crossway. Used by permission. All rights reserved." : "") }
+            copyrights[code] = payload?["copyright"] as? String ?? (code == "ESV" ? "ESV® Bible © 2001 by Crossway. Used by permission. All rights reserved." : "")
             if needsTracking, let token = payload?["fumsToken"] as? String, !token.isEmpty { trackView(token) }
         }
         renderReader()
@@ -723,6 +1063,8 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             "NASB2020": ("The Lockman Foundation", "https://www.lockman.org/"), "AMP": ("The Lockman Foundation", "https://www.lockman.org/"),
             "NIV": ("Biblica", "https://www.biblica.com/"), "NIRV": ("Biblica", "https://www.biblica.com/")]
         var result: [(String, URL)] = []
+        if let source = versions.first(where: { $0["code"] as? String == code })?["source"] as? String,
+           let url = URL(string: source), url.scheme == "https" { result.append(("Translation source", url)) }
         if let link = links[code], let url = URL(string: link.1) { result.append((link.0, url)) }
         if ["NLT", "NKJV", "CEV"].contains(code) { result.append(("API.Bible", URL(string: "https://api.bible/")!)) }
         if code == "ESV" { result.append(("Full ESV copyright and copying limits", URL(string: "https://bigscreenbible.com/terms/#bible-rights")!)) }
@@ -788,37 +1130,93 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
 
 }
 
-private final class ShareNoteController: UIViewController {
+private final class ShareNoteController: UIViewController, UITextViewDelegate, UIAdaptivePresentationControllerDelegate {
     let input = UITextView()
     var initialText = ""
+    var preview = ""
     var onSave: ((String) -> Bool)?
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        let passage = UILabel()
+        passage.text = preview
+        passage.numberOfLines = 3
+        passage.font = .preferredFont(forTextStyle: .subheadline)
+        passage.adjustsFontForContentSizeCategory = true
+        passage.textColor = .secondaryLabel
+        passage.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         input.text = initialText
+        input.delegate = self
         input.font = .preferredFont(forTextStyle: .body)
         input.adjustsFontForContentSizeCategory = true
         input.accessibilityLabel = "Verse note"
-        input.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(input)
+        let stack = UIStackView(arrangedSubviews: [passage, input])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            input.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            input.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            input.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            input.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         ])
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(save))
-    }
-    @objc private func cancel() { dismiss(animated: true) }
-    @objc private func save() {
-        guard input.text.utf16.count <= 20000 else {
-            let alert = UIAlertController(title: "Note too long", message: "Please keep notes to 20,000 characters or fewer.", preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
-            return
+        if !initialText.isEmpty {
+            let delete = UIBarButtonItem(barButtonSystemItem: .trash, target: self, action: #selector(deleteNote))
+            delete.accessibilityLabel = "Delete note"
+            delete.tintColor = .systemRed
+            navigationItem.rightBarButtonItems?.append(delete)
         }
-        if onSave?(input.text.trimmingCharacters(in: .whitespacesAndNewlines)) == true { dismiss(animated: true) }
+        textViewDidChange(input)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        navigationController?.presentationController?.delegate = self
+        if initialText.isEmpty { input.becomeFirstResponder() }
+    }
+
+    func textViewDidChange(_ textView: UITextView) {
+        let changed = textView.text != initialText
+        navigationController?.isModalInPresentation = changed
+        navigationItem.rightBarButtonItems?.first?.isEnabled = changed && !textView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) { cancel() }
+
+    private func confirm(_ title: String, action: String, completion: @escaping () -> Void) {
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Keep editing", style: .cancel))
+        alert.addAction(UIAlertAction(title: action, style: .destructive) { _ in completion() })
+        present(alert, animated: true)
+    }
+
+    @objc private func cancel() {
+        guard input.text != initialText else { dismiss(animated: true); return }
+        confirm("Discard unsaved changes?", action: "Discard") { [weak self] in self?.dismiss(animated: true) }
+    }
+
+    @objc private func deleteNote() {
+        confirm("Delete this note?", action: "Delete note") { [weak self] in self?.commit("") }
+    }
+
+    @objc private func save() {
+        let text = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        commit(text)
+    }
+
+    private func commit(_ text: String) {
+        let tooLong = text.utf16.count > 20000
+        if !tooLong, onSave?(text) == true { dismiss(animated: true); return }
+        let alert = UIAlertController(title: tooLong ? "Note too long" : "Couldn’t save note",
+            message: tooLong ? "Please keep notes to 20,000 characters or fewer." : "Your edit is still here. Copy it before closing, then open Big Screen Bible to sync pending changes.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
 }
 
@@ -843,6 +1241,7 @@ private final class ShareVerseTap: UITapGestureRecognizer {
 // Size real presented content, including the popover's arrow safe area. Scroll
 // when the system gives us less room rather than clipping controls at the edges.
 private class ShareToolsController: UIViewController, UIPopoverPresentationControllerDelegate {
+    let pinned = UIStackView()
     let contentStack = UIStackView()
     let scroll = UIScrollView()
     var maximumHeight: CGFloat = 600
@@ -861,6 +1260,16 @@ private class ShareToolsController: UIViewController, UIPopoverPresentationContr
             surface.leadingAnchor.constraint(equalTo: view.leadingAnchor), surface.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             surface.topAnchor.constraint(equalTo: view.topAnchor), surface.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
+        pinned.translatesAutoresizingMaskIntoConstraints = false
+        pinned.axis = .vertical
+        pinned.spacing = 6
+        view.addSubview(pinned)
+        if self is ShareVersionPicker {
+            pinned.isLayoutMarginsRelativeArrangement = true
+            pinned.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 12, trailing: 0)
+        } else {
+            pinned.heightAnchor.constraint(equalToConstant: 0).isActive = true
+        }
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = false
         view.addSubview(scroll)
@@ -869,7 +1278,10 @@ private class ShareToolsController: UIViewController, UIPopoverPresentationContr
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(contentStack)
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: padding),
+            pinned.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
+            pinned.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+            pinned.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: padding),
+            scroll.topAnchor.constraint(equalTo: pinned.bottomAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -padding),
             scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: padding),
             scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -padding),
@@ -897,12 +1309,17 @@ private class ShareToolsController: UIViewController, UIPopoverPresentationContr
         let header = UIStackView(arrangedSubviews: [title, close])
         header.alignment = .center
         header.spacing = 10
-        contentStack.addArrangedSubview(header)
+        if self is ShareVersionPicker { pinned.addArrangedSubview(header) }
+        else { contentStack.addArrangedSubview(header) }
     }
 
     func sizeForPresentation(width: CGFloat) {
         preferredContentSize.width = width
         loadViewIfNeeded()
+        if self is ShareVersionPicker {
+            preferredContentSize = CGSize(width: width, height: maximumHeight)
+            return
+        }
         let fittingWidth = max(1, width - padding * 2)
         let height = contentStack.systemLayoutSizeFitting(CGSize(width: fittingWidth, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
         preferredContentSize = CGSize(width: width, height: min(maximumHeight, height + padding * 2 + 16))
@@ -910,7 +1327,7 @@ private class ShareToolsController: UIViewController, UIPopoverPresentationContr
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard scroll.bounds.width > 0 else { return }
+        guard !(self is ShareVersionPicker), scroll.bounds.width > 0 else { return }
         let height = contentStack.systemLayoutSizeFitting(CGSize(width: scroll.bounds.width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
         let wanted = min(maximumHeight, height + padding * 2 + view.safeAreaInsets.top + view.safeAreaInsets.bottom)
         if abs(wanted - preferredContentSize.height) > 1 { preferredContentSize.height = wanted }
@@ -926,6 +1343,7 @@ private final class ShareVersePalette: ShareToolsController {
     var selectedColor: String?
     var isBookmarked = false
     var hasVerseActions = true
+    var hasNote = false
     var onColor: ((String) -> Void)?
     var onAction: ((String) -> Void)?
 
@@ -984,7 +1402,7 @@ private final class ShareVersePalette: ShareToolsController {
             let row = UIStackView()
             row.distribution = .fillEqually
             row.spacing = 4
-            for (title, symbol, action) in [(isBookmarked ? "Saved" : "Bookmark", isBookmarked ? "bookmark.fill" : "bookmark", "bookmark"), ("Note", "square.and.pencil", "note"), ("Copy", "doc.on.doc", "copy")] {
+            for (title, symbol, action) in [(isBookmarked ? "Remove bookmark" : "Bookmark", isBookmarked ? "bookmark.fill" : "bookmark", "bookmark"), (hasNote ? "Edit note" : "Add note", "square.and.pencil", "note"), ("Copy", "doc.on.doc", "copy")] {
                 let button = UIButton(type: .system)
                 var config = UIButton.Configuration.plain()
                 config.title = title
@@ -999,7 +1417,7 @@ private final class ShareVersePalette: ShareToolsController {
                     return result
                 }
                 button.configuration = config
-                button.isEnabled = !(action == "bookmark" && isBookmarked)
+                button.configuration?.titleLineBreakMode = .byWordWrapping
                 button.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
                 button.addAction(UIAction { [weak self] _ in self?.onAction?(action) }, for: .touchUpInside)
                 row.addArrangedSubview(button)
@@ -1012,43 +1430,163 @@ private final class ShareVersePalette: ShareToolsController {
 private final class ShareVersionPicker: ShareToolsController {
     var versions: [[String: Any]] = []
     var selectedVersion = "BSB"
+    var languages: [[String]] = []
+    var offlineCodes = Set<String>()
+    var recent: [String] = []
+    var showBadges = true
+    private var language = ""
+    private var offlineOnly = false
+    private let search = UISearchTextField()
+    private let globe = UIButton(type: .system)
+    private let offlineFilter = UIButton(type: .system)
+    private let recentRow = UIStackView()
+    private let recentHeading = UILabel()
     var onSelect: ((String) -> Void)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         addHeader("Bible version")
         contentStack.spacing = 6
-        for version in versions {
-            guard let code = version["code"] as? String, let name = version["name"] as? String else { continue }
-            let offline = ["BSB", "KJV"].contains(code)
-            let selected = code == selectedVersion
-            let button = UIButton(type: .system)
-            var config = UIButton.Configuration.plain()
-            config.title = version["displayCode"] as? String ?? code
-            config.subtitle = name + (offline ? " · Offline" : "")
-            config.titleAlignment = .leading
-            config.imagePlacement = .trailing
-            config.image = selected ? UIImage(systemName: "checkmark.circle.fill") : nil
-            config.baseForegroundColor = .label
-            config.background.backgroundColor = selected ? accent.withAlphaComponent(0.12) : .clear
-            config.background.cornerRadius = 12
-            config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
-            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var result = attributes; result.font = UIFont.preferredFont(forTextStyle: .body); return result
-            }
-            config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var result = attributes
-                result.font = UIFont.preferredFont(forTextStyle: .caption1)
-                result.foregroundColor = UIColor.secondaryLabel
-                return result
-            }
-            config.subtitleLineBreakMode = .byWordWrapping
-            button.configuration = config
-            button.contentHorizontalAlignment = .leading
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
-            if selected { button.accessibilityTraits.insert(.selected) }
-            button.addAction(UIAction { [weak self] _ in self?.onSelect?(code) }, for: .touchUpInside)
-            contentStack.addArrangedSubview(button)
+        search.placeholder = "Search versions"
+        search.backgroundColor = .tertiarySystemBackground
+        search.layer.cornerRadius = 12
+        search.clipsToBounds = true
+        search.accessibilityLabel = "Search Bible versions"
+        search.autocorrectionType = .no
+        search.spellCheckingType = .no
+        search.returnKeyType = .done
+        search.addAction(UIAction { [weak self] _ in self?.reloadRows() }, for: .editingChanged)
+        search.addAction(UIAction { [weak self] _ in self?.search.resignFirstResponder() }, for: .editingDidEndOnExit)
+        globe.accessibilityLabel = "Filter by language"
+        globe.showsMenuAsPrimaryAction = true
+        offlineFilter.accessibilityLabel = "Offline versions only"
+        globe.toolTip = "Filter by language"
+        offlineFilter.addAction(UIAction { [weak self] _ in
+            self?.offlineOnly.toggle()
+            self?.reloadRows()
+        }, for: .touchUpInside)
+        for button in [globe, offlineFilter] {
+            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
         }
+        let filters = UIStackView(arrangedSubviews: [search, globe, offlineFilter])
+        filters.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        pinned.addArrangedSubview(filters)
+        recentHeading.text = "Recently used"
+        recentHeading.font = .preferredFont(forTextStyle: .caption1)
+        recentHeading.textColor = .secondaryLabel
+        recentRow.spacing = 6
+        recentRow.distribution = .fillEqually
+        pinned.addArrangedSubview(recentHeading)
+        pinned.addArrangedSubview(recentRow)
+        for code in recent {
+            let chip = UIButton(type: .system)
+            var config = UIButton.Configuration.tinted()
+            config.cornerStyle = .capsule
+            config.title = versions.first { $0["code"] as? String == code }?["displayCode"] as? String ?? code
+            config.contentInsets = .init(top: 6, leading: 3, bottom: 6, trailing: 3)
+            chip.configuration = config
+            chip.titleLabel?.adjustsFontSizeToFitWidth = true
+            chip.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            chip.addAction(UIAction { [weak self] _ in self?.onSelect?(code) }, for: .touchUpInside)
+            recentRow.addArrangedSubview(chip)
+        }
+        scroll.keyboardDismissMode = .onDrag
+        reloadRows()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateRecentVisibility()
+    }
+
+    private func updateRecentVisibility() {
+        let hide = recent.isEmpty || !(search.text ?? "").isEmpty || !language.isEmpty || offlineOnly || view.bounds.height < 355
+        if recentRow.isHidden != hide {
+            recentRow.isHidden = hide
+            recentHeading.isHidden = hide
+        }
+    }
+
+    private func normalized(_ term: String) -> String {
+        term.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .filter { !$0.isWhitespace && $0 != "-" && $0 != "." }
+    }
+
+    private func reloadRows() {
+        let options = [["", "All languages"]] + languages
+        globe.menu = UIMenu(children: options.map { item in
+            UIAction(title: item[1], state: language == item[0] ? .on : .off) { [weak self] _ in
+                self?.language = item[0]
+                self?.reloadRows()
+            }
+        })
+        globe.setImage(UIImage(systemName: "globe"), for: .normal)
+        globe.accessibilityValue = options.first { $0[0] == language }?[1]
+        globe.backgroundColor = language.isEmpty ? .clear : accent.withAlphaComponent(0.15)
+        globe.layer.cornerRadius = 12
+        offlineFilter.setImage(UIImage(systemName: offlineOnly ? "arrow.down.circle.fill" : "arrow.down.circle"), for: .normal)
+        offlineFilter.accessibilityTraits = offlineOnly ? [.button, .selected] : .button
+        offlineFilter.toolTip = offlineOnly ? "Show all versions" : "Show offline versions only"
+        search.placeholder = offlineOnly ? "Search offline" : "Search versions"
+        updateRecentVisibility()
+        contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let query = normalized(search.text ?? "")
+        for item in languages where language.isEmpty || item[0] == language {
+            let matches = versions.filter { version in
+                guard let code = version["code"] as? String, (version["language"] as? String ?? "en") == item[0],
+                      !offlineOnly || offlineCodes.contains(code) else { return false }
+                return query.isEmpty || [code, version["displayCode"] as? String ?? "", version["name"] as? String ?? "", item[1]]
+                    .contains { normalized($0).contains(query) }
+            }
+            guard !matches.isEmpty else { continue }
+            let heading = UILabel()
+            heading.font = .preferredFont(forTextStyle: .footnote).withTraits(.traitBold)
+            heading.textColor = .secondaryLabel
+            heading.accessibilityTraits = .header
+            heading.text = item[1]
+            contentStack.addArrangedSubview(heading)
+            for version in matches { addVersion(version) }
+        }
+        if contentStack.arrangedSubviews.isEmpty {
+            let empty = UILabel()
+            empty.text = "No matching versions"
+            empty.textColor = .secondaryLabel
+            empty.numberOfLines = 0
+            contentStack.addArrangedSubview(empty)
+        }
+        scroll.setContentOffset(.zero, animated: false)
+    }
+
+    private func addVersion(_ version: [String: Any]) {
+        guard let code = version["code"] as? String, let name = version["name"] as? String else { return }
+        let offline = showBadges && offlineCodes.contains(code)
+        let selected = code == selectedVersion
+        let button = UIButton(type: .system)
+        var config = UIButton.Configuration.plain()
+        config.title = version["displayCode"] as? String ?? code
+        config.subtitle = name + (offline ? " · Offline" : "")
+        config.titleAlignment = .leading
+        config.imagePlacement = .trailing
+        config.image = selected ? UIImage(systemName: "checkmark.circle.fill") : nil
+        config.baseForegroundColor = .label
+        config.background.backgroundColor = selected ? accent.withAlphaComponent(0.12) : .clear
+        config.background.cornerRadius = 12
+        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var result = attributes; result.font = UIFont.preferredFont(forTextStyle: .body); return result
+        }
+        config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var result = attributes
+            result.font = UIFont.preferredFont(forTextStyle: .caption1)
+            result.foregroundColor = UIColor.secondaryLabel
+            return result
+        }
+        config.subtitleLineBreakMode = .byWordWrapping
+        button.configuration = config
+        button.contentHorizontalAlignment = .leading
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
+        if selected { button.accessibilityTraits.insert(.selected) }
+        button.addAction(UIAction { [weak self] _ in self?.onSelect?(code) }, for: .touchUpInside)
+        contentStack.addArrangedSubview(button)
     }
 }
