@@ -154,6 +154,16 @@ try {
     await toast.waitFor({ state: "detached" });
   }
   await page.evaluate(() => { state.focusMode = true; render(); });
+  await play("Routine");
+  assert.equal(await toast.count(), 0);
+  for (const kind of ["Feature", "Critical"]) {
+    await play(kind);
+    await toast.waitFor();
+    assert.equal(await toast.getAttribute("data-update-priority"), kind.toLowerCase());
+    assert.ok(await page.evaluate(() => state.focusMode));
+    await toast.getByText("Later").click();
+    await toast.waitFor({ state: "detached" });
+  }
   await play("Demo toast");
   await toast.waitFor();
   await page.mouse.move(0, 0);

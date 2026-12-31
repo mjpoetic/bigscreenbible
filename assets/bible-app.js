@@ -6783,6 +6783,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.30.9": [
+      "In Update Preview, selecting Feature or Critical now plays the notification directly, even in Focus Mode.",
+    ],
     "2026.12.30.8": [
       "The update preview panel collapses when you choose a priority so you can see the Reader.",
     ],
@@ -9028,7 +9031,7 @@ if (state.updatePreview) {
         <button type="button" data-update-priority="critical">Critical</button>
       </div>
       <div><button type="button" data-demo-toast>Demo toast</button><span>8s expanded · 5s compact</span></div>
-      <p role="status">Routine shows a dot only. Demo toast plays a feature notice even in Focus Mode.</p>
+      <p role="status">Routine shows a dot only. Feature and Critical play immediately, even in Focus Mode.</p>
       <footer><button type="button">Reset</button><a href="./moderation/">Back to Dashboard</a></footer>`;
     const status = panel.querySelector('[role="status"]');
     function simulate(priority, installed = false) {
@@ -9049,8 +9052,7 @@ if (state.updatePreview) {
       showToast("Preview complete. No update installed.");
     };
     panel.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
-      preview.demoToast = button.hasAttribute("data-demo-toast");
-      const priority = preview.demoToast ? "feature" : button.dataset.updatePriority;
+      const priority = button.hasAttribute("data-demo-toast") ? "feature" : button.dataset.updatePriority;
       if (priority) {
         panel.open = false;
         panel.querySelector("summary").focus({ preventScroll: true });
@@ -9103,7 +9105,7 @@ function shouldShowAppUpdateNotice() {
     && document.visibilityState === "visible"
     && !dataLoading && !dataError
     && state.mode !== "big"
-    && (state.updatePreview?.demoToast || !(state.focusMode && ["reader", "parallel"].includes(state.mode)))
+    && (state.updatePreview || !(state.focusMode && ["reader", "parallel"].includes(state.mode)))
     && !(state.mode === "trivia" && state.triviaGame && !state.triviaGame.complete)
     && !state.tutorialActive && !state.tutorialIntroVisible
     && !state.settingsOpen && !state.accountOpen;
