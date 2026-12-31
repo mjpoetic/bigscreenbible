@@ -6785,6 +6785,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.31.2": [
+      "Removed the extra Demo toast button from Update Preview. Select Feature or Critical to play the notification.",
+    ],
     "2026.12.31.1": [
       "WEB now follows Winfred W. Henson’s narration using verse timings aligned to the recording. Try Follow audio, Immersive, or Play from here.",
     ],
@@ -9045,7 +9048,7 @@ if (state.updatePreview) {
         <button type="button" data-update-priority="feature">Feature</button>
         <button type="button" data-update-priority="critical">Critical</button>
       </div>
-      <div><button type="button" data-demo-toast>Demo toast</button><span>8s expanded · 5s compact</span></div>
+      <p>8s expanded · 5s compact</p>
       <p role="status">Routine shows a dot only. Feature and Critical play immediately, even in Focus Mode.</p>
       <footer><button type="button">Reset</button><a href="./moderation/">Back to Dashboard</a></footer>`;
     const status = panel.querySelector('[role="status"]');
@@ -9067,7 +9070,7 @@ if (state.updatePreview) {
       showToast("Preview complete. No update installed.");
     };
     panel.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
-      const priority = button.hasAttribute("data-demo-toast") ? "feature" : button.dataset.updatePriority;
+      const priority = button.dataset.updatePriority;
       if (priority) {
         panel.open = false;
         panel.querySelector("summary").focus({ preventScroll: true });

@@ -164,7 +164,8 @@ try {
     await toast.getByText("Later").click();
     await toast.waitFor({ state: "detached" });
   }
-  await play("Demo toast");
+  assert.equal(await panel.getByRole("button", { name: "Demo toast", includeHidden: true }).count(), 0);
+  await play("Feature");
   await toast.waitFor();
   await page.mouse.move(0, 0);
   await page.locator("#appUpdateNotice.is-compact").waitFor({ timeout: 9500 });
