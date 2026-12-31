@@ -33156,23 +33156,90 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
   opacity: 0;
   pointer-events: none;
 }
-body:has(#audioBible.immersive) .presentation.open:not(.controls-visible) :is(.audio-bible-open, .bv-open):not(:focus-visible) { opacity: 0; }
-body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion))::before {
-  content: "";
-  position: absolute;
-  inset: -25%;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 30% 35%, #4887ce38, transparent 55%),
-              radial-gradient(ellipse at 70% 65%, #cb943827, transparent 48%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:has(#audioBible.immersive) .presentation.open:not(:has(.presentation-motion))::before {
-    animation: listening-drift 24s ease-in-out infinite alternate;
+/* Use the player's idle timer for the entire stage. It survives verse renders. */
+.listening-light { display: none; }
+@media screen {
+  body:has(#audioBible.big-audio.immersive) #presentation.open {
+    --listening-cool: #28d6ea;
+    --listening-blue: #5264ff;
+    --listening-warm: #ffac5e;
+    --listening-rose: #cc4777;
+    --audio-vignette: .6;
+    --audio-light: rgb(255 226 166 / 6%);
+  }
+  html[data-presentation-scheme="light"] body:has(#audioBible.big-audio.immersive) #presentation.open {
+    --listening-cool: #48bccb;
+    --listening-blue: #a392fd;
+    --listening-warm: #ffbb53;
+    --listening-rose: #ff9982;
+    --audio-vignette: .18;
+    --audio-light: rgb(255 251 235 / 50%);
+  }
+  body:has(#audioBible.big-audio.immersive) #presentation.open .listening-light {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+    background: light-dark(#fff9ef95, #070f28ad);
+  }
+  .listening-light::before, .listening-light::after {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    opacity: .78;
+    background:
+      radial-gradient(ellipse 63% 46% at -4% -9%, transparent 68%, color-mix(in srgb, var(--listening-cool) 30%, transparent) 84%, transparent 85%),
+      radial-gradient(ellipse 58% 49% at -6% -10%, transparent 72%, #ffffff38 86%, transparent 86.5%),
+      radial-gradient(ellipse 52% 55% at 15% 0%, var(--listening-cool), transparent 74%),
+      radial-gradient(ellipse 32% 74% at 0% 36%, var(--listening-blue), transparent 86%);
+  }
+  .listening-light::after {
+    background:
+      radial-gradient(ellipse 68% 52% at 105% 109%, transparent 74%, color-mix(in srgb, var(--listening-warm) 28%, transparent) 83%, transparent 84%),
+      radial-gradient(ellipse 62% 54% at 108% 109%, transparent 70%, #fff3ce45 85%, transparent 85.5%),
+      radial-gradient(ellipse 50% 48% at 85% 100%, var(--listening-warm), transparent 76%),
+      radial-gradient(ellipse 30% 70% at 100% 68%, var(--listening-rose), transparent 86%);
+  }
+  /* Let a chosen motion or video background remain the main visual. */
+  #presentation:has(.presentation-motion) .listening-light { opacity: .48; }
+  body:has(#audioBible.big-audio.immersive) #presentation .presentation-text {
+    padding-inline: max(6vw, var(--presentation-safe-left)) max(6vw, var(--presentation-safe-right));
+  }
+  body:has(#audioBible.big-audio.immersive.mini.audio-dim:not(:active, .keyboard-active))
+  #presentation:not(.search-active, :has([aria-expanded="true"], :focus-visible))
+  :is(.presentation-actions, .presentation-search-slot, .presentation-media-actions, .shared-version-notice, .presentation-bottom) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body:has(#audioBible.big-audio.immersive.mini.audio-dim:not(:active, .keyboard-active))
+  #presentation[data-text-alignment="center"]:not(.search-active, :has([aria-expanded="true"], :focus-visible))
+  .presentation-reference-tools {
+    translate: 0;
+    gap: 0;
+  }
+  body:has(#audioBible.big-audio.immersive.mini.audio-dim:not(:active, .keyboard-active))
+  #presentation[data-text-alignment="center"]:not(.search-active, :has([aria-expanded="true"], :focus-visible))
+  .presentation-media-actions { width: 0; }
+  body:has(#audioBible.big-audio.immersive.mini.audio-dim:not(:active, .keyboard-active))
+  #presentation:not(.search-active, :has([aria-expanded="true"], :focus-visible))
+  :is(.presentation-actions, .presentation-search-slot, .presentation-media-actions, .shared-version-notice, .presentation-bottom) * {
+    pointer-events: none;
   }
 }
+@media screen and (prefers-reduced-motion: no-preference) {
+  body:has(#audioBible.immersive) #presentation :is(.presentation-actions, .presentation-search-slot, .presentation-media-actions, .shared-version-notice) {
+    transition: opacity 580ms ease;
+  }
+  .listening-light::before, .listening-light::after {
+    animation: listening-drift 18s ease-in-out var(--listening-phase) infinite alternate;
+  }
+  .listening-light::after { animation-direction: alternate-reverse; }
+}
 @keyframes listening-drift {
-  from { transform: translate(-8%, -5%); }
-  to { transform: translate(8%, 5%); }
+  from { transform: translate(-4%, 5%) scale(1.04); }
+  to { transform: translate(4%, -5%) scale(1.10); }
 }
 
 /* Keep the timer accessible without widening the minimized controls. */

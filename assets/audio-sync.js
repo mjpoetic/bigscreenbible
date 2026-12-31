@@ -79,15 +79,32 @@ window.BibleAudioSync = (() => {
   }
 
   function estimate(verses, edition, duration) {
-    let words = 0;
+    // Relative speaking time, normalized to the actual recording duration.
+    // Henson leaves longer pauses than conversational English narration.
+    const web = edition === "WEB";
+    let total = 0;
     const starts = [];
     for (const verse of verses) {
       const text = verse[edition]?.trim();
       if (!text) continue;
-      starts.push([verse.n, words]);
-      words += text.split(/\s+/).length;
+      starts.push([verse.n, total]);
+      const words = text.split(/\s+/).length;
+      if (web || edition === "ESV") {
+        const letters = text.replace(/[^a-z]/gi, "").length;
+        const breaks = (text.match(/[,;:—]/g) || []).length;
+        const stops = (text.match(/[.?!]+/g) || []).length;
+        total += web
+          ? 6 * words + letters + 10 * breaks + 20 * stops + 10
+          : 5 * words + letters + 6 * breaks + 10 * stops + 5;
+      } else {
+        total += words;
+      }
     }
-    return starts.map(([n, start]) => [n, start * duration / words]);
+    // Keep verse one visible through WEB's spoken chapter announcement.
+    // Never skip that introduction on a normal chapter start.
+    const intro = web ? Math.min(5.5, duration * .15) : 0;
+    const tail = web ? Math.min(1, duration * .03) : 0;
+    return starts.map(([n, start]) => [n, start ? intro + start * (duration - intro - tail) / total : 0]);
   }
 
   // Recordings mark verses. Estimate page breaks within a verse by word count.

@@ -32,7 +32,7 @@ Review `report.json` locally. Check unmatched words, unusual durations, credits,
 
 `transcribe.py` outputs a track duration, timestamped words and silence intervals. `align.py` accepts those and an ordered dictionary of chapter references to verse strings. It aligns in reading order and adjusts the beginnings to nearby speech onsets. A different recognizer can supply the same input format.
 
-For a new recording, supply its own track partition, source URLs and corrections. The compact rows consumed by `BibleAudioSync.chapter` contain the track identifier, absolute verse starts in seconds and an exclusive end. Missing verses use null and keep their verse numbers. The player converts them to chapter-relative time for seeking and following. Provider-supplied timings still take precedence on existing recordings. Untimed whole chapters retain the word-count estimate.
+For a new recording, supply its own track partition, source URLs and corrections. The compact rows consumed by `BibleAudioSync.chapter` contain the track identifier, absolute verse starts in seconds and an exclusive end. Missing verses use null and keep their verse numbers. The player converts them to chapter-relative time for seeking and following. Provider-supplied timings still take precedence on existing recordings. Untimed whole chapters use word counts. For WEB and ESV, the estimate also weights word length and punctuation. Only the Henson WEB recording reserves time for the spoken chapter heading and trailing silence. These are approximations, not verse timestamps.
 
 ## ASV and Bible in Basic English
 
@@ -49,3 +49,20 @@ node scripts/audio-bible.test.mjs
 ```
 
 Inspect each voice's errors and report before publishing. Corrections in `public-corrections.json` use one-based spoken line numbers after excluding punctuation-only placeholders. Values are absolute seconds within the source MP3. Null marks reviewed omissions. The generated player maps restore canonical verse numbering and leave absent verses untimed.
+
+## WEB (Winfred W. Henson)
+
+Use the same recognizer as above and the [eBible.org WEB Classic recording](https://ebible.org/eng-web/audio/). The bundled WEB Update text differs in some phrases and names. Do not reuse the resulting times for another narration.
+
+Store one MP3 per chapter at `$WORK/web/0001.mp3` through `$WORK/web/1189.mp3`. The order and URL-encoded relative paths come from `Object.values(window.bibleAudioFiles)` in `assets/audio-chapters.js` (second element of each pair, relative to `https://ebible.org/eng-web/audio/`). Keep the recordings and transcription output outside the checkout. Use a fresh work directory when changing recordings.
+
+```sh
+python -B scripts/audio-sync/transcribe.py "$MODEL" "$WORK"/web/*.mp3
+python -B scripts/audio-sync/web_recording.py "$WORK" --review
+# Inspect web-errors.json and web-report.json against the recordings.
+python -B scripts/audio-sync/web_recording.py "$WORK"
+node scripts/audio-bible.test.mjs
+node scripts/audio-immersive-browser.test.mjs
+```
+
+The aligner retries chapters with unmatched verses using character matches to resolve phonetic spellings in lists of names. It checks for spoken headings before the verse. Inspect weak matches, short intervals and long introductions or endings. Record reviewed overrides in `web-corrections.json` by printed reference, in seconds from the MP3 start. Use null only for confirmed omissions. The final build requires every chapter and strictly increasing cues within each recording. It writes only the filename and [verse number, start seconds] pairs to `assets/web-audio-timings.js`. WEB preserves its own numbering gaps, including Acts 8:37.

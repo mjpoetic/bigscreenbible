@@ -13,6 +13,13 @@ def normalize(text):
     return re.sub("[^a-z]", "", text.lower().replace("æ", "ae"))
 
 
+def speech_onset(onset, gaps, starts):
+    j = bisect.bisect_left(starts, onset + .12)
+    if j and abs(gaps[j-1][1] - onset) < .45:
+        onset = gaps[j-1][1]
+    return max(0, round(onset - .13, 2))
+
+
 def align(chapters, recording, corrections=None):
     corrections = corrections or {}
     duration, spoken, gaps = recording
@@ -73,11 +80,7 @@ def align(chapters, recording, corrections=None):
                 if candidates:
                     x = min(candidates, key=lambda k: abs(k-projected))
                     break
-        onset = times[x]
-        j = bisect.bisect_left(starts, onset + .12)
-        if j and abs(gaps[j-1][1] - onset) < .45:
-            onset = gaps[j-1][1]
-        start = max(0, round(onset - .13, 2))
+        start = speech_onset(times[x], gaps, starts)
         rows[ref][n-1] = corrections.get(key, start)
         if right-left < (last-first) * .4 or a-first > 5 or last-b > 6:
             diagnostics.append([ref, 'weak', n, last-first-(right-left), ' '.join(tokens[x:y+1])])

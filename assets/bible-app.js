@@ -6785,6 +6785,13 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2026.12.31.1": [
+      "WEB now follows Winfred W. Henson’s narration using verse timings aligned to the recording. Try Follow audio, Immersive, or Play from here.",
+    ],
+    "2026.12.30.12": [
+      "In Big Screen, choose Immersive in the Audio Bible player for soft moving light and controls that fade away. Tap or move the pointer to bring them back.",
+      "Follow audio and Immersive now catch up when the displayed verse falls behind. WEB and ESV estimates account for word length and pauses.",
+    ],
     "2026.12.30.11": [
       "Turn on audio for your own videos and direct links in Big Screen → Motion → Video Loop. Videos start muted and can automatically lower their volume during Audio Bible narration.",
     ],
@@ -21061,6 +21068,10 @@ async function syncNowAccount() {
 
 function audioBibleAvailable(verse, allowSelection = false) {
   const edition = state.versions[0];
+  if (edition === "WEB" && verse != null) {
+    const timings = window.webAudioTimings?.[window.bibleAudioFiles?.[state.reference]?.[1]];
+    if (timings && !timings.some(([n]) => n === verse)) return false;
+  }
   const editions = mappedNarrators(edition, state.reference, verse);
   const supported = editions ? editions.length > 0 : versionHasAudio(edition);
   return supported && !!window.bibleAudioFiles?.[state.reference]
@@ -21620,7 +21631,7 @@ function openAudioBible(startChapter = false, presenter = null) {
   }
   function verseStartTime(number) {
     const exact = chapterTimings?.find(([n]) => n === number);
-    if (exact || ["KJV", "ASV", "BBE"].includes(edition)) return exact?.[1];
+    if (exact || (edition === "WEB" && chapterTimings) || ["KJV", "ASV", "BBE"].includes(edition)) return exact?.[1];
     return estimatedTimings().find(([n]) => n === number)?.[1];
   }
   function followPresentation(seconds) {
@@ -21642,7 +21653,9 @@ function openAudioBible(startChapter = false, presenter = null) {
     const part = pages ? pages.findIndex(page => page.verse === verse && page.versePartIndex === target.part) : target.part;
     if (part < 0) return;
     const slide = reference + ":" + verse + ":" + part;
-    if (lastSlide === slide && !scrubbing) return;
+    // A navigation or layout change can move the display without moving
+    // the clock. Respect browsing while paused, then catch up on playback.
+    if (lastSlide === slide && audio.paused && !scrubbing) return;
     lastSlide = slide;
     if (state.reference === reference && state.verse === verse && state.presentationPart === part) return;
     state.reference = reference;
@@ -21650,9 +21663,11 @@ function openAudioBible(startChapter = false, presenter = null) {
     state.presentationPart = part;
     render();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const immersive = bigMode === "immersive" && !scrubbing;
       for (const copy of document.querySelectorAll(".presentation.open .presentation-copy")) copy.animate(
+        immersive ? [{ opacity: .25, transform: "translateY(0.12em)" }, { opacity: 1, transform: "translateY(0)" }] :
         [{ opacity: 0, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0)" }],
-        { duration: scrubbing ? 140 : 430, easing: "ease-out" });
+        { duration: scrubbing ? 140 : immersive ? 650 : 430, easing: "ease-out" });
     }
   }
   function followPlayback(seconds = clock.currentTime) {
@@ -21705,7 +21720,7 @@ function openAudioBible(startChapter = false, presenter = null) {
   adjust.onclick = event => {
     const shift = Number(event.target.dataset.shift);
     if (state.mode === "big") {
-      const starts = estimatedTimings();
+      const starts = dailyTimings || estimatedTimings();
       const index = starts.findIndex(([n]) => n === previewVerse);
       if (index >= 0 && starts[index + shift]) {
         offset = starts[index + shift][1] - clock.currentTime;
@@ -21835,11 +21850,17 @@ function openAudioBible(startChapter = false, presenter = null) {
     seek.disabled = true;
     seek.value = seek.max = 0;
     displayTime(0);
-    chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb] : null;
+    // Both recordings use a single MP3 per chapter. Keep their absolute
+    // times, including any introduction before the first verse.
+    chapterTimings = localBSB ? window.bsbAudioTimings?.[bsb]
+      : edition === "WEB" ? window.webAudioTimings?.[web] : null;
     let url = localBSB ? "https://openbible.com/audio/souer/" + bsb : "https://ebible.org/eng-web/audio/" + web;
     status.textContent = localBSB ? "Streams from OpenBible.com" : "Streams from eBible.org";
     let hasSoundtrack = false;
-    if (segment) {
+    if (edition === "WEB" && chapterTimings) {
+      credits.querySelector("div").textContent = "Winfred W. Henson reads the World English Bible Classic. Wording may differ from the displayed WEB Update. Verse timings are automatically aligned and may vary.";
+      credits.hidden = false;
+    } else if (segment) {
       url = segment.url;
       chapterTimings = segment.timings;
       const book = segment.supplement?.book || (edition === "ASV"
@@ -21924,7 +21945,11 @@ function openAudioBible(startChapter = false, presenter = null) {
       audio.addEventListener("loadedmetadata", () => {
         const starts = estimateDaily ? estimatedTimings() : chapterTimings;
         const start = starts?.find(([n]) => n === first)?.[1];
-        const end = finalVerse ? clock.duration : starts?.find(([n]) => n === last + 1)?.[1];
+        // WEB skips several verse numbers (for example Acts 8:37).
+        // End at the next spoken verse, even across a numbering gap.
+        const end = edition === "WEB" && chapterTimings
+          ? starts.find(([n]) => n > last)?.[1] ?? clock.duration
+          : finalVerse ? clock.duration : starts?.find(([n]) => n === last + 1)?.[1];
         if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start ||
             numbers.some((n, i) => n !== first + i || !starts.some(([v]) => v === n))) {
           audio.pause();
@@ -22071,9 +22096,17 @@ function openAudioBible(startChapter = false, presenter = null) {
     advanceChapter();
   };
   const wakeEvents = ["pointerdown", "pointermove", "keydown"];
+  let lastPointer;
   function wakePlayer(event) {
     if (state.mode !== "big") return;
-    panel.classList.toggle("keyboard-active", event.type === "keydown");
+    if (event.type !== "keydown") {
+      // Ignore trackpad jitter, but let deliberate motion recall the player.
+      if (bigMode === "immersive" && event.type === "pointermove" && lastPointer &&
+          Math.hypot(event.clientX - lastPointer.x, event.clientY - lastPointer.y) < 8) return;
+      lastPointer = { x: event.clientX, y: event.clientY };
+    }
+    panel.classList.toggle("keyboard-active", event.type === "keydown" &&
+      (bigMode !== "immersive" || panel.contains(event.target)));
     revealPlayer();
   }
   for (const event of wakeEvents) document.addEventListener(event, wakePlayer, true);
@@ -22103,7 +22136,10 @@ function openAudioBible(startChapter = false, presenter = null) {
     syncPresentation();
     follow.checked = bigMode !== "manual";
     follow.onchange();
-    if (bigMode === "immersive") size.click();
+    if (bigMode === "immersive") {
+      panel.classList.remove("keyboard-active");
+      size.click();
+    }
   };
   bigStart.onclick = () => {
     panel.playFromVerse(state.verse);
@@ -32444,6 +32480,7 @@ function presentation(accountPanelRerender = false, settingsPanelRerender = fals
   return `
     <section class="presentation ${state.mode === "big" ? "open" : ""} ${state.presentationNoButtons ? "no-buttons" : ""} ${versionLoadingState ? "bible-version-loading" : ""} ${showBibleReturnHint() || state.presentationControlsVisible || state.presentationSearchOpen || state.presentationSearchResultsOpen || state.presentationSettingsOpen || state.accountOpen ? "controls-visible" : ""} ${state.presentationSearchOpen ? "search-active" : ""} ${enterClass}" id="presentation" tabindex="-1" data-text-budget="${presentationTextBudget()}" data-scripture-font="${state.presentationScriptureFont}" data-presentation-theme="${state.presentationTheme}" data-text-alignment="${state.presentationTextAlignment}" data-reference-position="${state.presentationReferencePosition}" style="--presentation-text-scale: ${state.presentationTextScale}">
       ${presentationBackgroundMotionMarkup()}
+      <div class="listening-light" aria-hidden="true" style="--listening-phase:-${performance.now() % 36000}ms"></div>
       <div class="presentation-top">
         <div class="presentation-search-slot">
           <form class="presentation-search ${state.presentationSearchOpen ? "search-open" : ""}" id="presentationSearchForm">

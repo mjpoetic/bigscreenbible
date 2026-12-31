@@ -8,7 +8,24 @@ vm.runInNewContext(read("audio-chapters.js"), context);
 vm.runInNewContext(read("audio-sync.js"), context);
 vm.runInNewContext(read("kjv-audio.js"), context);
 vm.runInNewContext(read("public-bible-audio.js"), context);
+vm.runInNewContext(read("web-audio-timings.js"), context);
 const catalog = context.window.bibleAudioFiles;
+const { estimate } = context.window.BibleAudioSync;
+// Approximate speaking onsets measured in the Henson John 3 recording.
+// These are regression checks, not timing metadata for the player.
+vm.runInNewContext(read("bibles/WEB.js"), context);
+const john = context.window.BIGSCREEN_BIBLE_WEB.chapters["John 3"].verses;
+const johnStarts = new Map(estimate(john.map(({ n, text }) => ({ n, WEB: text })), "WEB", 321.66));
+assert.equal(johnStarts.get(1), 0);
+for (const [verse, onset] of [[2, 11.61], [8, 70.82], [16, 133.53], [30, 266.37], [36, 309.23]]) {
+  assert.ok(Math.abs(johnStarts.get(verse) - onset) < 3.5, "WEB John 3:" + verse);
+}
+for (const edition of ["ESV", "WEB", "NIV"]) {
+  const verses = ["A pause.", "A pause"].map((text, i) => ({ n: i + 1, [edition]: text }));
+  const second = estimate(verses, edition, 60)[1][1];
+  if (edition === "NIV") assert.equal(second, 30);
+  else assert.ok(second > 30 && second < 60);
+}
 const definitions = JSON.parse(read("bible-app.js").match(/const bookDefinitions = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
 const files = new Set();
 for (const [index, [name, count]] of definitions.entries()) {
@@ -25,6 +42,29 @@ assert.equal(files.size, 2378);
 assert.match(catalog["Isaiah 16"][1], /Sixteen/);
 assert.match(catalog["2 Thessalonians 3"][1], /Three/);
 console.log("Both audio catalogs cover 1,189 chapters.");
+
+const webMap = context.window.webAudioTimings;
+const webBible = context.window.BIGSCREEN_BIBLE_WEB.chapters;
+assert.equal(Object.keys(webMap).length, 1189);
+const omitted = [];
+for (const [ref, [, file]] of Object.entries(catalog)) {
+  const timings = webMap[file];
+  assert.ok(timings?.length, ref);
+  const verses = new Set(webBible[ref].verses.map(v => v.n));
+  let lastTime = -1, lastVerse = 0;
+  for (const [n, start] of timings) {
+    assert.ok(n > lastVerse && verses.delete(n), ref + ":" + n);
+    assert.ok(Number.isFinite(start) && start >= 0 && start > lastTime, ref + ":" + n);
+    lastTime = start;
+    lastVerse = n;
+  }
+  for (const n of verses) omitted.push(ref + ":" + n);
+}
+assert.deepEqual(omitted, []);
+const johnTimings = webMap[catalog["John 3"][1]];
+assert.equal(new Map(johnTimings).get(16), 133.53);
+assert.equal(webMap[catalog["Genesis 1"][1]][0][1], 12.15);
+console.log("WEB recording coverage, numbering, ordering and sample verse onsets passed.");
 
 const source = read("bible-app.js");
 const button = source.slice(source.indexOf("function audioBibleAvailable("), source.indexOf("function openAudioBible("));
@@ -238,7 +278,15 @@ scrub.edition = "WEB";
 scrub.currentChapter = () => ({ verses: [{ n: 1, WEB: "one two" }, { n: 2, WEB: "three four" }] });
 scrub.pendingVerse = 2;
 scrub.updateProgress();
-assert.equal(scrub.audio.currentTime, 200, "Untimed recordings use the Follow audio estimate");
+const webStarts = context.window.BibleAudioSync.estimate(scrub.currentChapter().verses, "WEB", 400);
+assert.equal(scrub.audio.currentTime, webStarts[1][1], "Untimed recordings use the Follow audio estimate");
+assert.ok(webStarts[1][1] < 200, "The longer second verse gets more time");
+scrub.chapterTimings = johnTimings;
+assert.equal(scrub.verseStartTime(16), 133.53);
+scrub.chapterTimings = webMap[catalog["Acts 8"][1]];
+scrub.currentChapter = () => ({ verses: [{ n: 37, WEB: "Not in the recording" }] });
+assert.equal(scrub.verseStartTime(37), undefined, "Never estimate a gap inside a timed WEB recording");
+scrub.chapterTimings = null;
 console.log("Play from here timing and metadata handling passed.");
 
 // Daily audio starts at zero even when the first verse is mid-chapter.
@@ -368,26 +416,31 @@ Object.assign(context, { clearTimeout, setTimeout });
 const estimateSource = source.slice(source.indexOf("  function estimatedTimings()"), source.indexOf("  function verseStartTime("));
 const dailySource = source.slice(source.indexOf("    if (daily) {", source.indexOf("// Seeking and replay")),
   source.indexOf("    // Adjacent chapters often"));
-for (const edition of ["ESV", "WEB", "BSB"]) {
-  const reference = "Isaiah 9";
+for (const [edition, reference, number] of [
+  ["ESV", "Isaiah 9", 6], ["WEB", "John 3", 16], ["WEB", "Acts 8", 36], ["BSB", "Isaiah 9", 6],
+]) {
   const state = { reference, mode: "big", versions: [edition], isVerseOfDayActive: true };
-  const verses = Array.from({ length: 21 }, (_, i) => ({ n: i + 1, [edition]: "two words" }));
+  const verses = edition === "WEB" ? webBible[reference].verses : Array.from({ length: 21 }, (_, i) => ({ n: i + 1, [edition]: "two words" }));
   const audio = Object.assign(new EventTarget(), {
-    duration: 210, paused: false, pause() { this.paused = true; },
+    duration: edition === "WEB" ? 500 : 210, paused: false, pause() { this.paused = true; },
   });
   const clock = context.window.BibleAudioSync.createClock(audio, () => {});
   const player = {
     window: context.window, state, edition, reference, bibleData: { [reference]: { verses } },
-    daily: true, numbers: [6], audio, clock, segment: null, dailyTimings: null,
-    chapterTimings: edition === "BSB" ? [[6, 52], [7, 65]] : null,
+    daily: true, numbers: [number], audio, clock, segment: null, dailyTimings: null,
+    chapterTimings: edition === "WEB" ? webMap[catalog[reference][1]]
+      : edition === "BSB" ? [[6, 52], [7, 65]] : null,
     request: new AbortController(), status: { append() {} }, updateProgress() {},
   };
   vm.runInNewContext(button + estimateSource + dailySource, player);
   assert.match(player.audioBibleButton(), /data-audio-bible/);
   audio.dispatchEvent(new Event("loadedmetadata"));
-  assert.equal(audio.currentTime, edition === "BSB" ? 52 : 50);
-  assert.equal(clock.duration, edition === "BSB" ? 13 : 10);
-  assert.equal(JSON.stringify(player.dailyTimings), "[[6,0]]");
+  const expected = new Map(player.chapterTimings || context.window.BibleAudioSync.estimate(verses, edition, 210));
+  const start = expected.get(number);
+  const end = expected.get(reference === "Acts 8" ? 38 : number + 1);
+  assert.equal(audio.currentTime, start);
+  assert.equal(clock.duration, end - start);
+  assert.equal(JSON.stringify(player.dailyTimings), JSON.stringify([[number, 0]]));
   audio.currentTime += clock.duration;
   audio.dispatchEvent(new Event("timeupdate"));
   assert.equal(audio.paused, true);
