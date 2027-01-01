@@ -131,12 +131,12 @@ try {
     assert.equal((await page.innerText("#bv-title")).trim(), "Videos");
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
-    assert.equal(await page.locator(".bv-row").count(), 322);
+    assert.equal(await page.locator(".bv-row").count(), 345);
     await page.click('[data-source="spokengospel"]');
     assert.equal(await page.locator(".bv-row").count(), 58);
     assert.equal(await page.locator(".bv-row .bv-creator-link").first().getAttribute("href"), "https://www.spokengospel.com/");
     await page.click('[data-source=""]');
-    assert.equal(await page.locator(".bv-row").count(), 322);
+    assert.equal(await page.locator(".bv-row").count(), 345);
     const category = page.locator("#bvCategoryToggle");
     await category.press("ArrowDown");
     await checkMenu(page, "types-" + width);
@@ -154,6 +154,25 @@ try {
     await page.click("[data-collection=Watched]");
     assert.equal(await category.getAttribute("aria-label"), "Filter by video category, All types");
     assert.equal(await page.locator(".bv-row").count(), 1);
+    await page.evaluate(() => {
+      const key = "lw_bible_videos:guest";
+      localStorage.setItem(key, JSON.stringify({
+        ...JSON.parse(localStorage.getItem(key)),
+        "matthew-7-6-pearls-pigs": { saved: true },
+        "matthew-7-12-golden-rule": { watched: true },
+      }));
+    });
+    await page.click("[data-collection=Library]");
+    await page.fill(".bv-filter input", "Pearls Before Pigs");
+    const episode = page.locator('.bv-row[data-video-id="wisdom-in-relationships"]');
+    assert.equal(await episode.count(), 1);
+    assert.equal(await episode.locator('[data-video-flag="watched"]').getAttribute("aria-pressed"), "true");
+    await page.click("[data-collection=Saved]");
+    assert.equal(await episode.count(), 1);
+    await episode.locator('[data-video-flag="saved"]').click();
+    assert.equal(await episode.count(), 0);
+    await page.click("[data-collection=Watched]");
+    assert.equal(await episode.count(), 1);
     await page.click("[data-video-close]");
     if (await page.isVisible("#portraitNavigationToggle")) await page.click("#portraitNavigationToggle");
     await page.click("[data-mode=plans]");
@@ -258,7 +277,7 @@ try {
   await phone.click(".shared-passage-reader .bv-open");
   await capture(phone, "small-direct");
   await phone.click("[data-collection=Library]");
-  assert.equal(await phone.locator(".bv-row").count(), 322);
+  assert.equal(await phone.locator(".bv-row").count(), 345);
   assert.equal(await phone.locator(".bv-dialog iframe").count(), 0);
   await capture(phone, "small-video");
   await phone.tap("#bvCategoryToggle");

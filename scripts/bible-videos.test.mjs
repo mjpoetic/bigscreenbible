@@ -26,12 +26,14 @@ for (const video of videos) {
   assert.ok(!slugs.has(video.id), video.id);
   slugs.add(video.id);
 }
-assert.equal(videos.length, 322);
-assert.equal(new Set(videos.map(item => item.youtube)).size, 312);
-for (const video of videos) {
-  const matches = videos.filter(item => item.youtube === video.youtube);
-  if (matches.length > 1) assert.ok(video.episode && matches.every(item => item.episode === video.episode));
-}
+assert.equal(videos.length, 345);
+assert.equal(new Set(videos.map(item => item.youtube)).size, 345);
+assert.equal(videos.flatMap(v => Object.keys(v.formerStudies || {})).length, 10);
+assert.equal(videos.find(v => v.youtube === "rkqsQpck8YU").duration, "6:07");
+assert.ok(forChapter("2 Kings 25").some(v => v.youtube === "w10qjwNOUes"));
+assert.ok(forChapter("Psalm 2").some(v => v.youtube === "AutIC8HIdI0"));
+const remix = videos.find(v => v.youtube === "5UkAKeshVZw");
+assert.equal(providerFor(remix).pageUrl(remix), "https://www.youtube.com/@StreetlightsBible");
 assert.equal(videos.find(item => item.id === "gospel-acts-1").youtube, "JQhkWmFJKnA");
 assert.equal(videos.find(item => item.id === "generosity").youtube, "62CliEkRCso");
 assert.equal(videos.find(item => item.id === "matthew-5-3-16-beatitudes").youtube, "W9fR7sHw9Y8");
@@ -40,7 +42,7 @@ assert.equal(videos.find(item => item.id === "matthew-6-9-13-prayer-jesus").yout
 assert.equal(videos.find(item => item.id === "chaos-dragon").duration, "6:36");
 assert.equal(videos.find(item => item.id === "holy-spirit").duration, "7:33");
 assert.equal(videos.find(item => item.id === "looking-back-on-the-10-commandments").youtube, "O1nDieIu8Xc");
-assert.equal(videos.filter(item => item.category === "Streetlights Remix").length, 36);
+assert.equal(videos.filter(item => item.category === "Streetlights Remix").length, 62);
 assert.ok(videos.filter(item => item.category === "Streetlights Remix").every(item => item.coCreator?.name === "STREETLIGHTS"));
 assert.equal(providerFor(videos.find(item => item.id === "how-to-read-the-bible-overview")).pageUrl(videos.find(item => item.id === "how-to-read-the-bible-overview")), "https://www.youtube.com/playlist?list=PLH0Szn1yYNedn4FbBMMtOlGN-BPLQ54IH");
 assert.equal(providerFor(videos.find(item => item.id === "matthew-5-9-12-peacemaking")).pageUrl(videos.find(item => item.id === "matthew-5-9-12-peacemaking")), "https://www.youtube.com/@bibleproject");

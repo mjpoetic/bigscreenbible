@@ -6821,6 +6821,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.4": [
+      "Added 26 Old Testament Streetlights remixes and seven more BibleProject studies to Videos.",
+      "Updated video runtimes and combined repeated Matthew listings while keeping saved and watched history and search by study title.",
+    ],
     "2027.01.01.3": [
       "Expanded the Videos library with 115 more BibleProject videos, including The 10 Commandments, Sermon on the Mount, God and Spiritual Beings, Royal Priesthood, Character of God, Word Studies, Torah, Wisdom, Psalm 1, Isaiah 61, Testament overviews, and 36 Streetlights remixes.",
       "Fixed five existing YouTube links so Pentecost, Generosity, and the Matthew 5–6 Visual Commentaries play their full videos instead of Shorts or alternate episodes, and corrected the Chaos Dragon and Spirit of God runtimes.",

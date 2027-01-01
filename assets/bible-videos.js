@@ -19,7 +19,17 @@ window.BSBVideos = (() => {
   function preferences() {
     try {
       const data = JSON.parse(localStorage.getItem(storageKey()));
-      if (data && typeof data === "object" && !Array.isArray(data)) return data;
+      if (data && typeof data === "object" && !Array.isArray(data)) {
+        for (const video of videos) {
+          if (!video.formerStudies) continue;
+          for (const id of Object.keys(video.formerStudies)) {
+            if (!data[id]) continue;
+            data[video.id] = { ...data[id], ...data[video.id] };
+            delete data[id];
+          }
+        }
+        return data;
+      }
     } catch {}
     return {};
   }
@@ -85,7 +95,7 @@ window.BSBVideos = (() => {
     const [first] = list;
     const label = list.length > 1
       ? `${list.length} videos`
-      : `${first.title} · ${first.episode ? "Full episode" : first.duration}`;
+      : `${first.title} · ${first.duration}`;
     return `<button type="button" class="bv-day" data-videos data-video-plan="${plan.id}" data-video-day="${index}" aria-haspopup="dialog">
       ${icon}<span>${escapeHtml(label)}</span></button>`;
   }
@@ -135,11 +145,10 @@ window.BSBVideos = (() => {
   }
 
   function thumbnailMarkup(video, compact = false) {
-    const badge = video.episode ? "Full episode" : video.duration;
     return `<span class="bv-thumb${compact ? " bv-thumb-sm" : ""}">
       <img src="${escapeHtml(thumbnailUrl(video))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
       <span class="bv-thumb-play" aria-hidden="true">${icons.play}</span>
-      ${compact ? "" : `<span class="bv-duration">${escapeHtml(badge)}</span>`}
+      ${compact ? "" : `<span class="bv-duration">${escapeHtml(video.duration)}</span>`}
     </span>`;
   }
 
@@ -151,7 +160,7 @@ window.BSBVideos = (() => {
   function card(video, flags, options = {}) {
     const provider = providerFor(video);
     const meta = options.compact
-      ? (video.episode ? "Full episode" : video.duration)
+      ? video.duration
       : detailText(video);
     return `<article class="bv-card${options.compact ? " bv-card-compact" : ""}" data-video-id="${video.id}">
       <button type="button" class="bv-watch" aria-label="Watch ${escapeHtml(video.title)} by ${escapeHtml(provider.name)} here with YouTube">
@@ -175,7 +184,6 @@ window.BSBVideos = (() => {
     const { title, id, duration } = video;
     const provider = providerFor(video);
     const detail = detailText(video);
-    const length = video.episode ? "Full episode" : duration;
     return `<article class="bv-row" data-video-id="${id}">
       <button type="button" class="bv-thumb-button bv-watch" aria-label="Watch ${escapeHtml(title)} by ${escapeHtml(provider.name)} here with YouTube">
         ${thumbnailMarkup(video, true)}
@@ -184,7 +192,7 @@ window.BSBVideos = (() => {
         <button type="button" class="bv-row-title bv-watch" aria-label="Watch ${escapeHtml(title)} by ${escapeHtml(provider.name)} here with YouTube">
           <strong>${escapeHtml(title)}</strong>
         </button>
-        <small class="bv-row-meta">${creatorLink(video)} · ${escapeHtml(detail)} · ${escapeHtml(length)}</small>
+        <small class="bv-row-meta">${creatorLink(video)} · ${escapeHtml(detail)} · ${escapeHtml(duration)}</small>
       </div>
       ${flagButton(video, flags, "saved", "Save video", icons.bookmark)}
       ${flagButton(video, flags, "watched", "Watched", watchedIcon)}
@@ -421,7 +429,6 @@ window.BSBVideos = (() => {
         </div>
         <div class="bv-info">
           <h3 id="bv-video-title">${escapeHtml(video.title)}</h3>
-          ${video.episode ? `<p>Included in the full episode “${escapeHtml(video.episode)}”</p>` : ""}
           <p>Created and owned by <a href="${escapeHtml(provider.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(provider.name)} ↗</a>${video.coCreator ? ` &amp; <a href="${escapeHtml(video.coCreator.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(video.coCreator.name)} ↗</a>` : ""}</p>
           <div class="bv-links">
             <a href="https://www.youtube.com/watch?v=${video.youtube}" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
@@ -489,7 +496,7 @@ window.BSBVideos = (() => {
         if (sourceFilter && v.provider !== sourceFilter) return false;
         if (category.value && v.category !== category.value) return false;
         if (chapter) return chapter.includes(v);
-        return !query || [v.title, v.category, v.passages, v.id, providerFor(v).name, v.coCreator?.name || ""].some(text =>
+        return !query || [v.title, ...Object.values(v.formerStudies || {}), v.category, v.passages, v.id, providerFor(v).name, v.coCreator?.name || ""].some(text =>
           text.toLowerCase().replaceAll("–", "-").includes(query));
       });
       for (const button of dialog.querySelectorAll("[data-collection]")) {
