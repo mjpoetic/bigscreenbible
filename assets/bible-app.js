@@ -6821,6 +6821,12 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.7": [
+      "Improved sidebar text contrast and smoothed tooltips, hover effects, and sidebar expansion.",
+    ],
+    "2027.01.01.6": [
+      "Expand the study sidebar for labels, see chapter activity, and customize tools, order, and colors under Appearance & Text.",
+    ],
     "2027.01.01.5": [
       "Fixed the contrast of selected video source filters so their labels stay readable immediately after a tap.",
     ],
@@ -9959,6 +9965,10 @@ function settingsAppearanceMarkup(prefix = "", options = {}) {
     <div class="setting-group" ${options.searchItem ? 'data-settings-search-item data-settings-search-text="appearance mode light dark system theme"' : ""}>
       <span class="setting-label">Appearance</span>
       ${settingsAppearanceModeMarkup()}
+    </div>
+    <div class="setting-group" data-settings-search-item data-settings-search-text="sidebar tools customize reorder colors indicators labels">
+      <span class="setting-label">Sidebar</span>
+      <button type="button" class="ghost-btn" data-sidebar-edit>Customize sidebar</button>
     </div>
   `;
 }
@@ -13160,17 +13170,225 @@ function restoreSavedReaderPositionAfterStartup() {
   restoreReaderScrollAfterAppSwitch({ allowStored: true });
 }
 
+const sidebarTools = {
+  Verse: ["Verse picker", "Choose a book, chapter, and verse.", "book", "#2563eb", 0],
+  Bookmarks: ["Bookmarks", "Revisit saved passages.", "bookmark", "#b66a04", 1],
+  Annotations: ["Annotations", "Browse notes and highlights.", "note", "#7c3aed", 1],
+  "Cross-Refs": ["Cross-Refs", "Explore related passages.", "layers", "#0d837b", 1],
+  History: ["Reading History", "Return to a recent passage.", "history", "#4f46e5", 1],
+  Topics: ["Topical Bible", "Find Scripture by topic.", "compass", "#058358", 2],
+  Videos: ["Videos", "Watch Bible studies and more.", null, "#df204f", 2],
+  Search: ["Search", "Find references, words, or topics.", "search", "#037db5", 2],
+  Saved: ["Recent list", "Return to your last bookmarks, notes, or highlights list.", "highlighter", "#0d837b", 1],
+  Plans: ["Reading Plans", "Continue a reading plan.", "plans", "#0d837b", 3],
+  Prayer: ["Prayer Wall", "View prayer requests.", "dove", "#7c3aed", 3],
+  Audio: ["Audio Bible", "Listen to this chapter.", null, "#df204f", 3],
+  Remote: ["Presenter Remote", "Control a Big Screen presentation.", "remote", "#2563eb", 3],
+};
+const sidebarKey = "lw_sidebar";
+function sidebarDefaults() {
+  const order = Object.keys(sidebarTools);
+  return { order, hidden: order.slice(8), expanded: false, colors: true, indicators: true };
+}
+function readSidebar() {
+  const defaults = sidebarDefaults();
+  try {
+    const saved = JSON.parse(localStorage.getItem(sidebarKey));
+    const order = [...new Set([...saved.order, ...defaults.order])].filter(id => defaults.order.includes(id));
+    return { ...defaults, ...saved, order, hidden: saved.hidden.filter(id => order.includes(id)) };
+  } catch { return defaults; }
+}
+let sidebar = readSidebar();
+function updateSidebar(next) {
+  sidebar = next;
+  localStorage.setItem(sidebarKey, JSON.stringify(next));
+  renderPreservingReaderScroll();
+}
+
+function editSidebar() {
+  let draft = structuredClone(sidebar);
+  const dialog = document.createElement("dialog");
+  dialog.className = "sidebar-editor";
+  dialog.dataset.theme = state.theme;
+  dialog.setAttribute("aria-labelledby", "sidebar-title");
+  document.body.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  function paint() {
+    dialog.innerHTML = `<h2 id="sidebar-title">Sidebar</h2>
+      ${[["expanded","Expand with labels"],["colors","Color tools on hover and selection"],["indicators","Show chapter and playback indicators"]].map(([key,title]) =>
+        `<label><input type="checkbox" data-option="${key}" ${draft[key] ? "checked" : ""}> ${title}</label>`).join("")}
+      <p>Choose tools for this device. Drag to reorder or use the arrows.</p>
+      <div class="sidebar-order">${draft.order.map((id,i) => {
+        const name = sidebarTools[id][0];
+        return `<div draggable="true" data-item="${id}"><span aria-hidden="true">⠿</span>
+          <label><input type="checkbox" data-show="${id}" ${draft.hidden.includes(id) ? "" : "checked"}> ${name}</label>
+          <button data-move="-1" aria-label="Move ${name} up" ${i ? "" : "disabled"}>↑</button>
+          <button data-move="1" aria-label="Move ${name} down" ${i === draft.order.length-1 ? "disabled" : ""}>↓</button></div>`;
+      }).join("")}</div>
+      <footer><button data-reset>Reset to default</button><button data-cancel>Cancel</button><button data-save>Save</button></footer>`;
+  }
+  function move(id, index) {
+    if (!draft.order.includes(id) || index < 0 || index >= draft.order.length) return;
+    const positions = new Map([...dialog.querySelectorAll("[data-item]")].map(row => [row.dataset.item, row.offsetTop]));
+    const scroll = dialog.querySelector(".sidebar-order").scrollTop;
+    draft.order.splice(draft.order.indexOf(id), 1);
+    draft.order.splice(index, 0, id);
+    paint();
+    dialog.querySelector(".sidebar-order").scrollTop = scroll;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const row of dialog.querySelectorAll("[data-item]")) {
+        const dy = positions.get(row.dataset.item) - row.offsetTop;
+        if (dy) row.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 190, easing: "ease-out" });
+      }
+    }
+    dialog.querySelector(`[data-show="${id}"]`).focus();
+  }
+  dialog.onchange = ({target}) => {
+    const {option, show} = target.dataset;
+    if (option) draft[option] = target.checked;
+    if (show) draft.hidden = target.checked ? draft.hidden.filter(id => id !== show) : [...draft.hidden, show];
+  };
+  dialog.onclick = ({target}) => {
+    const data = target.dataset;
+    if (data.move) {
+      const id = target.closest("[data-item]").dataset.item;
+      move(id, draft.order.indexOf(id) + Number(data.move));
+    }
+    if ("reset" in data) { draft = sidebarDefaults(); paint(); }
+    if ("cancel" in data) dialog.close();
+    if ("save" in data) { dialog.close(); updateSidebar(draft); }
+  };
+  dialog.ondragstart = e => e.dataTransfer.setData("application/x-sidebar-tool", e.target.dataset.item);
+  dialog.ondragover = e => e.preventDefault();
+  dialog.ondrop = e => {
+    e.preventDefault();
+    move(e.dataTransfer.getData("application/x-sidebar-tool"), draft.order.indexOf(e.target.closest("[data-item]")?.dataset.item));
+  };
+  paint();
+  dialog.showModal();
+}
+
+function sidebarButtons() {
+  const inChapter = ref => typeof ref === "string" && (ref === state.reference || ref.startsWith(state.reference + ":"));
+  const marked = {
+    Bookmarks: state.bookmarks.some(inChapter),
+    Annotations: Object.keys(state.notes).some(ref => state.notes[ref] && inChapter(ref)),
+  };
+  const current = activePassageLabel();
+  const previous = state.history.map(item => item.ref || item).find(ref => ref !== current && ref !== state.reference);
+  const recent = readSearchHistory(searchHistoryStorageKey()).find(item => item.source !== "passage");
+  const extra = {
+    History: previous && `Previously read · ${previous}`,
+    Search: recent && `Recent search · ${recent.query}`,
+    Bookmarks: marked.Bookmarks && "Bookmarks in this chapter",
+    Annotations: marked.Annotations && "Notes in this chapter",
+  };
+  const actions = { Saved: "data-recent-list", Topics: "data-topics", Videos: "data-videos", Plans: 'data-mode="plans"',
+    Prayer: 'data-mode="prayer-wall"', Audio: "data-audio-bible", Remote: "data-presenter-open" };
+  let group;
+  const buttons = sidebar.order.filter(id => !sidebar.hidden.includes(id)).map((id,index) => {
+    const [name, description, icon, color, section] = sidebarTools[id];
+    const active = state.libraryOpen && (state.activeRail === id || (id === "Annotations" && state.activeRail === "Notes"));
+    const divider = index && group !== section ? " divided" : "";
+    group = section;
+    const svg = id === "Videos" ? window.BSBVideos?.icon
+      : id === "Audio" ? audioHeadphonesIcon() : icons[icon];
+    if (!svg) return "";
+    const key = index < 9 ? `Alt+Shift+${index+1}` : "";
+    const detail = description + (sidebar.indicators && extra[id] ? " " + extra[id] : "");
+    return `<button type="button" class="${active ? "active" : ""}${divider}" style="--tool-color:${color}"
+      data-sidebar-tool="${id}" ${actions[id] || `data-rail="${id}" aria-pressed="${active}"`}
+      aria-label="${name}" aria-description="${escapeHtml(detail)}" ${key ? `aria-keyshortcuts="${key}"` : ""}
+      ${sidebar.indicators && marked[id] ? "data-marked" : ""}>${svg}<span>${name}</span></button>`;
+  });
+  const collapse = sidebar.expanded === (renderedSideToolbarPosition() === "left");
+  return buttons.join("") + `<button class="divided" data-sidebar-toggle aria-expanded="${sidebar.expanded}" aria-label="${sidebar.expanded ? "Collapse" : "Expand"} sidebar">
+    ${collapse ? icons.chevronLeft : icons.chevron}<span>Collapse</span></button>
+    <button data-sidebar-edit aria-label="Customize sidebar">${icons.settings}<span>Customize</span></button>`;
+}
+
+let sidebarHint;
+function hideSidebarHint() {
+  const hint = sidebarHint;
+  if (!hint) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) hint.remove();
+  else {
+    hint.classList.add("leaving");
+    hint.animate([{ opacity: getComputedStyle(hint).opacity }, { opacity: 0 }], 95).onfinish = () => hint.remove();
+  }
+  sidebarHint = null;
+}
+function showSidebarHint(button) {
+  if (sidebarHint?.anchorButton === button) return;
+  hideSidebarHint();
+  const box = button.getBoundingClientRect();
+  const hint = document.createElement("div");
+  hint.className = "sidebar-hint";
+  hint.setAttribute("aria-hidden", "true");
+  hint.innerHTML = `<strong>${escapeHtml(button.ariaLabel)}</strong>
+    <kbd>${button.getAttribute("aria-keyshortcuts") || ""}</kbd>
+    <div>${escapeHtml(button.getAttribute("aria-description") || "")}</div>`;
+  document.body.append(hint);
+  hint.anchorButton = button;
+  sidebarHint = hint;
+  hint.style.left = (box.left < innerWidth/2 ? box.right + 10 : box.left - hint.offsetWidth - 10) + "px";
+  hint.style.top = Math.max(6, Math.min(innerHeight - hint.offsetHeight - 6, box.top + (box.height - hint.offsetHeight)/2)) + "px";
+}
+function bindSidebar() {
+  hideSidebarHint();
+  document.querySelectorAll("[data-sidebar-edit]").forEach(button => button.onclick = editSidebar);
+  const toggle = document.querySelector(".rail [data-sidebar-toggle]");
+  if (!toggle) return;
+  const rail = toggle.closest(".rail");
+  // Keep the current controls mounted so CSS can interpolate both directions.
+  function setExpanded(expanded) {
+    hideSidebarHint();
+    sidebar.expanded = expanded;
+    localStorage.setItem(sidebarKey, JSON.stringify(sidebar));
+    rail.dataset.expanded = String(expanded);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.setAttribute("aria-label", expanded ? "Collapse sidebar" : "Expand sidebar");
+    const left = expanded === (renderedSideToolbarPosition() === "left");
+    toggle.innerHTML = (left ? icons.chevronLeft : icons.chevron) + "<span>Collapse</span>";
+  }
+  toggle.onclick = () => setExpanded(!sidebar.expanded);
+  const saved = rail.querySelector("[data-recent-list]");
+  if (saved) saved.onclick = () => {
+    const list = localStorage.getItem("lw_recent_sidebar_list");
+    if (!["notes", "highlights"].includes(list)) return activateWorkspace("Bookmarks");
+    activateWorkspace("Annotations");
+    const shelf = document.querySelector(`[data-annotation-shelf="${list}"]`);
+    if (shelf) {
+      shelf.open = true;
+      shelf.querySelector("summary").scrollIntoView({block: "nearest"});
+    }
+  };
+  rail.onscroll = hideSidebarHint;
+  rail.addEventListener("click", event => {
+    if (!sidebar.expanded || !event.target.closest("[data-sidebar-tool]") || innerWidth >= 1100) return;
+    setExpanded(false);
+  }, true);
+  document.querySelectorAll(".rail-tools button").forEach(button => {
+    button.onpointerenter = e => { if (e.pointerType === "mouse") showSidebarHint(button); };
+    button.onfocus = () => { if (button.matches(":focus-visible")) showSidebarHint(button); };
+    button.onpointerleave = button.onblur = button.onpointerdown = hideSidebarHint;
+  });
+}
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") hideSidebarHint();
+  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.repeat ||
+      !/^Digit[1-9]$/.test(event.code) || event.defaultPrevented || event.isComposing ||
+      event.target.closest("input, textarea, select, [contenteditable]") ||
+      state.settingsOpen || state.focusMode || state.tutorialActive || state.pushPromptVisible ||
+      [...document.querySelectorAll("dialog[open], [aria-modal=true]")].some(el => el.getClientRects().length)) return;
+  const button = document.querySelector(`.rail [aria-keyshortcuts="Alt+Shift+${event.code.slice(-1)}"]`);
+  if (button?.getClientRects().length) {
+    event.preventDefault();
+    button.click();
+  }
+});
+
 function rail() {
-  const items = [
-    ["Verse", icons.book],
-    ["Bookmarks", icons.bookmark],
-    ["Annotations", icons.note],
-    ["Cross-Refs", icons.layers],
-    ["History", icons.history],
-    ["Topics"],
-    ["Videos"],
-    ["Search", icons.search],
-  ];
   const currentSide = effectiveSideToolbarPosition();
   const nextSide = currentSide === "right" ? "left" : "right";
   const autoPositioned = isSideToolbarAutoPositioned();
@@ -13178,13 +13396,8 @@ function rail() {
   const sideToggleIcon = nextSide === "left" ? icons.chevronLeft : icons.chevron;
   const sideToggleEnabled = isSideToolbarToggleEnabled() && (!autoPositioned || Boolean(window.bsbIOSCameraSide));
   const sideToggleDisabledAttrs = sideToggleEnabled ? "" : ' disabled aria-disabled="true"';
-  return `<aside class="rail"><div class="rail-tools" role="group" aria-label="Study tools">${items.map(([label, icon]) => {
-    if (label === "Topics") return topicalBibleButton();
-    if (label === "Videos") return window.BSBVideos?.tool() || "";
-    const active = state.activeRail === label || (label === "Annotations" && state.activeRail === "Notes");
-    const title = label === "History" ? "Reading History" : label;
-    return `<button class="${active ? "active" : ""}" data-rail="${label}" aria-label="${title}" aria-pressed="${active ? "true" : "false"}" data-tooltip="${title}">${icon}</button>`;
-  }).join("")}</div>
+  return `<aside class="rail" data-expanded="${sidebar.expanded}" data-colors="${sidebar.colors}" data-indicators="${sidebar.indicators}">
+    <div class="rail-tools" role="group" aria-label="Study tools">${sidebarButtons()}</div>
     <div class="portrait-rail-actions">
       ${["reader", "parallel"].includes(state.mode) && readerControlsFadeInRail() ? readerControlsFadeButton() : ""}
       <button id="railSettingsToggle" type="button" aria-label="Settings" data-tooltip="Settings">${icons.settings}</button>
@@ -32714,6 +32927,7 @@ function shortcutOverlay() {
   const shortcuts = [
     [`${platformKey} /`, "Open Help"],
     ["Shift + ?", "Open keyboard shortcuts"],
+    ["Alt + Shift + 1–9", "Open a sidebar tool by its position"],
     ["Cmd + .", "Open or close Settings"],
     ["P", "Open Big Screen"],
     ["Shift + N", "Toggle No buttons in Big Screen (double-tap or double-click Scripture)"],
@@ -34710,6 +34924,9 @@ function bindEvents() {
     });
   });
   document.querySelectorAll("[data-annotation-shelf]").forEach((details) => {
+    details.querySelector("summary")?.addEventListener("click", () => {
+      if (!details.open) localStorage.setItem("lw_recent_sidebar_list", details.dataset.annotationShelf);
+    });
     details.addEventListener("toggle", () => {
       if (details.dataset.notesFilterManaged === "true") return;
       syncOpenStateList("openAnnotationShelves", details.dataset.annotationShelf, details.open);
@@ -34819,6 +35036,7 @@ function bindEvents() {
   document.querySelectorAll("[data-book]").forEach((button) => {
     button.addEventListener("click", () => openBook(button.dataset.book));
   });
+  bindSidebar();
   document.querySelectorAll("[data-rail]").forEach((button) => {
     button.addEventListener("click", () => activateWorkspace(button.dataset.rail));
   });
@@ -41029,6 +41247,7 @@ function recordHistory(ref = referenceLabel()) {
 }
 
 function activateWorkspace(target) {
+  if (target === "Bookmarks") localStorage.setItem("lw_recent_sidebar_list", "bookmarks");
   if (target === "Verse") primePassageScrollAudio();
   if (target === "Search") state.searchQuery = state.searchQuery || state.searchResultsQuery;
   const switchingPanel = state.libraryOpen && libraryStateKey(target) !== libraryStateKey(state.activeRail);

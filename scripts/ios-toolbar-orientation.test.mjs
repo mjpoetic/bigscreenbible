@@ -30,10 +30,19 @@ assert.equal(effective(), 'right', 'web retains existing behavior');
 console.log('iOS toolbar rotation and manual override checks passed');
 
 Object.assign(context, {
-  icons: {}, readerControlsFadeInRail: () => false, isSideToolbarAutoPositioned: () => false,
+  icons: { book: '<svg/>', bookmark: '<svg/>' }, escapeHtml: String,
+  renderedSideToolbarPosition: () => 'left', activePassageLabel: () => 'John 3:16',
+  searchHistoryStorageKey: () => '', readSearchHistory: () => [],
+  readerControlsFadeInRail: () => false, isSideToolbarAutoPositioned: () => false,
 });
 context.state.mode = 'parallel';
-vm.runInContext(extract('rail'), context);
+Object.assign(context.state, { reference: 'John 3', bookmarks: ['John 3:16'], notes: {}, history: [] });
+vm.runInContext(source.slice(source.indexOf('const sidebarTools ='), source.indexOf('function updateSidebar('))
+  + extract('sidebarButtons') + '\n' + extract('rail'), context);
+assert.match(context.rail(), /data-sidebar-tool="Bookmarks"[^>]*data-marked/);
+vm.runInContext("sidebar.expanded = true; sidebar.hidden.push('Bookmarks')", context);
+assert.doesNotMatch(context.rail(), /data-sidebar-tool="Bookmarks"/);
+assert.match(context.rail(), /data-sidebar-edit/);
 for (const native of [true, false]) {
   context.window.Capacitor = { isNativePlatform: () => native };
   const markup = context.rail();
