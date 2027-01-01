@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.5": [
+      "Fixed the contrast of selected video source filters so their labels stay readable immediately after a tap.",
+    ],
     "2027.01.01.4": [
       "Added 26 Old Testament Streetlights remixes and seven more BibleProject studies to Videos.",
       "Updated video runtimes and combined repeated Matthew listings while keeping saved and watched history and search by study title.",

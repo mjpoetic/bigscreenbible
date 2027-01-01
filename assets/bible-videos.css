@@ -464,7 +464,7 @@ html[data-control-material="glass"] .bv-dialog :is(
 html[data-control-material="glass"] .bv-dialog :is(h2 button, .bv-filter label, .bv-sources button, .bv-carousel-controls button, .bv-links a) { border-radius: 999px; }
 html[data-control-material="glass"] .bv-dialog :is(
   h2 button, .bv-filter label, .settings-choice-toggle, .bv-sources button, .bv-carousel-controls button, .bv-links a
-):is(:hover, :focus-within, [aria-expanded=true]) {
+):is(:hover, :focus-within, [aria-expanded=true]):where(:not([aria-pressed=true])) {
   border-color: var(--bv-accent);
   background-color: color-mix(in srgb, var(--teal) 9%, var(--glass-solid));
 }

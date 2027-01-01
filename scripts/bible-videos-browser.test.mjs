@@ -133,6 +133,10 @@ try {
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
     assert.equal(await page.locator(".bv-row").count(), 345);
     await page.click('[data-source="spokengospel"]');
+    const selectedSource = page.locator('.bv-sources [data-source="spokengospel"]');
+    await selectedSource.focus();
+    const selectedColors = el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color];
+    assert.deepEqual(await selectedSource.evaluate(selectedColors), await page.locator("[data-collection=Library]").evaluate(selectedColors));
     assert.equal(await page.locator(".bv-row").count(), 58);
     assert.equal(await page.locator(".bv-row .bv-creator-link").first().getAttribute("href"), "https://www.spokengospel.com/");
     await page.click('[data-source=""]');
@@ -280,6 +284,14 @@ try {
   assert.equal(await phone.locator(".bv-row").count(), 345);
   assert.equal(await phone.locator(".bv-dialog iframe").count(), 0);
   await capture(phone, "small-video");
+  // A tap can leave hover active until the next scroll on touch screens.
+  for (const source of ["spokengospel", "bibleproject", ""]) {
+    const filter = phone.locator(`.bv-sources [data-source="${source}"]`);
+    await filter.tap();
+    await filter.focus();
+    const colors = el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color];
+    assert.deepEqual(await filter.evaluate(colors), await phone.locator("[data-collection=Library]").evaluate(colors));
+  }
   await phone.tap("#bvCategoryToggle");
   await checkMenu(phone, "small-types");
   await phone.tap('[data-settings-choice-value="Themes"]');
