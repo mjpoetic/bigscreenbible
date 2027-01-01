@@ -114,7 +114,8 @@ window.BSBVideos = (() => {
 
   function group(video) {
     if (isOverview(video)) return "Book introductions";
-    if (video.category === "Themes") return "Related themes";
+    if (["Themes", "God and Spiritual Beings", "Character of God", "Word Studies"].includes(video.category)) return "Related themes";
+    if (video.category === "Streetlights Remix") return "Streetlights remixes";
     if (video.category === "How to Read the Bible") return video.category;
     return "Explore the passage";
   }
@@ -416,12 +417,12 @@ window.BSBVideos = (() => {
           <iframe title="${escapeHtml(video.title)} by ${escapeHtml(provider.name)} on YouTube"
             referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
             src="${escapeHtml(src)}"></iframe>
-          ${big ? `<a class="bv-big-credit" href="${escapeHtml(provider.url)}" target="_blank" rel="noopener noreferrer">Video by ${escapeHtml(provider.name)} ↗</a>` : ""}
+          ${big ? `<a class="bv-big-credit" href="${escapeHtml(provider.url)}" target="_blank" rel="noopener noreferrer">Video by ${escapeHtml(provider.name)}${video.coCreator ? ` &amp; ${escapeHtml(video.coCreator.name)}` : ""} ↗</a>` : ""}
         </div>
         <div class="bv-info">
           <h3 id="bv-video-title">${escapeHtml(video.title)}</h3>
           ${video.episode ? `<p>Included in the full episode “${escapeHtml(video.episode)}”</p>` : ""}
-          <p>Created and owned by <a href="${escapeHtml(provider.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(provider.name)} ↗</a></p>
+          <p>Created and owned by <a href="${escapeHtml(provider.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(provider.name)} ↗</a>${video.coCreator ? ` &amp; <a href="${escapeHtml(video.coCreator.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(video.coCreator.name)} ↗</a>` : ""}</p>
           <div class="bv-links">
             <a href="https://www.youtube.com/watch?v=${video.youtube}" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
             <a href="${escapeHtml(provider.pageUrl(video))}" target="_blank" rel="noopener noreferrer">${escapeHtml(provider.pageLabel(video))} ↗</a>
@@ -488,13 +489,13 @@ window.BSBVideos = (() => {
         if (sourceFilter && v.provider !== sourceFilter) return false;
         if (category.value && v.category !== category.value) return false;
         if (chapter) return chapter.includes(v);
-        return !query || [v.title, v.category, v.passages, v.id, providerFor(v).name].some(text =>
+        return !query || [v.title, v.category, v.passages, v.id, providerFor(v).name, v.coCreator?.name || ""].some(text =>
           text.toLowerCase().replaceAll("–", "-").includes(query));
       });
       for (const button of dialog.querySelectorAll("[data-collection]")) {
         button.setAttribute("aria-pressed", String(button.dataset.collection === tab));
       }
-      const groups = suggested ? ["Book introductions", "Explore the passage", "Related themes", "How to Read the Bible"] : categories;
+      const groups = suggested ? ["Book introductions", "Explore the passage", "Related themes", "Streetlights remixes", "How to Read the Bible"] : categories;
       results.classList.toggle("bv-results-suggested", suggested);
       if (suggested) {
         results.innerHTML = `<p class="bv-context">${escapeHtml(plan ? plan.title + " · " + context : context)}</p>` +

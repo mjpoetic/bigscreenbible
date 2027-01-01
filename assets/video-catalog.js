@@ -1,4 +1,4 @@
-// Official @bibleproject and @SpokenGospel YouTube IDs verified with YouTube oEmbed.
+// Official @bibleproject, @StreetlightsBible, and @SpokenGospel YouTube IDs verified with YouTube oEmbed.
 // Stable slugs also identify saved and watched videos.
 // References use the app's English chapter keys, independent of the translation.
 // A bare book covers every chapter. Semicolons separate passages.
@@ -14,8 +14,12 @@ window.BSBVideoCatalog = (() => {
       url: "https://bibleproject.com/",
       channelUrl: "https://www.youtube.com/@bibleproject",
       channelLabel: "BibleProject’s YouTube channel",
-      pageLabel: video => (video.episode ? "Original study" : "BibleProject page"),
-      pageUrl: video => `https://bibleproject.com/videos/${video.id}/`,
+      pageLabel: video => (video.episode ? "Original study" : video.playlist ? "YouTube playlist" : video.channelLink ? "BibleProject channel" : "BibleProject page"),
+      pageUrl: video => video.playlist
+        ? `https://www.youtube.com/playlist?list=${video.playlist}`
+        : video.channelLink
+          ? "https://www.youtube.com/@bibleproject"
+          : `https://bibleproject.com/videos/${video.pageSlug || video.id}/`,
       overviewLabel: "Book overview",
     },
     spokengospel: {
@@ -32,16 +36,18 @@ window.BSBVideoCatalog = (() => {
 
   // BibleProject publishes some shorter Matthew studies together on YouTube.
   const episodes = {
-    KUil1m3P2iI: "How Can You Know What’s Right? Here’s What Jesus Thought.",
     okFibMvn3t0: "Why Jesus Connected Anger with Murder and Lust with Adultery",
     "3EkD-alQhT8": "What Does Peace Cost?",
     wCo2LN7E6bo: "How to Spot Religious Hypocrisy in Yourself",
+    GpqOdHV3dmU: "Jesus’ Perspective on Wealth in 6 Minutes",
     PqEiqCuIsvw: "Why Sharing Your Wisdom Isn’t Always Wise",
     "0iJ1-_nH47c": "Jesus Explains What the Path to True Life is Like",
   };
 
-  function add(category, rows, provider = "bibleproject") {
-    for (const [id, youtube, duration, passages, title, pageSlug] of rows) {
+  const streetlights = { name: "STREETLIGHTS", url: "https://www.streetlightsbible.com/" };
+
+  function add(category, rows, provider = "bibleproject", extra = {}) {
+    for (const [id, youtube, duration, passages, title, pageSlug, meta] of rows) {
       const video = {
         id,
         youtube,
@@ -51,6 +57,8 @@ window.BSBVideoCatalog = (() => {
         provider,
         episode: provider === "bibleproject" ? episodes[youtube] : undefined,
         pageSlug,
+        ...extra,
+        ...(meta || {}),
         title: title || passages.replaceAll(";", " & ").replaceAll("-", "–"),
       };
       videos.push(video);
@@ -132,20 +140,43 @@ window.BSBVideoCatalog = (() => {
     ["revelation-1-11", "5nvVVcYD-0w", "11:49", "Revelation 1-11"],
     ["revelation-12-22", "QpnIrbq2bKo", "11:51", "Revelation 12-22"],
   ]);
+  add("Bible Overviews", [
+    ["old-testament-tanak", "ALsluAKBZ-c", "12:44", "Genesis 1;Malachi 4", "Old Testament / TaNaK Overview"],
+    ["new-testament-overview", "Q0BrP8bqj0c", "8:18", "Matthew 1;Revelation 22", "New Testament Overview"],
+    ["gospel-mark", "OVRixfameGY", "5:35", "Mark", "The Gospel of Mark"],
+  ]);
+  add("Torah", [
+    ["torah-genesis-1", "KOUV7mWDI34", "6:12", "Genesis 1-11", "Genesis Part 1: Creation and Chaos"],
+    ["torah-genesis-2", "VpbWbyx1008", "5:07", "Genesis 12-50", "Genesis Part 2: Chosen and Blessed"],
+    ["torah-exodus-1", "0uf-PgW7rqE", "5:44", "Exodus 1-18", "Exodus Part 1: Redemption From Slavery"],
+    ["torah-exodus-2", "b0GhR-2kPKI", "5:18", "Exodus 19-40", "Exodus Part 2: Covenant at Mount Sinai"],
+    ["torah-leviticus", "WmvyrLXoQio", "7:22", "Leviticus", "Leviticus: Living in God’s Presence"],
+    ["torah-numbers", "zebxH-5o-SQ", "6:11", "Numbers", "Numbers: Wandering in the Wilderness"],
+    ["torah-deuteronomy", "NMhmDPWeftw", "6:47", "Deuteronomy", "Deuteronomy: Moses’ Final Words"],
+  ]);
+  add("Wisdom", [
+    ["wisdom-proverbs", "Gab04dPs_uA", "5:31", "Proverbs", "The Wisdom of Proverbs"],
+    ["wisdom-ecclesiastes", "VeUiuSK81-0", "6:42", "Ecclesiastes", "The Wisdom of Ecclesiastes"],
+    ["wisdom-job", "GswSg2ohqmA", "7:15", "Job", "The Wisdom of Job"],
+  ]);
   add("Visual Commentaries", [
     ["genesis-1", "afVN-7vY0KA", "7:31", "Genesis 1"],
+    ["psalm-1", "E7k01kfBx6Y", "5:39", "Psalm 1"],
     ["psalm-8", "d_-xvaK4wIw", "6:14", "Psalm 8"],
     ["psalm-148", "XgCrFl4Mc5Q", "6:36", "Psalm 148"],
     ["proverbs-8", "k8P-x34iYRE", "7:06", "Proverbs 8"],
+    ["isaiah-61", "d_Q6WkD_Pas", "7:18", "Isaiah 61"],
     ["matthew-5-7-sermon-overview", "ajwehw_AT0s", "9:05", "Matthew 5-7", "Sermon on the Mount"],
-    ["matthew-5-3-16-beatitudes", "s9246LGlngs", "10:13", "Matthew 5", "The Beatitudes"],
-    ["matthew-5-17-20-righteousness-and-jesus-bible", "KUil1m3P2iI", "6:18", "Matthew 5", "Righteousness and Jesus’ Bible"],
+    ["matthew-5-7-three-part-overview", "ib1DUA-Jj78", "1:39", "Matthew 5-7", "Three-Part Overview", undefined, { channelLink: true }],
+    ["matthew-5-3-16-beatitudes", "W9fR7sHw9Y8", "10:23", "Matthew 5", "The Beatitudes"],
+    ["matthew-5-9-12-peacemaking", "faWT4b0oc3w", "2:16", "Matthew 5", "The Hard Path of Peacemaking", undefined, { channelLink: true }],
+    ["matthew-5-17-20-righteousness-and-jesus-bible", "Bpk-sI4MY58", "6:28", "Matthew 5", "Righteousness and Jesus’ Bible"],
     ["matthew-521-22-murder-and-contempt", "okFibMvn3t0", "3:13", "Matthew 5", "Murder and Contempt"],
     ["matthew-527-28-adultery-and-lust", "okFibMvn3t0", "2:07", "Matthew 5", "Adultery and Lust"],
     ["matthew-529-30-eye-and-hand-mutilation", "okFibMvn3t0", "2:47", "Matthew 5", "Eye and Hand Mutilation"],
     ["matthew-5-33-37-oaths", "3EkD-alQhT8", "3:00", "Matthew 5", "Oaths and Truth-Telling"],
     ["matthew-6-1-4-generosity-and-true-reward", "wCo2LN7E6bo", "4:16", "Matthew 6", "Generosity and the True Reward"],
-    ["matthew-6-9-13-prayer-jesus", "3-YlqQfKkKk", "6:06", "Matthew 6", "The Prayer of Jesus"],
+    ["matthew-6-9-13-prayer-jesus", "n_vEB11XKSE", "6:17", "Matthew 6", "The Prayer of Jesus"],
     ["matthew-619-23-true-wealth-and-generosity", "GpqOdHV3dmU", "5:37", "Matthew 6", "True Wealth and Generosity"],
     ["matthew-7-1-2-dont-judge", "PqEiqCuIsvw", "2:58", "Matthew 7", "Don’t Judge"],
     ["matthew-7-6-pearls-pigs", "PqEiqCuIsvw", "2:23", "Matthew 7", "Pearls Before Pigs"],
@@ -153,24 +184,77 @@ window.BSBVideoCatalog = (() => {
     ["matthew-7-24-27-two-houses", "0iJ1-_nH47c", "3:00", "Matthew 7", "The Two Houses"],
     ["john-1", "XgslCbXOOIE", "6:31", "John 1"],
   ]);
+  add("Sermon on the Mount", [
+    ["intro-to-sermon-on-the-mount", "NtKb7CJDUZc", "5:25", "Matthew 5-7", "Intro to the Sermon on the Mount"],
+    ["the-beatitudes", "s9246LGlngs", "6:46", "Matthew 5", "The Beatitudes"],
+    ["jesus-fulfills-the-law", "KUil1m3P2iI", "6:10", "Matthew 5", "Jesus Fulfills the Law"],
+    ["wisdom-underneath-laws", "okFibMvn3t0", "8:14", "Matthew 5", "Murder, Adultery, and Divorce"],
+    ["wisdom-within-laws-about-oaths-retaliation-and-enemy-love", "3EkD-alQhT8", "8:05", "Matthew 5", "Oaths, Retaliation, and Enemy Love"],
+    ["warnings-about-religious-practices", "wCo2LN7E6bo", "6:43", "Matthew 6", "Warnings About Religious Practices"],
+    ["lords-prayer", "3-YlqQfKkKk", "9:26", "Matthew 6", "The Lord’s Prayer"],
+    ["wealth-and-worry", "GpqOdHV3dmU", "6:55", "Matthew 6", "Wealth and Worry"],
+    ["wisdom-in-relationships", "PqEiqCuIsvw", "5:24", "Matthew 7", "Wisdom in Relationships"],
+    ["the-choice", "0iJ1-_nH47c", "7:02", "Matthew 7", "The Choice"],
+  ]);
+  add("The 10 Commandments", [
+    ["the-10-commandments-as-wisdom", "4M9BsOvx6cs", "5:06", "Exodus 20;Deuteronomy 5", "The 10 Commandments as Wisdom"],
+    ["1st-commandment-no-other-gods", "JGI8nNVkZpA", "5:55", "Exodus 20;Deuteronomy 5", "1st Commandment: No Other Gods"],
+    ["2nd-commandment-no-idols", "vXHDUs28rPM", "6:13", "Exodus 20;Deuteronomy 5", "2nd Commandment: No Idols"],
+    ["3rd-commandment-do-not-carry-the-name-in-vain", "elhazm4fZeE", "3:54", "Exodus 20;Deuteronomy 5", "3rd Commandment: Do Not Carry the Name in Vain"],
+    ["4th-commandment-remember-the-sabbath", "VsAmFJ6quZk", "5:31", "Exodus 20;Deuteronomy 5", "4th Commandment: Remember the Sabbath"],
+    ["5th-commandment-honor-your-father-and-mother", "Q7PgVAN2MPo", "5:37", "Exodus 20;Deuteronomy 5", "5th Commandment: Honor Your Father and Mother"],
+    ["6th-commandment-do-not-kill", "uAQ5KaEd98Q", "4:03", "Exodus 20;Deuteronomy 5", "6th Commandment: Do Not Kill"],
+    ["7th-commandment-do-not-commit-adultery", "Pyk64lwOLpw", "5:07", "Exodus 20;Deuteronomy 5", "7th Commandment: Do Not Commit Adultery"],
+    ["8th-commandment-do-not-steal", "WylKQKFI_4M", "4:21", "Exodus 20;Deuteronomy 5", "8th Commandment: Do Not Steal"],
+    ["9th-commandment-do-not-bear-false-witness", "SSBRI49NYmY", "5:29", "Exodus 20;Deuteronomy 5", "9th Commandment: Do Not Bear False Witness"],
+    ["10th-commandment-do-not-desire-your-neighbors-possessions", "185KpeCc-CY", "3:21", "Exodus 20;Deuteronomy 5", "10th Commandment: Do Not Desire Your Neighbor’s Possessions"],
+    ["looking-back-on-the-10-commandments", "O1nDieIu8Xc", "1:43", "Exodus 20;Deuteronomy 5", "Looking Back on the 10 Commandments"],
+  ]);
   add("Luke–Acts", [
     ["gospel-luke-1", "_OLezoUvOEQ", "4:18", "Luke 1-2", "The Birth of Jesus"],
     ["gospel-luke-2", "0k4GbvZUPuo", "5:08", "Luke 3-9", "The Baptism of Jesus"],
     ["gospel-luke-3", "jUCCUHurV0I", "4:30", "Luke 9-19", "The Prodigal Son"],
     ["gospel-luke-4", "_unHmAf7INk", "4:06", "Luke 19-23", "The Crucifixion of Jesus"],
     ["gospel-luke-5", "Vb24Lk1Oh5M", "4:59", "Luke 24", "The Resurrection of Jesus"],
-    ["gospel-acts-1", "NDUnOhyqfC0", "5:52", "Acts 1-7", "Pentecost"],
+    ["gospel-acts-1", "JQhkWmFJKnA", "6:22", "Acts 1-7", "Pentecost"],
     ["gospel-acts-2", "oiVAbkINtRU", "5:32", "Acts 8-12", "The Apostle Paul"],
     ["gospel-acts-3", "fglsbcGSr3A", "4:43", "Acts 13-20", "Paul’s Missionary Journeys"],
     ["gospel-acts-4", "FJsiwOB0Pvg", "4:50", "Acts 21-28", "Bound for Rome"],
   ]);
+  add("God and Spiritual Beings", [
+    ["god-video", "eAvYmE2YYIU", "8:10", "Genesis 1;Deuteronomy 6;John 1;1 Corinthians 8", "God"],
+    ["intro-spiritual-beings", "cBxOZqtGTXE", "5:16", "Genesis 1;Psalm 82;Ephesians 6", "Intro to Spiritual Beings"],
+    ["elohim", "U5iyUik97Lg", "3:08", "Genesis 1;Exodus 15;Psalm 82;Psalm 89", "Elohim"],
+    ["divine-council", "e1rai6WoOJU", "6:20", "1 Kings 22;Job 1;Psalm 82;Psalm 89;Daniel 7", "The Divine Council"],
+    ["angels-cherubim", "-bMRxQbLUlg", "4:38", "Genesis 3;Exodus 25;Isaiah 6;Ezekiel 1;Luke 1-2", "Angels and Cherubim"],
+    ["angel-lord", "qgmf8bHayXw", "4:14", "Genesis 16;Genesis 22;Exodus 3;Judges 6;Judges 13", "The Angel of the Lord"],
+    ["satan-demons", "CamYtVpoTNk", "6:19", "Genesis 3;Job 1-2;Zechariah 3;Matthew 4;Mark 1;Ephesians 6;Revelation 12", "The Satan and Demons"],
+    ["new-humanity", "takEeHtRrMw", "5:08", "Genesis 1;Psalm 8;Romans 8;1 Corinthians 6;Ephesians 2;Revelation 21", "The New Humanity"],
+  ]);
+  add("Royal Priesthood", [
+    ["priests-of-eden", "K60TAYja110", "6:05", "Genesis 1-3;Exodus 19", "Royal Priests of Eden"],
+    ["abraham-and-melchizedek", "KlZjA-3hiys", "5:20", "Genesis 14;Psalm 110;Hebrews 7", "Abraham and Melchizedek"],
+    ["moses-and-aaron", "rhc1SjvYXqE", "5:02", "Exodus 24;Exodus 28-29;Leviticus 8-9;Numbers 16", "Moses and Aaron"],
+    ["david-priestly-king", "JCP2zWaJlGc", "4:40", "1 Samuel 16;2 Samuel 6-7;Psalm 110", "David the Priestly King"],
+    ["jesus-the-royal-priest", "LBr-blQxIm4", "5:44", "Matthew 26-27;Luke 24;John 19-20;Hebrews 4-10", "Jesus the Royal Priest"],
+    ["royal-priesthood", "Tw-bBfBDpE0", "5:05", "Exodus 19;1 Peter 2;Revelation 1;Revelation 5", "The Royal Priesthood"],
+  ]);
+  add("Character of God", [
+    ["character-of-god-exodus", "nxwzq1PJImM", "6:06", "Exodus 34;Numbers 14;Psalm 86;Psalm 103;Joel 2;Jonah 4", "Exodus 34:6–7"],
+    ["character-of-god-compassion", "qJEtyAiAQik", "5:06", "Exodus 34;Isaiah 49;Psalm 103;Luke 15", "Rakhamim / Compassion"],
+    ["character-of-god-grace", "ABPVVw_aw44", "4:39", "Exodus 34;Psalm 145;Romans 3;Ephesians 2", "Khen / Grace"],
+    ["slow-to-anger", "TeQ1nq_YJD0", "5:21", "Exodus 34;Proverbs 14;Joel 2;Jonah 4;Nahum 1", "’Erek ’Appayim / Slow to Anger"],
+    ["loyal-love", "UfbyFLgs_NM", "5:11", "Exodus 34;Ruth 1-4;Psalm 136;Hosea 2;John 1", "Khesed / Loyal Love"],
+    ["faithful", "HCLuq_5o7_o", "5:12", "Exodus 34;Deuteronomy 7;Psalm 89;Lamentations 3;2 Timothy 2", "Emet / Faithfulness"],
+  ]);
   add("Themes", [
-    ["holy-spirit", "1_JMZNIWybs", "7:23", "Genesis 1;Numbers 11;Ezekiel 36-37;Joel 2;Luke 3;John 14-16;Acts 2;Acts 10;Romans 8;Galatians 5;1 Corinthians 12", "Spirit of God"],
+    ["holy-spirit", "1_JMZNIWybs", "7:33", "Genesis 1;Numbers 11;Ezekiel 36-37;Joel 2;Luke 3;John 14-16;Acts 2;Acts 10;Romans 8;Galatians 5;1 Corinthians 12", "Spirit of God"],
+    ["holy-spirit-classic", "oNNZO9i1Gjc", "4:11", "Genesis 1;Numbers 11;Ezekiel 36-37;Joel 2;Acts 2", "Holy Spirit (2017)", "holy-spirit"],
     ["the-wilderness", "b54d_GhBthI", "6:01", "Exodus 16-17;Numbers 14;Deuteronomy 8;1 Kings 19;Isaiah 40;Matthew 4;Luke 4", "The Wilderness"],
     ["redemption", "uib2G8GkG60", "6:01", "Exodus 6;Leviticus 25;Ruth 3-4;Isaiah 43;Romans 3;Galatians 4;Ephesians 1", "Redemption"],
     ["the-exodus-way", "dYPlBq8ELvA", "5:25", "Exodus 12-15;Isaiah 43;Luke 9;1 Corinthians 10", "The Exodus Way"],
     ["the-mountain", "CxDIeoVz7_8", "3:10", "Genesis 22;Exodus 19;1 Kings 18-19;Isaiah 2;Matthew 17;Hebrews 12", "The Mountain"],
-    ["chaos-dragon", "Nt08B4rm0qo", "4:09", "Job 41;Psalm 74;Isaiah 27;Revelation 12-13", "Chaos Dragon"],
+    ["chaos-dragon", "Nt08B4rm0qo", "6:36", "Job 41;Psalm 74;Isaiah 27;Revelation 12-13", "Chaos Dragon"],
     ["the-city", "5yZLFmVHfaw", "6:51", "Genesis 4;Genesis 11;Psalm 48;Jeremiah 29;Revelation 18;Revelation 21", "The City"],
     ["anointing", "-uPNMO-YA5E", "3:10", "Exodus 30;1 Samuel 10;1 Samuel 16;Psalm 23;Isaiah 61;Luke 4", "Anointing"],
     ["last-will-be-first", "n-UenIDevpI", "5:21", "Matthew 19-20;Mark 9-10;Luke 13-14;Philippians 2", "The Last Will Be First"],
@@ -180,7 +264,7 @@ window.BSBVideoCatalog = (() => {
     ["water-of-life", "PgmAkM39Zt4", "4:45", "Genesis 2;Exodus 17;Psalm 42;Ezekiel 47;John 4;John 7;Revelation 22", "Water of Life"],
     ["tree-of-life", "TJLan-pJzfQ", "4:40", "Genesis 2-3;Proverbs 3;Proverbs 11;Revelation 2;Revelation 22", "Tree of Life"],
     ["sabbath-video", "PFTLvkB3JLM", "5:17", "Genesis 2;Exodus 16;Exodus 20;Leviticus 23;Deuteronomy 5;Mark 2-3;Hebrews 4", "Sabbath"],
-    ["generosity", "bLRbr6VYM0k", "5:12", "Deuteronomy 15;Proverbs 11;Matthew 6;Luke 12;Acts 4;2 Corinthians 8-9", "Generosity"],
+    ["generosity", "62CliEkRCso", "5:12", "Deuteronomy 15;Proverbs 11;Matthew 6;Luke 12;Acts 4;2 Corinthians 8-9", "Generosity"],
     ["temple", "wTnq6I3vUbU", "4:40", "Exodus 25;Exodus 40;1 Kings 6-8;Ezra 3;John 2;1 Corinthians 3;1 Corinthians 6;Ephesians 2;Revelation 21", "Temple"],
     ["son-of-man", "z6cWEcqxhlI", "5:51", "Daniel 7;Matthew 24-26;Mark 14;Luke 21;Revelation 1", "Son of Man"],
     ["the-way-of-the-exile", "XzWpa0gcPyo", "5:20", "Jeremiah 29;Daniel 1;Daniel 3;Daniel 6;1 Peter 1-2", "The Way of the Exile"],
@@ -197,7 +281,26 @@ window.BSBVideoCatalog = (() => {
     ["messiah", "3dEh25pduQ8", "5:16", "Genesis 3;2 Samuel 7;Psalm 2;Isaiah 9;Isaiah 11;Micah 5;Matthew 1-2;Mark 8;John 20", "The Messiah"],
     ["heaven-and-earth", "Zy2AQlK6C5k", "5:59", "Genesis 1-2;Isaiah 65-66;Matthew 6;Colossians 1;Revelation 21-22", "Heaven & Earth"],
   ]);
+  add("Word Studies", [
+    ["shema-listen", "6KQLOuIKaRA", "3:26", "Deuteronomy 6;Proverbs 1;Matthew 13", "Shema / Listen"],
+    ["yhwh-lord", "eLrGM26pmM0", "4:00", "Exodus 3;Exodus 6;Deuteronomy 6", "YHWH / LORD"],
+    ["ahavah-love", "HV_LUs2lnIQ", "4:07", "Deuteronomy 6;Leviticus 19;John 13;1 Corinthians 13", "Ahavah / Love"],
+    ["lev-heart", "aS4iM6KpPYo", "3:50", "Deuteronomy 6;Proverbs 4;Jeremiah 31;Ezekiel 36", "Lev / Heart"],
+    ["nephesh-soul", "g_igCcWAMAM", "4:23", "Genesis 2;Deuteronomy 6;Psalm 42;Psalm 103", "Nephesh / Soul"],
+    ["meod-strength", "9aaVy1AmFX4", "4:43", "Deuteronomy 6;2 Kings 23;Mark 12", "Meod / Strength"],
+    ["yakhal-hope", "4WYNBjJSYvE", "4:34", "Psalm 33;Psalm 130;Isaiah 40;Romans 8;Hebrews 11", "Yakhal / Hope"],
+    ["shalom-peace", "oLYORLZOaZE", "3:49", "Isaiah 9;Isaiah 32;Luke 2;John 14;Ephesians 2", "Shalom / Peace"],
+    ["chara-joy", "qvOhQTuD2e0", "4:32", "Psalm 16;Nehemiah 8;Isaiah 55;Luke 2;Philippians 4", "Chara / Joy"],
+    ["agape-love", "slyevQ1LW7A", "4:49", "John 3;John 13;1 Corinthians 13;1 John 4", "Agape / Love"],
+    ["khata-sin", "aNOZ7ocLD74", "5:43", "Genesis 4;Judges 20;Proverbs 19;Romans 3", "Khata / Sin"],
+    ["pesha-transgression", "cq-r9FFN5ew", "5:46", "Exodus 22;Psalm 51;Isaiah 53;1 Peter 2", "Pesha / Transgression"],
+    ["avon-iniquity", "w1zkwkI9oAw", "5:00", "Genesis 4;Exodus 34;Psalm 32;Isaiah 53", "Avon / Iniquity"],
+    ["euangelion-gospel", "HT41M013X3A", "4:31", "Isaiah 40;Isaiah 52;Mark 1;Luke 4;Romans 1", "Euangelion / Gospel"],
+    ["martus-witness", "jhcmzjwbvyk", "4:28", "Isaiah 43;Luke 24;Acts 1;Revelation 1", "Martus / Witness"],
+    ["what-is-passover", "14x_PtlnJHw", "2:46", "Exodus 12;Deuteronomy 16;Luke 22;1 Corinthians 5", "What Is Passover?"],
+  ]);
   add("How to Read the Bible", [
+    ["how-to-read-the-bible-overview", "plSNIwhAn5o", "1:11", "2 Timothy 3;Psalm 1", "How to Read the Bible Overview", undefined, { playlist: "PLH0Szn1yYNedn4FbBMMtOlGN-BPLQ54IH" }],
     ["what-is-bible", "ak06MSETeo4", "5:15", "2 Timothy 3", "What Is the Bible?"],
     ["the-story-of-the-bible", "7_CGP-12AE0", "5:17", "Genesis 1;Luke 24;Revelation 22", "The Story of the Bible"],
     ["literary-styles-bible", "oUXJ8Owes8E", "4:48", "Luke 1", "Literary Styles"],
@@ -206,6 +309,8 @@ window.BSBVideoCatalog = (() => {
     ["character-biblical-narrative", "0EQDGax19xk", "5:03", "Genesis 37", "Character"],
     ["setting-biblical-narrative", "7FuT8WtoAK0", "5:25", "Exodus 1", "Setting"],
     ["design-patterns-biblical-narrative", "rkqsQpck8YU", "5:26", "Genesis 6", "Design Patterns"],
+    ["movements", "xTk9w9J9yKo", "3:25", "Genesis 1;Ruth 1;Luke 1", "Movements"],
+    ["links", "pmoZlNOkV1I", "3:06", "Genesis 1;Psalm 1;Matthew 1;Luke 24", "Links"],
     ["art-biblical-poetry", "q9yp1ZXbsEg", "4:55", "Psalm 19;Psalm 100;Lamentations 3", "Poetry"],
     ["metaphor-biblical-poetry", "L9W5afjndtU", "4:57", "Psalm 23;Psalm 42;Song of Songs 2", "Poetic Metaphor"],
     ["book-of-psalms", "dpny22k_7uk", "5:30", "Psalm 1;Psalm 150", "The Book of Psalms"],
@@ -218,6 +323,44 @@ window.BSBVideoCatalog = (() => {
     ["new-testament-letters-literary-context", "ZPZ2uABVMKA", "5:19", "Ephesians 1;Philippians 1;James 1", "New Testament Letters: Literary Context"],
     ["apocalyptic-literature", "UNDX4tUdj1Y", "6:47", "Daniel 7;Zechariah 1;Revelation 1", "Apocalyptic Literature"],
   ]);
+  add("Streetlights Remix", [
+    ["matthew-overview-explainer-streetlights-remix", "JFfYXXSeA9w", "15:27", "Matthew", "Matthew (Streetlights Remix)"],
+    ["mark-overview-explainer-streetlights-remix", "3OGzOmsnlnY", "10:22", "Mark", "Mark (Streetlights Remix)"],
+    ["luke-overview-explainer-streetlights-remix", "qP6VcRzGVxI", "16:29", "Luke", "Luke (Streetlights Remix)"],
+    ["john-overview-explainer-streetlights-remix", "N1bTsZpXqNM", "17:14", "John", "John (Streetlights Remix)"],
+    ["acts-overview-explainer-streetlights-remix", "s_W4pObqvus", "15:45", "Acts", "Acts (Streetlights Remix)"],
+    ["romans-overview-explainer-streetlights-remix", "T8Lf1THjpoU", "16:39", "Romans", "Romans (Streetlights Remix)"],
+    ["1-corinthians-overview-explainer-streetlights-remix", "7-XilyXDqYI", "9:12", "1 Corinthians", "1 Corinthians (Streetlights Remix)"],
+    ["2-corinthians-overview-explainer-streetlights-remix", "jLNHV65wN5s", "9:25", "2 Corinthians", "2 Corinthians (Streetlights Remix)"],
+    ["galatians-overview-explainer-streetlights-remix", "WtHMG5ALvrI", "9:34", "Galatians", "Galatians (Streetlights Remix)"],
+    ["ephesians-overview-explainer-streetlights-remix", "peTuqOzX3Kk", "9:39", "Ephesians", "Ephesians (Streetlights Remix)"],
+    ["philippians-overview-explainer-streetlights-remix", "OtHJ9sQqxsI", "9:45", "Philippians", "Philippians (Streetlights Remix)"],
+    ["colossians-overview-explainer-streetlights-remix", "TOqFrDwFPcY", "9:45", "Colossians", "Colossians (Streetlights Remix)"],
+    ["1-thessalonians-overview-explainer-streetlights-remix", "knd0p6lHx1U", "7:52", "1 Thessalonians", "1 Thessalonians (Streetlights Remix)"],
+    ["2-thessalonians-overview-explainer-streetlights-remix", "VlE6toEugNo", "7:39", "2 Thessalonians", "2 Thessalonians (Streetlights Remix)"],
+    ["1-timothy-overview-explainer-streetlights-remix", "9ecLk5ndCFo", "9:47", "1 Timothy", "1 Timothy (Streetlights Remix)"],
+    ["2-timothy-overview-explainer-streetlights-remix", "TRQLVwSqSCo", "8:10", "2 Timothy", "2 Timothy (Streetlights Remix)"],
+    ["titus-overview-explainer-streetlights-remix", "sebzaVqFzRA", "8:53", "Titus", "Titus (Streetlights Remix)"],
+    ["philemon-overview-explainer-streetlights-remix", "Cgx6smp2qkQ", "7:07", "Philemon", "Philemon (Streetlights Remix)"],
+    ["hebrews-overview-explainer-streetlights-remix", "mZ2xyA9CQ4w", "8:54", "Hebrews", "Hebrews (Streetlights Remix)"],
+    ["james-overview-explainer-streetlights-remix", "f8876qOdcw0", "8:50", "James", "James (Streetlights Remix)"],
+    ["1-peter-overview-explainer-streetlights-remix", "fuAc_eKFdIg", "8:29", "1 Peter", "1 Peter (Streetlights Remix)"],
+    ["2-peter-overview-explainer-streetlights-remix", "VKZPhOcVQhw", "8:38", "2 Peter", "2 Peter (Streetlights Remix)"],
+    ["1-3-john-overview-explainer-streetlights-remix", "RlQZAEw0m3k", "10:10", "1 John;2 John;3 John", "1, 2 & 3 John (Streetlights Remix)"],
+    ["jude-overview-explainer-streetlights-remix", "atIzTh_ysKY", "8:20", "Jude", "Jude (Streetlights Remix)"],
+    ["revelation-overview-explainer-streetlights-remix", "7zXd5Ybi0p8", "24:06", "Revelation", "Revelation (Streetlights Remix)"],
+    ["city-theme-video-streetlights-remix", "i7kIlPxYI8c", "6:57", "Genesis 4;Genesis 11;Psalm 48;Jeremiah 29;Revelation 18;Revelation 21", "The City (Streetlights Remix)"],
+    ["public-reading-scripture-theme-video-streetlights-remix", "SO_JFCKhD7Y", "3:22", "Deuteronomy 31;Joshua 8;Nehemiah 8;Luke 4;1 Timothy 4", "Public Reading of Scripture (Streetlights Remix)"],
+    ["god-theme-video-streetlights-remix", "JIlbN34x4QE", "8:08", "Genesis 1;Deuteronomy 6;John 1;1 Corinthians 8", "God (Streetlights Remix)"],
+    ["law-theme-video-streetlights-remix", "tnmWrY9YYjM", "5:56", "Exodus 20-23;Deuteronomy 5-6;Psalm 119;Matthew 5;Romans 7;Galatians 3", "The Law (Streetlights Remix)"],
+    ["messiah-theme-video-streetlights-remix", "6AwiBbRfI8k", "5:40", "Genesis 3;2 Samuel 7;Psalm 2;Isaiah 9;Isaiah 11;Micah 5;Matthew 1-2;Mark 8;John 20", "The Messiah (Streetlights Remix)"],
+    ["temple-theme-video-streetlights-remix", "N9vgEE5dtb0", "4:37", "Exodus 25;Exodus 40;1 Kings 6-8;Ezra 3;John 2;1 Corinthians 3;1 Corinthians 6;Ephesians 2;Revelation 21", "Temple (Streetlights Remix)"],
+    ["justice-theme-video-streetlights-remix", "8x4mRVe6TTQ", "6:05", "Deuteronomy 16;Psalm 82;Proverbs 31;Isaiah 1;Amos 5;Micah 6;James 2", "Justice (Streetlights Remix)"],
+    ["holy-spirit-theme-video-streetlights-remix", "dmKo8HVPDpk", "4:09", "Genesis 1;Numbers 11;Ezekiel 36-37;Joel 2;Luke 3;John 14-16;Acts 2;Acts 10;Romans 8;Galatians 5;1 Corinthians 12", "Holy Spirit (Streetlights Remix)"],
+    ["eternal-life-theme-video-streetlights-remix", "Av_UW8uL-2A", "5:29", "John 3;John 6;John 10-11;John 17;Romans 6;1 John 5", "Eternal Life (Streetlights Remix)"],
+    ["gospel-kingdom-theme-video-streetlights-remix", "7zIFBKccjHA", "5:10", "Isaiah 52;Matthew 4-5;Matthew 13;Mark 1;Luke 4;Acts 28", "Gospel of the Kingdom (Streetlights Remix)"],
+    ["last-will-be-first-theme-video-streetlights-remix", "pHR-F5TIUNs", "5:15", "Matthew 19-20;Mark 9-10;Luke 13-14;Philippians 2", "The Last Will Be First (Streetlights Remix)"],
+  ], "bibleproject", { coCreator: streetlights });
   add("Old Testament", [
     ["sg-genesis", "zIJBhEAIzj4", "11:11", "Genesis", undefined, "genesis"],
     ["sg-exodus", "TSNrwr6UFmo", "15:18", "Exodus", undefined, "exodus"],

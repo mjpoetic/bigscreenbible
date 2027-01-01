@@ -26,12 +26,24 @@ for (const video of videos) {
   assert.ok(!slugs.has(video.id), video.id);
   slugs.add(video.id);
 }
-assert.equal(videos.length, 207);
-assert.equal(new Set(videos.map(item => item.youtube)).size, 203);
+assert.equal(videos.length, 322);
+assert.equal(new Set(videos.map(item => item.youtube)).size, 312);
 for (const video of videos) {
   const matches = videos.filter(item => item.youtube === video.youtube);
   if (matches.length > 1) assert.ok(video.episode && matches.every(item => item.episode === video.episode));
 }
+assert.equal(videos.find(item => item.id === "gospel-acts-1").youtube, "JQhkWmFJKnA");
+assert.equal(videos.find(item => item.id === "generosity").youtube, "62CliEkRCso");
+assert.equal(videos.find(item => item.id === "matthew-5-3-16-beatitudes").youtube, "W9fR7sHw9Y8");
+assert.equal(videos.find(item => item.id === "matthew-5-17-20-righteousness-and-jesus-bible").youtube, "Bpk-sI4MY58");
+assert.equal(videos.find(item => item.id === "matthew-6-9-13-prayer-jesus").youtube, "n_vEB11XKSE");
+assert.equal(videos.find(item => item.id === "chaos-dragon").duration, "6:36");
+assert.equal(videos.find(item => item.id === "holy-spirit").duration, "7:33");
+assert.equal(videos.find(item => item.id === "looking-back-on-the-10-commandments").youtube, "O1nDieIu8Xc");
+assert.equal(videos.filter(item => item.category === "Streetlights Remix").length, 36);
+assert.ok(videos.filter(item => item.category === "Streetlights Remix").every(item => item.coCreator?.name === "STREETLIGHTS"));
+assert.equal(providerFor(videos.find(item => item.id === "how-to-read-the-bible-overview")).pageUrl(videos.find(item => item.id === "how-to-read-the-bible-overview")), "https://www.youtube.com/playlist?list=PLH0Szn1yYNedn4FbBMMtOlGN-BPLQ54IH");
+assert.equal(providerFor(videos.find(item => item.id === "matthew-5-9-12-peacemaking")).pageUrl(videos.find(item => item.id === "matthew-5-9-12-peacemaking")), "https://www.youtube.com/@bibleproject");
 assert.equal(forChapter("Genesis 1")[0].youtube, "GQI72THyO5I");
 assert.ok(forChapter("Genesis 1").some(item => item.id === "sg-genesis" && item.youtube === "zIJBhEAIzj4"));
 const revSg = forChapter("Revelation 1").find(item => item.id === "sg-revelation");

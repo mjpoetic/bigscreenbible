@@ -56,7 +56,7 @@ async function checkMenu(page, name) {
   await menu.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   assert.equal(await page.getAttribute("#bvCategoryToggle", "aria-expanded"), "true");
   assert.equal(await menu.getAttribute("role"), "listbox");
-  assert.equal(await menu.getByRole("option").count(), 7);
+  assert.equal(await menu.getByRole("option").count(), 17);
   assert.ok(await menu.evaluate(el => {
     const rect = el.getBoundingClientRect();
     return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
@@ -131,12 +131,12 @@ try {
     assert.equal((await page.innerText("#bv-title")).trim(), "Videos");
     assert.equal(await frame.count(), 0);
     assert.equal(await page.getAttribute("[data-collection=Library]", "aria-pressed"), "true");
-    assert.equal(await page.locator(".bv-row").count(), 207);
+    assert.equal(await page.locator(".bv-row").count(), 322);
     await page.click('[data-source="spokengospel"]');
     assert.equal(await page.locator(".bv-row").count(), 58);
     assert.equal(await page.locator(".bv-row .bv-creator-link").first().getAttribute("href"), "https://www.spokengospel.com/");
     await page.click('[data-source=""]');
-    assert.equal(await page.locator(".bv-row").count(), 207);
+    assert.equal(await page.locator(".bv-row").count(), 322);
     const category = page.locator("#bvCategoryToggle");
     await category.press("ArrowDown");
     await checkMenu(page, "types-" + width);
@@ -144,8 +144,8 @@ try {
     await page.waitForSelector("#bvCategoryMenu [aria-selected=true]:focus");
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    assert.equal(await category.getAttribute("aria-label"), "Filter by video category, How to Read the Bible");
-    assert.equal(await page.textContent(".bv-results h3"), "How to Read the Bible");
+    assert.equal(await category.getAttribute("aria-label"), "Filter by video category, Streetlights Remix");
+    assert.equal(await page.textContent(".bv-results h3"), "Streetlights Remix");
     await category.click();
     await page.waitForSelector("#bvCategoryMenu [aria-selected=true]:focus");
     await page.keyboard.press("Escape");
@@ -258,13 +258,13 @@ try {
   await phone.click(".shared-passage-reader .bv-open");
   await capture(phone, "small-direct");
   await phone.click("[data-collection=Library]");
-  assert.equal(await phone.locator(".bv-row").count(), 207);
+  assert.equal(await phone.locator(".bv-row").count(), 322);
   assert.equal(await phone.locator(".bv-dialog iframe").count(), 0);
   await capture(phone, "small-video");
   await phone.tap("#bvCategoryToggle");
   await checkMenu(phone, "small-types");
   await phone.tap('[data-settings-choice-value="Themes"]');
-  assert.equal(await phone.locator(".bv-row").count(), 31);
+  assert.equal(await phone.locator(".bv-row").count(), 32);
   await phone.fill(".bv-filter input", "image of god");
   assert.equal(await phone.locator(".bv-row").count(), 1);
   await phone.click(".bv-watch");
