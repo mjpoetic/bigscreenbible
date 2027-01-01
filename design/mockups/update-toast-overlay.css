@@ -1,0 +1,606 @@
+/* =========================================================================
+   Mockup-only overlay styles for previewing the proposed update notice
+   toaster directly inside the real, unmodified Big Screen Bible interface.
+   Production stylesheets are never touched.
+   ========================================================================= */
+
+/* Hide the legacy #appUpdateNotice only while the mockup toaster is active.
+   Turning on "Show current notice (compare)" removes this attribute so the
+   literal production notice renders untouched. */
+html[data-ut-mockup-active="true"] #appUpdateNotice {
+  display: none !important;
+}
+
+/* =========================================================================
+   Proposed Update Notice Toaster Pill
+   Mirrors .offline-reader-status geometry, glass, and motion curves
+   from assets/bible-app.css (lines 25504-25596).
+   ========================================================================= */
+#utMockupToast {
+  --ut-scale: 1;
+  --ut-bg: rgba(22, 29, 40, 0.86);
+  --ut-border: rgba(255, 255, 255, 0.22);
+  --ut-ink: #ffffff;
+  --ut-muted: rgba(255, 255, 255, 0.7);
+  --ut-accent: #7ab3ff;
+  --ut-accent-bg: rgba(103, 167, 255, 0.19);
+  --ut-accent-bg-hover: rgba(103, 167, 255, 0.3);
+  --ut-ghost-hover: rgba(255, 255, 255, 0.11);
+  --ut-ring: #ffffff;
+  --ut-dot-cutout: #192231;
+  --ut-shadow: 0 6px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --ut-blur: blur(16px);
+
+  position: fixed;
+  z-index: 395;
+  bottom: 53px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 1px solid var(--ut-border);
+  border-radius: 26px;
+  background: var(--ut-bg);
+  -webkit-backdrop-filter: var(--ut-blur);
+  backdrop-filter: var(--ut-blur);
+  box-shadow: var(--ut-shadow);
+  color: var(--ut-ink);
+  font: 500 14px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  max-width: calc(100vw - 16px);
+  will-change: width, height, padding, transform, opacity;
+}
+
+#utMockupToast *,
+#utMockupToast *::before,
+#utMockupToast *::after {
+  box-sizing: border-box;
+}
+
+/* Optional Adaptive Glass surface: inherits the real app's active theme */
+#utMockupToast[data-surface="adaptive"] {
+  --ut-bg: linear-gradient(145deg, var(--glass-reflection, rgba(255, 255, 255, 0.16)), transparent 62%),
+    var(--glass-fill, color-mix(in srgb, var(--panel, #fff) 84%, transparent));
+  --ut-border: var(--glass-edge, var(--line, rgba(0, 0, 0, 0.16)));
+  --ut-ink: var(--glass-ink, var(--ink, #141815));
+  --ut-muted: color-mix(in srgb, var(--glass-ink, var(--ink, #141815)) 66%, transparent);
+  --ut-accent: var(--teal, #1f5f9c);
+  --ut-accent-bg: color-mix(in srgb, var(--teal, #1f5f9c) 17%, transparent);
+  --ut-accent-bg-hover: color-mix(in srgb, var(--teal, #1f5f9c) 26%, transparent);
+  --ut-ghost-hover: color-mix(in srgb, var(--glass-ink, var(--ink, #141815)) 9%, transparent);
+  --ut-ring: var(--teal, #1f5f9c);
+  --ut-dot-cutout: var(--glass-solid, var(--panel, #ffffff));
+  --ut-shadow: var(--glass-shadow, 0 8px 24px rgba(0, 0, 0, 0.18));
+  --ut-blur: var(--glass-blur, blur(20px) saturate(145%));
+}
+
+#utMockupToast[data-position="right"] {
+  left: auto;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  transform: translateX(0);
+}
+
+/* Variant A — Single-Row Minimal Pill (recommended) */
+#utMockupToast[data-variant="single"] {
+  grid-template-columns: 44px 1fr max-content max-content;
+  column-gap: 4px;
+  width: 280px;
+  height: 50px;
+  padding: 2px;
+}
+#utMockupToast[data-variant="single"] .ut-toggle { grid-column: 1; grid-row: 1; }
+#utMockupToast[data-variant="single"] .ut-label { grid-column: 2; grid-row: 1; }
+#utMockupToast[data-variant="single"] .ut-action { grid-column: 3; grid-row: 1; }
+#utMockupToast[data-variant="single"] .ut-later { grid-column: 4; grid-row: 1; }
+
+/* Variant B — Offline Twin (compact 1-row → 2-row options on tap) */
+#utMockupToast[data-variant="twin"] {
+  grid-template-columns: 44px 1fr max-content;
+  column-gap: 6px;
+  width: 248px;
+  height: 50px;
+  padding: 2px;
+}
+#utMockupToast[data-variant="twin"].is-options {
+  width: 274px;
+  height: 102px;
+  padding: 6px;
+  grid-template-rows: 44px 44px;
+}
+
+/* Variant C — Two-Row Action Toast (upfront Update now & Later) */
+#utMockupToast[data-variant="offer"] {
+  grid-template-columns: 44px 1fr max-content;
+  grid-template-rows: 44px 44px;
+  column-gap: 6px;
+  width: 274px;
+  height: 102px;
+  padding: 6px;
+}
+
+/* Collapsed 50×50 bubble across all three variants */
+#utMockupToast.is-compact {
+  width: 50px !important;
+  height: 50px !important;
+  padding: 2px !important;
+  grid-template-rows: 44px !important;
+}
+
+/* Updating busy state */
+#utMockupToast.is-updating {
+  grid-template-columns: 44px 1fr !important;
+  grid-template-rows: 44px !important;
+  column-gap: 4px !important;
+  width: 156px !important;
+  height: 50px !important;
+  padding: 2px 14px 2px 2px !important;
+}
+#utMockupToast.is-updating .ut-toggle { grid-column: 1; grid-row: 1; }
+#utMockupToast.is-updating .ut-label { grid-column: 2; grid-row: 1; }
+
+/* Controls inside the pill */
+#utMockupToast .ut-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ut-accent);
+  cursor: pointer;
+  align-self: start;
+  transition: background-color 140ms ease;
+}
+#utMockupToast .ut-toggle:hover { background: var(--ut-ghost-hover); }
+
+#utMockupToast .ut-dot {
+  position: absolute;
+  top: 10px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ut-accent);
+  box-shadow: 0 0 0 2px var(--ut-dot-cutout);
+  transition: opacity 160ms ease, transform 180ms ease;
+}
+#utMockupToast.is-updating .ut-dot {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+#utMockupToast .ut-icon {
+  width: 19px;
+  height: 19px;
+}
+#utMockupToast.is-updating .ut-icon {
+  animation: ut-spin 850ms linear infinite;
+}
+@keyframes ut-spin { to { transform: rotate(360deg); } }
+
+#utMockupToast .ut-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--ut-ink);
+}
+#utMockupToast .ut-sub {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--ut-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+#utMockupToast[data-variant="single"] .ut-sub,
+#utMockupToast[data-variant="twin"]:not(.is-options) .ut-sub,
+#utMockupToast.is-updating .ut-sub {
+  display: none;
+}
+
+#utMockupToast[data-variant="offer"] .ut-label,
+#utMockupToast[data-variant="twin"].is-options .ut-label {
+  grid-column: 2 / -1;
+  grid-row: 1;
+}
+#utMockupToast[data-variant="offer"] .ut-action,
+#utMockupToast[data-variant="twin"].is-options .ut-action {
+  grid-column: 3;
+  grid-row: 2;
+}
+#utMockupToast[data-variant="offer"] .ut-later,
+#utMockupToast[data-variant="twin"].is-options .ut-later {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  color: var(--ut-ink);
+  justify-content: center;
+}
+
+#utMockupToast .ut-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--ut-accent-bg);
+  color: var(--ut-accent);
+  font: 700 14px system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+#utMockupToast .ut-action:hover:not(:disabled) { background: var(--ut-accent-bg-hover); }
+#utMockupToast .ut-action:active:not(:disabled) { transform: scale(0.97); }
+#utMockupToast .ut-action:disabled { opacity: 0.72; cursor: default; }
+
+#utMockupToast .ut-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ut-muted);
+  font: 500 14px system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+#utMockupToast .ut-later:hover {
+  background: var(--ut-ghost-hover);
+  color: var(--ut-ink);
+}
+
+#utMockupToast[data-variant="single"] .ut-later {
+  padding: 0;
+  width: 40px;
+  min-width: 40px;
+}
+#utMockupToast[data-variant="single"] .ut-later-text { display: none; }
+#utMockupToast[data-variant="offer"] .ut-later-icon,
+#utMockupToast[data-variant="twin"] .ut-later-icon { display: none; }
+
+#utMockupToast button:focus-visible {
+  outline: 2px solid var(--ut-ring);
+  outline-offset: -3px;
+}
+
+#utMockupToast.is-compact > :not(.ut-toggle) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#utMockupToast[hidden],
+#utMockupToast [hidden] {
+  display: none !important;
+}
+
+#utMockupToast .ut-progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+#utMockupToast.is-updating .ut-progress { opacity: 1; }
+#utMockupToast .ut-progress::after {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ut-accent);
+  animation: ut-progress-slide 1.1s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+@keyframes ut-progress-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+@media (max-width: 340px) {
+  #utMockupToast[data-variant="single"] {
+    width: 270px;
+    column-gap: 2px;
+  }
+  #utMockupToast[data-variant="single"] .ut-action {
+    padding: 0 10px;
+  }
+}
+
+/* Choreographed transitions (exact curves from offline toast 9fd40a9a) */
+html:not([data-ut-motion="reduce"]) #utMockupToast {
+  transition:
+    width calc(400ms * var(--ut-scale)) cubic-bezier(.4, 0, .2, 1),
+    height calc(400ms * var(--ut-scale)) cubic-bezier(.4, 0, .2, 1),
+    padding calc(400ms * var(--ut-scale)) cubic-bezier(.4, 0, .2, 1),
+    bottom calc(300ms * var(--ut-scale)) cubic-bezier(.4, 0, .2, 1);
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-arriving[data-position="center"] {
+  animation: ut-arrive-center calc(320ms * var(--ut-scale)) cubic-bezier(.2, .75, .25, 1) both;
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-arriving[data-position="right"] {
+  animation: ut-arrive-right calc(320ms * var(--ut-scale)) cubic-bezier(.2, .75, .25, 1) both;
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-exiting[data-position="center"] {
+  animation: ut-exit-center calc(220ms * var(--ut-scale)) cubic-bezier(.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-exiting[data-position="right"] {
+  animation: ut-exit-right calc(220ms * var(--ut-scale)) cubic-bezier(.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast > :not(.ut-toggle):not(.ut-progress) {
+  transition: opacity calc(170ms * var(--ut-scale)) ease-out calc(190ms * var(--ut-scale));
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-compact > :not(.ut-toggle):not(.ut-progress) {
+  transition:
+    opacity calc(100ms * var(--ut-scale)) ease-in,
+    visibility 0s calc(100ms * var(--ut-scale));
+}
+html:not([data-ut-motion="reduce"]) #utMockupToast.is-options > :not(.ut-toggle):not(.ut-progress) {
+  animation: ut-offer-fade calc(400ms * var(--ut-scale)) ease-out;
+}
+
+@keyframes ut-arrive-center {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes ut-arrive-right {
+  from { opacity: 0; transform: translate(0, 10px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes ut-exit-center {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+}
+@keyframes ut-exit-right {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(0, 10px) scale(0.96); }
+}
+@keyframes ut-offer-fade {
+  0%, 48% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #utMockupToast,
+  #utMockupToast * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+html[data-ut-motion="reduce"] #utMockupToast,
+html[data-ut-motion="reduce"] #utMockupToast * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Reduced transparency / high contrast fallback matching liquid-glass.css */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  #utMockupToast {
+    background: #161d28;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #utMockupToast[data-surface="adaptive"] {
+    background: var(--glass-solid, var(--panel, #fff));
+  }
+}
+
+/* Simulated offline pill (reuses exact production .offline-reader-status) */
+#utMockupOfflineSample[hidden] {
+  display: none !important;
+}
+
+/* =========================================================================
+   Minimal Floating Mockup Control Panel (stays completely out of the way)
+   ========================================================================= */
+#utMockupPanelWrap {
+  position: fixed;
+  z-index: 480;
+  top: 64px;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font: 500 12px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+
+#utMockupPanelWrap > * {
+  pointer-events: auto;
+}
+
+#utMockupPanelToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 23, 34, 0.84);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #f3f7ff;
+  font: 600 12px system-ui, -apple-system, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+#utMockupPanelToggle:hover {
+  background: rgba(22, 32, 48, 0.94);
+}
+#utMockupPanelToggle:focus-visible {
+  outline: 2px solid #7ab3ff;
+  outline-offset: 2px;
+}
+#utMockupPanelToggle .ut-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7ab3ff;
+}
+
+#utMockupPanel {
+  width: 294px;
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  padding: 9px 11px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 20, 30, 0.92);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: #eef3fc;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.44);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#utMockupPanel[hidden] { display: none !important; }
+#utMockupPanel * { box-sizing: border-box; }
+
+.utp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.utp-head strong { font-size: 12.5px; font-weight: 650; }
+.utp-state {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9ec6ff;
+  background: rgba(103, 167, 255, 0.16);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.utp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.utp-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(238, 243, 252, 0.58);
+}
+.utp-label span:last-child {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.utp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.utp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.utp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef3fc;
+  font: 550 11.2px system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.utp-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.utp-btn.active {
+  border-color: #7ab3ff;
+  background: rgba(103, 167, 255, 0.22);
+  color: #b7d7ff;
+}
+.utp-btn.primary {
+  background: #67a7ff;
+  border-color: #67a7ff;
+  color: #071a33;
+  font-weight: 700;
+}
+.utp-btn:focus-visible { outline: 2px solid #7ab3ff; outline-offset: 1px; }
+
+.utp-timer-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.utp-timer-fill {
+  height: 100%;
+  width: 0%;
+  background: #7ab3ff;
+  transition: width 120ms linear;
+}
+
+.utp-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: rgba(238, 243, 252, 0.9);
+  padding: 2px 2px;
+  cursor: pointer;
+}
+.utp-toggle input {
+  accent-color: #67a7ff;
+  margin: 0;
+  cursor: pointer;
+}
+
+.utp-note {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: rgba(238, 243, 252, 0.62);
+  line-height: 1.4;
+}
+
+/* On narrow phones, dock the open panel comfortably near top-right */
+@media (max-width: 640px) {
+  #utMockupPanelWrap {
+    top: 62px;
+    right: 8px;
+    transform: none;
+  }
+}

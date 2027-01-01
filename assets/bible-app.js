@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.1": [
+      "Saved the original update notification designs for reference. The Reader and Admin Dashboard previews are unchanged.",
+    ],
     "2026.12.31.3": [
       "In the updated iOS Share Extension, tap Aa to adjust text size. Bookmark selected verses as a range or choose Bookmark each verse from the More menu.",
       "In iOS 1.1.1, choose your Share Extension Bible and offline fallback in Sharing & Printing. Search by language or version and read from all 13 offline Bibles.",
