@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.2": [
+      "Copyright notices in About, Privacy Policy and Terms of Service now update each year.",
+    ],
     "2027.01.01.1": [
       "Saved the original update notification designs for reference. The Reader and Admin Dashboard previews are unchanged.",
     ],
@@ -32909,6 +32912,7 @@ function shortcutOverlay() {
 
 function aboutMenuOverlay() {
   if (!state.aboutMenuOpen) return "";
+  const copyrightYear = new Date().getFullYear();
   return `
     <section class="about-menu-overlay open">
       <div class="about-menu-card" id="aboutMenuDialog" role="dialog" aria-modal="true" aria-labelledby="aboutMenuTitle" tabindex="-1">
@@ -32936,7 +32940,7 @@ function aboutMenuOverlay() {
           </a>
         </nav>
         <div class="about-menu-rights">
-          <strong>© 2026 Big Screen Bible. All rights reserved.</strong>
+          <strong>© 2026${copyrightYear > 2026 ? `–${copyrightYear}` : ""} Big Screen Bible. All rights reserved.</strong>
           <span>Scripture text and third-party materials remain subject to their respective copyrights and licenses.</span>
         </div>
       </div>
