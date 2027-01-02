@@ -32,7 +32,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=20260713-refined" />
     <link rel="manifest" href="../site.webmanifest?v=20260713-refined" />
     <meta name="theme-color" content="#111d37" />
-    <script src="../assets/theme-catalog.js?v=2027.01.01.8"></script>
+    <script src="../assets/theme-catalog.js?v=2027.01.02.1"></script>
     <link rel="preload" href="../assets/fonts/cinzel-900-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,8 +43,8 @@
     <script>
       window.BigScreenBibleThemeCatalog.watchStoredTheme();
     </script>
-    <link rel="stylesheet" href="../assets/bible-app.css?v=2027.01.01.8" />
-    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2027.01.01.8" />
+    <link rel="stylesheet" href="../assets/bible-app.css?v=2027.01.02.1" />
+    <link rel="stylesheet" href="../assets/liquid-glass.css?v=2027.01.02.1" />
   </head>
   <body class="about-body">
     <a class="skip-link" href="#main-content">Skip to policy</a>
@@ -67,7 +67,7 @@
         <header class="policy-header">
           <p class="about-eyebrow">Big Screen Bible</p>
           <h1>Privacy Policy</h1>
-          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: December 29, 2026</span></p>
+          <p class="policy-dates"><span>Effective: July 13, 2026</span><span>Last updated: January 2, 2027</span></p>
           <div class="policy-summary">
             <p class="about-lead">Big Screen Bible is a Bible reader, study workspace, Scripture display tool, and Bible games experience. You can use its main reading features without creating an account.</p>
             <p>This policy explains what information the application handles, why it is used, and the choices available to you.</p>
@@ -122,7 +122,7 @@
           <p>When you connect devices using the same account, Supabase Realtime carries display names, commands, Scripture references, visible Scripture text and layout, and playback status over a private account channel. Saved presentation queues stay on the device where you created them.</p>
 
           <h3>Optional Voice Recall</h3>
-          <p>When you tap Speak in Memorize, supported phones use on-device English speech recognition. Big Screen Bible does not save or upload your audio or transcript. You can also type. Your keyboard’s dictation feature follows your keyboard provider’s settings.</p>
+          <p>When you tap Speak in Memorize or Scripture for You, supported devices use on-device English speech recognition. Big Screen Bible does not save or upload your audio or transcript. You can also type. Your keyboard’s dictation feature follows your keyboard provider’s settings.</p>
 
           <h3>Account and sign-in information</h3>
           <p>If you create an email-and-password account, your email address and password are sent to Supabase Auth for account creation and sign-in. Supabase assigns a user ID and records the sign-in provider. Big Screen Bible's sync table uses the Supabase user ID; it does not contain your password.</p>
@@ -171,6 +171,7 @@
           <p>Book Sprint best times and certain interface-only state are currently kept on the device and are not included in the cloud-sync record.</p>
 
           <h3>Requests to remote Bible services</h3>
+          <p>Scripture for You matches your words on this device. Its dedicated field and personal phrases recognized by Bible Search are excluded from search history and remote search. Ordinary Bible Search can miss personal phrases, so use the dedicated field for private questions. Opening passages can update reading history. Online Bible text and audio still request the selected passages.</p>
           <p>When you use a remotely supplied Bible translation or remote search, the requested Scripture reference, translation, or search text is sent through a Supabase Edge Function to the relevant Bible provider. When an API.Bible translation is viewed, the app also sends the provider's FUMS usage token through API.Bible's required reporting script. If you are signed in, the current code configures that reporting script with your Supabase user ID.</p>
           <p>Service providers that deliver the website or a requested feature may receive ordinary technical request information, such as an IP address, browser or device details, and request time. Big Screen Bible does not add its own general-purpose analytics tracker.</p>
         </section>
@@ -284,7 +285,7 @@
           <a href="../terms/">Terms of Service</a>
         </nav>
       </footer>
-      <script src="../assets/copyright-year.js?v=2027.01.01.8"></script>
+      <script src="../assets/copyright-year.js?v=2027.01.02.1"></script>
     </main>
   </body>
 </html>

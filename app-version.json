@@ -1,5 +1,7 @@
 {
-  "version": "2027.01.01.8",
-  "priority": "routine",
-  "announcements": {}
+  "version": "2027.01.02.1",
+  "priority": "feature",
+  "announcements": {
+    "feature": "2027.01.02.1"
+  }
 }

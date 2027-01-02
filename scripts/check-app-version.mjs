@@ -22,6 +22,8 @@ const releaseManagedFiles = [
   "assets/crossrefs.js",
   "assets/search-query.js",
   "assets/topics.js",
+  "assets/scripture-for-you-data.js",
+  "assets/scripture-for-you.js",
   "assets/bible-videos.js",
   "assets/bible-videos.css",
   "assets/video-catalog.js",

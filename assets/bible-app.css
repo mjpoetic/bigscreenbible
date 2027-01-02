@@ -34383,3 +34383,69 @@ body:has(#audioBible.audio-playing) .rail[data-indicators=true] :is([data-sideba
   to { opacity: 1; transform: none; }
 }
 @keyframes sidebar-dim { from { opacity: 0; } }
+
+/* Scripture for You shares the Reader and presentation palettes. */
+.care-card, .care-invite, .care-form, .care-directory {
+  --care-accent: color-mix(in srgb, #cd4674 58%, var(--ink));
+  --care-edge: color-mix(in srgb, #cd4674 25%, var(--line));
+  color: var(--ink);
+  text-align: start;
+  font: 15px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.care-card, button.care-invite, .topic-dialog button.care-invite {
+  background: linear-gradient(145deg, color-mix(in srgb, #e96693 11%, var(--panel)), var(--panel) 64%);
+  border: 1px solid var(--care-edge);
+  border-radius: 18px;
+  padding: 15px;
+  margin: 8px 0;
+  width: 100%;
+  min-width: 0;
+}
+button.care-invite, .care-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--care-accent);
+}
+button.care-invite { padding: 10px 14px; min-height: 52px; cursor: pointer; }
+button.care-invite:hover, .topic-dialog button.care-invite:hover { border-color: var(--care-accent); color: var(--care-accent); }
+.care-invite small { display: block; font-size: 14px; font-weight: 500; color: var(--ink); }
+.care-invite svg, .care-brand svg { width: 21px; height: 21px; flex: none; }
+.care-invite svg:last-child { margin-inline-start: auto; width: 16px; }
+.care-brand { font-size: 13px; margin-bottom: 8px; }
+.care-card h3, .care-form label { display: block; margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.care-card h4 { font-size: 15px; margin: 14px 0 0; }
+.care-card p { color: var(--ink); font: inherit; margin: 6px 0 12px; }
+.care-reading { margin: 14px 0; }
+.care-reading strong { color: var(--teal-dark); font-size: 14px; }
+care-verse { display: block; margin: 6px 0; font-size: 14px; }
+care-verse blockquote { font: 18px/1.46 Georgia, serif; margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--care-edge); }
+.care-card summary, .care-directory summary { cursor: pointer; padding: 10px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.care-card details:last-of-type { font-size: 14px; }
+.care-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 9px 0; }
+.care-links button.search-filter-chip { white-space: normal; height: auto; max-width: 100%; min-height: 36px; padding: 6px 10px; font-size: 14px; }
+.care-links svg { width: 16px; height: 16px; }
+.care-card small, .care-form small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.care-support { margin: 12px 0; padding: 14px; background: var(--soft); border-radius: 14px; }
+.care-support a { color: var(--teal-dark); text-decoration: underline; font-weight: 700; }
+.care-form { display: grid; gap: 10px; margin-top: 14px; }
+.care-form textarea {
+  resize: vertical; width: 100%; font: 16px/1.45 system-ui, sans-serif; padding: 12px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: inherit;
+}
+.care-form textarea:focus { outline: 2px solid var(--teal); }
+.topic-dialog .care-form button { background: var(--teal); color: var(--accent-ink); min-height: 44px; font-size: 16px; }
+.topic-dialog footer[hidden] { display: none; }
+.topic-dialog [data-care-exit] { margin-inline-end: 6px; }
+.topic-dialog:has(.care-card) .care-card { margin-top: 14px; }
+@media (max-width: 480px) {
+  .topic-dialog:has(.care-card) .topic-list { padding-inline: 10px; }
+  .care-card { padding: 12px; }
+}
+.care-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.care-actions [type="submit"] { flex: 1 1 auto; }
+.topic-dialog .care-form [data-care-speak] { background: var(--soft); color: var(--ink); }
+.topic-dialog .care-form [data-care-speak][aria-pressed="true"] { background: var(--care-accent); color: var(--panel); }
+.topic-dialog .care-form button:disabled { opacity: .6; }

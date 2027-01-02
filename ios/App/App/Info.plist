@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Listen while you recite a passage in Memorize. Audio is not saved.</string>
+	<string>Use the microphone to speak a question in Scripture for You or recite a passage in Memorize. Audio is not saved.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Transcribe your recitation on this device so you can check it against Scripture.</string>
+	<string>Transcribe questions and recitations on this device so you can review your words.</string>
 	<key>BSBNativePushAvailable</key>
 	<string>$(BSB_NATIVE_PUSH_AVAILABLE)</string>
 	<key>BSBPushEnvironment</key>

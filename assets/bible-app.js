@@ -4278,7 +4278,7 @@ function mobileFocusSearchResults() {
       <header class="mobile-focus-search-results-head">
         <div>
           <span>Search results</span>
-          <strong>${escapeHtml(state.searchResultsQuery)}</strong>
+          <strong>${state.scriptureSearch?.personal ? "Scripture for You" : escapeHtml(state.searchResultsQuery)}</strong>
         </div>
         <div class="search-results-actions">
           ${searchResultsClearControl()}
@@ -4303,7 +4303,7 @@ function presentationSearchResults() {
       <header class="mobile-focus-search-results-head">
         <div>
           <span>Search results</span>
-          <strong>${escapeHtml(state.searchResultsQuery)}</strong>
+          <strong>${state.scriptureSearch?.personal ? "Scripture for You" : escapeHtml(state.searchResultsQuery)}</strong>
         </div>
         <div class="search-results-actions">
           ${searchResultsClearControl()}
@@ -6821,6 +6821,11 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.1": [
+      "Open Scripture for You in Topical Bible or add it to your study sidebar. Explore 40 written reflections with passages, prayers, Bible stories and practical steps.",
+      "On supported devices, tap Speak in Scripture for You to dictate in English on your device. Review your words before choosing Find encouragement.",
+      "Bible Search recognizes personal phrases like “I don’t feel worthy.” Recognized personal searches stay out of search history and online search.",
+    ],
     "2027.01.01.8": [
       "Fixed a ring that stayed around the Big Screen Videos button after tapping or clicking to close the library.",
     ],
@@ -13187,6 +13192,7 @@ const sidebarTools = {
   Prayer: ["Prayer Wall", "View prayer requests.", "dove", "#7c3aed", 3],
   Audio: ["Audio Bible", "Listen to this chapter.", null, "#df204f", 3],
   Remote: ["Presenter Remote", "Control a Big Screen presentation.", "remote", "#2563eb", 3],
+  Encouragement: ["Scripture for You", "What’s on your heart?", "heart", "#be426b", 2],
 };
 const sidebarKey = "lw_sidebar";
 function sidebarDefaults() {
@@ -13198,7 +13204,7 @@ function readSidebar() {
   try {
     const saved = JSON.parse(localStorage.getItem(sidebarKey));
     const order = [...new Set([...saved.order, ...defaults.order])].filter(id => defaults.order.includes(id));
-    return { ...defaults, ...saved, order, hidden: saved.hidden.filter(id => order.includes(id)) };
+    return { ...defaults, ...saved, order, hidden: order.filter(id => saved.order.includes(id) ? saved.hidden.includes(id) : defaults.hidden.includes(id)) };
   } catch { return defaults; }
 }
 let sidebar = readSidebar();
@@ -13286,7 +13292,7 @@ function sidebarButtons() {
     Bookmarks: marked.Bookmarks && "Bookmarks in this chapter",
     Annotations: marked.Annotations && "Notes in this chapter",
   };
-  const actions = { Saved: "data-recent-list", Topics: "data-topics", Videos: "data-videos", Plans: 'data-mode="plans"',
+  const actions = { Encouragement: "data-care-start", Saved: "data-recent-list", Topics: "data-topics", Videos: "data-videos", Plans: 'data-mode="plans"',
     Prayer: 'data-mode="prayer-wall"', Audio: "data-audio-bible", Remote: "data-presenter-open" };
   let group;
   const buttons = sidebar.order.filter(id => !sidebar.hidden.includes(id)).map((id,index) => {
@@ -13497,15 +13503,15 @@ function crossReferencesPanel() {
 function searchScopeControls({ showResults = true, showClear = false } = {}) {
   const search = state.scriptureSearch;
   const query = showResults && state.searchResultsQuery;
-  const strong = query && normalizedSearchSource(state.searchResultsSource) === "scripture"
+  const strong = query && !search?.personal && normalizedSearchSource(state.searchResultsSource) === "scripture"
     ? strongSearchShortcutMarkup(query) : "";
-  const expand = query && search && !search.expanded && !state.searchPending;
+  const expand = query && search && !search.personal && !search.expanded && !state.searchPending;
   return `<div class="search-filter-row">
     <button class="search-filter-chip" type="button" data-search-scope-trigger data-search-scope-control data-search-scope="${normalizedSearchScope(state.searchScope)}" data-search-source="${escapeHtml(state.searchSource)}" aria-label="Choose search source, current ${escapeHtml(activeSearchSourceLabel())}" aria-haspopup="listbox" aria-expanded="false"><span data-search-scope-label>${escapeHtml(activeSearchSourceLabel())}</span><span aria-hidden="true">⌄</span></button>
     ${expand ? `<button class="search-filter-chip" type="button" data-expand-scripture-search
       title="Search across all Bible translations" aria-label="All Versions — search across all Bible translations" aria-busy="${Boolean(search.expanding)}" ${search.expanding ? "disabled" : ""}>
       ${search.expanding ? '<span class="search-translations-spinner" aria-hidden="true"></span>' : icons.layers}All Versions</button>` : ""}
-    <button type="button" class="search-filter-chip" data-topics data-topic-query="${escapeHtml(query || "")}" title="Topical Bible">${icons.compass}Topics</button>
+    <button type="button" class="search-filter-chip" data-topics data-topic-query="${escapeHtml(search?.personal ? "" : query || "")}" title="Topical Bible">${icons.compass}Topics</button>
     ${strong}
     ${showClear ? '<button class="search-filter-chip" type="button" data-clear-search-results>Clear results</button>' : ""}
   </div>`;
@@ -13527,6 +13533,11 @@ function openSearchTips() {
   dialog.addEventListener("keydown", event => event.stopPropagation());
   dialog.onclick = event => {
     event.stopPropagation();
+    if (event.target.closest("[data-care-start]")) {
+      dialog.close();
+      window.topicBrowser.open("", null, "", {});
+      return;
+    }
     const example = event.target.closest("[data-search-example]");
     if (example || event.target.closest("[data-close-tips]")) dialog.close();
     else if (event.target === dialog) {
@@ -29250,6 +29261,7 @@ function bindGotoButton(button) {
       closeLibrary: closeLibraryAfterNavigation,
       linkNavigation: button.dataset.linkNavigation === "true",
     });
+    if ("careListen" in button.dataset) window.scriptureForYou.listen();
   });
 }
 
@@ -30531,7 +30543,7 @@ function closeStudyPopup(immediate = false, restoreFocus = false) {
 
 function searchGuidanceMarkup() {
   const examples = ["Who built the ark?", "What is faith?", "What does the Bible say about anxiety?"];
-  return `<div class="search-guidance"><p>Ask a Bible question, enter a topic, or search remembered words.</p>
+  return `<div class="search-guidance">${window.scriptureForYou?.invitation() || ""}<p>Ask a Bible question, enter a topic, or search remembered words.</p>
     <div class="search-examples">${examples.map((query) => `<button type="button" class="ghost-btn" data-search-example="${escapeHtml(query)}">${escapeHtml(query)}</button>`).join("")}</div>
     <p class="muted">Some questions have an Answer from Scripture with a supporting passage. Other questions and topics return related passages. Meaning matches need an internet connection. Use quotation marks for an exact phrase.</p></div>`;
 }
@@ -30558,10 +30570,12 @@ function searchResultsMarkup() {
   const matchedAnswer = window.BigScreenBibleSearchQuery?.matchVerifiedAnswer(query, eligibleQuestions);
   const verifiedAnswer = matchedAnswer && referenceMatchesSearchScope(matchedAnswer.reference, scope, searchChapter) ? matchedAnswer : null;
   const search = state.scriptureSearch;
+  const encouragement = window.scriptureForYou?.card(search?.personal) || "";
+  if (search?.personal?.urgent) return encouragement;
   const translationLabel = search?.expanded ? "All translations" : search && translationDisplayCode(search.version);
   const translationMarkup = translationLabel ? `${escapeHtml(translationLabel)} · ` : "";
   const topics = window.topicBrowser?.results(query, scope, searchChapter) || "";
-  const emptyMarkup = !topics && !state.searchResults.length && !verifiedAnswer && !state.searchPending
+  const emptyMarkup = !encouragement && !topics && !state.searchResults.length && !verifiedAnswer && !state.searchPending
     ? `<div class="empty-state">No matches found in ${escapeHtml(scopeLabel)} for ${escapeHtml(query)}.</div>` : "";
   const answerMarkup = verifiedAnswer ? `
     <article class="verified-answer" aria-label="Answer from Scripture">
@@ -30597,6 +30611,7 @@ function searchResultsMarkup() {
     </article>`;
   }).join("")).join("");
   return `
+    ${encouragement}
     ${answerMarkup}
     ${topics}
     ${emptyMarkup}
@@ -39658,7 +39673,8 @@ async function runPhraseSearch(value, options = {}) {
   const scope = normalizedSearchScope(options.scope ?? state.searchScope);
   const searchChapter = normalizedSearchChapter(options.chapter ?? state.reference);
   const presentationResults = Boolean(options.presentationResults && state.mode === "big");
-  if (options.recordSearch !== false) rememberSearch({ query, source, scope, chapter: searchChapter });
+  const personal = globalThis.scriptureForYou?.analyze(query);
+  if (!personal && options.recordSearch !== false) rememberSearch({ query, source, scope, chapter: searchChapter });
   if (source === "notes") {
     searchRequestId += 1;
     clearInlineChapterSearchState();
@@ -39678,7 +39694,7 @@ async function runPhraseSearch(value, options = {}) {
     return;
   }
   if (source === "scripture" && scope === "chapter" && !options.showChapterResults
-    && !presentationResults && canFindInChapter(source, scope)) {
+    && !presentationResults && !personal?.urgent && canFindInChapter(source, scope)) {
     const closeFocusEditor = isMobileChapterFindLayout() && state.focusReferenceOpen;
     const sameSearch = activeInlineSearchQuery() === query
       && searchChapter === normalizedSearchChapter(state.reference);
@@ -39717,7 +39733,7 @@ async function runPhraseSearch(value, options = {}) {
   state.scriptureSearch = source === "scripture" ? {
     version: state.versions[0] || "BSB",
     criteria: parseSearchQuery(query),
-    query, scope, chapter: searchChapter,
+    query, scope, chapter: searchChapter, personal,
     textResults: [], meaningResults: [],
     meaningPending: false, expanded: false, expanding: false,
   } : null;
@@ -39737,8 +39753,8 @@ async function runPhraseSearch(value, options = {}) {
       }
     } else {
       const search = state.scriptureSearch;
-      if (!search.criteria.tokens.length && !search.criteria.exactPhrase) return;
-      if (!search.criteria.exactRequested && (search.criteria.questionAnalysis?.isQuestion || search.criteria.questionAnalysis?.isTopical)) {
+      if (personal?.urgent || (!search.criteria.tokens.length && !search.criteria.exactPhrase)) return;
+      if (!personal && !search.criteria.exactRequested && (search.criteria.questionAnalysis?.isQuestion || search.criteria.questionAnalysis?.isTopical)) {
         void loadScriptureMeaningMatches(search);
       }
       search.textResults = await searchScriptureTranslation(search.version, search);
@@ -39952,11 +39968,13 @@ function clearSearchResults() {
   renderPreservingReaderScroll();
 }
 
-async function searchScriptureTranslation(version, { query, criteria, scope, chapter }) {
+async function searchScriptureTranslation(version, { query, criteria, scope, chapter, personal }) {
   if (isBundledTranslation(version)) {
     await loadBibleVersion(version);
     return searchVersion(version, criteria, scope, chapter);
   }
+  // Presenter Remote also calls this function directly without a Search session.
+  if (personal || globalThis.scriptureForYou?.analyze(query)) return [];
   if (!window.bsbOffline?.active && isRemoteTranslation(version) && translationProvider(version).supportsSearch !== false) {
     if (scope === "chapter") {
       const passage = await ensureRemoteBibleVersion(version, chapter, { rerender: false });
@@ -39992,7 +40010,7 @@ async function loadScriptureMeaningMatches(search) {
 
 async function expandScriptureSearch() {
   const search = state.scriptureSearch;
-  if (!search || state.searchPending || search.expanding || search.expanded) return;
+  if (!search || search.personal || state.searchPending || search.expanding || search.expanded) return;
   search.expanding = true;
   renderScriptureSearch();
   const versions = translationCodes.filter((version) => version !== search.version);
