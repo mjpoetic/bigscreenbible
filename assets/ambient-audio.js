@@ -238,8 +238,13 @@
       });
     }
     document.querySelectorAll("[data-ambient-play]").forEach(button => {
-      button.textContent = active() ? (loading ? "Cancel" : "Pause") : "Play";
-      button.setAttribute("aria-label", `${active() ? "Pause" : "Play"} ambient sounds`);
+      const action = loading ? "Cancel" : active() ? "Pause" : "Play";
+      if (button.hasAttribute?.("data-quiet-play")) {
+        button.dataset.action = action;
+        button.title = `${action} ${selected().name}`;
+        button.nextElementSibling.querySelector("span").textContent = selected().name;
+      } else button.textContent = action;
+      button.setAttribute("aria-label", `${action} ambient sounds`);
       button.setAttribute("aria-pressed", String(active()));
     });
     const remaining = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 60000)) : 0;
@@ -303,8 +308,8 @@
     message = reason;
     publish();
   }
-  function noiseBuffer(kind) {
-    const buffer = context.createBuffer(1, Math.round(context.sampleRate * 12), context.sampleRate);
+  function noiseBuffer(kind, decoder) {
+    const buffer = decoder.createBuffer(1, Math.round(decoder.sampleRate * 12), decoder.sampleRate);
     const samples = buffer.getChannelData(0);
     let brown = 0, b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < samples.length; i++) {
@@ -337,16 +342,16 @@
     }
     return buffer;
   }
-  async function bufferFor(sound) {
+  async function bufferFor(sound, decoder = context) {
     if (!buffers.has(sound.key)) {
       const promise = sound.src ? (async () => {
         const response = await fetch(sound.src);
         if (!response.ok) throw new Error("Sound could not be loaded");
-        const decoded = await context.decodeAudioData(await response.arrayBuffer());
+        const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
         // MP3 decoder padding must never become part of the loop clock.
         const start = Math.round((sound.lead || 0) * decoded.sampleRate);
         const length = Math.min(decoded.length - start, Math.round(sound.seconds * decoded.sampleRate));
-        const buffer = context.createBuffer(decoded.numberOfChannels, length, decoded.sampleRate);
+        const buffer = decoder.createBuffer(decoded.numberOfChannels, length, decoded.sampleRate);
         for (let c = 0; c < decoded.numberOfChannels; c++) {
           const channel = buffer.getChannelData(c);
           channel.set(decoded.getChannelData(c).subarray(start, start + length));
@@ -360,7 +365,7 @@
           for (let i = 0; i < 128; i++) channel[i] = last * (1 - i / 128) + channel[i] * i / 128;
         }
         return balanceBuffer(buffer);
-      })() : Promise.resolve(noiseBuffer(sound.key));
+      })() : Promise.resolve(noiseBuffer(sound.key, decoder));
       // Avoid retaining every decoded song on phones. Playing sources own their buffers.
       if (sound.lead || sound.music) for (const item of catalog) if (item.lead || item.music) buffers.delete(item.key);
       buffers.set(sound.key, promise);
@@ -430,6 +435,22 @@
     // A hidden web view may defer resume until it returns to the foreground.
     // Keep the looping sources intact instead of turning off the user's mix.
     context.resume().catch(() => {});
+  }
+  async function prepareQuiet() {
+    if (active() || !canPlay()) return;
+    try {
+      if (inventoryReady && !inventory) await inventoryReady;
+      const sound = selected();
+      if (needsDownload(sound)) return await download(sound);
+      if (cached(soundKey(sound)) && supportsNative(sound)) return;
+      if (buffers.has(sound.key) && (!canMixRain(sound) || buffers.has(catalog[0].key))) return;
+      // Decode silently without opening a live audio session or resuming narration.
+      const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const decoder = context || new Decoder(1, 1, 44100);
+      await Promise.all([bufferFor(sound, decoder), canMixRain(sound) && bufferFor(catalog[0], decoder)]);
+    } catch {
+      // Play retries failed loads and reports any persistent error.
+    }
   }
   async function unlockWebMix() {
     if (!context || context.state === "closed") {
@@ -529,7 +550,10 @@
     }
   }
   document.addEventListener("change", event => {
-    if (event.target.matches?.("[data-ambient-sound]")) choose(event.target.value);
+    if (event.target.matches?.("[data-ambient-sound]")) {
+      choose(event.target.value);
+      if (event.target.closest?.(".rp-silence[open]")) prepareQuiet();
+    }
     if (event.target.matches?.("[data-ambient-timer]")) {
       const value = Number(event.target.value);
       preferences.minutes = [0, 15, 30, 60].includes(value) ? value : 0;
@@ -725,7 +749,7 @@
   }
   window.bsbAmbient = Object.freeze({
     narrationControls, bindNarration, downloadsMarkup,
-    catalog, preferences, selected, active, play, pause, syncControls, canMixRain,
+    catalog, preferences, selected, active, play, pause, prepareQuiet, syncControls, canMixRain,
     configure(options) { getContext = options.getContext; narrationMixer(); },
   });
 })();

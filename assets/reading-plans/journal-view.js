@@ -8,6 +8,21 @@
   const date = at => new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   let current, search, kind, planFilter, count, focus, libraryOwner;
 
+  const motionKey = "lw_quiet_motion";
+  const motions = [
+    { value: "flow", label: "Flowing Light" },
+    { value: "mist", label: "Morning Mist" },
+    { value: "stars", label: "Starlight" },
+    { value: "off", label: "Off" },
+  ];
+  function quietMotion() {
+    try {
+      const saved = localStorage.getItem(motionKey);
+      if (motions.some(choice => choice.value === saved)) return saved;
+    } catch {}
+    return state.presentationBackgroundMotion === "off" ? "off" : "flow";
+  }
+
   let paper;
   function stopQuiet() {
     if (current?.startedAudio && window.bsbAmbient?.active()) window.bsbAmbient.pause("Quiet time ended", .9);
@@ -168,6 +183,7 @@
     const pray = field === "prayer";
     const guide = window.BSBPlanGuide(plan.id, ref);
     const verse = scripture(guide);
+    const motion = quietMotion();
     const saved = entries();
     const progress = window.BSBReadingPlans;
     const p = progress.status(plan, progress.capture()[plan.id]);
@@ -222,14 +238,24 @@
             : '<button type="button" class="rp-remove" data-journal="confirm">Delete entry</button>') : ""}
         </section>
       </div>
-      <dialog class="rp-silence" aria-label="Quiet time">
+      <dialog class="rp-silence" data-motion="${motion}" aria-label="Quiet time">
         <div>${icons.leaf}${verse}
           ${pray && guided ? `<p class="rp-quiet-prayer">${escapeHtml(guide.prayer)}</p>` : ""}
-          ${window.bsbAmbient ? `<details class="rp-sounds" ${current.sounds ? "open" : ""}>
-            <summary>${icons.music} Background sounds ${icons.chevron}</summary>
-            ${ambientSoundsMarkup("rpQuiet")}</details>` : ""}
+          ${window.bsbAmbient ? `<div class="rp-sounds">
+            <div class="rp-sound-bar">
+              <button type="button" data-ambient-play data-quiet-play aria-label="Play ambient sounds">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/><path d="M6 5h4v14H6zm8 0h4v14h-4z"/><path d="M6 6h12v12H6z"/></svg>
+              </button>
+              <button type="button" aria-expanded="${!!current.sounds}" aria-controls="rpQuietOptions" title="Sound settings"><span>${escapeHtml(window.bsbAmbient.selected().name)}</span>${icons.chevron}</button>
+            </div>
+            <div id="rpQuietOptions" ${current.sounds ? "" : "inert"}><div>${ambientSoundsMarkup("rpQuiet")}</div></div>
+          </div>` : ""}
+          <div class="rp-motion-choice">Motion
+            ${settingsChoiceMarkup("rpQuietMotion", motion, motions, { label: "Quiet Time motion" })}
+          </div>
           <button type="button" class="rp-button" data-journal="exit">Return ${icons.returnBack}</button>
         </div>
+        <span class="rp-sky" aria-hidden="true"><i class="rp-flow"></i><i class="rp-mist"></i><i class="rp-stars"></i></span>
       </dialog>`;
   }
 
@@ -344,8 +370,11 @@
       return window.BSBPlansView.showWall(current);
     }
     if (journal === "quiet") {
+      document.dispatchEvent(new Event("bsb-quiet-start"));
+      if (window.bsbAmbient?.active()) window.bsbAmbient.pause("Paused", 0);
       current.quiet = true;
-      return document.querySelector(".rp-silence").showModal();
+      document.querySelector(".rp-silence").showModal();
+      return window.bsbAmbient?.prepareQuiet();
     }
     if (journal === "exit") return document.querySelector(".rp-silence").close();
     if (journal === "delete") {
@@ -386,7 +415,21 @@
       quiet.addEventListener("close", () => {
         if (session === current && quiet.isConnected) stopQuiet();
       });
-      quiet.querySelector(".rp-sounds")?.addEventListener("toggle", e => session.sounds = e.target.open);
+      quiet.querySelector("#rpQuietMotion").addEventListener("change", e => {
+        quiet.dataset.motion = e.target.value;
+        const toggle = quiet.querySelector("#rpQuietMotionToggle");
+        const label = e.target.selectedOptions[0].textContent;
+        toggle.querySelector(".settings-choice-selected").textContent = label;
+        toggle.setAttribute("aria-label", `Quiet Time motion, ${label}`);
+        try { localStorage.setItem(motionKey, e.target.value); } catch {}
+      });
+      const options = quiet.querySelector("#rpQuietOptions");
+      quiet.querySelector("[aria-controls=rpQuietOptions]")?.addEventListener("click", e => {
+        session.sounds = !session.sounds;
+        options.inert = !session.sounds;
+        e.currentTarget.setAttribute("aria-expanded", String(session.sounds));
+      });
+      window.bsbAmbient?.syncControls();
       quiet.querySelector("[data-ambient-play]")?.addEventListener("click", () => {
         session.startedAudio = !window.bsbAmbient.active();
       });

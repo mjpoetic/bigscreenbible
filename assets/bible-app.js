@@ -6047,8 +6047,8 @@ function ambientSoundsMarkup(prefix = "") {
   const id = (name) => settingsControlId(prefix, name);
   const timers = [0, 15, 30, 60].map(minutes => ({ value: String(minutes), label: minutes ? `${minutes} minutes` : "No timer" }));
   return `<div class="ambient-settings setting-group" aria-label="Ambient Sounds">
-    <div class="ambient-heading"><strong id="${id("AmbientSoundSelectLabel")}">Ambient Sounds</strong><button class="ghost-btn ambient-play" type="button" data-ambient-play aria-pressed="${ambient.active()}">${ambient.active() ? "Pause" : "Play"}</button></div>
-    <p class="setting-help">A peaceful background for reading, study, or prayer.</p>
+    ${prefix === "rpQuiet" ? "" : `<div class="ambient-heading"><strong id="${id("AmbientSoundSelectLabel")}">Ambient Sounds</strong><button class="ghost-btn ambient-play" type="button" data-ambient-play aria-pressed="${ambient.active()}">${ambient.active() ? "Pause" : "Play"}</button></div>
+    <p class="setting-help">A peaceful background for reading, study, or prayer.</p>`}
     ${ambientChoiceMarkup(id("AmbientSoundSelect"))}
     <p class="ambient-status setting-help" data-ambient-status role="status">Ready when you are</p>
     <div class="sound-volume-control">
@@ -6821,6 +6821,10 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.6": [
+      "Quiet Time opens in silence and prepares your sound. Tap Play to listen or the sound name to adjust it.",
+      "Choose Flowing Light, Morning Mist, Starlight or Off. Quiet Time remembers your choice separately from Big Screen.",
+    ],
     "2027.01.02.3": [
       "Print and Export now use Big Screen Bible menus for note placement, which annotations to include, and file format.",
     ],
@@ -21574,6 +21578,9 @@ function openAudioBible(startChapter = false, presenter = null) {
   panel.addEventListener("click", event => {
     if (audio.paused && event.target.closest("[data-play], [data-mini-play], [data-retry]")) claimPlayback();
   }, true);
+  document.addEventListener("bsb-quiet-start", () => {
+    if (!audio.paused) audio.pause();
+  }, { signal: listeners.signal });
   audio.addEventListener("play", claimPlayback, { signal: listeners.signal });
   audio.addEventListener("pause", () => {
     if (audio.paused && !(audio.ended && advance.checked && panel.dataset.hasNext)) setNarrationSession(false);

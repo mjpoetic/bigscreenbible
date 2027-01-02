@@ -45,12 +45,35 @@ export async function exerciseJournal({page,capture,journal}) {
   await page.click(".paper-tools summary");
   await writing.press("ArrowRight");
   await capture(page,"journal");
+  await page.evaluate(() => { void window.bsbAmbient.play(); });
   await journal(page,"quiet");
   assert.equal(await page.evaluate(()=>window.bsbAmbient.active()),false);
-  await page.click(".rp-sounds summary");
+  const sky = page.locator(".rp-silence");
+  for (const motion of ["mist", "off", "stars"]) {
+    await choose(page, "#rpQuietMotion + button", motion);
+    assert.equal(await sky.getAttribute("data-motion"), motion);
+    assert.equal(await page.locator("#rpQuietMotionToggle .settings-choice-selected").innerText(),
+      await page.locator("#rpQuietMotion option:checked").textContent());
+  }
+  await journal(page,"exit");
+  await journal(page,"quiet");
+  assert.equal(await sky.getAttribute("data-motion"), "stars");
+  assert.equal(await page.evaluate(()=>window.bsbAmbient.active()), false);
+  const starAnimation = () => page.locator(".rp-stars").evaluate(el => getComputedStyle(el, "::before").animationName);
+  assert.equal(await starAnimation(), "rp-star-drift");
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  assert.equal(await starAnimation(), "none");
+  await page.emulateMedia({ reducedMotion:"no-preference" });
+  const play = page.locator("[data-quiet-play]");
+  assert.equal(await play.getAttribute("data-action"), "Play");
+  await play.click();
+  await page.waitForSelector('[data-quiet-play][data-action="Pause"]');
+  await play.click();
+  assert.equal(await play.getAttribute("data-action"), "Play");
+  await page.click(".rp-sounds [aria-controls]");
   await choose(page,".rp-sounds [data-ambient-sound] + button","brown");
   await page.click(".rp-sounds [data-ambient-play]");
-  await page.waitForFunction(()=>window.bsbAmbient.active());
+  await page.waitForSelector('[data-quiet-play][data-action="Pause"]');
   await capture(page,"sounds");
   await journal(page,"exit");
   await page.waitForFunction(()=>!window.bsbAmbient.active());

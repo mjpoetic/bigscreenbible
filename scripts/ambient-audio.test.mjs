@@ -4,7 +4,7 @@ import vm from "node:vm";
 const script = readFileSync(new URL("../assets/ambient-audio.js", import.meta.url), "utf8");
 const listeners = {}, starts = [], stops = [], gains = [], timers = new Map();
 let now = 0, nextTimer = 0, resolveLoad, failLoad = false;
-let pendingFetch = false;
+let pendingFetch = false, fetchCount = 0;
 const storage = new Map();
 const status = { textContent: "" };
 const document = {
@@ -41,6 +41,7 @@ const sandbox = vm.createContext({
   setInterval(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
   clearInterval: id => timers.delete(id),
   fetch: async () => {
+    fetchCount++;
     if (pendingFetch) await new Promise(resolve => { resolveLoad = resolve; });
     return { ok: !failLoad, arrayBuffer: async () => new ArrayBuffer(8) };
   },
@@ -56,12 +57,18 @@ assert.equal(player.preferences.rain, 15);
 assert.equal(player.preferences.narration, true);
 change("sound", "rain");
 pendingFetch = true;
+sandbox.window.OfflineAudioContext = function () { return audioContext; };
+const preparing = player.prepareQuiet();
+assert.equal(fetchCount, 1);
+assert.equal(player.active(), false);
+assert.equal(starts.length, 0);
 const cancelled = player.play();
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(player.active(), true, "Pending playback can be cancelled");
 player.pause();
 resolveLoad();
-await cancelled;
+assert.equal(fetchCount, 1, "Play shares the pending Quiet Time load");
+await Promise.all([preparing, cancelled]);
 assert.equal(starts.length, 0, "A late download cannot restart paused audio");
 pendingFetch = false;
 await player.play();
