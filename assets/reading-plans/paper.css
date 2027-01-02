@@ -88,8 +88,14 @@
 }
 .rp-quiet-text {
   overflow:auto; overscroll-behavior:contain; flex:0 1 auto;
+  /* Let the larger verse use a little of the dialog gutter. */
+  margin-inline:-2%; padding-inline:2%;
   padding-bottom:14px; mask-image:linear-gradient(black calc(100% - 14px), transparent);
 }
+.rp-silence .rp-quiet-text blockquote { margin-inline:2%; transform-origin:center top; }
+.rp-silence.rp-listening { --verse-growth:.08; }
+.rp-listening .rp-quiet-text blockquote { transform:scale(calc(1 + var(--verse-growth))); }
+.rp-listening .rp-quiet-text .rp-citation { padding-top:calc(var(--verse-height,0px) * var(--verse-growth)); }
 .rp-silence .rp-quiet-text > svg { overflow:hidden; }
 .rp-silence:has(#rpQuietOptions:not([inert])) .rp-quiet-text > svg { height:0; margin-bottom:0; }
 .rp-quiet-tools { flex:none; margin-top:10px; }
@@ -145,10 +151,10 @@
 .rp-sky .rp-mist::before, .rp-mist::after {
   content:""; position:absolute; inset:-22%; opacity:.32;
   background:
-    radial-gradient(ellipse 24% 9% at 26% 72%, #a9e1fc, transparent),
-    radial-gradient(ellipse 28% 11% at 53% 77%, #679fca, transparent),
-    radial-gradient(ellipse 27% 8% at 77% 68%, #81aacd, transparent),
-    radial-gradient(ellipse 32% 7% at 64% 24%, #b49ee4, transparent);
+    radial-gradient(ellipse 24% 9% at 26% 72%, var(--mist-a,#a9e1fc), transparent),
+    radial-gradient(ellipse 28% 11% at 53% 77%, var(--mist-b,#679fca), transparent),
+    radial-gradient(ellipse 27% 8% at 77% 68%, var(--mist-c,#81aacd), transparent),
+    radial-gradient(ellipse 32% 7% at 64% 24%, var(--mist-d,#b49ee4), transparent);
 }
 .rp-mist::after { rotate:174deg; opacity:.24; }
 .rp-stars {
@@ -162,6 +168,32 @@
     radial-gradient(circle at 81% 65%, currentColor .6px, transparent 1.5px) 0 0 / 137px 169px,
     radial-gradient(circle at 45% 48%, currentColor 1px, transparent 3px) 0 0 / 319px 281px;
 }
+/* Pale glows disappear against paper. Use deeper pigments in light themes
+   and keep the strongest contrast at the edges of the reading area. */
+[data-theme="light"] .rp-sky .rp-flow::before {
+  opacity:.43;
+  background:linear-gradient(118deg, transparent 25%, #488ac4 34%, transparent 38%,
+    transparent 40%, #6d93c599 43%, transparent 50%);
+}
+[data-theme="light"] .rp-flow::after {
+  opacity:.4;
+  background:linear-gradient(121deg, transparent 53%, #d69a53 64%, transparent 67%,
+    #e5b264a6 70%, transparent 79%);
+}
+[data-theme="light"] .rp-sky .rp-mist {
+  --mist-a:#408faf; --mist-b:#4e80b1; --mist-c:#609bc6; --mist-d:#8570be;
+}
+[data-theme="light"] .rp-stars {
+  background:radial-gradient(ellipse at top, #6776bc42, transparent 75%),
+    radial-gradient(ellipse at bottom, #659aba38, transparent 70%);
+}
+[data-theme="light"] .rp-sky .rp-stars::before { color:#254e87; opacity:.76; }
+[data-theme="light"] .rp-stars::after {
+  content:""; position:absolute; inset:-6%; opacity:.58;
+  background:
+    radial-gradient(circle at 62% 17%, #425f94 1px, transparent 2.5px) 0 0 / 163px 211px,
+    radial-gradient(circle at 25% 81%, #344d84 1.5px, #688bc64d 2px, transparent 6px) 0 0 / 233px 279px;
+}
 @media(prefers-reduced-motion:no-preference) {
   .rp-sky i { transition:opacity 1.4s ease; }
   .rp-silence[open] .rp-flow::before { animation:rp-light-drift 28s ease-in-out -9s infinite alternate; }
@@ -169,12 +201,17 @@
   .rp-silence[open] .rp-mist::before { animation:rp-mist-drift 32s ease-in-out -10s infinite alternate; }
   .rp-silence[open] .rp-mist::after { animation:rp-mist-drift 43s ease-in-out -13s infinite alternate-reverse; }
   .rp-silence[open] .rp-stars::before { animation:rp-star-drift 90s linear infinite alternate; }
+  [data-theme="light"] .rp-silence[open] .rp-stars::after { animation:rp-star-glow 22s ease-in-out -8s infinite alternate; }
   .rp-silence[open]:not([data-motion=flow]) .rp-flow::before,
   .rp-silence[open]:not([data-motion=flow]) .rp-flow::after,
   .rp-silence[open]:not([data-motion=mist]) .rp-mist::before,
   .rp-silence[open]:not([data-motion=mist]) .rp-mist::after,
+  .rp-silence[open]:not([data-motion=stars]) .rp-stars::after,
   .rp-silence[open]:not([data-motion=stars]) .rp-stars::before { animation-play-state:paused; }
   .rp-silence .rp-quiet-text > svg { transition:height .38s ease, margin-bottom .38s ease; }
+  .rp-quiet-text blockquote, .rp-quiet-text .rp-citation {
+    transition:transform .58s ease-in-out, padding-top .58s ease-in-out;
+  }
   .rp-quiet-extra { transition:grid-template-rows .58s ease-in-out; }
   .rp-sound-bar { transition:background-color .4s, border-color .4s; }
   .rp-silence .rp-quiet-tools :is(.rp-motion-choice, [data-journal=exit], [aria-controls=rpQuietOptions]) { transition:opacity .32s ease; }
@@ -188,6 +225,10 @@
 @keyframes rp-mist-drift {
   from { transform:translate3d(-14%, 4%, 0); }
   to { transform:translate3d(14%, -4%, 0); }
+}
+@keyframes rp-star-glow {
+  from { opacity:.42; transform:translate(-3%, -2%); }
+  to { opacity:.85; transform:translate(3%, 2%); }
 }
 @keyframes rp-star-drift { to { transform:translate(-2%, 2%); } }
 @keyframes rp-light-drift {
@@ -217,6 +258,7 @@
     padding: max(12px, var(--app-safe-area-top,0px)) var(--gutter)
       max(14px, env(safe-area-inset-bottom), var(--app-safe-area-bottom,0px));
   }
+  .rp-silence.rp-listening { --verse-growth:.05; }
   .rp-silence .rp-quiet-text > svg { width:26px; height:26px; margin-bottom:6px; }
   .rp-silence .rp-quiet-text blockquote { font-size:clamp(1.23em, 3vw, 1.6em); line-height:1.28; }
   .rp-silence .rp-quiet-text .rp-quiet-prayer { margin-top:12px; font-size:1.2em; }

@@ -65,7 +65,7 @@
   text-align: left;
 }
 :is(.rp-wrap, .rp-context) svg { width: 1.25em; height: 1.25em; flex: none; }
-:is(.rp-wrap, .rp-context) button {
+:is(.rp-wrap, .rp-context) button:where(:not(.settings-choice-menu *)) {
   color: inherit;
   background: transparent;
   border: 0;
@@ -426,7 +426,7 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
 @media (prefers-reduced-motion: no-preference) {
   .rp-art { transition: scale .5s ease; }
   .rp-tabs button, .rp-button { transition: background-color .18s ease; }
-  .rp-wrap > :is(.rp-detail, .rp-collection, .rp-feature, .rp-cards, .rp-finished, .rp-empty) { animation: rp-enter .28s ease-out; }
+  .rp-reader[data-enter] > .rp-wrap > :is(.rp-detail, .rp-collection, .rp-feature, .rp-cards, .rp-finished, .rp-empty) { animation: rp-enter .28s ease-out; }
   @keyframes rp-enter { from { opacity: .65; translate: 0 4px; } }
   @media (hover: hover) {
     .rp-wrap :is(.rp-tile, .rp-feature, .rp-overview):hover .rp-art { scale: 1.065; }

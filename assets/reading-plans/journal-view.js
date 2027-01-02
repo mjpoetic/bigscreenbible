@@ -23,13 +23,14 @@
     return state.presentationBackgroundMotion === "off" ? "off" : "flow";
   }
 
-  let paper;
+  let paper, verseObserver;
   function stopQuiet() {
     if (current?.startedAudio && window.bsbAmbient?.active()) window.bsbAmbient.pause("Quiet time ended", .9);
     if (current) current.startedAudio = current.quiet = current.listening = false;
   }
 
   function reset() {
+    verseObserver?.disconnect();
     stopQuiet();
     paper?.destroy();
     paper = null;
@@ -403,6 +404,7 @@
   }
 
   function bind(root) {
+    verseObserver?.disconnect();
     root.addEventListener("click", action);
     window.BSBPaper.applyFont();
     if (current && root.querySelector("[data-paper-mount]")) {
@@ -422,6 +424,12 @@
       });
       updateStatus(root);
       const quiet = root.querySelector(".rp-silence");
+      // Scale the existing lines without rewrapping words during the fade.
+      // The citation needs exactly the extra height, even after rotation.
+      verseObserver = new ResizeObserver(([entry]) => {
+        quiet.style.setProperty("--verse-height", entry.contentRect.height + "px");
+      });
+      verseObserver.observe(quiet.querySelector("blockquote"));
       quiet.addEventListener("keydown", e => e.stopPropagation());
       quiet.addEventListener("close", () => {
         if (session !== current || !quiet.isConnected || quiet.open) return;

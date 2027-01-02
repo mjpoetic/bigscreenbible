@@ -45,7 +45,7 @@ export async function exerciseJournal({page,capture,journal}) {
   await page.click(".paper-tools summary");
   await writing.press("ArrowRight");
   await capture(page,"journal");
-  await page.evaluate(() => { void window.bsbAmbient.play(); });
+  await page.evaluate(() => { setThemeMode("light"); void window.bsbAmbient.play(); });
   await journal(page,"quiet");
   assert.equal(await page.evaluate(()=>window.bsbAmbient.active()),false);
   const sky = page.locator(".rp-silence");
@@ -59,6 +59,17 @@ export async function exerciseJournal({page,capture,journal}) {
   await journal(page,"quiet");
   assert.equal(await sky.getAttribute("data-motion"), "stars");
   assert.equal(await page.evaluate(()=>window.bsbAmbient.active()), false);
+  await page.click("#rpQuietMotionToggle");
+  const selected = page.locator("#rpQuietMotionMenu .settings-choice-option.active");
+  assert.ok(await selected.evaluate(el => {
+    const css = getComputedStyle(el);
+    return parseFloat(css.paddingLeft) >= 8 && parseFloat(css.paddingRight) >= 8 && parseFloat(css.borderRadius) < 30;
+  }), "The selected motion keeps the shared menu padding and corners");
+  await sky.evaluate(el => Promise.all(el.getAnimations({subtree:true})
+    .filter(animation => animation.effect.getTiming().iterations !== Infinity)
+    .map(animation => animation.finished.catch(() => {}))));
+  await capture(page, "quiet-light-menu");
+  await selected.click();
   const starAnimation = () => page.locator(".rp-stars").evaluate(el => getComputedStyle(el, "::before").animationName);
   assert.equal(await starAnimation(), "rp-star-drift");
   await page.emulateMedia({ reducedMotion:"reduce" });
@@ -78,6 +89,18 @@ export async function exerciseJournal({page,capture,journal}) {
     });
   };
   await checkCentered();
+  await page.waitForFunction(() => {
+    const verse = document.querySelector(".rp-silence blockquote");
+    return verse.getBoundingClientRect().width > verse.offsetWidth * 1.07 && !verse.getAnimations().length;
+  });
+  const verseFits = () => sky.evaluate(el => {
+    const verse = el.querySelector("blockquote").getBoundingClientRect();
+    const box = el.querySelector(".rp-quiet-text").getBoundingClientRect();
+    const citation = el.querySelector(".rp-citation");
+    const firstLine = citation.getBoundingClientRect().top + parseFloat(getComputedStyle(citation).paddingTop);
+    return verse.left >= box.left && verse.right <= box.right && verse.bottom <= firstLine;
+  });
+  assert.ok(await verseFits(), "Enlarged Scripture stays inside the reading area");
   await capture(page,"quiet-centered");
   await sky.locator("blockquote").click();
   await page.waitForSelector(".rp-quiet-extra:not([inert])");
@@ -113,6 +136,7 @@ export async function exerciseJournal({page,capture,journal}) {
   await quote.evaluate((el, text) => el.textContent = text, passage);
   await sky.locator("blockquote").click();
   await checkCentered();
+  assert.ok(await verseFits());
   await play.click();
   assert.equal(await play.getAttribute("data-action"), "Play");
   await page.setViewportSize(originalSize);
@@ -130,6 +154,7 @@ export async function exerciseJournal({page,capture,journal}) {
   await capture(page,"sounds");
   await journal(page,"exit");
   await page.waitForFunction(()=>!window.bsbAmbient.active());
+  await page.evaluate(() => setThemeMode("dark"));
   assert.equal(await writing.innerText(), text);
   console.log("Reflection formatting and history, handwriting, Quiet Time and sound controls passed.");
 }
@@ -162,6 +187,20 @@ export async function exerciseCommunity({device,readers,community,capture,submit
     await capture(phone,"chronological");
     await phone.click("[data-plan=back]");
     await phone.setViewportSize({width:390,height:844});
+    // An inset refresh on app resume should not replay the My Plans entrance.
+    await phone.evaluate(() => {
+      const run = Date.now();
+      window.BSBReadingPlans.apply({ chronological: {run, changed:run, start:localDateKey(), marks:{}} });
+    });
+    await phone.click("[data-plan=tab][data-id=mine]");
+    await phone.waitForSelector(".rp-cards");
+    assert.equal(await phone.locator(".rp-cards").evaluate(el => getComputedStyle(el).animationName), "rp-enter");
+    const oldCards = await phone.locator(".rp-cards").elementHandle();
+    await phone.evaluate(() => window.dispatchEvent(new Event("bsb-insets-change")));
+    await phone.waitForFunction(el => !el.isConnected, oldCards);
+    assert.equal(await phone.locator(".rp-cards").evaluate(el => getComputedStyle(el).animationName), "none");
+    await phone.evaluate(() => window.BSBReadingPlans.apply({}));
+    await phone.click("[data-plan=tab][data-id=discover]");
     await menuWall(phone);
     await phone.click("[data-hub=groups]");
     await phone.click("[data-group-wall]");

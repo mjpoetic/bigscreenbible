@@ -6828,6 +6828,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.8": [
+      "Reading Plans stays steady when you switch back. In Quiet Time, Scripture grows as the controls fade, and backgrounds are easier to see in light mode.",
+    ],
     "2027.01.02.7": [
       "Quiet Time fades controls as you listen. Tap the background to bring them back. Enjoy clearer light and mist, improved playback and more room for Scripture in landscape.",
     ],

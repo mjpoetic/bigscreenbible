@@ -290,7 +290,10 @@
     const content = editor || (detail ? details(detail) : landing());
     const location = editor ? "entry" : detail?.id || (tab === "together" || (!tab && groups?.pending()) ? groups.location()
       : tab || "home");
-    return `<section class="rp-reader" aria-label="${wallActive() && !editor ? "Prayer Wall" : "Reading Plans"}" data-location="${location}">
+    // Account and viewport refreshes can rebuild the current page several
+    // times on app resume. Only animate an actual change of destination.
+    const entering = old?.dataset.location !== location;
+    return `<section class="rp-reader" ${entering ? "data-enter" : ""} aria-label="${wallActive() && !editor ? "Prayer Wall" : "Reading Plans"}" data-location="${location}">
       <div class="rp-wrap ${editor ? "rp-writing" : detail ? "rp-inside" : ""}">${content}</div></section>`;
   }
 
