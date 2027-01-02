@@ -68,12 +68,65 @@ export async function exerciseJournal({page,capture,journal}) {
   assert.equal(await play.getAttribute("data-action"), "Play");
   await play.click();
   await page.waitForSelector('[data-quiet-play][data-action="Pause"]');
+  const originalSize = page.viewportSize();
+  const originalDialog = await sky.elementHandle();
+  const checkCentered = async () => {
+    await page.waitForFunction(() => {
+      const button = document.querySelector("[data-quiet-play]").getBoundingClientRect();
+      return Math.abs(button.left + button.width / 2 - innerWidth / 2) < 1 &&
+        getComputedStyle(document.querySelector(".rp-motion-choice")).opacity === "0";
+    });
+  };
+  await checkCentered();
+  await capture(page,"quiet-centered");
+  await sky.locator("blockquote").click();
+  await page.waitForSelector(".rp-quiet-extra:not([inert])");
+  assert.equal(await play.getAttribute("data-action"), "Pause");
+  await choose(page, "#rpQuietMotion + button", "flow");
+  for (const [width,height] of [[844,390],[568,320]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(() => window.dispatchEvent(new Event("bsb-insets-change")));
+    await page.waitForTimeout(650);
+    assert.ok(await originalDialog.evaluate(el => el.isConnected && el.open), "Rotation preserves the dialog");
+    const controls = await sky.locator("[data-journal=exit], #rpQuietMotionToggle, [data-quiet-play]").evaluateAll(nodes =>
+      nodes.map(el => el.getBoundingClientRect().toJSON()));
+    for (const rect of controls) {
+      assert.ok(rect.left >= 0 && rect.right <= width && rect.bottom < height && rect.top >= 0);
+      assert.ok(Math.abs(rect.y - controls[0].y) < 8, "Landscape controls share one row");
+    }
+    assert.ok(await sky.locator("[aria-controls=rpQuietOptions] span").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await capture(page,"quiet-landscape-" + width);
+  }
+  const quote = sky.locator("blockquote");
+  const passage = await quote.textContent();
+  await quote.evaluate(el => el.textContent = (el.textContent + " ").repeat(8));
+  await page.click(".rp-sounds [aria-controls]");
+  await page.waitForTimeout(500);
+  const layout = await sky.evaluate(el => {
+    const text = el.querySelector(".rp-quiet-text");
+    return { scroll: text.scrollHeight > text.clientHeight, height: text.clientHeight,
+      fits: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 };
+  });
+  assert.ok(layout.scroll && layout.height > 50 && layout.fits, JSON.stringify(layout));
+  await capture(page,"quiet-long");
+  await page.click(".rp-sounds [aria-controls]");
+  await quote.evaluate((el, text) => el.textContent = text, passage);
+  await sky.locator("blockquote").click();
+  await checkCentered();
   await play.click();
   assert.equal(await play.getAttribute("data-action"), "Play");
+  await page.setViewportSize(originalSize);
+  await choose(page, "#rpQuietMotion + button", "mist");
+  await page.waitForTimeout(1500);
+  await capture(page,"quiet-mist");
   await page.click(".rp-sounds [aria-controls]");
   await choose(page,".rp-sounds [data-ambient-sound] + button","brown");
   await page.click(".rp-sounds [data-ambient-play]");
   await page.waitForSelector('[data-quiet-play][data-action="Pause"]');
+  await checkCentered();
+  await sky.locator("blockquote").click();
+  await page.click(".rp-sounds [aria-controls]");
+  await page.waitForTimeout(500);
   await capture(page,"sounds");
   await journal(page,"exit");
   await page.waitForFunction(()=>!window.bsbAmbient.active());

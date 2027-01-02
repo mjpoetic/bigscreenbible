@@ -65,6 +65,10 @@ run("setNarrationSession(true); primeGameMusicAudio(); syncActiveGameAudioVolume
 assert.equal(context.navigator.audioSession.type, "playback", "Shared Web Audio must preserve background narration");
 run("setNarrationSession(false)");
 assert.equal(context.navigator.audioSession.type, "ambient");
+run("setQuietWebPlayback(true); configureAmbientGameAudioSession()");
+assert.equal(context.navigator.audioSession.type, "playback");
+run("setQuietWebPlayback(false)");
+assert.equal(context.navigator.audioSession.type, "ambient");
 assert.equal(resumes, 1, "Interrupted music context resumes");
 assert.equal(run("gameMusicGain.gain.value"), 0.6);
 run("state.gameVolume = 25; syncActiveGameAudioVolume()");

@@ -44,11 +44,14 @@
     minutes: [0, 15, 30, 60].includes(stored.minutes) ? stored.minutes : 0,
   };
   let context = null, getContext = null, master = null;
+  let quietPlayback = false, setQuietWebPlayback;
   let playing = false, loading = false, request = 0, deadline = 0, ticker = 0;
   let message = "Ready when you are";
   let linkedAudio = null, nativeMix = null, usingNative = false;
   const canPlay = () => !document.hidden || (linkedAudio && !linkedAudio.paused && !linkedAudio.ended);
-  const levelFor = key => preferences.muted[key] ? 0 : preferences[key] / 100;
+  // The narration mixer has a separate mute switch. Explicit Quiet Time
+  // playback uses the displayed slider without changing that saved mute.
+  const levelFor = key => preferences.muted[key] && !(quietPlayback && key === "volume") ? 0 : preferences[key] / 100;
   // Preserve the old default rain balance (30% x 15%) without coupling the sliders.
   const rainGain = () => levelFor("rain") * 0.3;
   const mixLevels = () => ({ volume: soundtrackPlaying ? 0 : levelFor("volume"), rain: soundtrackPlaying ? 0 : levelFor("rain"), independent: true, deadline, sleepDeadline });
@@ -240,7 +243,10 @@
     document.querySelectorAll("[data-ambient-play]").forEach(button => {
       const action = loading ? "Cancel" : active() ? "Pause" : "Play";
       if (button.hasAttribute?.("data-quiet-play")) {
-        button.dataset.action = action;
+        if (button.dataset.action !== action) {
+          button.dataset.action = action;
+          button.dispatchEvent(new Event("quiet-playback"));
+        }
         button.title = `${action} ${selected().name}`;
         button.nextElementSibling.querySelector("span").textContent = selected().name;
       } else button.textContent = action;
@@ -250,6 +256,10 @@
     const remaining = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 60000)) : 0;
     const status = loading ? "Loading sound…" : playing
       ? `Playing ${selected().name}${deadline ? ` · ${remaining} min left` : ""}` : message;
+    document.querySelectorAll("[data-quiet-status]").forEach(node => {
+      const notice = !active() && !["Ready when you are", "Paused", "Quiet time ended"].includes(message) ? status : "";
+      if (node.textContent !== notice) node.textContent = notice;
+    });
     document.querySelectorAll("[data-ambient-status]").forEach(node => {
       if (node.textContent !== status) node.textContent = status;
       // The picker already names the active sound. Keep loading and error messages visible.
@@ -299,6 +309,8 @@
   function pause(reason = "Paused", fade) {
     request++;
     linkedAudio = null;
+    if (quietPlayback) setQuietWebPlayback?.(false);
+    quietPlayback = false;
     playing = false;
     loading = false;
     deadline = 0;
@@ -442,7 +454,7 @@
       if (inventoryReady && !inventory) await inventoryReady;
       const sound = selected();
       if (needsDownload(sound)) return await download(sound);
-      if (cached(soundKey(sound)) && supportsNative(sound)) return;
+      if (nativeMix && supportsNative(sound)) return;
       if (buffers.has(sound.key) && (!canMixRain(sound) || buffers.has(catalog[0].key))) return;
       // Decode silently without opening a live audio session or resuming narration.
       const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -468,6 +480,7 @@
     if (context.state !== "running") await context.resume();
   }
   async function startWebMix(token, sound) {
+    if (quietPlayback) setQuietWebPlayback?.(true);
     await unlockWebMix();
     if (token !== request) return;
     const [primary, rain] = await Promise.all([
@@ -479,8 +492,10 @@
     if (rain) addVoice(rain, "rain", rainGain());
     resumeLinkedContext();
   }
-  async function play(keepTimer = false) {
+  async function play(keepTimer = false, quiet = false) {
     if (!canPlay()) return;
+    if (!keepTimer) quietPlayback = quiet;
+    if (quietPlayback && !preferences.volume) return pause("Raise the ambient volume to play");
     const previousDeadline = keepTimer ? deadline : 0;
     const token = ++request;
     clearVoices();
@@ -493,8 +508,9 @@
       const sound = selected();
       if (needsDownload(sound)) await download(sound);
       if (token !== request) return;
-      const mixer = (linkedAudio || cached(soundKey(sound))) && supportsNative(sound) && narrationMixer();
+      const mixer = (linkedAudio || quietPlayback || cached(soundKey(sound))) && supportsNative(sound) && narrationMixer();
       if (mixer) {
+        if (quietPlayback) setQuietWebPlayback?.(false);
         usingNative = true;
         try {
           await mixer.start({ linked: Boolean(linkedAudio), sound: soundKey(sound), mixRain: canMixRain(sound), music: canMixRain(sound), ...mixLevels() });
@@ -513,7 +529,7 @@
       clearInterval(ticker);
       ticker = setInterval(() => {
         if (deadline && Date.now() >= deadline) pause("Sleep timer finished");
-        else syncControls();
+        else if (deadline) syncControls();
       }, 1000);
       publish();
     } catch {
@@ -533,7 +549,11 @@
       syncControls();
       return;
     }
-    if (event.target.closest?.("[data-ambient-play]")) { if (active()) pause(); else play(); }
+    const playButton = event.target.closest?.("[data-ambient-play]");
+    if (playButton) {
+      if (active()) pause();
+      else play(false, !!playButton.hasAttribute?.("data-quiet-play"));
+    }
     if (event.target.closest?.("[data-ambient-quick-pause]")) pause();
   });
   function choose(key) {
@@ -566,6 +586,7 @@
       preferences[kind] = percent(event.target.value, preferences[kind]);
       preferences.muted[kind] = false;
       save();
+      if (quietPlayback && kind === "volume" && !preferences.volume) return pause("Raise the ambient volume to play");
       if (kind !== "voice") scheduleVolume();
       syncControls();
     }
@@ -750,6 +771,10 @@
   window.bsbAmbient = Object.freeze({
     narrationControls, bindNarration, downloadsMarkup,
     catalog, preferences, selected, active, play, pause, prepareQuiet, syncControls, canMixRain,
-    configure(options) { getContext = options.getContext; narrationMixer(); },
+    configure(options) {
+      getContext = options.getContext;
+      setQuietWebPlayback = options.setQuietWebPlayback;
+      narrationMixer();
+    },
   });
 })();

@@ -2806,6 +2806,13 @@ function scrollTriviaAnswerActionsIntoView() {
 }
 
 function deferViewportRefreshForActiveInput() {
+  // Quiet Time reflows with CSS. Rebuilding its modal on each inset change
+  // restarts the scene and drops focus while the phone is rotating.
+  if (state.mode === "plans" && document.querySelector(".rp-silence[open]")) {
+    clearTimeout(presentationResizeTimer);
+    inputViewportRefreshPending = true;
+    return true;
+  }
   // Closing the picker renders the reader with the settled layout. While it
   // is open, keyboard and fold changes only need to reposition the panel.
   if (state.focusWorkspacePanel === "Verse") {
@@ -6821,6 +6828,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.7": [
+      "Quiet Time fades controls as you listen. Tap the background to bring them back. Enjoy clearer light and mist, improved playback and more room for Scripture in landscape.",
+    ],
     "2027.01.02.6": [
       "Quiet Time opens in silence and prepares your sound. Tap Play to listen or the sound name to adjust it.",
       "Choose Flowing Light, Morning Mist, Starlight or Off. Quiet Time remembers your choice separately from Big Screen.",
@@ -25496,6 +25506,12 @@ function gameMusicToggleMarkup(controlId) {
 }
 
 let narrationSessionActive = false;
+let quietWebPlayback = false;
+function setQuietWebPlayback(active) {
+  if (quietWebPlayback === active) return;
+  quietWebPlayback = active;
+  configureAmbientGameAudioSession();
+}
 
 function setNarrationSession(active, nativeVoice = false) {
   if (narrationSessionActive === active) return;
@@ -25514,7 +25530,8 @@ function configureAmbientGameAudioSession() {
   if (narrationSessionActive) return;
   if (!("audioSession" in navigator) || !navigator.audioSession) return;
   try {
-    navigator.audioSession.type = "ambient";
+    if (quietWebPlayback) navigator.audioSession.type = "playback";
+    else navigator.audioSession.type = "ambient";
   } catch {
     // Unsupported audio-session values fall back to the browser's normal routing.
   }
@@ -47553,7 +47570,7 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("scroll", scheduleGameResultsSpotlight, { capture: true, passive: true });
 document.addEventListener("toggle", scheduleGameResultsSpotlight, true);
 window.addEventListener("resize", scheduleGameResultsSpotlight, { passive: true });
-window.bsbAmbient?.configure({ getContext: ensureGameAudioContext });
+window.bsbAmbient?.configure({ getContext: ensureGameAudioContext, setQuietWebPlayback });
 document.addEventListener("bsb-ambient-change", syncGameMusicPlayback);
 window.addEventListener("pagehide", () => pauseGameMusic({ fade: false }));
 window.addEventListener("pagehide", () => pauseReaderAutoScroll({ updateControl: false }));

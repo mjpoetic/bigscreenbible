@@ -26,7 +26,7 @@
   let paper;
   function stopQuiet() {
     if (current?.startedAudio && window.bsbAmbient?.active()) window.bsbAmbient.pause("Quiet time ended", .9);
-    if (current) current.startedAudio = current.quiet = false;
+    if (current) current.startedAudio = current.quiet = current.listening = false;
   }
 
   function reset() {
@@ -239,21 +239,28 @@
         </section>
       </div>
       <dialog class="rp-silence" data-motion="${motion}" aria-label="Quiet time">
-        <div>${icons.leaf}${verse}
-          ${pray && guided ? `<p class="rp-quiet-prayer">${escapeHtml(guide.prayer)}</p>` : ""}
-          ${window.bsbAmbient ? `<div class="rp-sounds">
-            <div class="rp-sound-bar">
-              <button type="button" data-ambient-play data-quiet-play aria-label="Play ambient sounds">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/><path d="M6 5h4v14H6zm8 0h4v14h-4z"/><path d="M6 6h12v12H6z"/></svg>
-              </button>
-              <button type="button" aria-expanded="${!!current.sounds}" aria-controls="rpQuietOptions" title="Sound settings"><span>${escapeHtml(window.bsbAmbient.selected().name)}</span>${icons.chevron}</button>
-            </div>
-            <div id="rpQuietOptions" ${current.sounds ? "" : "inert"}><div>${ambientSoundsMarkup("rpQuiet")}</div></div>
-          </div>` : ""}
-          <div class="rp-motion-choice">Motion
-            ${settingsChoiceMarkup("rpQuietMotion", motion, motions, { label: "Quiet Time motion" })}
+        <div class="rp-quiet-content">
+          <div class="rp-quiet-text">${icons.leaf}${verse}
+            ${pray && guided ? `<p class="rp-quiet-prayer">${escapeHtml(guide.prayer)}</p>` : ""}
           </div>
-          <button type="button" class="rp-button" data-journal="exit">Return ${icons.returnBack}</button>
+          <div class="rp-quiet-tools">
+            ${window.bsbAmbient ? `<div class="rp-sounds">
+              <div class="rp-sound-bar">
+                <button type="button" data-ambient-play data-quiet-play aria-label="Play ambient sounds">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/><path d="M6 5h4v14H6zm8 0h4v14h-4z"/><path d="M6 6h12v12H6z"/></svg>
+                </button>
+                <button type="button" aria-expanded="${!!current.sounds}" aria-controls="rpQuietOptions" title="Sound settings"><span>${escapeHtml(window.bsbAmbient.selected().name)}</span>${icons.chevron}</button>
+              </div>
+              <div data-quiet-status role="status"></div>
+              <div id="rpQuietOptions" ${current.sounds ? "" : "inert"}><div>${ambientSoundsMarkup("rpQuiet")}</div></div>
+            </div>` : ""}
+            <div class="rp-quiet-extra"><div>
+              <div class="rp-motion-choice"><span>Motion</span>
+                ${settingsChoiceMarkup("rpQuietMotion", motion, motions, { label: "Quiet Time motion", wide: true })}
+              </div>
+              <button type="button" class="rp-button" data-journal="exit">Return ${icons.returnBack}</button>
+            </div></div>
+          </div>
         </div>
         <span class="rp-sky" aria-hidden="true"><i class="rp-flow"></i><i class="rp-mist"></i><i class="rp-stars"></i></span>
       </dialog>`;
@@ -373,7 +380,11 @@
       document.dispatchEvent(new Event("bsb-quiet-start"));
       if (window.bsbAmbient?.active()) window.bsbAmbient.pause("Paused", 0);
       current.quiet = true;
-      document.querySelector(".rp-silence").showModal();
+      const quiet = document.querySelector(".rp-silence");
+      quiet.showModal();
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        quiet.querySelector(".rp-quiet-content").animate([{opacity:0}, {opacity:1}], {duration:400});
+      }
       return window.bsbAmbient?.prepareQuiet();
     }
     if (journal === "exit") return document.querySelector(".rp-silence").close();
@@ -413,7 +424,10 @@
       const quiet = root.querySelector(".rp-silence");
       quiet.addEventListener("keydown", e => e.stopPropagation());
       quiet.addEventListener("close", () => {
-        if (session === current && quiet.isConnected) stopQuiet();
+        if (session !== current || !quiet.isConnected || quiet.open) return;
+        stopQuiet();
+        setListening(false);
+        resumeViewportRefreshAfterInput();
       });
       quiet.querySelector("#rpQuietMotion").addEventListener("change", e => {
         quiet.dataset.motion = e.target.value;
@@ -424,16 +438,50 @@
         try { localStorage.setItem(motionKey, e.target.value); } catch {}
       });
       const options = quiet.querySelector("#rpQuietOptions");
-      quiet.querySelector("[aria-controls=rpQuietOptions]")?.addEventListener("click", e => {
-        session.sounds = !session.sounds;
-        options.inert = !session.sounds;
-        e.currentTarget.setAttribute("aria-expanded", String(session.sounds));
+      const picker = quiet.querySelector("[aria-controls=rpQuietOptions]");
+      const play = quiet.querySelector("[data-quiet-play]");
+      function showMixer(open) {
+        if (!options) return;
+        session.sounds = open;
+        options.inert = !open;
+        picker.setAttribute("aria-expanded", String(open));
+      }
+      function setListening(listening) {
+        session.listening = listening;
+        quiet.classList.toggle("rp-listening", listening);
+        if (listening) showMixer(false);
+        if (picker) picker.inert = listening;
+        quiet.querySelector(".rp-quiet-extra").inert = listening;
+      }
+      picker?.addEventListener("click", () => showMixer(!session.sounds));
+      quiet.addEventListener("click", event => {
+        if (play?.dataset.action !== "Pause" || event.target.closest("button, a, input, select, details, #rpQuietOptions, .settings-choice-menu")) return;
+        setListening(!session.listening);
+      });
+      quiet.addEventListener("keydown", event => {
+        if (session.listening && event.key === "Tab") setListening(false);
+      });
+      play?.addEventListener("click", () => {
+        session.startedAudio = !window.bsbAmbient.active();
+        session.pendingPlay = session.startedAudio;
+        if (session.startedAudio && !window.bsbAmbient.preferences.volume) {
+          session.pendingPlay = false;
+          showMixer(true);
+        }
+      });
+      // Only enter listening mode once the sound actually starts. Changing
+      // tracks while adjusting the mixer should leave the controls in place.
+      play?.addEventListener("quiet-playback", () => {
+        if (!quiet.open) return;
+        if (play.dataset.action === "Play") setListening(false);
+        else if (play.dataset.action === "Pause" && session.pendingPlay) setListening(true);
+        if (play.dataset.action !== "Cancel") session.pendingPlay = false;
       });
       window.bsbAmbient?.syncControls();
-      quiet.querySelector("[data-ambient-play]")?.addEventListener("click", () => {
-        session.startedAudio = !window.bsbAmbient.active();
-      });
-      if (current.quiet) quiet.showModal();
+      if (current.quiet) {
+        setListening(!!session.listening);
+        quiet.showModal();
+      }
       const version = state.versions[0];
       const { chapter } = window.BSBPlanGuide(current.plan.id, current.ref);
       if (isRemoteTranslation(version) && !remoteVersionData.has(remoteVersionLoadKey(version, chapter))) {

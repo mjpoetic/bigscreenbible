@@ -570,7 +570,7 @@ li[aria-current="date"] .rp-day, li[aria-current="date"] .rp-day small { color: 
 }
 .rp-silence[open] { display: flex; }
 .rp-silence > div { margin: auto; max-width: 740px; text-align: center; }
-.rp-silence > div > svg { color: var(--teal); width: 38px; height: 38px; margin-bottom: 22px; }
+.rp-silence .rp-quiet-text > svg { color: var(--teal); width: 38px; height: 38px; margin-bottom: 22px; }
 .rp-silence blockquote { text-wrap: balance; font-size: clamp(1.7em, 3vw, 2.65em); line-height: 1.35; }
 .rp-silence .rp-citation { color: var(--teal); }
 .rp-silence .rp-quiet-prayer { font: italic 1.45em/1.45 var(--rp-serif); margin: 28px auto 0; text-wrap: balance; }

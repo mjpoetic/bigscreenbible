@@ -479,6 +479,11 @@ await flush();
 assert.equal(smaller.mix.selected().key, "piano");
 assert.equal(smaller.mix.catalog.length, 10, "Six recordings, three generated sounds and one download");
 assert.equal(smaller.mix.catalog.some(s => s.key === "rising-hope"), false);
+await smaller.mix.play(false, true);
+const quietStart = calls.findLast(([cmd]) => cmd === "start")[1];
+assert.equal(quietStart.sound, "peaceful-piano-leberch", "Quiet Time routes bundled piano through iOS playback");
+assert.equal(quietStart.linked, false);
+smaller.mix.pause();
 change("sound", "thunderstorm");
 assert.equal(smaller.mix.selected().music, undefined);
 assert.equal(smaller.mix.canMixRain(smaller.mix.selected()), true);
@@ -488,3 +493,25 @@ await smaller.mix.play();
 assert.equal(calls.findLast(([cmd]) => cmd === "start")[1].sound, "thunderstorm");
 smaller.owner.dispose();
 console.log("Smaller iOS bundle restores only installed sounds while offline.");
+
+// Standalone Web Audio uses media routing and its visible slider, even when
+// the narration mix has a saved mute.
+delete sandbox.window.Capacitor;
+storage.clear();
+vm.runInContext(script, sandbox);
+const quietPlayer = sandbox.window.bsbAmbient;
+const routes = [];
+quietPlayer.configure({ getContext: () => audioContext, setQuietWebPlayback: active => routes.push(active) });
+change("sound", "brown");
+change("volume", 0, "input");
+await quietPlayer.play(false, true);
+assert.equal(quietPlayer.active(), false);
+assert.match(status.textContent, /Raise the ambient volume/);
+change("volume", 55, "input");
+mute("volume");
+await quietPlayer.play(false, true);
+assert.equal(gains.at(-1).gain.value, 0.55, "Explicit Quiet Time playback follows its visible volume slider");
+assert.equal(quietPlayer.preferences.muted.volume, true, "Preserve the narration mixer mute");
+quietPlayer.pause();
+assert.deepEqual(routes.slice(-2), [true,false]);
+mute("volume");
