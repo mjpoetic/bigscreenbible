@@ -261,6 +261,9 @@ const annotationFiles = (() => {
     document.body.append(dialog);
     const find = selector => dialog.querySelector(selector);
     const controls = find(".af-controls"), preview = find(".af-preview"), status = find('[role="status"]');
+    // Print in normal document flow. WebKit paginates modal dialogs separately
+    // and can miss explicit page breaks or reserve an empty final sheet.
+    const printOutput = document.createElement("div");
     const report = message => { status.textContent = message; };
     const attempt = async action => {
       if (owner !== accountDataOwner()) return dialog.close();
@@ -269,7 +272,10 @@ const annotationFiles = (() => {
       }
     };
     find("[data-close]").onclick = () => dialog.close();
-    dialog.addEventListener("close", () => dialog.remove());
+    dialog.addEventListener("close", () => {
+      printOutput.remove();
+      dialog.remove();
+    });
     dialog.addEventListener("click", e => {
       if (owner !== accountDataOwner()) { e.stopImmediatePropagation(); dialog.close(); }
     }, true);
@@ -281,6 +287,8 @@ const annotationFiles = (() => {
       dialog.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === mode));
       report("");
       preview.replaceChildren();
+      printOutput.remove();
+      printOutput.replaceChildren();
       controls.onchange = null;
       if (mode === "print") {
         controls.innerHTML = `<div class="af-options">${Object.entries({ highlights:"Highlights", ink:"Underlines & circles",
@@ -296,7 +304,10 @@ const annotationFiles = (() => {
           find("select").parentElement.hidden = !options.notes;
           preview.className = "af-preview" + (options.mono ? " af-mono" : "") + (options.notes && options.position === "margin" ? " af-margin" : "");
           preview.innerHTML = passagePreview(options);
+          printOutput.className = preview.className + " af-print-output";
+          printOutput.replaceChildren(preview.firstElementChild.cloneNode(true));
         };
+        dialog.after(printOutput);
         if (state.isVerseOfDayActive && state.verseOfDayItem) {
           find(".af-options").hidden = true;
           report("Open the passage in Reader to include annotations.");

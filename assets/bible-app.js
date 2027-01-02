@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.2": [
+      "Improved printing in all three layouts on iPhone and iPad to prevent extra blank pages and keep long passages and separate notes intact.",
+    ],
     "2027.01.02.1": [
       "Open Scripture for You in Topical Bible or add it to your study sidebar. Explore 40 written reflections with passages, prayers, Bible stories and practical steps.",
       "On supported devices, tap Speak in Scripture for You to dictate in English on your device. Review your words before choosing Find encouragement.",

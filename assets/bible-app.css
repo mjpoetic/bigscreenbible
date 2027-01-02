@@ -21406,8 +21406,20 @@ svg {
 }
 
 @media print {
-  @page {
-    margin: 0.6in;
+  /* Let iOS choose its printable area. WebKit can count pages using the
+     printer margins but draw them using the smaller CSS page area. */
+  @supports not (-webkit-touch-callout: none) {
+    @page {
+      margin: 0.6in;
+    }
+  }
+
+  /* Mobile Reader locks these containers to the screen and clips overflow.
+     Let the passage determine the height and paginate normally instead. */
+  html, body, #app, .app-shell {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
   html,
@@ -21418,7 +21430,6 @@ svg {
 
   .app-shell {
     display: block !important;
-    min-height: auto !important;
     background: #fff !important;
     color: #151515 !important;
   }
@@ -21521,8 +21532,8 @@ svg {
   .print-big-screen-quote {
     position: relative;
     max-width: 6.4in;
-    margin: 0 auto 42px;
-    padding: 28px 48px;
+    margin: 0 auto;
+    padding: 28px 48px 0;
     border: 0;
     color: #151515;
     font-size: 34px;
@@ -21550,7 +21561,7 @@ svg {
   .print-big-screen-quote::after {
     content: "”";
     right: 0;
-    bottom: -10px;
+    bottom: 0;
   }
 
   .print-big-screen-quote sup {
@@ -33394,6 +33405,7 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
 .af-controls select { width: 100%; }
 .af-controls input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--teal); }
 .af-dialog [role=status]:not(:empty) { margin: 12px 0; font-weight: 600; }
+.af-print-output { display: none; overflow-wrap: anywhere; }
 .af-preview > p { font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
 .af-preview .print-sheet { display: block; font: 17px/1.6 Georgia, serif; background: white; color: #151515; }
 .af-preview .af-highlight { background: var(--ink) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -33431,20 +33443,10 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
   .af-margin .print-sheet::after { content: ""; display: block; clear: both; }
 }
 @media print {
-  body:has(.af-dialog[open][data-mode=print]) > :not(.af-dialog),
-  .af-dialog:not([data-mode=print]), .af-dialog > :not(.af-preview),
+  body:has(.af-dialog[open][data-mode=print]) > :not(.af-print-output),
+  .af-dialog,
   .af-dialog::backdrop { display: none !important; }
-  .af-dialog[open][data-mode=print] {
-    position: static !important;
-    overflow: visible;
-    width: auto;
-    height: auto;
-    max-height: none;
-    max-width: none;
-    background: white;
-    padding: 0;
-    margin: 0;
-  }
+  .af-dialog[open][data-mode=print] + .af-print-output { display: block; }
 }
 
 /* Preserve sticky toolbar space and the verse selection while marking words. */

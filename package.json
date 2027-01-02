@@ -91,6 +91,7 @@
     "test:ios-release": "node scripts/ios-release.test.mjs && node scripts/ios-release-swift.test.mjs",
     "test:ios-quick-actions": "node scripts/ios-quick-actions.test.mjs",
     "test:printing": "node scripts/native-print.test.mjs",
+    "test:printing-browser": "node scripts/printing-browser.test.mjs",
     "test:native-push": "node scripts/native-push.test.mjs && deno test --allow-env supabase/functions/_shared/apns.test.ts supabase/functions/_shared/fcm.test.ts",
     "test:offline": "node scripts/native-offline.test.mjs",
     "test:update-toast": "node scripts/app-update-toast-browser.test.mjs",
