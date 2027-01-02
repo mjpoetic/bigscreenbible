@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.01.8": [
+      "Fixed a ring that stayed around the Big Screen Videos button after tapping or clicking to close the library.",
+    ],
     "2027.01.01.7": [
       "Improved sidebar text contrast and smoothed tooltips, hover effects, and sidebar expansion.",
     ],

@@ -237,7 +237,7 @@ window.BSBVideos = (() => {
     }, true);
   }
 
-  function open(trigger) {
+  function open(trigger, restoreFocus) {
     if (document.querySelector(".bv-dialog")) return;
     const { videos: target, videoPlan, videoDay } = trigger.dataset;
     const plan = videoPlan && window.BSBPlanCatalog().find(item => item.id === videoPlan);
@@ -548,12 +548,14 @@ window.BSBVideos = (() => {
     };
     window.addEventListener("resize", onResize, { passive: true });
     if (big) {
+      dialog.addEventListener("pointerdown", () => { restoreFocus = false; }, true);
       for (const type of ["pointermove", "pointerdown", "focusin"]) {
         dialog.addEventListener(type, () => revealControls(), { passive: true });
       }
     }
     dialog.addEventListener("keydown", event => {
       event.stopPropagation();
+      restoreFocus = true;
       if (big) revealControls();
       if (event.key === "Escape") {
         event.preventDefault();
@@ -662,7 +664,10 @@ window.BSBVideos = (() => {
       activeFrame = null;
       if (activeSettingsChoiceMenu?.trigger === categoryToggle) closeSettingsChoiceMenu();
       dialog.remove();
-      if (big) {
+      if (big && !restoreFocus) {
+        // Native dialog closure can also restore focus to the opener.
+        if (document.activeElement === trigger) trigger.blur();
+      } else if (big) {
         if (trigger.isConnected) trigger.focus({ preventScroll: true });
         else document.getElementById("presentation")?.focus({ preventScroll: true });
       }
@@ -674,7 +679,7 @@ window.BSBVideos = (() => {
 
   document.addEventListener("click", event => {
     const trigger = event.target.closest("[data-videos]");
-    if (trigger) open(trigger);
+    if (trigger) open(trigger, event.detail === 0);
     const dismiss = event.target.closest("[data-dismiss-videos]");
     if (dismiss) {
       const ids = dismiss.dataset.dismissVideos.split(",").filter(Boolean);
