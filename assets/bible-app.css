@@ -33382,7 +33382,7 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
   gap: 6px;
 }
 .af-dialog header { font-size: 20px; }
-.af-dialog button, .af-dialog select {
+.af-dialog button:where(:not(.settings-choice-option, .settings-choice-toggle)) {
   font: inherit;
   font-weight: 600;
   border-radius: 10px;
@@ -33402,7 +33402,9 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
 .af-controls > * { min-width: 0; }
 .af-options:not([hidden]) { justify-content: flex-start; flex-wrap: wrap; gap: 8px 16px; }
 .af-controls label:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.af-controls select { width: 100%; }
+.af-choice:not([hidden]) { display: grid; gap: 6px; }
+.af-dialog > .settings-choice-menu { inset: auto; margin: 0; }
+.af-dialog > .settings-choice-menu-contained { position: absolute; }
 .af-controls input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--teal); }
 .af-dialog [role=status]:not(:empty) { margin: 12px 0; font-weight: 600; }
 .af-print-output { display: none; overflow-wrap: anywhere; }
@@ -33423,13 +33425,13 @@ html[data-mode-transition="audio-expand"]::view-transition-new(audio-player) {
     -webkit-backdrop-filter: var(--glass-blur, none);
     backdrop-filter: var(--glass-blur, none);
   }
-  html[data-control-material="glass"] .af-dialog :is(button, select) {
+  html[data-control-material="glass"] .af-dialog button:where(:not(.settings-choice-option)) {
     border-radius: 16px;
     border-color: var(--glass-edge);
     background-image: linear-gradient(var(--glass-reflection), transparent);
     box-shadow: var(--glass-shadow);
   }
-  .af-dialog :is(button, select):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .af-dialog button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
   .af-preview .print-sheet { color-scheme: light; margin-top: 16px; padding: 16px; border-radius: 12px; }
   .af-preview h1 { font-size: 24px; margin: 0; }
   .af-preview .print-version, .af-preview .print-brand { font: 600 12px system-ui; color: #616673; }

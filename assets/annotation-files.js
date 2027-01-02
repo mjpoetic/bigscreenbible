@@ -264,6 +264,14 @@ const annotationFiles = (() => {
     // Print in normal document flow. WebKit paginates modal dialogs separately
     // and can miss explicit page breaks or reserve an empty final sheet.
     const printOutput = document.createElement("div");
+    const choiceField = (id, label, options) => {
+      const choices = Object.entries(options).map(([value, label]) => ({ value, label }));
+      return `<div class="af-choice"><label for="${id}Toggle">${label}</label>
+        ${settingsChoiceMarkup(id, choices[0].value, choices, { ariaLabel: label, wide: true })}</div>`;
+    };
+    const closeChoice = () => {
+      if (dialog.contains(activeSettingsChoiceMenu?.trigger ?? null)) closeSettingsChoiceMenu();
+    };
     const report = message => { status.textContent = message; };
     const attempt = async action => {
       if (owner !== accountDataOwner()) return dialog.close();
@@ -273,6 +281,7 @@ const annotationFiles = (() => {
     };
     find("[data-close]").onclick = () => dialog.close();
     dialog.addEventListener("close", () => {
+      closeChoice();
       printOutput.remove();
       dialog.remove();
     });
@@ -283,6 +292,7 @@ const annotationFiles = (() => {
     dialog.querySelectorAll("[data-view]").forEach(button => button.onclick = () => view(button.dataset.view));
 
     function view(mode) {
+      closeChoice();
       dialog.dataset.mode = mode;
       dialog.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === mode));
       report("");
@@ -294,14 +304,15 @@ const annotationFiles = (() => {
         controls.innerHTML = `<div class="af-options">${Object.entries({ highlights:"Highlights", ink:"Underlines & circles",
           notes:"Notes", bookmarks:"Bookmarks", mono:"Black and white" }).map(([name,label]) =>
             `<label><input type="checkbox" name="${name}"> ${label}</label>`).join("")}</div>
-          <label hidden>Note placement <select name="position"><option value="inline">Below verse</option>
-          <option value="margin">Margin</option><option value="end">End of passage</option><option value="page">Separate page</option></select></label>
+          ${choiceField("afPosition", "Note placement", {
+            inline: "Below verse", margin: "Margin", end: "End of passage", page: "Separate page"
+          })}
           <button class="af-primary">Print / Save as PDF</button>
           <small>Choose a PDF destination in your device’s print dialog, if available.</small>`;
         const update = () => {
-          const options = Object.fromEntries([...controls.querySelectorAll("input,select")].map(el =>
-            [el.name, el.type === "checkbox" ? el.checked : el.value]));
-          find("select").parentElement.hidden = !options.notes;
+          const options = Object.fromEntries([...controls.querySelectorAll("input")].map(el => [el.name, el.checked]));
+          options.position = find("#afPosition").value;
+          find(".af-choice").hidden = !options.notes;
           preview.className = "af-preview" + (options.mono ? " af-mono" : "") + (options.notes && options.position === "margin" ? " af-margin" : "");
           preview.innerHTML = passagePreview(options);
           printOutput.className = preview.className + " af-print-output";
@@ -316,14 +327,15 @@ const annotationFiles = (() => {
         find(".af-primary").onclick = () => printSelectedPassage();
         update();
       } else if (mode === "export") {
-        controls.innerHTML = `<label>Include <select name="scope"><option value="all">All annotations</option>
-          <option value="selection">${escapeHtml(activePassageLabel())}</option><option value="chapter">Current chapter</option>
-          <option value="book">Current book</option></select></label>
-          <label>Format <select name="format"><option value="json">Big Screen Bible backup (.json)</option>
-          <option value="docx">Word (.docx)</option><option value="md">Markdown (.md)</option><option value="csv">Spreadsheet (.csv)</option></select></label>
+        controls.innerHTML = `${choiceField("afScope", "Include", {
+          all: "All annotations", selection: activePassageLabel(), chapter: "Current chapter", book: "Current book"
+        })}
+          ${choiceField("afFormat", "Format", {
+            json: "Big Screen Bible backup (.json)", docx: "Word (.docx)", md: "Markdown (.md)", csv: "Spreadsheet (.csv)"
+          })}
           <small>Files include private notes, references and marking details without Scripture text. Only JSON can be restored. Keep your backup private.</small>
           <button class="af-primary">Export</button>`;
-        const selected = () => scoped(records(), find("[name=scope]").value);
+        const selected = () => scoped(records(), find("#afScope").value);
         controls.onchange = () => {
           const rows = selected();
           find(".af-primary").disabled = !rows.length;
@@ -331,8 +343,17 @@ const annotationFiles = (() => {
           preview.innerHTML = rows.slice(0, 10).map(r => `<p>${escapeHtml(describe(r))}</p>`).join("");
         };
         controls.onchange();
-        find(".af-primary").onclick = () => attempt(() => save(selected(), find("[name=format]").value));
+        find(".af-primary").onclick = () => attempt(() => save(selected(), find("#afFormat").value));
       } else restore();
+      controls.querySelectorAll("[data-settings-choice-toggle]").forEach(trigger => {
+        bindSettingsChoiceTrigger(trigger);
+        const select = trigger.closest("[data-settings-choice]").querySelector("select");
+        select.onchange = () => {
+          const label = select.selectedOptions[0].label;
+          trigger.querySelector(".settings-choice-option-label").textContent = label;
+          trigger.setAttribute("aria-label", select.getAttribute("aria-label") + ", " + label);
+        };
+      });
     }
 
     function restore() {

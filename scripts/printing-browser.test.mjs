@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 440, height: 956 } });
+  const page = await browser.newPage({ serviceWorkers: "block", hasTouch: true, viewport: { width: 440, height: 956 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", route => {
@@ -26,6 +26,19 @@ try {
   async function printPages() {
     const pdf = await page.pdf({ format: "Letter" });
     return pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+  }
+
+  async function choose(field, option) {
+    const trigger = page.getByRole("button", { name: new RegExp("^" + field + ",") });
+    await trigger.tap();
+    const menu = page.getByRole("listbox", { name: field });
+    await menu.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
+    const item = menu.getByRole("option", { name: option, exact: true });
+    const box = await item.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(await trigger.getAttribute("aria-label"), field + ", " + option);
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    assert.equal(await menu.count(), 0);
   }
 
   for (const layout of ["standard", "paragraph", "big-screen"]) {
@@ -51,20 +64,47 @@ try {
       await page.emulateMedia({ media: null });
       checkPages(await printPages());
       if (single) {
+        assert.equal(await page.locator("#afPositionToggle").isVisible(), false);
         await page.check(".af-dialog [name=notes]");
-        await page.selectOption(".af-dialog select", "page");
+        await choose("Note placement", "Margin");
+        assert.equal(await page.locator(".af-print-output.af-margin").count(), 1);
+        await choose("Note placement", "Separate page");
         assert.match(await page.locator(".af-print-output").textContent(), /Test note/);
         assert.equal(await printPages(), 2, "Honor the separate notes page");
         await page.click('.af-dialog [data-view="export"]');
         assert.equal(await page.locator(".af-print-output").count(), 0);
+        await choose("Include", "Joshua 1:9");
+        await choose("Format", "Word (.docx)");
+        assert.equal(await page.locator("#afFormat").inputValue(), "docx");
+        await page.locator("#afFormatToggle").press("ArrowDown");
+        await page.waitForSelector(".settings-choice-option:focus");
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator("#afFormatToggle:focus").count(), 1);
+        await page.click('.af-dialog [data-view="restore"]');
+        assert.equal(await page.locator(".af-dialog input[type=file]").isVisible(), true);
       }
       await page.evaluate(() => document.querySelector(".af-dialog").close());
       await page.waitForSelector(".af-dialog", { state: "detached" });
       assert.equal(await page.locator(".af-print-output").count(), 0);
     }
   }
+  // Older browsers position the list inside the scrolling dialog.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.reload();
+  await page.waitForFunction(() => typeof annotationFiles !== "undefined" && currentChapter()?.verses?.length);
+  await page.evaluate(() => {
+    HTMLElement.prototype.showPopover = undefined;
+    annotationFiles.open("export");
+  });
+  await choose("Include", "Current chapter");
+  await choose("Format", "Spreadsheet (.csv)");
+  await page.locator("#afFormatToggle").tap();
+  await page.waitForSelector(".af-dialog > .settings-choice-menu-contained");
+  await page.evaluate(() => document.querySelector(".af-dialog").close());
+  await page.waitForSelector(".af-dialog", { state: "detached" });
+  assert.equal(await page.evaluate(() => activeSettingsChoiceMenu === null), true);
   assert.deepEqual(errors, []);
-  console.log("Direct and annotated print pagination passed for all three layouts.");
+  console.log("Print pagination, note placement and export menus passed.");
 } finally {
   await browser.close();
 }

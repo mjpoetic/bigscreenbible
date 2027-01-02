@@ -6821,6 +6821,9 @@ function localNativeAppUpdateMessage() {
 // Add an entry here whenever publishing a new app version.
 function appReleaseNotesMarkup(label = "Installed version") {
   const releases = {
+    "2027.01.02.3": [
+      "Print and Export now use Big Screen Bible menus for note placement, which annotations to include, and file format.",
+    ],
     "2027.01.02.2": [
       "Improved printing in all three layouts on iPhone and iPad to prevent extra blank pages and keep long passages and separate notes intact.",
     ],
